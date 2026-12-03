@@ -16,10 +16,18 @@ import { project } from "./FunnelPageFixtures";
 const listProjects = vi.fn();
 const getFunnelSummary = vi.fn();
 const setExportTarget = vi.fn();
+const listMethods = vi.fn();
+const auth = { isAdmin: false };
 
 vi.mock("../../src/api/funnel", () => ({
   listProjects: (q: unknown) => listProjects(q),
   getFunnelSummary: () => getFunnelSummary(),
+}));
+vi.mock("../../src/shared/AuthContext", () => ({
+  useAuth: () => auth,
+}));
+vi.mock("../../src/api/methods", () => ({
+  listMethods: () => listMethods(),
 }));
 vi.mock("../../src/shared/ExportContext", () => ({
   useExportTarget: () => ({ target: null, setTarget: setExportTarget }),
@@ -102,6 +110,8 @@ const items = [
 describe("Board", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    auth.isAdmin = false;
+    listMethods.mockResolvedValue([]);
     listProjects.mockResolvedValue({ items, total: items.length });
     getFunnelSummary.mockResolvedValue({
       methods: [
@@ -247,6 +257,61 @@ describe("Board", () => {
     renderBoard({ isWriter: false });
     await screen.findByText("No projects yet");
     expect(screen.queryByText(/to add the first project/)).toBeNull();
+  });
+
+  it("tells readers that projects run on an earlier version", async () => {
+    listMethods.mockResolvedValue([
+      {
+        key: "five-phase",
+        published_version: { version: 3 },
+        projects_by_version: [
+          { version: 3, count: 5, running: 5 },
+          { version: 2, count: 4, running: 2 },
+          { version: 1, count: 2, running: 1 },
+        ],
+      },
+    ]);
+    renderBoard();
+    expect(
+      await screen.findByText(
+        /3 projects still run on an earlier version of this process\./,
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /Process page/ })).toBeNull();
+  });
+
+  it("links admins to the Process page from the strip", async () => {
+    auth.isAdmin = true;
+    listMethods.mockResolvedValue([
+      {
+        key: "five-phase",
+        published_version: { version: 2 },
+        projects_by_version: [{ version: 1, count: 1, running: 1 }],
+      },
+    ]);
+    renderBoard();
+    expect(await screen.findByText(/1 project still runs/)).toBeTruthy();
+    expect(
+      screen
+        .getByRole("link", { name: "Open the Process page" })
+        .getAttribute("href"),
+    ).toBe("/manage/process");
+  });
+
+  it("shows no strip when everything runs on the published version", async () => {
+    listMethods.mockResolvedValue([
+      {
+        key: "five-phase",
+        published_version: { version: 2 },
+        projects_by_version: [
+          { version: 2, count: 3, running: 3 },
+          { version: 1, count: 2, running: 0 },
+        ],
+      },
+    ]);
+    renderBoard();
+    await screen.findByText("Alpha");
+    expect(screen.queryByText(/still run/)).toBeNull();
   });
 
   it("shows an error", async () => {

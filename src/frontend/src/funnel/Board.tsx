@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { getFunnelSummary, listProjects } from "../api/funnel";
+import { listMethods } from "../api/methods";
+import { useAuth } from "../shared/AuthContext";
 import { useExportTarget } from "../shared/ExportContext";
 import { LoadingState } from "../shared/LoadingState";
 import { StatusBanner } from "../shared/StatusBanner";
@@ -142,7 +145,33 @@ export function Board({
   const [error, setError] = useState<string | null>(null);
   const [summary, setSummary] = useState<FunnelSummaryMethod | null>(null);
   const [open, setOpen] = useState<Set<string>>(new Set());
+  const [earlierRunning, setEarlierRunning] = useState(0);
   const { setTarget: setExportTarget } = useExportTarget();
+  const { isAdmin } = useAuth();
+
+  useEffect(() => {
+    if (needsMethod || !method) {
+      setEarlierRunning(0);
+      return;
+    }
+    let cancelled = false;
+    listMethods()
+      .then((methods) => {
+        if (cancelled) return;
+        const found = methods.find((m) => m.key === method);
+        const published = found?.published_version?.version;
+        const running = (found?.projects_by_version ?? [])
+          .filter((p) => published !== undefined && p.version < published)
+          .reduce((sum, p) => sum + p.running, 0);
+        setEarlierRunning(running);
+      })
+      .catch(() => {
+        if (!cancelled) setEarlierRunning(0);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [method, needsMethod]);
 
   useEffect(() => {
     if (needsMethod) {
@@ -268,6 +297,20 @@ export function Board({
             </li>
           ))}
         </ol>
+      )}
+      {earlierRunning > 0 && (
+        <div className={styles.versionStrip} role="note">
+          {earlierRunning === 1
+            ? "1 project still runs"
+            : `${earlierRunning} projects still run`}{" "}
+          on an earlier version of this process.
+          {isAdmin && (
+            <>
+              {" "}
+              <Link to="/manage/process">Open the Process page</Link>
+            </>
+          )}
+        </div>
       )}
       <StatusBanner variant="error" message={error} />
       {capped && !loading && (

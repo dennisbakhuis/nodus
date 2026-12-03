@@ -15,6 +15,7 @@ import type {
   MethodDefinition,
   MethodDetail,
   MethodSummary,
+  MigrationPreview,
   VersionDetail,
   VersionSummary,
 } from "../../src/funnel/methodTypes";
@@ -30,7 +31,13 @@ const api = vi.hoisted(() => ({
   validateMethod: vi.fn(),
   importMethod: vi.fn(),
   deleteDraft: vi.fn(),
-  publishVersion: vi.fn(),
+  getPublishPreview: vi.fn(),
+  publishWithMigration: vi.fn(),
+  listProjectVersions: vi.fn(),
+  getMigrationPreview: vi.fn(),
+  getPublishedVersion: vi.fn(),
+  migrateVersion: vi.fn(),
+  migrateProject: vi.fn(),
   listBindings: vi.fn(),
   saveBindings: vi.fn(),
   listTeams: vi.fn(),
@@ -44,7 +51,13 @@ vi.mock("../../src/api/methods", () => ({
   validateMethod: api.validateMethod,
   importMethod: api.importMethod,
   deleteDraft: api.deleteDraft,
-  publishVersion: api.publishVersion,
+  getPublishPreview: api.getPublishPreview,
+  publishWithMigration: api.publishWithMigration,
+  listProjectVersions: api.listProjectVersions,
+  getMigrationPreview: api.getMigrationPreview,
+  getPublishedVersion: api.getPublishedVersion,
+  migrateVersion: api.migrateVersion,
+  migrateProject: api.migrateProject,
   listBindings: api.listBindings,
   saveBindings: api.saveBindings,
 }));
@@ -75,6 +88,20 @@ const method: MethodSummary = {
   draft_version: draft,
   version_count: 2,
   project_count: 3,
+};
+const compatiblePreview: MigrationPreview = {
+  method_key: "five-phase-funnel",
+  from_version: 1,
+  to_version: 2,
+  compatible: true,
+  changes: [],
+  running_by_version: [{ version: 1, count: 1 }],
+  candidates: 1,
+  would_move: ["INN-1"],
+  waiting: [],
+  needs: { phases: [], tracks: [], paths: [] },
+  fields_set_aside: [],
+  strategy_required: false,
 };
 const detail: MethodDetail = { ...method, versions: [draft, summary()] };
 
@@ -184,45 +211,72 @@ describe("ProcessPage", () => {
     expect(screen.getByText(/before publishing/)).toBeInTheDocument();
   });
 
-  it("publishes a draft with a change summary", async () => {
+  it("publishes a draft through the publish dialog", async () => {
     setup();
-    api.publishVersion.mockResolvedValue(versionDetail(draft));
+    api.getPublishPreview.mockResolvedValue(compatiblePreview);
+    api.publishWithMigration.mockResolvedValue({
+      ...versionDetail(draft),
+      migration: {
+        to_version: 2,
+        strategy: "upgrade",
+        upgraded: ["INN-1"],
+        migrated: [],
+        waiting: [],
+      },
+    });
     renderPage();
     fireEvent.click(await screen.findByText("Five-phase funnel"));
     fireEvent.click(await screen.findByRole("button", { name: "Publish" }));
-    fireEvent.change(await screen.findByLabelText(/Change summary/), {
+    const dialog = await screen.findByRole("dialog");
+    await within(dialog).findByText(/will be upgraded automatically/);
+    fireEvent.change(within(dialog).getByLabelText(/Change summary/), {
       target: { value: "New gate" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Publish now" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Publish" }));
     await waitFor(() =>
-      expect(api.publishVersion).toHaveBeenCalledWith(
+      expect(api.publishWithMigration).toHaveBeenCalledWith(
         "five-phase-funnel",
         2,
-        "New gate",
+        { change_summary: "New gate" },
       ),
     );
+    await within(dialog).findByText("1 project upgraded");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+    expect(await screen.findByText("Version 2 is published.")).toBeTruthy();
   });
 
-  it("shows the server issues on a 409", async () => {
+  it("shows the projects per version and the older versions panel", async () => {
     setup();
-    api.publishVersion.mockRejectedValue(
-      new ApiError(409, "conflict", {
-        detail: "The draft has errors.",
-        issues: [
-          {
-            severity: "error",
-            code: "x",
-            message: "Server says no",
-            path: "phases.0",
-          },
-        ],
-      }),
-    );
+    const withProjects = {
+      ...detail,
+      projects_by_version: [
+        { version: 1, count: 3, running: 2 },
+        { version: 2, count: 0, running: 0 },
+      ],
+    };
+    api.getMethod.mockResolvedValue({
+      ...withProjects,
+      published_version: draft,
+      versions: [
+        { ...draft, status: "published" },
+        summary({ status: "retired" }),
+      ],
+    });
+    api.listProjectVersions.mockResolvedValue([
+      {
+        version: 1,
+        status: "retired",
+        current: false,
+        running: 2,
+        ended: 1,
+        projects: [],
+      },
+    ]);
     renderPage();
     fireEvent.click(await screen.findByText("Five-phase funnel"));
-    fireEvent.click(await screen.findByRole("button", { name: "Publish" }));
-    fireEvent.click(screen.getByRole("button", { name: "Publish now" }));
-    expect(await screen.findByText("Server says no")).toBeInTheDocument();
+    expect(await screen.findByText("3 (2 running)")).toBeTruthy();
+    expect(await screen.findByText("2 running projects")).toBeTruthy();
+    expect(api.listProjectVersions).toHaveBeenCalledWith("five-phase-funnel");
   });
 
   it("saves bindings for team authorities only", async () => {

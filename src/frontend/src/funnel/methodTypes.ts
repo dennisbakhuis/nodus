@@ -277,6 +277,7 @@ export type MethodSummary = {
   draft_version: VersionSummary | null;
   version_count: number;
   project_count: number;
+  projects_by_version?: ProjectsByVersion[];
 };
 
 export type MethodDetail = MethodSummary & { versions: VersionSummary[] };
@@ -317,3 +318,95 @@ export type ValidationResult = {
 };
 
 export type SchemaError = { path: string; message: string };
+
+export type ProjectsByVersion = {
+  version: number;
+  count: number;
+  running: number;
+};
+
+export type MigrationMapping = {
+  phases?: Record<string, string>;
+  tracks?: Record<string, string | null>;
+  paths?: Record<string, string | null>;
+};
+
+export type ProjectRef = {
+  identifier: string;
+  title: string;
+  status: string;
+  version: number;
+  phase_key: string;
+  phase_label: string | null;
+  track_key: string | null;
+  paths: Record<string, string>;
+};
+
+export type MigrationAttempt = {
+  checkpoint_key: string | null;
+  status: "open" | "draft";
+};
+
+export type WaitingRef = ProjectRef & { attempts: MigrationAttempt[] };
+
+export type MigrationNeed = {
+  key: string;
+  label: string;
+  projects: string[];
+  group_key?: string;
+};
+
+export type MigrationNeeds = {
+  phases: MigrationNeed[];
+  tracks: MigrationNeed[];
+  paths: MigrationNeed[];
+};
+
+export type MigrationPreview = {
+  method_key: string;
+  from_version: number | null;
+  to_version: number;
+  compatible: boolean;
+  changes: ComparisonChange[];
+  running_by_version: { version: number; count: number }[];
+  candidates: number;
+  would_move: string[];
+  waiting: WaitingRef[];
+  needs: MigrationNeeds;
+  fields_set_aside: MigrationNeed[];
+  strategy_required: boolean;
+};
+
+export type MigrationStrategy = "upgrade" | "new_projects_only" | "migrate";
+
+export type MigrationResult = {
+  to_version: number;
+  strategy: MigrationStrategy;
+  upgraded: string[];
+  migrated: string[];
+  waiting: string[];
+};
+
+export type PublishInput = {
+  change_summary?: string;
+  strategy?: "new_projects_only" | "migrate";
+  mapping?: MigrationMapping;
+};
+
+export type PublishResult = VersionDetail & { migration: MigrationResult };
+
+export type MappingIncomplete = {
+  detail: string;
+  code: "mapping_incomplete";
+  missing: MigrationNeeds;
+  invalid: string[];
+};
+
+export type VersionProjects = {
+  version: number;
+  status: VersionStatus;
+  current: boolean;
+  running: number;
+  ended: number;
+  projects: ProjectRef[];
+};

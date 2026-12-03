@@ -30,3 +30,15 @@ Checkpoints name **authorities**. A team authority must be bound to a Nodus team
 ## Reading the diagram
 
 Phases run from left to right with their steps inside. Diamonds are checkpoints, drawn differently for each rule: an authority decides, the team records the result, a self-assessment passes by itself when every answer is safe, or a decision passes unless someone objects in time. Dashed orange arrows return to an earlier phase. Select any element to see its details.
+
+## Publishing and running projects
+
+When you choose **Publish**, Nodus first checks what the change means for projects that are already running. Running means not archived and planned, active or on hold. Stopped and completed projects are never moved; they keep their version for the record.
+
+- **Errors** block publishing. The dialog lists them.
+- **Compatible changes** upgrade running projects automatically. The dialog lists the changes and says how many projects are upgraded. A project with an open checkpoint attempt waits and is upgraded when that checkpoint closes.
+- **Breaking changes** need a choice. **Only new projects use this version** leaves running projects on the version they started on. **Move running projects to this version** asks where projects in removed or renamed phases, tracks and paths should go. Choose a new phase for each, and "No track" or "Clear path" where a project may have none. Publishing stays disabled until every required choice is made.
+
+Add a change summary if you like, then choose **Publish** or **Publish and migrate**. The dialog shows how many projects were upgraded, migrated or are waiting.
+
+Under **Projects by version**, each earlier version lists its running projects and why they are still there: you chose new projects only, or they wait for an open checkpoint. Choose **Move to the current version…** to move a whole version or a single project later, using the same mapping. The Funnel board shows a note while projects still run on an earlier version.

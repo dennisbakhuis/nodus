@@ -8,7 +8,6 @@ import {
   importMethod,
   listBindings,
   listMethods,
-  publishVersion,
   saveBindings,
   validateMethod,
 } from "../api/methods";
@@ -22,6 +21,7 @@ import type {
   MethodDefinition,
   MethodDetail,
   MethodSummary,
+  PublishResult,
   SchemaError,
   VersionDetail,
   VersionSummary,
@@ -31,9 +31,10 @@ import { Button } from "../shared/Button";
 import { useConfirm } from "../shared/ConfirmDialog";
 import { EmptyState } from "../shared/EmptyState";
 import { LoadingState } from "../shared/LoadingState";
-import { Modal } from "../shared/Modal";
 import { StatusBanner } from "../shared/StatusBanner";
 import { Table } from "../shared/Table";
+import { ProjectVersionsPanel } from "./process-publish/ProjectVersionsPanel";
+import { PublishDialog } from "./process-publish/PublishDialog";
 import styles from "./ProcessPage.module.css";
 
 const MAX_FILE_BYTES = 512 * 1024;
@@ -120,9 +121,8 @@ export function ProcessPage() {
 
   const [success, setSuccess] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [publishIssues, setPublishIssues] = useState<Issue[]>([]);
   const [publishOpen, setPublishOpen] = useState(false);
-  const [changeSummary, setChangeSummary] = useState("");
+  const [versionsTick, setVersionsTick] = useState(0);
   const [busy, setBusy] = useState(false);
 
   const [preview, setPreview] = useState<Preview | null>(null);
@@ -182,7 +182,6 @@ export function ProcessPage() {
     setSelectedKey(m.key);
     setSuccess(null);
     setError(null);
-    setPublishIssues([]);
     void loadMethod(m.key);
   }
 
@@ -200,38 +199,13 @@ export function ProcessPage() {
     }
   }
 
-  async function handlePublish() {
-    if (!version || !selectedKey) return;
-    setBusy(true);
-    setError(null);
-    setPublishIssues([]);
-    try {
-      await publishVersion(
-        selectedKey,
-        version.version,
-        changeSummary.trim() || undefined,
-      );
-      setPublishOpen(false);
-      setChangeSummary("");
-      setSuccess(`Version ${version.version} is published.`);
-      await refreshList();
-      await loadMethod(selectedKey, version.version);
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 409) {
-        const body = e.body as { detail?: unknown; issues?: Issue[] };
-        setPublishIssues(body?.issues ?? []);
-        setError(
-          typeof body?.detail === "string"
-            ? body.detail
-            : "The draft has errors and cannot be published.",
-        );
-        setPublishOpen(false);
-      } else {
-        setError(errorText(e, "Publish failed"));
-      }
-    } finally {
-      setBusy(false);
-    }
+  async function handlePublished(result: PublishResult) {
+    if (!selectedKey) return;
+    setPublishOpen(false);
+    setSuccess(`Version ${result.version} is published.`);
+    await refreshList();
+    await loadMethod(selectedKey, result.version);
+    setVersionsTick((t) => t + 1);
   }
 
   async function handleEditAsNewDraft() {
@@ -373,6 +347,9 @@ export function ProcessPage() {
   );
   const previewErrors =
     preview?.issues.filter((i) => i.severity === "error").length ?? 0;
+  const hasOlderProjects = (detail?.projects_by_version ?? []).some(
+    (p) => p.running > 0 && p.version !== detail?.published_version?.version,
+  );
   const teamBindings = bindings.filter((b) => b.kind === "team");
 
   return (
@@ -388,7 +365,6 @@ export function ProcessPage() {
 
       <StatusBanner variant="success" message={success} />
       <StatusBanner variant="error" message={error} />
-      {publishIssues.length > 0 && <IssueList issues={publishIssues} />}
 
       <div className={styles.actions}>
         <Button onClick={() => navigate("/manage/process/new/edit")}>
@@ -557,6 +533,19 @@ export function ProcessPage() {
               },
               { key: "label", header: "Label", render: (v) => v.label ?? "" },
               {
+                key: "projects",
+                header: "Projects",
+                render: (v) => {
+                  const entry = detail.projects_by_version?.find(
+                    (p) => p.version === v.version,
+                  );
+                  if (!entry || entry.count === 0) return "";
+                  return entry.running === entry.count
+                    ? String(entry.count)
+                    : `${entry.count} (${entry.running} running)`;
+                },
+              },
+              {
                 key: "summary",
                 header: "Change summary",
                 render: (v) => v.change_summary ?? "",
@@ -571,6 +560,17 @@ export function ProcessPage() {
               },
             ]}
           />
+
+          {hasOlderProjects && detail.published_version && (
+            <ProjectVersionsPanel
+              methodKey={detail.key}
+              reloadKey={versionsTick}
+              onChanged={() => {
+                void refreshList();
+                void loadMethod(detail.key, version?.version);
+              }}
+            />
+          )}
 
           {version && (
             <>
@@ -694,35 +694,13 @@ export function ProcessPage() {
         </section>
       )}
 
-      <Modal
+      <PublishDialog
         open={publishOpen}
         onClose={() => setPublishOpen(false)}
-        title="Publish version"
-      >
-        <div style={{ padding: "var(--space-4)" }}>
-          <p className={styles.meta}>
-            Publishing makes this version the one new projects start on. Running
-            projects are not changed silently.
-          </p>
-          <label className={styles.meta} htmlFor="change-summary">
-            Change summary (optional)
-          </label>
-          <textarea
-            id="change-summary"
-            className={styles.textarea}
-            value={changeSummary}
-            onChange={(e) => setChangeSummary(e.target.value)}
-          />
-          <div className={styles.actions}>
-            <Button onClick={handlePublish} disabled={busy}>
-              Publish now
-            </Button>
-            <Button variant="secondary" onClick={() => setPublishOpen(false)}>
-              Cancel
-            </Button>
-          </div>
-        </div>
-      </Modal>
+        methodKey={selectedKey ?? ""}
+        version={version?.status === "draft" ? version.version : null}
+        onPublished={(r) => void handlePublished(r)}
+      />
     </div>
   );
 }

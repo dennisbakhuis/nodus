@@ -8,8 +8,14 @@ import type {
   MethodDefinition,
   MethodDetail,
   MethodSummary,
+  MigrationMapping,
+  MigrationPreview,
+  MigrationResult,
+  PublishInput,
+  PublishResult,
   ValidationResult,
   VersionDetail,
+  VersionProjects,
 } from "../funnel/methodTypes";
 
 const BASE = "/api";
@@ -122,4 +128,59 @@ export function saveBindings(
     method: "PUT",
     body: JSON.stringify({ bindings }),
   });
+}
+
+export function getPublishPreview(
+  key: string,
+  version: number,
+): Promise<MigrationPreview> {
+  return request<MigrationPreview>(
+    `${versionPath(key, version)}/publish-preview`,
+  );
+}
+
+export function publishWithMigration(
+  key: string,
+  version: number,
+  input: PublishInput,
+): Promise<PublishResult> {
+  return request<PublishResult>(`${versionPath(key, version)}/publish`, {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+export function listProjectVersions(key: string): Promise<VersionProjects[]> {
+  return request<VersionProjects[]>(`${methodPath(key)}/project-versions`);
+}
+
+export function getMigrationPreview(
+  key: string,
+  version: number,
+): Promise<MigrationPreview> {
+  return request<MigrationPreview>(
+    `${versionPath(key, version)}/migration-preview`,
+  );
+}
+
+export function migrateVersion(
+  key: string,
+  version: number,
+  mapping?: MigrationMapping,
+): Promise<MigrationResult> {
+  return request<MigrationResult>(`${versionPath(key, version)}/migrate`, {
+    method: "POST",
+    body: JSON.stringify(mapping ? { mapping } : {}),
+  });
+}
+
+export function migrateProject(
+  key: string,
+  identifier: string,
+  mapping?: MigrationMapping,
+): Promise<MigrationResult> {
+  return request<MigrationResult>(
+    `${methodPath(key)}/projects/${encodeURIComponent(identifier)}/migrate`,
+    { method: "POST", body: JSON.stringify(mapping ? { mapping } : {}) },
+  );
 }
