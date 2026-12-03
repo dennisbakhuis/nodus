@@ -42,6 +42,10 @@ Nodus is for teams who have outgrown a spreadsheet of "things we're watching" bu
 - **Cycles** — review-period containers; one open cycle at a time, history preserved for snapshots
 - **Strategic Innovation Fields** — optional cross-segment grouping for portfolio reporting
 
+### Innovation funnel (optional)
+- **Projects as evidence** — an admin can switch on a funnel that tracks pilots and proofs of concept through the phases of a method, with checkpoints that decide, hold, return or stop each project. Projects link to technologies and never move a ring
+- **Process-agnostic** — the method is a versioned file the organisation edits or imports; Nodus ships one generic five-phase example. See [`docs/funnel.md`](docs/funnel.md)
+
 ### Authentication & roles
 - **Four roles** — PublicReader, Reader, Writer, Admin — gated at the route level
 - **Local accounts** with bcrypt-hashed passwords and TOTP MFA (optional)
@@ -220,6 +224,11 @@ The command prompts for the password via stdin; it never appears in argv, env va
 - [`api-docs-deployment.md`](docs/api-docs-deployment.md) — Swagger UI / ReDoc configuration
 - [`deployment.md`](docs/deployment.md) — deployment checklist and operations guide
 - [`docker.md`](docs/docker.md) — Dockerfiles, docker-compose, and the bundled single-container image
+
+**Innovation funnel** (`docs/`)
+
+- [`funnel.md`](docs/funnel.md) — the optional funnel: enabling, methods, teams, permissions, backup
+- [`method-format.md`](docs/method-format.md) — method file format
 
 **Per-module setup**
 
