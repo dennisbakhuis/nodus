@@ -192,6 +192,41 @@ export type MethodEndState = {
   kind: EndStateKind;
 };
 
+export type IntakeResultKind =
+  | "proceed"
+  | "track"
+  | "paired"
+  | "method"
+  | "stop";
+
+export type IntakeQuestion = { key: string; text: string; help?: string };
+
+export type IntakeCondition = { question: string; answer: boolean };
+
+export type IntakeRule = {
+  key: string;
+  label: string;
+  conditions?: IntakeCondition[];
+  min_yes?: { count: number; questions?: string[] | null } | null;
+  result: string;
+};
+
+export type IntakeResult = {
+  key: string;
+  label: string;
+  kind: IntakeResultKind;
+  track?: string | null;
+  tracks?: string[];
+  method?: string | null;
+  advice?: string;
+};
+
+export type MethodIntake = {
+  questions?: IntakeQuestion[];
+  rules?: IntakeRule[];
+  results?: IntakeResult[];
+};
+
 export type MethodDefinition = {
   format?: string;
   schema_version: number;
@@ -207,7 +242,7 @@ export type MethodDefinition = {
   questionnaires?: MethodQuestionnaire[];
   phases: MethodPhase[];
   end_states?: MethodEndState[];
-  intake?: unknown;
+  intake?: MethodIntake;
 };
 
 export type IssueSeverity = "error" | "warning";

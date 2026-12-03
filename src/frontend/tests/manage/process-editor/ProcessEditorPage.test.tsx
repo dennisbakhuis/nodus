@@ -1,0 +1,260 @@
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type {
+  MethodDefinition,
+  VersionDetail,
+} from "../../../src/funnel/methodTypes";
+import { ProcessEditorPage } from "../../../src/manage/process-editor/ProcessEditorPage";
+import { ConfirmProvider } from "../../../src/shared/ConfirmDialog";
+import bundled from "../../fixtures/five-phase-funnel.nodus-method.json";
+
+const definition = bundled as unknown as MethodDefinition;
+
+const api = vi.hoisted(() => ({
+  getMethod: vi.fn(),
+  getVersion: vi.fn(),
+  listBindings: vi.fn(),
+  listMethods: vi.fn(),
+  validateMethod: vi.fn(),
+  saveDraft: vi.fn(),
+  importMethod: vi.fn(),
+  publishVersion: vi.fn(),
+}));
+
+vi.mock("../../../src/api/methods", () => api);
+
+function version(over: Partial<VersionDetail> = {}): VersionDetail {
+  return {
+    id: "v1",
+    version: 1,
+    status: "published",
+    label: null,
+    change_summary: null,
+    created_at: "2026-01-01T00:00:00Z",
+    created_by_name: null,
+    published_at: null,
+    published_by_name: null,
+    method_key: "five-phase-funnel",
+    method_name: "Five-phase funnel",
+    definition,
+    issues: [],
+    ...over,
+  };
+}
+
+function renderEditor() {
+  return render(
+    <MemoryRouter initialEntries={["/manage/process/five-phase-funnel/edit"]}>
+      <ConfirmProvider>
+        <Routes>
+          <Route
+            path="/manage/process/:key/edit"
+            element={<ProcessEditorPage />}
+          />
+          <Route path="/manage/process" element={<p>Process page</p>} />
+        </Routes>
+      </ConfirmProvider>
+    </MemoryRouter>,
+  );
+}
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  api.getMethod.mockResolvedValue({
+    key: "five-phase-funnel",
+    versions: [{ version: 1 }],
+    draft_version: null,
+    published_version: { version: 1 },
+  });
+  api.getVersion.mockResolvedValue(version());
+  api.listBindings.mockResolvedValue([]);
+  api.validateMethod.mockResolvedValue({
+    issues: [],
+    method_exists: true,
+    comparison: { compatible: true, changes: [] },
+  });
+  api.saveDraft.mockResolvedValue(
+    version({ id: "v2", version: 2, status: "draft" }),
+  );
+  api.publishVersion.mockResolvedValue(version({ version: 2 }));
+});
+
+async function ready() {
+  renderEditor();
+  await screen.findByRole("tab", { name: /Flow/ });
+}
+
+describe("ProcessEditorPage", () => {
+  it("renders the bundled method and its tabs", async () => {
+    await ready();
+    expect(
+      screen.getByRole("heading", { name: "Five-phase innovation funnel" }),
+    ).toBeTruthy();
+    for (const name of [
+      "Self-assessments",
+      "Fields",
+      "Roles and RACI",
+      "Authorities",
+      "Tracks and paths",
+      "Intake",
+      "Settings",
+    ]) {
+      expect(screen.getByRole("tab", { name })).toBeTruthy();
+    }
+    expect(screen.getByRole("link", { name: /Back to Process/ })).toBeTruthy();
+    expect(screen.getByText(/Copy of version 1, no draft yet/)).toBeTruthy();
+    await waitFor(() => expect(api.validateMethod).toHaveBeenCalled());
+  });
+
+  it("marks an edit as unsaved and saves the draft", async () => {
+    await ready();
+    fireEvent.click(screen.getByRole("tab", { name: "Settings" }));
+    fireEvent.change(screen.getByLabelText("Name"), {
+      target: { value: "Renamed funnel" },
+    });
+    expect(screen.getByText("Unsaved changes")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    await waitFor(() => expect(api.saveDraft).toHaveBeenCalled());
+    const [key, def] = api.saveDraft.mock.calls[0] as [
+      string,
+      MethodDefinition,
+    ];
+    expect(key).toBe("five-phase-funnel");
+    expect(def.meta.name).toBe("Renamed funnel");
+    await screen.findAllByText(/Draft version 2 saved/);
+    expect(screen.queryByText("Unsaved changes")).toBeNull();
+  });
+
+  it("undoes an edit", async () => {
+    await ready();
+    fireEvent.click(screen.getByRole("tab", { name: "Settings" }));
+    fireEvent.change(screen.getByLabelText("Name"), {
+      target: { value: "Other" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe(
+      "Five-phase innovation funnel",
+    );
+  });
+
+  it("shows validation issues and jumps to the element", async () => {
+    api.validateMethod.mockResolvedValue({
+      issues: [
+        {
+          severity: "error",
+          code: "checkpoint_no_authority",
+          message: "Checkpoint needs an authority",
+          path: "phases.0.checkpoints.0",
+        },
+      ],
+      method_exists: true,
+      comparison: null,
+    });
+    await ready();
+    const button = await screen.findByRole("button", {
+      name: /Checkpoint needs an authority/,
+    });
+    fireEvent.click(button);
+    await waitFor(() =>
+      expect(screen.getByLabelText("Checkpoint label")).toBeTruthy(),
+    );
+    expect(
+      document.querySelector('[data-path="phases.0.checkpoints.0"]'),
+    ).toBeTruthy();
+    expect(
+      screen.getAllByRole("img", { name: "Has errors" }).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it("blocks publishing while there are errors", async () => {
+    api.validateMethod.mockResolvedValue({
+      issues: [
+        { severity: "error", code: "x", message: "Broken", path: "phases.0" },
+      ],
+      method_exists: true,
+      comparison: null,
+    });
+    await ready();
+    await screen.findByText(/Publishing is blocked/);
+    expect(
+      (screen.getByRole("button", { name: "Publish" }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
+  });
+
+  it("warns about breaking changes and publishes with a summary", async () => {
+    api.validateMethod.mockResolvedValue({
+      issues: [],
+      method_exists: true,
+      comparison: {
+        compatible: false,
+        changes: [
+          {
+            kind: "x",
+            path: "p",
+            breaking: true,
+            message: "A phase was removed",
+          },
+        ],
+      },
+    });
+    await ready();
+    await screen.findAllByText(/breaking changes/i);
+    fireEvent.click(screen.getByRole("button", { name: "Publish" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(
+      within(dialog).getByText(/Running projects|projects running/i),
+    ).toBeTruthy();
+    fireEvent.change(within(dialog).getByLabelText("Change summary"), {
+      target: { value: "Rework" },
+    });
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Publish now" }),
+    );
+    await waitFor(() =>
+      expect(api.publishVersion).toHaveBeenCalledWith(
+        "five-phase-funnel",
+        2,
+        "Rework",
+      ),
+    );
+  });
+
+  it("confirms before removing and cleans up", async () => {
+    await ready();
+    fireEvent.click(
+      screen.getByRole("button", { name: /Remove phase Exploration/ }),
+    );
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText(/Remove "Exploration"/)).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Remove" }));
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("button", { name: /Remove phase Exploration/ }),
+      ).toBeNull(),
+    );
+  });
+
+  it("runs the dry run", async () => {
+    await ready();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Try as project lead" }),
+    );
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Start the dry run" }),
+    );
+    expect(
+      (await screen.findAllByText(/Ideation decision/)).length,
+    ).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole("button", { name: "Go to Exploration" }));
+    expect(await screen.findByText(/moves to Exploration/)).toBeTruthy();
+    expect(api.saveDraft).not.toHaveBeenCalled();
+  });
+});

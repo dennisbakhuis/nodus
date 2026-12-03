@@ -12,9 +12,11 @@ A draft with errors can be saved but not published. The issue list shows each pr
 
 ## Changing a method
 
-There is no editor yet. To change a method:
+Select a method and choose **Edit** on its draft, or **Edit as new draft** on a published version. **New method** starts a new one from a small template. The process editor (see its own help page) shows the method as forms, checks it as you type and saves it as a draft.
 
-1. Select the method and choose **Export** on the version you want to start from.
+You can also work with files:
+
+1. Choose **Export** on the version you want to start from.
 2. Edit the file in a text editor.
 3. Under **Import a method**, choose the file. Nodus checks it and shows a preview: whether it creates a new method or replaces the draft of an existing one, any issues, and, when a published version exists, a list of changes marked compatible or breaking.
 4. Choose **Import as draft**, check the result, then **Publish**.

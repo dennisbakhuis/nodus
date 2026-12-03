@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   deleteDraft,
   exportVersion,
@@ -102,6 +103,7 @@ function downloadBlob(blob: Blob, filename: string) {
 
 export function ProcessPage() {
   const confirm = useConfirm();
+  const navigate = useNavigate();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [methods, setMethods] = useState<MethodSummary[]>([]);
@@ -230,6 +232,21 @@ export function ProcessPage() {
     } finally {
       setBusy(false);
     }
+  }
+
+  async function handleEditAsNewDraft() {
+    if (!version || !selectedKey) return;
+    if (detail?.draft_version) {
+      const ok = await confirm({
+        title: "Replace the draft?",
+        body: `Version ${detail.draft_version.version} is the current draft. Saving your edits from version ${version.version} replaces it.`,
+        confirmLabel: "Edit as new draft",
+      });
+      if (!ok) return;
+    }
+    navigate(
+      `/manage/process/${encodeURIComponent(selectedKey)}/edit?from=${version.version}`,
+    );
   }
 
   async function handleDeleteDraft() {
@@ -363,15 +380,21 @@ export function ProcessPage() {
       <div className={styles.header}>
         <h1>Process</h1>
         <p>
-          Methods describe how projects move through the innovation funnel.
-          There is no editor yet: to change a method, export it, edit the file
-          and import it again as a draft.
+          Methods describe how projects move through the innovation funnel. Edit
+          a method in the editor, or export it, change the file and import it
+          again as a draft.
         </p>
       </div>
 
       <StatusBanner variant="success" message={success} />
       <StatusBanner variant="error" message={error} />
       {publishIssues.length > 0 && <IssueList issues={publishIssues} />}
+
+      <div className={styles.actions}>
+        <Button onClick={() => navigate("/manage/process/new/edit")}>
+          New method
+        </Button>
+      </div>
 
       <section className={styles.section}>
         {loading ? (
@@ -555,6 +578,21 @@ export function ProcessPage() {
                 <Button variant="secondary" onClick={handleExport}>
                   Export
                 </Button>
+                {version.status === "draft" ? (
+                  <Button
+                    onClick={() =>
+                      navigate(
+                        `/manage/process/${encodeURIComponent(selectedKey)}/edit`,
+                      )
+                    }
+                  >
+                    Edit
+                  </Button>
+                ) : (
+                  <Button variant="secondary" onClick={handleEditAsNewDraft}>
+                    Edit as new draft
+                  </Button>
+                )}
                 {version.status === "draft" && (
                   <>
                     <Button
