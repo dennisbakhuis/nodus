@@ -9,7 +9,7 @@ The schema lives in `app/schemas/method.py` (`MethodDefinition`), the checks in 
 Every element has a `key` and a `label`. Projects store keys, so a key never changes once a method is published; a label can change at any time.
 
 - A key is lowercase letters, digits, `-` and `_`, starts with a letter, and is at most 64 characters (`ideation`, `poc-self-check`).
-- Phase, step, checkpoint and deliverable keys are unique across the whole method. Option, question, section, criterion and outcome keys are unique within their parent. Every other collection has unique keys.
+- Phase, step, checkpoint, deliverable and path keys are unique across the whole method. Option, question, section, criterion and outcome keys are unique within their parent. Every other collection has unique keys.
 
 ## Limits
 
@@ -17,7 +17,7 @@ A method file is input from outside and is treated that way.
 
 - Unknown properties are refused everywhere.
 - Labels are at most 200 characters, descriptions and help texts 4,000.
-- Lists have count limits (for example 30 phases, 30 steps per phase, 20 checkpoints per phase, 100 questions per self-assessment).
+- Lists have count limits (for example 30 phases, 30 steps per phase, 20 checkpoints per phase, 100 questions per self-assessment, 10 path groups, 12 paths per group).
 - The serialised document is at most 512 KB.
 - URLs (`meta.url`, `guidance_url`) must be absolute `http` or `https` URLs.
 
@@ -31,6 +31,7 @@ A method file is input from outside and is treated that way.
 | `meta` | `key` (the method's slug), `name`, `description`, `version_label`, `authors`, `notes`, `url` |
 | `settings` | `item_word` (default `"project"`), `identifier_prefix` (default `"INN"`, capitals and digits), `review_period_days` (default 90), `allow_editor_approval` (default `false`) |
 | `tracks` | `key`, `label`, `description`. A track is a variant with the same phases; leave empty for a single flow |
+| `path_groups` | Decisions along the way that put a project on a path; see below. Leave empty when there are none |
 | `roles` | `key`, `label`, `description` |
 | `authorities` | `key`, `label`, `description`, `kind` (`team` or `role`), `role_key` when the kind is `role`. Team authorities are bound to Nodus teams per deployment |
 | `fields` | `key`, `label`, `type` (`text`, `long_text`, `number`, `date`, `select`, `multi_select`, `url`, `boolean`), `options` (for the select types), `required_from_phase`, `help` |
@@ -43,7 +44,7 @@ A method file is input from outside and is treated that way.
 
 The first phase is where projects start; the order of the list is the order of the funnel. A phase has `key`, `label`, `description`, `group` (a label shown over consecutive phases), `raci` (role key to `R`, `A`, `C` or `I`), `steps` and `checkpoints`.
 
-A step has `key`, `label`, `description`, `deliverables` (`key`, `label`, `kind` `link` or `text`), `fields` (field keys asked in this step) and `tracks` (omit for all tracks).
+A step has `key`, `label`, `description`, `deliverables` (`key`, `label`, `kind` `link` or `text`), `fields` (field keys asked in this step), `tracks` (omit for all tracks) and `paths` (omit for all paths; see [Decision paths](#decision-paths)).
 
 A checkpoint has:
 
@@ -54,13 +55,48 @@ A checkpoint has:
 | `rule` | `auto_if_safe` (passes when every self-assessment answer is safe), `team_records`, `authority_decides`, `objection_window` (passes unless an authority objects within `wait_days` working days) |
 | `authorities` | Authority keys; when several review, all must pass |
 | `wait_days` | Working days for an objection window |
-| `outcomes` | `key`, `label`, `effect`, `target_phase`, `end_state`, `requires_rationale`, `allows_conditions` |
+| `outcomes` | `key`, `label`, `effect`, `target_phase`, `end_state`, `requires_rationale`, `allows_conditions`, `sets_path` |
 | `tracks` | Omit for all tracks |
+| `paths` | Omit for all paths |
 | `required` | `false` for a checkpoint a project may skip |
 
 Outcome effects: `advance` (to the next phase at a phase end; on to the next step after a step), `hold` (project on hold), `return` (to the earlier phase in `target_phase`), `stop` and `complete` (into the `end_state`, of kind `stopped` or `completed`), `stay` (no change, for example "revise and resubmit"). A checkpoint that passes by itself applies its first `advance` or `complete` outcome.
 
 A phase without a phase-end checkpoint is advanced by its editors.
+
+### Decision paths
+
+A track is chosen when a project starts. A path is chosen by a decision along the way: a checkpoint outcome puts the project on a path, and later steps and checkpoints can be limited to certain paths. A project is always in exactly one phase and follows at most one path per path group.
+
+`path_groups` lists the decisions. A group has `key`, `label`, `description` and `paths`; a path has `key`, `label` and `description`. A group is one decision with several directions, for example `way_forward` with the paths `build`, `buy` and `partner`. Path keys are unique across the whole method.
+
+- An outcome with `sets_path: "<path key>"` puts the project on that path when it is recorded. It replaces an earlier choice in the same group and leaves other groups alone. A path stays chosen until another outcome changes it, also when the project returns to an earlier phase. `sets_path` works with every effect except `stop` and `complete`, where it is ignored.
+- A step or checkpoint with `paths: ["<path key>", ...]` applies when, for every group the list mentions, the project's current path in that group is one of the listed paths of that group. If the project has no path yet in a mentioned group, the element does not apply. An element without `paths` always applies; an empty list, or one without any existing path, never applies. Track and path filters combine: both must match.
+
+```json
+"path_groups": [
+  {
+    "key": "way_forward",
+    "label": "Way forward",
+    "paths": [
+      { "key": "build", "label": "Build" },
+      { "key": "buy", "label": "Buy" }
+    ]
+  }
+],
+...
+"outcomes": [
+  { "key": "go-buy", "label": "Go: buy", "effect": "advance", "sets_path": "buy" }
+],
+...
+"steps": [
+  { "key": "select-supplier", "label": "Select a supplier", "paths": ["buy"] }
+]
+```
+
+With `paths: ["build", "narrow"]`, where `narrow` belongs to another group `scope`, the element applies only to projects on `build` and on `narrow`.
+
+Two phase-end checkpoints may share a phase when their path filters exclude each other within one group (for example `["build"]` and `["buy", "partner"]`). For every path choice that can occur, a phase still needs a way out: the phase-end checkpoint that applies, or, when none applies, editors advance the phase (with a `phase_without_checkpoint` warning).
 
 ### Self-assessments
 
@@ -128,15 +164,15 @@ Errors:
 | Code | When |
 | --- | --- |
 | `duplicate_key` | A key is used twice where it must be unique |
-| `unknown_reference` | A role, authority, field, questionnaire, track, phase, end state, step, deliverable, option, section, intake question or result, or (when known) method key does not exist |
+| `unknown_reference` | A role, authority, field, questionnaire, track, path, phase, end state, step, deliverable, option, section, intake question or result, or (when known) method key does not exist |
 | `no_phases`, `no_end_states` | The method has no phase or no end state |
-| `phase_unreachable` | A phase cannot be reached from the first phase (checked per track) |
-| `no_path_to_end` | From a reachable phase no path leads to an end state or the final phase |
+| `phase_unreachable` | A phase cannot be reached from the first phase (checked per track and path choice) |
+| `no_path_to_end` | From a reachable phase, with a path choice that can occur there, no way leads to an end state or the final phase |
 | `outcome_target_missing` | A `return` without `target_phase`, or a `stop`/`complete` without `end_state` |
 | `return_not_earlier` | A `return` targets the same or a later phase |
 | `advance_without_next_phase` | A phase-end `advance` in the final phase |
 | `end_state_kind_mismatch` | `stop` into a completed end state, or `complete` into a stopped one |
-| `multiple_phase_end_checkpoints` | More than one phase-end checkpoint applies to a phase for one track |
+| `multiple_phase_end_checkpoints` | More than one phase-end checkpoint can apply to a phase at the same time for one track: their path filters do not exclude each other within a group |
 | `checkpoint_no_outcomes` | A checkpoint without outcomes |
 | `checkpoint_no_authority` | `authority_decides` or `objection_window` without an authority |
 | `checkpoint_no_questionnaire` | `auto_if_safe` without a self-assessment |
@@ -149,11 +185,22 @@ Errors:
 | `invalid_range` | A safe range with `min` above `max` |
 | `authority_role_mismatch` | A role authority without `role_key`, or a team authority with one |
 | `excludes_all_tracks` | An empty `tracks` list on a step or checkpoint |
+| `excludes_all_paths` | An empty `paths` list on a step or checkpoint |
+| `path_never_set` | A filter names a path that no outcome sets (outcomes that `stop` or `complete` do not count) |
 | `intake_no_default` | The last intake rule has conditions |
 | `intake_invalid_rule` | `min_yes.count` is above the number of questions it counts |
 | `intake_result_mismatch` | A result misses what its kind needs, or `proceed` in a method with tracks |
 
-Warnings: `phase_without_steps`, `phase_without_checkpoint`, `role_without_raci`, `unused_field`, `unused_questionnaire`, `unused_authority`, `single_outcome`, `options_ignored`, `outcome_target_ignored`, `intake_rule_unreachable`.
+Warnings: `phase_without_steps`, `phase_without_checkpoint` (also when only some path choices reach the phase without a phase-end checkpoint), `role_without_raci`, `unused_field`, `unused_questionnaire`, `unused_authority`, `single_outcome`, `options_ignored`, `outcome_target_ignored`, `intake_rule_unreachable`, and for paths:
+
+| Code | When |
+| --- | --- |
+| `unused_path` | A declared path that no outcome sets and no filter names |
+| `path_set_ignored` | `sets_path` on a `stop` or `complete` outcome |
+| `path_filter_before_choice` | A step or checkpoint filtered on a group comes, in method order, before every checkpoint that can set a path of that group (an earlier phase, or earlier in the same phase), so it only applies after a return |
+| `path_group_single` | A path group with fewer than two paths |
+
+The flow checks follow every combination of path choices that checkpoint filters depend on. When phases times combinations exceeds 5,000, each such group is checked on its own, with filters on other groups counted as met: a dead end that needs choices in two groups at once may then be missed.
 
 Publishing also requires every team authority to be bound to a team with members; that is checked against the database, not in the file.
 
@@ -166,7 +213,8 @@ Publishing also requires every team authority to be bound to a team with members
 | Labels, descriptions, help and question texts | A phase removed or re-keyed |
 | Steps, deliverables and fields added or removed | A phase inserted before an existing phase, or phases reordered |
 | A phase added after the last existing phase | A checkpoint removed |
-| A checkpoint, outcome, question, role, authority, track or end state added | A checkpoint's rule or position (including its phase) changed |
-| Questions removed; safe answers, waiting days, criteria, authorities and RACI changed | An outcome removed, or its effect, target phase or end state changed |
-| Settings and intake changed | A track or end state removed, or an end state's kind changed |
+| A checkpoint, outcome, question, role, authority, track, path group, path or end state added | A checkpoint's rule, position (including its phase) or `paths` filter added, changed or removed |
+| Questions removed; safe answers, waiting days, criteria, authorities and RACI changed | An outcome removed, or its effect, target phase, end state or `sets_path` changed or removed |
+| Settings and intake changed | A track, path group, path or end state removed, or an end state's kind changed |
+| `sets_path` added to an outcome that had none; a step's `paths` filter added or changed | |
 | | A field's type changed |

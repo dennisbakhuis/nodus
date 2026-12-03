@@ -10,7 +10,9 @@ import pytest
 from app.schemas.method import Intake, MethodDefinition, NumberRange, Questionnaire
 from app.services.method_logic import (
     add_working_days,
+    applies_to_paths,
     applies_to_track,
+    apply_outcome_path,
     checkpoints_for,
     compare_definitions,
     evaluate_intake,
@@ -18,8 +20,13 @@ from app.services.method_logic import (
     is_flagged,
     next_phase,
     pass_outcome,
+    path_filter_applies,
+    path_group_map,
+    path_group_of,
     phase_end_checkpoint,
+    possible_paths,
     reviewing_authorities,
+    steps_for,
 )
 
 BUNDLED = (
@@ -332,6 +339,229 @@ class TestFlowHelpers:
         assert not applies_to_track([], "alpha")
 
 
+PATH_GROUPS = [
+    {
+        "key": "way_forward",
+        "label": "Way forward",
+        "paths": [
+            {"key": "build", "label": "Build"},
+            {"key": "buy", "label": "Buy"},
+            {"key": "partner", "label": "Partner"},
+        ],
+    },
+    {
+        "key": "scope",
+        "label": "Scope",
+        "paths": [{"key": "narrow", "label": "Narrow"}, {"key": "wide", "label": "Wide"}],
+    },
+]
+
+
+def _phase(data: dict, key: str) -> dict:
+    return next(p for p in data["phases"] if p["key"] == key)
+
+
+def _checkpoint(data: dict, key: str) -> dict:
+    return next(cp for p in data["phases"] for cp in p["checkpoints"] if cp["key"] == key)
+
+
+def _with_paths() -> dict:
+    """Return the bundled method with two path groups, setters and path filters.
+
+    Path-specific steps and outcomes of the bundled method are removed first.
+    """
+    data = raw()
+    data["path_groups"] = copy.deepcopy(PATH_GROUPS)
+    for p in data["phases"]:
+        p["steps"] = [s for s in p["steps"] if "paths" not in s]
+    decision = _checkpoint(data, "exploration-decision")
+    decision["outcomes"] = [
+        o for o in decision["outcomes"] if o["key"] in ("go", "hold", "return", "stop")
+    ] + [
+        {"key": f"go-{key}", "label": key, "effect": "advance", "sets_path": key}
+        for key in ("build", "buy", "partner")
+    ]
+    decision["outcomes"][3]["sets_path"] = "partner"
+    _checkpoint(data, "evaluation-decision")["outcomes"][1]["sets_path"] = "wide"
+    demonstration = _phase(data, "demonstration")
+    demonstration["steps"].insert(1, {"key": "select-supplier", "label": "S", "paths": ["buy"]})
+    demonstration["steps"].insert(
+        2, {"key": "local-build", "label": "L", "paths": ["build", "partner", "narrow"]}
+    )
+    _checkpoint(data, "pilot-plan-approval")["paths"] = ["build", "buy"]
+    return data
+
+
+PATHS = MethodDefinition.model_validate(_with_paths())
+
+
+class TestPaths:
+    def test_path_group_map_and_lookup(self):
+        assert path_group_map(PATHS) == {
+            "build": "way_forward",
+            "buy": "way_forward",
+            "partner": "way_forward",
+            "narrow": "scope",
+            "wide": "scope",
+        }
+        group = path_group_of(PATHS, "wide")
+        assert group is not None and group.key == "scope"
+        assert path_group_of(PATHS, "rent") is None
+
+    @pytest.mark.parametrize(
+        ("path_filter", "paths", "expected"),
+        [
+            (None, None, True),
+            (None, {"way_forward": "buy"}, True),
+            (["buy"], {"way_forward": "buy"}, True),
+            (["buy"], {"way_forward": "build"}, False),
+            (["buy"], None, False),
+            (["buy"], {"scope": "wide"}, False),
+            (["build", "buy"], {"way_forward": "build", "scope": "wide"}, True),
+            (["build", "narrow"], {"way_forward": "build", "scope": "narrow"}, True),
+            (["build", "narrow"], {"way_forward": "build", "scope": "wide"}, False),
+            (["build", "narrow"], {"way_forward": "build"}, False),
+            (["build", "rent"], {"way_forward": "build"}, True),
+            (["rent"], {"way_forward": "build"}, False),
+            ([], {"way_forward": "build"}, False),
+        ],
+    )
+    def test_path_filter_applies(self, path_filter, paths, expected):
+        assert path_filter_applies(path_filter, path_group_map(PATHS), paths) is expected
+
+    def test_applies_to_paths(self):
+        step = next(s for s in PATHS.phases[2].steps if s.key == "select-supplier")
+        assert applies_to_paths(step, PATHS, {"way_forward": "buy"})
+        assert not applies_to_paths(step, PATHS, {"way_forward": "build"})
+        assert not applies_to_paths(step, PATHS, None)
+        assert applies_to_paths(PATHS.phases[2].steps[0], PATHS, None)
+
+    def test_steps_for(self):
+        def keys(**kwargs):
+            return [step.key for step in steps_for(PATHS, "demonstration", **kwargs)]
+
+        base = ["test-plan", "prepare-pilot", "run-pilot", "measure-pilot"]
+        assert keys() == base
+        assert keys(paths={"way_forward": "buy"}) == [
+            "test-plan",
+            "select-supplier",
+            "prepare-pilot",
+            "run-pilot",
+            "measure-pilot",
+        ]
+        assert keys(paths={"way_forward": "partner"}) == base
+        assert keys(paths={"way_forward": "partner", "scope": "narrow"}) == [
+            "test-plan",
+            "local-build",
+            "prepare-pilot",
+            "run-pilot",
+            "measure-pilot",
+        ]
+        assert [s.key for s in steps_for(DEFINITION, "ideation")] == [
+            "define-problem",
+            "strategic-relevance",
+            "value-potential",
+            "lean-business-case",
+        ]
+        with pytest.raises(KeyError):
+            steps_for(PATHS, "nowhere")
+
+    def test_steps_for_combines_tracks_and_paths(self):
+        data = _with_paths()
+        data["tracks"] = [{"key": "alpha", "label": "Alpha"}, {"key": "beta", "label": "Beta"}]
+        _phase(data, "demonstration")["steps"][1]["tracks"] = ["alpha"]
+        definition = MethodDefinition.model_validate(data)
+        buy = {"way_forward": "buy"}
+        assert "select-supplier" in [
+            s.key for s in steps_for(definition, "demonstration", "alpha", buy)
+        ]
+        assert "select-supplier" not in [
+            s.key for s in steps_for(definition, "demonstration", "beta", buy)
+        ]
+        assert "select-supplier" not in [
+            s.key for s in steps_for(definition, "demonstration", "alpha")
+        ]
+
+    def test_checkpoints_for_filters_paths(self):
+        def keys(*args, **kwargs):
+            return [cp.key for cp in checkpoints_for(PATHS, "demonstration", *args, **kwargs)]
+
+        assert keys() == ["demonstration-complete"]
+        assert keys(paths={"way_forward": "build"}) == [
+            "pilot-plan-approval",
+            "demonstration-complete",
+        ]
+        assert keys(None, {"way_forward": "buy"}) == [
+            "pilot-plan-approval",
+            "demonstration-complete",
+        ]
+        assert keys(paths={"way_forward": "partner"}) == ["demonstration-complete"]
+
+    def test_phase_end_checkpoint_with_paths(self):
+        data = _with_paths()
+        _checkpoint(data, "evaluation-decision")["paths"] = ["build"]
+        definition = MethodDefinition.model_validate(data)
+        assert phase_end_checkpoint(definition, "evaluation") is None
+        assert phase_end_checkpoint(definition, "evaluation", paths={"way_forward": "buy"}) is None
+        found = phase_end_checkpoint(definition, "evaluation", None, {"way_forward": "build"})
+        assert found is not None and found.key == "evaluation-decision"
+
+    def test_apply_outcome_path(self):
+        outcomes = {o.key: o for o in PATHS.phases[1].checkpoints[2].outcomes}
+        start = {"scope": "wide"}
+        after = apply_outcome_path(PATHS, start, outcomes["go-build"])
+        assert after == {"scope": "wide", "way_forward": "build"}
+        assert start == {"scope": "wide"}
+        assert apply_outcome_path(PATHS, after, outcomes["go-buy"]) == {
+            "scope": "wide",
+            "way_forward": "buy",
+        }
+        assert apply_outcome_path(PATHS, after, outcomes["hold"]) == after
+        assert apply_outcome_path(PATHS, None, outcomes["go-partner"]) == {"way_forward": "partner"}
+
+    def test_apply_outcome_path_ignores_end_and_unknown_paths(self):
+        outcomes = {o.key: o for o in PATHS.phases[1].checkpoints[2].outcomes}
+        assert outcomes["stop"].sets_path == "partner"
+        assert apply_outcome_path(PATHS, {}, outcomes["stop"]) == {}
+        unknown = outcomes["go-build"].model_copy(update={"sets_path": "rent"})
+        assert apply_outcome_path(PATHS, {"scope": "narrow"}, unknown) == {"scope": "narrow"}
+
+    def test_bundled_way_forward(self):
+        assert possible_paths(DEFINITION) == {"way_forward": ["build", "buy", "partner"]}
+        decision = DEFINITION.phases[1].checkpoints[2]
+        assert [o.key for o in decision.outcomes][:4] == ["go", "hold", "return", "stop"]
+        assert decision.outcomes[0].sets_path is None
+        by_key = {o.key: o for o in decision.outcomes}
+        paths = apply_outcome_path(DEFINITION, None, by_key["go-buy"])
+        assert paths == {"way_forward": "buy"}
+        assert [s.key for s in steps_for(DEFINITION, "demonstration", paths=paths)] == [
+            "test-plan",
+            "select-supplier",
+            "prepare-pilot",
+            "run-pilot",
+            "measure-pilot",
+        ]
+        assert [s.key for s in steps_for(DEFINITION, "demonstration")] == [
+            "test-plan",
+            "prepare-pilot",
+            "run-pilot",
+            "measure-pilot",
+        ]
+        build = {"way_forward": "build"}
+        assert "build-prototype" in [
+            s.key for s in steps_for(DEFINITION, "demonstration", None, build)
+        ]
+
+    def test_possible_paths(self):
+        assert possible_paths(PATHS) == {
+            "way_forward": ["build", "buy", "partner"],
+            "scope": ["wide"],
+        }
+        assert possible_paths(DEFINITION) == {
+            group.key: [path.key for path in group.paths] for group in DEFINITION.path_groups
+        }
+
+
 class TestAddWorkingDays:
     @pytest.mark.parametrize(
         ("start", "days", "expected"),
@@ -377,6 +607,26 @@ def _with_tracks() -> dict:
     data = raw()
     data["tracks"] = [{"key": "alpha", "label": "Alpha"}, {"key": "beta", "label": "Beta"}]
     return data
+
+
+def _without_paths() -> dict:
+    data = raw()
+    data["path_groups"] = []
+    for p in data["phases"]:
+        p["steps"] = [s for s in p["steps"] if "paths" not in s]
+        for cp in p["checkpoints"]:
+            cp.pop("paths", None)
+            cp["outcomes"] = [o for o in cp["outcomes"] if "sets_path" not in o]
+    return data
+
+
+def _drop_checkpoint_filters(data: dict) -> None:
+    for p in data["phases"]:
+        for cp in p["checkpoints"]:
+            cp.pop("paths", None)
+            for o in cp["outcomes"]:
+                if o["effect"] in ("stop", "complete"):
+                    o.pop("sets_path", None)
 
 
 NEW_PHASE = {"key": "aftercare", "label": "Aftercare", "steps": [{"key": "care", "label": "Care"}]}
@@ -642,6 +892,100 @@ class TestCompareDefinitions:
     def test_question_removed_is_compatible(self):
         result = compare(lambda d: d["questionnaires"][0]["questions"].pop())
         assert result.compatible
+
+    def test_path_changes(self):
+        def check(mutate, kind, path, breaking):
+            result = compare(mutate, before=_with_paths())
+            assert (kind, path, breaking) in kinds(result)
+            assert result.compatible is not breaking
+
+        decision = "phases.exploration.checkpoints.exploration-decision"
+        check(
+            lambda d: d["path_groups"].append({"key": "speed", "label": "Speed", "paths": []}),
+            "path_group_added",
+            "path_groups.speed",
+            False,
+        )
+        check(
+            lambda d: d["path_groups"][1]["paths"].append({"key": "global", "label": "Global"}),
+            "path_added",
+            "path_groups.scope.paths.global",
+            False,
+        )
+        check(
+            lambda d: d["path_groups"][0].update(label="Route"),
+            "text_changed",
+            "path_groups.way_forward.label",
+            False,
+        )
+        check(
+            lambda d: _checkpoint(d, "exploration-decision")["outcomes"][1].update(sets_path="buy"),
+            "outcome_path_added",
+            f"{decision}.outcomes.hold.sets_path",
+            False,
+        )
+        check(
+            lambda d: _phase(d, "evaluation")["steps"][0].update(paths=["buy"]),
+            "setting_changed",
+            "phases.evaluation.steps.evaluate-pilot.paths",
+            False,
+        )
+        check(
+            lambda d: _phase(d, "demonstration")["steps"][1].update(paths=["buy", "partner"]),
+            "setting_changed",
+            "phases.demonstration.steps.select-supplier.paths",
+            False,
+        )
+        check(
+            lambda d: d["path_groups"].pop(),
+            "path_group_removed",
+            "path_groups.scope",
+            True,
+        )
+        check(
+            lambda d: d["path_groups"][0]["paths"].pop(),
+            "path_removed",
+            "path_groups.way_forward.paths.partner",
+            True,
+        )
+        check(
+            lambda d: _checkpoint(d, "exploration-decision")["outcomes"][4].update(sets_path="buy"),
+            "outcome_path_changed",
+            f"{decision}.outcomes.go-build.sets_path",
+            True,
+        )
+        check(
+            lambda d: _checkpoint(d, "exploration-decision")["outcomes"][4].pop("sets_path"),
+            "outcome_path_changed",
+            f"{decision}.outcomes.go-build.sets_path",
+            True,
+        )
+        check(
+            lambda d: _checkpoint(d, "evaluation-decision").update(paths=["build"]),
+            "checkpoint_paths_changed",
+            "phases.evaluation.checkpoints.evaluation-decision.paths",
+            True,
+        )
+        check(
+            lambda d: _checkpoint(d, "pilot-plan-approval").update(paths=["build"]),
+            "checkpoint_paths_changed",
+            "phases.demonstration.checkpoints.pilot-plan-approval.paths",
+            True,
+        )
+        check(
+            lambda d: _checkpoint(d, "pilot-plan-approval").pop("paths"),
+            "checkpoint_paths_changed",
+            "phases.demonstration.checkpoints.pilot-plan-approval.paths",
+            True,
+        )
+
+    def test_adding_paths_to_a_method_is_compatible(self):
+        result = compare(
+            lambda d: d.update(_with_paths()) or _drop_checkpoint_filters(d),
+            before=_without_paths(),
+        )
+        assert result.compatible
+        assert ("path_group_added", "path_groups.way_forward", False) in kinds(result)
 
     def test_changes_carry_messages(self):
         result = compare(lambda d: d["phases"].pop())

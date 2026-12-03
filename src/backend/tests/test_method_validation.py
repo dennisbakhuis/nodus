@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from app.schemas.method import MethodDefinition
+from app.services import method_validation
 from app.services.method_validation import (
     ERROR_CODES,
     WARNING_CODES,
@@ -95,6 +96,58 @@ def _notify_without_reviewers(d: dict) -> None:
     for q in d["questionnaires"][0]["questions"]:
         q.pop("safe", None)
         q.pop("authority", None)
+
+
+WAY_FORWARD = {
+    "key": "way_forward",
+    "label": "Way forward",
+    "paths": [
+        {"key": "build", "label": "Build"},
+        {"key": "buy", "label": "Buy"},
+        {"key": "partner", "label": "Partner"},
+    ],
+}
+BASE_DECISION_OUTCOMES = ("go", "hold", "return", "stop")
+
+
+def _paths(d: dict) -> None:
+    """Put the way-forward group on the method, set by three outcomes of the exploration decision.
+
+    Path-specific steps and outcomes already in the bundled method are removed first, so
+    list indexes in the cases below do not depend on them.
+    """
+    d["path_groups"] = [copy.deepcopy(WAY_FORWARD)]
+    for p in d["phases"]:
+        p["steps"] = [s for s in p["steps"] if "paths" not in s]
+    cp = checkpoint(d, "exploration-decision")
+    cp["outcomes"] = [o for o in cp["outcomes"] if o["key"] in BASE_DECISION_OUTCOMES] + [
+        {"key": f"go-{key}", "label": f"Go: {key}", "effect": "advance", "sets_path": key}
+        for key in ("build", "buy", "partner")
+    ]
+
+
+def _with_paths(*mutations: Callable[[dict], object]) -> Callable[[dict], None]:
+    def mutate(d: dict) -> None:
+        _paths(d)
+        for mutation in mutations:
+            mutation(d)
+
+    return mutate
+
+
+def _evaluation_step(d: dict) -> dict:
+    return phase(d, "evaluation")["steps"][0]
+
+
+def _second_phase_end(d: dict, key: str, paths: list[str] | None) -> dict:
+    extra = copy.deepcopy(checkpoint(d, "evaluation-decision"))
+    extra["key"] = key
+    if paths is None:
+        extra.pop("paths", None)
+    else:
+        extra["paths"] = paths
+    phase(d, "evaluation")["checkpoints"].append(extra)
+    return extra
 
 
 ERROR_CASES: list[tuple[str, str, Callable[[dict], None]]] = [
@@ -266,6 +319,57 @@ ERROR_CASES: list[tuple[str, str, Callable[[dict], None]]] = [
         "phases.0.checkpoints.0.tracks",
         lambda d: checkpoint(d, "ideation-decision").update(tracks=[]),
     ),
+    (
+        "duplicate_key",
+        "path_groups.1.key",
+        _with_paths(lambda d: d["path_groups"].append(dict(WAY_FORWARD, paths=[]))),
+    ),
+    (
+        "duplicate_key",
+        "path_groups.0.paths.3.key",
+        _with_paths(lambda d: d["path_groups"][0]["paths"].append({"key": "buy", "label": "B"})),
+    ),
+    (
+        "unknown_reference",
+        "phases.3.steps.0.paths.0",
+        _with_paths(lambda d: _evaluation_step(d).update(paths=["rent"])),
+    ),
+    (
+        "unknown_reference",
+        "phases.1.checkpoints.2.outcomes.4.sets_path",
+        _with_paths(lambda d: outcome(d, "exploration-decision", "go-build").update(sets_path="x")),
+    ),
+    (
+        "excludes_all_paths",
+        "phases.3.steps.0.paths",
+        _with_paths(lambda d: _evaluation_step(d).update(paths=[])),
+    ),
+    (
+        "excludes_all_paths",
+        "phases.3.checkpoints.0.paths",
+        _with_paths(lambda d: checkpoint(d, "evaluation-decision").update(paths=[])),
+    ),
+    (
+        "path_never_set",
+        "phases.3.steps.0.paths.1",
+        _with_paths(
+            lambda d: drop_outcome(d, "exploration-decision", "go-buy"),
+            lambda d: _evaluation_step(d).update(paths=["build", "buy"]),
+        ),
+    ),
+    (
+        "multiple_phase_end_checkpoints",
+        "phases.3.checkpoints.1",
+        _with_paths(
+            lambda d: checkpoint(d, "evaluation-decision").update(paths=["build", "buy"]),
+            lambda d: _second_phase_end(d, "sourced-decision", ["buy", "partner"]),
+        ),
+    ),
+    (
+        "multiple_phase_end_checkpoints",
+        "phases.3.checkpoints.1",
+        _with_paths(lambda d: _second_phase_end(d, "built-decision", ["build"])),
+    ),
     ("intake_no_default", "intake.rules", lambda d: d["intake"]["rules"].pop()),
     (
         "intake_invalid_rule",
@@ -367,6 +471,38 @@ WARNING_CASES: list[tuple[str, str, Callable[[dict], None]]] = [
         "outcome_target_ignored",
         "phases.0.checkpoints.0.outcomes.1.target_phase",
         lambda d: outcome(d, "ideation-decision", "hold").update(target_phase="ideation"),
+    ),
+    (
+        "unused_path",
+        "path_groups.0.paths.3",
+        _with_paths(
+            lambda d: d["path_groups"][0]["paths"].append({"key": "experiment", "label": "E"})
+        ),
+    ),
+    (
+        "path_set_ignored",
+        "phases.1.checkpoints.2.outcomes.3.sets_path",
+        _with_paths(lambda d: outcome(d, "exploration-decision", "stop").update(sets_path="buy")),
+    ),
+    (
+        "path_filter_before_choice",
+        "phases.1.steps.0.paths",
+        _with_paths(lambda d: phase(d, "exploration")["steps"][0].update(paths=["build"])),
+    ),
+    (
+        "path_filter_before_choice",
+        "phases.1.checkpoints.0.paths",
+        _with_paths(lambda d: checkpoint(d, "poc-self-check").update(paths=["buy"])),
+    ),
+    (
+        "path_group_single",
+        "path_groups.1.paths",
+        _with_paths(
+            lambda d: d["path_groups"].append(
+                {"key": "scope", "label": "Scope", "paths": [{"key": "narrow", "label": "N"}]}
+            ),
+            lambda d: outcome(d, "evaluation-decision", "hold").update(sets_path="narrow"),
+        ),
     ),
     (
         "intake_rule_unreachable",
@@ -502,3 +638,157 @@ def test_has_errors():
     assert not has_errors([])
     assert not has_errors([warning])
     assert has_errors([warning, error])
+
+
+def test_path_fixture_is_valid():
+    assert issues_for(_paths) == []
+
+
+def test_path_filter_after_the_choice_is_valid():
+    def mutate(d):
+        _paths(d)
+        _evaluation_step(d)["paths"] = ["build", "partner"]
+        phase(d, "implementation")["steps"][0]["paths"] = ["buy"]
+
+    assert issues_for(mutate) == []
+
+
+def test_exclusive_phase_end_checkpoints_cover_every_path():
+    def mutate(d):
+        _paths(d)
+        drop_outcome(d, "exploration-decision", "go")
+        checkpoint(d, "evaluation-decision")["paths"] = ["build"]
+        _second_phase_end(d, "sourced-decision", ["buy", "partner"])
+
+    assert issues_for(mutate) == []
+
+
+def test_phase_without_phase_end_for_one_choice_warns():
+    def mutate(d):
+        _paths(d)
+        checkpoint(d, "evaluation-decision")["paths"] = ["build"]
+        _second_phase_end(d, "sourced-decision", ["buy", "partner"])
+
+    issues = issues_for(mutate)
+    assert [(i.code, i.path) for i in issues] == [
+        ("phase_without_checkpoint", "phases.3.checkpoints")
+    ]
+
+
+def test_exclusive_filters_in_different_groups_still_clash():
+    def mutate(d):
+        _paths(d)
+        d["path_groups"].append(
+            {
+                "key": "scope",
+                "label": "Scope",
+                "paths": [{"key": "narrow", "label": "N"}, {"key": "wide", "label": "W"}],
+            }
+        )
+        cp = checkpoint(d, "pilot-plan-approval")
+        cp["outcomes"] += [
+            {"key": "narrow", "label": "Narrow", "effect": "advance", "sets_path": "narrow"},
+            {"key": "wide", "label": "Wide", "effect": "advance", "sets_path": "wide"},
+        ]
+        checkpoint(d, "evaluation-decision")["paths"] = ["build"]
+        _second_phase_end(d, "wide-decision", ["wide"])
+
+    issue = find(issues_for(mutate), "multiple_phase_end_checkpoints")
+    assert issue.path == "phases.3.checkpoints.1"
+
+
+def _stuck_on_build(d: dict) -> None:
+    _paths(d)
+    drop_outcome(d, "exploration-decision", "go")
+    checkpoint(d, "evaluation-decision")["paths"] = ["buy", "partner"]
+    built = _second_phase_end(d, "built-review", ["build"])
+    built["outcomes"] = [
+        {"key": "hold", "label": "Hold", "effect": "hold"},
+        {"key": "again", "label": "Again", "effect": "stay"},
+    ]
+
+
+def test_flow_is_checked_per_path():
+    issues = issues_for(_stuck_on_build)
+    assert [(i.code, i.path) for i in issues] == [("no_path_to_end", "phases.3")]
+    assert "'build'" in issues[0].message
+    assert "'buy'" not in issues[0].message
+
+
+def _stuck_on_build_with_scope(d: dict) -> None:
+    _stuck_on_build(d)
+    d["path_groups"].append(
+        {
+            "key": "scope",
+            "label": "Scope",
+            "paths": [{"key": "narrow", "label": "N"}, {"key": "wide", "label": "W"}],
+        }
+    )
+    checkpoint(d, "pilot-plan-approval")["outcomes"] += [
+        {"key": "narrow", "label": "Narrow", "effect": "advance", "sets_path": "narrow"},
+        {"key": "wide", "label": "Wide", "effect": "advance", "sets_path": "wide"},
+    ]
+    checkpoint(d, "portfolio-approval")["paths"] = ["narrow", "wide"]
+
+
+def test_flow_check_falls_back_to_one_group_at_a_time(monkeypatch):
+    expected = [("no_path_to_end", "phases.3")]
+    assert [(i.code, i.path) for i in issues_for(_stuck_on_build_with_scope)] == expected
+    monkeypatch.setattr(method_validation, "FLOW_STATE_LIMIT", 0)
+    raw = copy.deepcopy(RAW)
+    _stuck_on_build_with_scope(raw)
+    validator = method_validation._Validator(MethodDefinition.model_validate(raw), None)
+    assert [a.tracked for a in validator.flow()[None]] == [
+        frozenset({"scope"}),
+        frozenset({"way_forward"}),
+    ]
+    assert [(i.code, i.path) for i in issues_for(_stuck_on_build_with_scope)] == expected
+    assert issues_for(_paths) == []
+
+
+def test_path_set_within_a_phase_opens_its_phase_end():
+    def mutate(d):
+        _paths(d)
+        drop_outcome(d, "exploration-decision", "go")
+        approval = checkpoint(d, "pilot-plan-approval")
+        approval["outcomes"].append(
+            {"key": "switch", "label": "Switch to buying", "effect": "stay", "sets_path": "buy"}
+        )
+        checkpoint(d, "demonstration-complete")["paths"] = ["buy"]
+        stuck = copy.deepcopy(checkpoint(d, "demonstration-complete"))
+        stuck.update(key="demonstration-review", paths=["build", "partner"])
+        stuck["outcomes"] = [
+            {"key": "hold", "label": "Hold", "effect": "hold"},
+            {"key": "again", "label": "Again", "effect": "stay"},
+        ]
+        phase(d, "demonstration")["checkpoints"].append(stuck)
+
+    assert issues_for(mutate) == []
+
+
+def test_unreachable_phase_through_paths():
+    def mutate(d):
+        _paths(d)
+        drop_outcome(d, "exploration-decision", "go")
+        decision = checkpoint(d, "evaluation-decision")
+        decision["paths"] = ["buy", "partner"]
+        drop_outcome(d, "evaluation-decision", "go")
+        built = _second_phase_end(d, "built-decision", ["build"])
+        built["outcomes"] = [o for o in built["outcomes"] if o["key"] != "go"]
+
+    issue = find(issues_for(mutate), "phase_unreachable")
+    assert issue.path == "phases.4"
+
+
+def test_unknown_path_filter_never_applies_in_flow():
+    def mutate(d):
+        _paths(d)
+        checkpoint(d, "evaluation-decision")["paths"] = ["rent"]
+
+    issues = issues_for(mutate)
+    assert ("unknown_reference", "phases.3.checkpoints.0.paths.0") in {
+        (i.code, i.path) for i in issues
+    }
+    assert ("phase_without_checkpoint", "phases.3.checkpoints") in {
+        (i.code, i.path) for i in issues
+    }

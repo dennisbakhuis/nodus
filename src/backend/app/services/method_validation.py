@@ -6,8 +6,9 @@ warnings do not. Each issue carries a dotted ``path`` into the definition whose
 numeric segments are list indexes, so an editor can jump to the element.
 """
 
+import math
 from collections import deque
-from collections.abc import Collection, Iterable, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Literal
 
@@ -18,13 +19,16 @@ from app.schemas.method import (
     MethodDefinition,
     NumberRange,
     Option,
+    Phase,
     Question,
     Questionnaire,
 )
 from app.services.method_logic import (
+    END_EFFECTS,
     PASS_EFFECTS,
     applies_to_track,
     is_default_rule,
+    path_group_map,
     question_authority,
     reviewing_authorities,
 )
@@ -55,6 +59,8 @@ ERROR_CODES = (
     "invalid_range",
     "authority_role_mismatch",
     "excludes_all_tracks",
+    "excludes_all_paths",
+    "path_never_set",
     "intake_no_default",
     "intake_invalid_rule",
     "intake_result_mismatch",
@@ -70,9 +76,19 @@ WARNING_CODES = (
     "options_ignored",
     "outcome_target_ignored",
     "intake_rule_unreachable",
+    "unused_path",
+    "path_set_ignored",
+    "path_filter_before_choice",
+    "path_group_single",
 )
 CHOICE_FIELD_TYPES = ("select", "multi_select")
 END_STATE_KIND_FOR_EFFECT = {"stop": "stopped", "complete": "completed"}
+FLOW_STATE_LIMIT = 5000
+
+Choice = frozenset[tuple[str, str]]
+State = tuple[int, Choice]
+PathRule = dict[str, set[str]]
+NO_CHOICE: Choice = frozenset()
 
 
 @dataclass(frozen=True, slots=True)
@@ -129,6 +145,25 @@ class _Validator:
         self.used_fields: set[str] = set()
         self.used_questionnaires: set[str] = set()
         self.used_authorities: set[str] = set()
+        self.group_of = path_group_map(definition)
+        self.filtered_paths: set[str] = set()
+        self.settable_paths: set[str] = set()
+        self.setter_positions: dict[str, list[tuple[int, int]]] = {}
+        for index, phase in enumerate(definition.phases):
+            for checkpoint in phase.checkpoints:
+                for outcome in checkpoint.outcomes:
+                    key = outcome.sets_path
+                    if key is None or outcome.effect in END_EFFECTS:
+                        continue
+                    self.settable_paths.add(key)
+                    if key in self.group_of:
+                        self.setter_positions.setdefault(self.group_of[key], []).append(
+                            _checkpoint_position(index, phase, checkpoint)
+                        )
+        self.phase_rules = [
+            [self.path_rule(cp.paths) for cp in phase.checkpoints] for phase in definition.phases
+        ]
+        self._flow: dict[str | None, list[_FlowAnalysis]] | None = None
 
     def error(self, code: str, path: str, message: str) -> None:
         self.issues.append(Issue("error", code, message, path))
@@ -170,9 +205,70 @@ class _Validator:
         for j, track in enumerate(tracks):
             self.ref(track, self.track_keys, f"{path}.{j}", "track")
 
+    def paths_filter(self, paths: list[str] | None, position: tuple[int, int], path: str) -> None:
+        """Check a path filter: known paths, set by some outcome, not before the choice."""
+        if paths is None:
+            return
+        if not paths:
+            self.error(
+                "excludes_all_paths", path, "An empty path list excludes every path; omit it."
+            )
+        groups: list[str] = []
+        for j, key in enumerate(paths):
+            if not self.ref(key, self.group_of, f"{path}.{j}", "path"):
+                continue
+            self.filtered_paths.add(key)
+            if self.group_of[key] not in groups:
+                groups.append(self.group_of[key])
+            if key not in self.settable_paths:
+                self.error(
+                    "path_never_set",
+                    f"{path}.{j}",
+                    f"No outcome sets the path '{key}', so this filter never matches it.",
+                )
+        for group in groups:
+            setters = self.setter_positions.get(group)
+            if setters and position < min(setters):
+                self.warn(
+                    "path_filter_before_choice",
+                    path,
+                    f"This filter on the path group '{group}' comes before every checkpoint "
+                    "that sets a path of that group.",
+                )
+
+    def path_rule(self, paths: list[str] | None) -> PathRule | None:
+        """Return the allowed paths per mentioned group, or None when the filter never applies."""
+        rule: PathRule = {}
+        for key in paths or ():
+            if key in self.group_of:
+                rule.setdefault(self.group_of[key], set()).add(key)
+        if paths is not None and not rule:
+            return None
+        return rule
+
+    def check_path_groups(self) -> None:
+        groups = self.d.path_groups
+        self.unique_in(groups, "path_groups", "path group")
+        self.unique(
+            (
+                (f"path_groups.{i}.paths.{j}.key", path.key)
+                for i, group in enumerate(groups)
+                for j, path in enumerate(group.paths)
+            ),
+            "path",
+        )
+        for i, group in enumerate(groups):
+            if len(group.paths) < 2:
+                self.warn(
+                    "path_group_single",
+                    f"path_groups.{i}.paths",
+                    f"The path group '{group.key}' needs at least two paths to be a choice.",
+                )
+
     def run(self) -> list[Issue]:
         d = self.d
         self.unique_in(d.tracks, "tracks", "track")
+        self.check_path_groups()
         self.unique_in(d.roles, "roles", "role")
         self.unique_in(d.end_states, "end_states", "end state")
         self.check_authorities()
@@ -357,25 +453,37 @@ class _Validator:
                     if self.ref(field_key, self.field_keys, f"{step_path}.fields.{k}", "field"):
                         self.used_fields.add(field_key)
                 self.tracks_filter(step.tracks, f"{step_path}.tracks")
+                self.paths_filter(step.paths, (i, 2 * j), f"{step_path}.paths")
             step_keys = {step.key for step in phase.steps}
             for j, checkpoint in enumerate(phase.checkpoints):
                 self.check_checkpoint(i, checkpoint, f"{path}.checkpoints.{j}", step_keys)
-            without = []
+            rules = self.phase_rules[i]
+            without = False
             for context in contexts:
                 ends = [
                     j
                     for j, cp in enumerate(phase.checkpoints)
-                    if cp.position == "phase_end" and applies_to_track(cp.tracks, context)
+                    if cp.position == "phase_end"
+                    and applies_to_track(cp.tracks, context)
+                    and rules[j] is not None
                 ]
-                if len(ends) > 1:
+                clash = next(
+                    (
+                        later
+                        for n, later in enumerate(ends)
+                        if any(_can_coincide(rules[earlier], rules[later]) for earlier in ends[:n])
+                    ),
+                    None,
+                )
+                if clash is not None:
                     where = f" on track '{context}'" if context else ""
                     self.error(
                         "multiple_phase_end_checkpoints",
-                        f"{path}.checkpoints.{ends[1]}",
-                        f"The phase '{phase.key}' has more than one phase-end checkpoint{where}.",
+                        f"{path}.checkpoints.{clash}",
+                        f"The phase '{phase.key}' has more than one phase-end checkpoint{where} "
+                        "that can apply at the same time.",
                     )
-                if not ends:
-                    without.append(context)
+                without = without or self.lacks_phase_end(i, phase, context)
             if without:
                 self.warn(
                     "phase_without_checkpoint",
@@ -405,6 +513,11 @@ class _Validator:
         for k, key in enumerate(checkpoint.authorities):
             self.use_authority(key, f"{path}.authorities.{k}")
         self.tracks_filter(checkpoint.tracks, f"{path}.tracks")
+        self.paths_filter(
+            checkpoint.paths,
+            _checkpoint_position(phase_index, self.d.phases[phase_index], checkpoint),
+            f"{path}.paths",
+        )
         rule = checkpoint.rule
         if rule in ("authority_decides", "objection_window") and not checkpoint.authorities:
             self.error(
@@ -485,6 +598,14 @@ class _Validator:
                     f"{out_path}.end_state",
                     f"The outcome '{outcome.key}' does not end the flow; its end state is unused.",
                 )
+            if outcome.sets_path is not None:
+                self.ref(outcome.sets_path, self.group_of, f"{out_path}.sets_path", "path")
+                if effect in END_EFFECTS:
+                    self.warn(
+                        "path_set_ignored",
+                        f"{out_path}.sets_path",
+                        f"The outcome '{outcome.key}' ends the flow; the path it sets is unused.",
+                    )
             if effect == "advance" and checkpoint.position == "phase_end" and is_final:
                 self.error(
                     "advance_without_next_phase",
@@ -512,56 +633,150 @@ class _Validator:
                 f"The outcome '{outcome_key}' needs an end state of kind '{expected}'.",
             )
 
-    def check_flow(self) -> None:
-        """Check reachability and a way out for every phase, per track."""
+    def applies(
+        self,
+        checkpoint: Checkpoint,
+        rule: PathRule | None,
+        context: str | None,
+        chosen: Mapping[str, str],
+        tracked: Collection[str],
+    ) -> bool:
+        """Tell whether a checkpoint applies; filters on untracked groups count as met."""
+        return (
+            rule is not None
+            and applies_to_track(checkpoint.tracks, context)
+            and all(chosen.get(group) in keys for group, keys in rule.items() if group in tracked)
+        )
+
+    def choose(
+        self, choice: Choice, key: str | None, effect: str, tracked: Collection[str]
+    ) -> Choice:
+        """Return the path choice after an outcome that may set ``key``."""
+        if key is None or effect in END_EFFECTS:
+            return choice
+        group = self.group_of.get(key)
+        if group is None or group not in tracked:
+            return choice
+        return frozenset({(g, p) for g, p in choice if g != group} | {(group, key)})
+
+    def successors(self, state: State, context: str | None, tracked: frozenset[str]) -> set[State]:
+        """Return the states one checkpoint outcome, or editors advancing, lead to."""
         phases = self.d.phases
         count = len(phases)
-        end = count
-        contexts: list[str | None] = [track.key for track in self.d.tracks] or [None]
+        index, choice = state
+        chosen = dict(choice)
+        applicable = [
+            cp
+            for cp, rule in zip(phases[index].checkpoints, self.phase_rules[index], strict=True)
+            if self.applies(cp, rule, context, chosen, tracked)
+        ]
+        targets: set[State] = set()
+        if index + 1 < count and not any(cp.position == "phase_end" for cp in applicable):
+            targets.add((index + 1, choice))
+        for checkpoint in applicable:
+            for outcome in checkpoint.outcomes:
+                after = self.choose(choice, outcome.sets_path, outcome.effect, tracked)
+                if outcome.effect == "advance" and checkpoint.position == "phase_end":
+                    if index + 1 < count:
+                        targets.add((index + 1, after))
+                elif outcome.effect == "return" and outcome.target_phase in self.phase_index:
+                    targets.add((self.phase_index[outcome.target_phase], after))
+                elif outcome.effect in END_STATE_KIND_FOR_EFFECT:
+                    targets.add((count, NO_CHOICE))
+                elif after != choice:
+                    targets.add((index, after))
+        return targets
+
+    def analyse(self, context: str | None, tracked: frozenset[str]) -> _FlowAnalysis:
+        """Explore the states of one track from the first phase without a path."""
+        count = len(self.d.phases)
+        end: State = (count, NO_CHOICE)
+        edges: dict[State, set[State]] = {end: set()}
+        queue: deque[State] = deque([(0, NO_CHOICE)])
+        edges[(0, NO_CHOICE)] = set()
+        while queue:
+            state = queue.popleft()
+            edges[state] = self.successors(state, context, tracked)
+            for target in edges[state]:
+                if target not in edges:
+                    edges[target] = set()
+                    queue.append(target)
+        reverse: dict[State, set[State]] = {state: set() for state in edges}
+        for source, targets in edges.items():
+            for target in targets:
+                reverse[target].add(source)
+        reachable = set(edges) - {end}
+        finishing = _reach(reverse, [end, *(s for s in reachable if s[0] == count - 1)])
+        return _FlowAnalysis(tracked, reachable, finishing)
+
+    def flow(self) -> dict[str | None, list[_FlowAnalysis]]:
+        """Analyse the flow per track over the path choices that checkpoint filters depend on.
+
+        When phases times choices exceeds :data:`FLOW_STATE_LIMIT`, each such path group
+        is analysed on its own with filters on other groups counting as met.
+        """
+        if self._flow is None:
+            relevant = sorted(
+                {group for rules in self.phase_rules for rule in rules for group in rule or {}}
+            )
+            sizes = [sum(1 for g in self.group_of.values() if g == group) + 1 for group in relevant]
+            if len(relevant) < 2 or len(self.d.phases) * math.prod(sizes) <= FLOW_STATE_LIMIT:
+                views = [frozenset(relevant)]
+            else:
+                views = [frozenset({group}) for group in relevant]
+            contexts: list[str | None] = [track.key for track in self.d.tracks] or [None]
+            self._flow = {
+                context: [self.analyse(context, tracked) for tracked in views]
+                for context in contexts
+            }
+        return self._flow
+
+    def lacks_phase_end(self, index: int, phase: Phase, context: str | None) -> bool:
+        """Tell whether some path choice that reaches a phase has no phase-end checkpoint."""
+        rules = self.phase_rules[index]
+        for analysis in self.flow()[context]:
+            choices = {c for i, c in analysis.reachable if i == index} or {NO_CHOICE}
+            for choice in choices:
+                chosen = dict(choice)
+                if not any(
+                    cp.position == "phase_end"
+                    and self.applies(cp, rule, context, chosen, analysis.tracked)
+                    for cp, rule in zip(phase.checkpoints, rules, strict=True)
+                ):
+                    return True
+        return False
+
+    def check_flow(self) -> None:
+        """Check reachability and a way out for every phase, per track and path choice."""
+        phases = self.d.phases
+        count = len(phases)
         unreachable: dict[int, list[str | None]] = {}
-        stuck: dict[int, list[str | None]] = {}
-        for context in contexts:
-            edges: dict[int, set[int]] = {i: set() for i in range(count + 1)}
-            for i, phase in enumerate(phases):
-                applicable = [
-                    cp for cp in phase.checkpoints if applies_to_track(cp.tracks, context)
-                ]
-                if i + 1 < count and not any(cp.position == "phase_end" for cp in applicable):
-                    edges[i].add(i + 1)
-                for checkpoint in applicable:
-                    for outcome in checkpoint.outcomes:
-                        if outcome.effect == "advance" and checkpoint.position == "phase_end":
-                            if i + 1 < count:
-                                edges[i].add(i + 1)
-                        elif (
-                            outcome.effect == "return" and outcome.target_phase in self.phase_index
-                        ):
-                            edges[i].add(self.phase_index[outcome.target_phase])
-                        elif outcome.effect in END_STATE_KIND_FOR_EFFECT:
-                            edges[i].add(end)
-            reachable = _reach(edges, [0])
-            reverse: dict[int, set[int]] = {i: set() for i in range(count + 1)}
-            for source, targets in edges.items():
-                for target in targets:
-                    reverse[target].add(source)
-            finishing = _reach(reverse, [end, count - 1])
-            for i in range(count):
-                if i not in reachable:
-                    unreachable.setdefault(i, []).append(context)
-                elif i not in finishing:
-                    stuck.setdefault(i, []).append(context)
+        stuck: dict[int, list[tuple[str | None, set[Choice]]]] = {}
+        for context, analyses in self.flow().items():
+            missing = set(range(count))
+            found: dict[int, set[Choice]] = {}
+            for analysis in analyses:
+                missing -= {i for i, _ in analysis.reachable}
+                for state in analysis.reachable:
+                    if state not in analysis.finishing:
+                        found.setdefault(state[0], set()).add(state[1])
+            for i in sorted(missing):
+                unreachable.setdefault(i, []).append(context)
+            for i in sorted(found):
+                stuck.setdefault(i, []).append((context, found[i]))
         for i, failing in unreachable.items():
             self.error(
                 "phase_unreachable",
                 f"phases.{i}",
                 f"The phase '{phases[i].key}' cannot be reached{_on_tracks(failing)}.",
             )
-        for i, failing in stuck.items():
+        for i, entries in stuck.items():
+            choices = {choice for _, found in entries for choice in found}
             self.error(
                 "no_path_to_end",
                 f"phases.{i}",
                 f"From the phase '{phases[i].key}' no path leads to an end state "
-                f"or the final phase{_on_tracks(failing)}.",
+                f"or the final phase{_on_tracks([c for c, _ in entries])}{_on_paths(choices)}.",
             )
 
     def check_usage(self) -> None:
@@ -591,6 +806,14 @@ class _Validator:
                     f"authorities.{i}",
                     f"The authority '{authority.key}' does not decide or review anything.",
                 )
+        for i, group in enumerate(d.path_groups):
+            for j, path in enumerate(group.paths):
+                if path.key not in self.settable_paths and path.key not in self.filtered_paths:
+                    self.warn(
+                        "unused_path",
+                        f"path_groups.{i}.paths.{j}",
+                        f"No outcome sets the path '{path.key}'.",
+                    )
 
     def check_intake(self, intake: Intake) -> None:
         self.unique_in(intake.questions, "intake.questions", "intake question")
@@ -670,7 +893,16 @@ class _Validator:
             )
 
 
-def _reach(edges: dict[int, set[int]], starts: Iterable[int]) -> set[int]:
+@dataclass(frozen=True, slots=True)
+class _FlowAnalysis:
+    """Reachable and finishing states of one track, choices limited to ``tracked`` groups."""
+
+    tracked: frozenset[str]
+    reachable: set[State]
+    finishing: set[State]
+
+
+def _reach[T](edges: Mapping[T, set[T]], starts: Iterable[T]) -> set[T]:
     """Return every node reachable from ``starts``."""
     seen = set(starts)
     queue = deque(seen)
@@ -682,10 +914,35 @@ def _reach(edges: dict[int, set[int]], starts: Iterable[int]) -> set[int]:
     return seen
 
 
+def _checkpoint_position(index: int, phase: Phase, checkpoint: Checkpoint) -> tuple[int, int]:
+    """Return a sortable place of a checkpoint in method order; step j sits at (index, 2j)."""
+    if checkpoint.position != "phase_end":
+        for j, step in enumerate(phase.steps):
+            if step.key == checkpoint.position.after_step:
+                return (index, 2 * j + 1)
+    return (index, 2 * len(phase.steps))
+
+
+def _can_coincide(first: PathRule | None, second: PathRule | None) -> bool:
+    """Tell whether some path choice satisfies two path filters at once."""
+    if first is None or second is None:
+        return False
+    return all(first[group] & second[group] for group in first.keys() & second.keys())
+
+
 def _on_tracks(contexts: list[str | None]) -> str:
     """Describe the tracks an issue applies to, or nothing for a method without tracks."""
     names = [context for context in contexts if context]
     return f" on track {', '.join(repr(name) for name in names)}" if names else ""
+
+
+def _on_paths(choices: Collection[Choice]) -> str:
+    """Describe the path choices an issue applies to, or nothing when no path is chosen."""
+    names = sorted(" and ".join(repr(path) for _, path in sorted(c)) for c in choices if c)
+    if not names:
+        return ""
+    tail = " or with no path chosen" if NO_CHOICE in choices else ""
+    return f" when following {' or '.join(names)}{tail}"
 
 
 def validate_definition(

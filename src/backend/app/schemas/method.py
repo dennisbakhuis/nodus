@@ -53,6 +53,9 @@ MAX_INTAKE_QUESTIONS = 20
 MAX_INTAKE_RULES = 50
 MAX_INTAKE_RESULTS = 20
 MAX_AUTHORS = 20
+MAX_PATH_GROUPS = 10
+MAX_PATHS = 12
+MAX_PATH_FILTER = MAX_PATH_GROUPS * MAX_PATHS
 
 
 def _check_url(value: str) -> str:
@@ -136,6 +139,21 @@ class Track(KeyedModel):
 
     label: Label
     description: Text = ""
+
+
+class DecisionPath(KeyedModel):
+    """A direction a project can take at a decision; its key is unique in the method."""
+
+    label: Label
+    description: Text = ""
+
+
+class PathGroup(KeyedModel):
+    """One decision with several directions; a project follows at most one path per group."""
+
+    label: Label
+    description: Text = ""
+    paths: list[DecisionPath] = Field(default_factory=list, max_length=MAX_PATHS)
 
 
 class Role(KeyedModel):
@@ -230,6 +248,7 @@ class Step(KeyedModel):
     deliverables: list[Deliverable] = Field(default_factory=list, max_length=MAX_DELIVERABLES)
     fields: list[Key] = Field(default_factory=list, max_length=MAX_STEP_FIELDS)
     tracks: list[Key] | None = Field(default=None, max_length=MAX_TRACKS)
+    paths: list[Key] | None = Field(default=None, max_length=MAX_PATH_FILTER)
 
 
 class AfterStep(MethodModel):
@@ -267,6 +286,7 @@ class Outcome(KeyedModel):
     end_state: Key | None = None
     requires_rationale: bool = False
     allows_conditions: bool = False
+    sets_path: Key | None = None
 
 
 class Checkpoint(KeyedModel):
@@ -281,6 +301,7 @@ class Checkpoint(KeyedModel):
     wait_days: WaitDays | None = None
     outcomes: list[Outcome] = Field(default_factory=list, max_length=MAX_OUTCOMES)
     tracks: list[Key] | None = Field(default=None, max_length=MAX_TRACKS)
+    paths: list[Key] | None = Field(default=None, max_length=MAX_PATH_FILTER)
     required: bool = True
 
 
@@ -367,6 +388,7 @@ class MethodDefinition(MethodModel):
     meta: MethodMeta
     settings: MethodSettings = Field(default_factory=MethodSettings)
     tracks: list[Track] = Field(default_factory=list, max_length=MAX_TRACKS)
+    path_groups: list[PathGroup] = Field(default_factory=list, max_length=MAX_PATH_GROUPS)
     roles: list[Role] = Field(default_factory=list, max_length=MAX_ROLES)
     authorities: list[Authority] = Field(default_factory=list, max_length=MAX_AUTHORITIES)
     fields: list[MethodField] = Field(default_factory=list, max_length=MAX_FIELDS)

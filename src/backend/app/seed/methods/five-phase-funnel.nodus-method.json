@@ -16,6 +16,18 @@
     "allow_editor_approval": false
   },
   "tracks": [],
+  "path_groups": [
+    {
+      "key": "way_forward",
+      "label": "Way forward",
+      "description": "How the project continues after the proof of concept, chosen at the exploration decision.",
+      "paths": [
+        { "key": "build", "label": "Build", "description": "Build the solution in-house." },
+        { "key": "buy", "label": "Buy", "description": "Buy the solution from a supplier." },
+        { "key": "partner", "label": "Partner", "description": "Develop the solution together with a partner." }
+      ]
+    }
+  ],
   "roles": [
     {
       "key": "business-owner",
@@ -349,7 +361,10 @@
             { "key": "go", "label": "Go to Demonstration", "effect": "advance", "allows_conditions": true },
             { "key": "hold", "label": "Hold", "effect": "hold", "requires_rationale": true },
             { "key": "return", "label": "Return to Ideation", "effect": "return", "target_phase": "ideation", "requires_rationale": true },
-            { "key": "stop", "label": "Stop", "effect": "stop", "end_state": "stopped", "requires_rationale": true }
+            { "key": "stop", "label": "Stop", "effect": "stop", "end_state": "stopped", "requires_rationale": true },
+            { "key": "go-build", "label": "Go: build", "description": "Go to Demonstration and build the solution in-house.", "effect": "advance", "allows_conditions": true, "sets_path": "build" },
+            { "key": "go-buy", "label": "Go: buy", "description": "Go to Demonstration and buy the solution from a supplier.", "effect": "advance", "allows_conditions": true, "sets_path": "buy" },
+            { "key": "go-partner", "label": "Go: partner", "description": "Go to Demonstration and develop the solution with a partner.", "effect": "advance", "allows_conditions": true, "sets_path": "partner" }
           ]
         }
       ]
@@ -373,6 +388,24 @@
           "deliverables": [
             { "key": "pilot-test-plan", "label": "Pilot test plan", "kind": "link" }
           ]
+        },
+        {
+          "key": "build-prototype",
+          "label": "Build the prototype",
+          "description": "Build the version of the solution that the pilot will use.",
+          "paths": ["build"]
+        },
+        {
+          "key": "select-supplier",
+          "label": "Select a supplier",
+          "description": "Choose the supplier and agree the terms for the pilot.",
+          "paths": ["buy"]
+        },
+        {
+          "key": "agree-partnership",
+          "label": "Agree the partnership",
+          "description": "Agree roles, costs and ownership of the results with the partner.",
+          "paths": ["partner"]
         },
         {
           "key": "prepare-pilot",

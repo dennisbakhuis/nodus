@@ -9,6 +9,8 @@ from pydantic import ValidationError
 
 from app.schemas.method import (
     MAX_DOCUMENT_BYTES,
+    MAX_PATH_GROUPS,
+    MAX_PATHS,
     MAX_PHASES,
     AfterStep,
     MethodDefinition,
@@ -87,6 +89,17 @@ def test_position_and_safe_unions(raw):
             lambda d: d["phases"][0]["checkpoints"][0]["outcomes"][0].update(x=1), id="outcome"
         ),
         pytest.param(lambda d: d["questionnaires"][0]["questions"][0].update(x=1), id="question"),
+        pytest.param(
+            lambda d: d.update(path_groups=[{"key": "g", "label": "G", "x": 1}]), id="path-group"
+        ),
+        pytest.param(
+            lambda d: d.update(
+                path_groups=[
+                    {"key": "g", "label": "G", "paths": [{"key": "p", "label": "P", "x": 1}]}
+                ]
+            ),
+            id="path",
+        ),
     ],
 )
 def test_unknown_keys_are_refused(raw, mutate):
@@ -230,3 +243,72 @@ def test_mapping_size_cap(raw):
 def test_model_size_cap_applies_without_parse_helper(raw):
     with pytest.raises(ValidationError, match="exceeds"):
         MethodDefinition.model_validate(_bloated(raw))
+
+
+def _group(key: str, count: int) -> dict:
+    return {
+        "key": key,
+        "label": key.title(),
+        "paths": [{"key": f"{key}-{i}", "label": f"Path {i}"} for i in range(count)],
+    }
+
+
+def test_path_groups_parse_and_round_trip(raw):
+    raw["path_groups"] = [
+        {
+            "key": "way_forward",
+            "label": "Way forward",
+            "description": "How the project continues.",
+            "paths": [{"key": "build", "label": "Build"}, {"key": "buy", "label": "Buy"}],
+        }
+    ]
+    raw["phases"][1]["checkpoints"][2]["outcomes"][0]["sets_path"] = "build"
+    raw["phases"][2]["steps"][0]["paths"] = ["buy"]
+    raw["phases"][2]["checkpoints"][0]["paths"] = ["build", "buy"]
+    definition = parse_definition(raw)
+    group = definition.path_groups[0]
+    assert [p.key for p in group.paths] == ["build", "buy"]
+    assert group.description == "How the project continues."
+    assert definition.phases[1].checkpoints[2].outcomes[0].sets_path == "build"
+    assert definition.phases[2].steps[0].paths == ["buy"]
+    assert definition.phases[2].checkpoints[0].paths == ["build", "buy"]
+    dumped = dump_definition(definition)
+    assert parse_definition(dumped) == definition
+
+
+def test_paths_default_to_none_and_no_groups(raw):
+    raw.pop("path_groups", None)
+    definition = parse_definition(raw)
+    assert definition.phases[0].steps[0].paths is None
+    assert definition.phases[0].checkpoints[0].paths is None
+    assert definition.phases[0].checkpoints[0].outcomes[0].sets_path is None
+    assert definition.path_groups == []
+
+
+def test_path_group_caps(raw):
+    raw["path_groups"] = [_group(f"g{i}", 2) for i in range(MAX_PATH_GROUPS + 1)]
+    with pytest.raises(ValidationError, match="at most"):
+        MethodDefinition.model_validate(raw)
+    raw["path_groups"] = [_group("g", MAX_PATHS + 1)]
+    with pytest.raises(ValidationError, match="at most"):
+        MethodDefinition.model_validate(raw)
+    raw["path_groups"] = [_group(f"g{i}", MAX_PATHS) for i in range(MAX_PATH_GROUPS)]
+    assert len(MethodDefinition.model_validate(raw).path_groups) == MAX_PATH_GROUPS
+
+
+@pytest.mark.parametrize(
+    "mutate",
+    [
+        pytest.param(
+            lambda d: d["phases"][0]["checkpoints"][0]["outcomes"][0].update(sets_path="Build"),
+            id="sets-path",
+        ),
+        pytest.param(lambda d: d["phases"][0]["steps"][0].update(paths=["has space"]), id="step"),
+        pytest.param(lambda d: d["phases"][0]["checkpoints"][0].update(paths="build"), id="cp"),
+        pytest.param(lambda d: d.update(path_groups=[{"key": "g", "label": " "}]), id="label"),
+    ],
+)
+def test_path_keys_and_shapes_are_checked(raw, mutate):
+    mutate(raw)
+    with pytest.raises(ValidationError):
+        MethodDefinition.model_validate(raw)

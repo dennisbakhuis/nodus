@@ -19,6 +19,7 @@ from app.schemas.method import (
     MethodField,
     NumberRange,
     Outcome,
+    PathGroup,
     Phase,
     Question,
     Questionnaire,
@@ -26,6 +27,7 @@ from app.schemas.method import (
 )
 
 PASS_EFFECTS = ("advance", "complete")
+END_EFFECTS = ("stop", "complete")
 TEXT_ATTRIBUTES = frozenset(
     {
         "label",
@@ -255,6 +257,108 @@ def applies_to_track(tracks: Sequence[str] | None, track_key: str | None) -> boo
     return tracks is None or (track_key is not None and track_key in tracks)
 
 
+def path_group_map(definition: MethodDefinition) -> dict[str, str]:
+    """Return the group key of every path key in the method."""
+    return {path.key: group.key for group in definition.path_groups for path in group.paths}
+
+
+def path_group_of(definition: MethodDefinition, path_key: str) -> PathGroup | None:
+    """Return the path group a path belongs to, or None for an unknown path."""
+    for group in definition.path_groups:
+        if any(path.key == path_key for path in group.paths):
+            return group
+    return None
+
+
+def path_filter_applies(
+    path_filter: Sequence[str] | None,
+    group_of: Mapping[str, str],
+    paths: Mapping[str, str] | None,
+) -> bool:
+    """Tell whether an element limited to ``path_filter`` applies to the chosen paths.
+
+    An element without a filter always applies. Otherwise it applies when, for
+    every path group the filter mentions, the chosen path in that group is one of
+    the listed paths; a group without a chosen path does not match. A filter
+    without any known path never applies.
+
+    Parameters
+    ----------
+    path_filter
+        Path keys of the element, or None for no filter.
+    group_of
+        Group key per path key, as :func:`path_group_map` returns it.
+    paths
+        Chosen path key per group key.
+    """
+    if path_filter is None:
+        return True
+    allowed: dict[str, set[str]] = {}
+    for key in path_filter:
+        group = group_of.get(key)
+        if group is not None:
+            allowed.setdefault(group, set()).add(key)
+    chosen = paths or {}
+    return bool(allowed) and all(chosen.get(group) in keys for group, keys in allowed.items())
+
+
+def applies_to_paths(
+    element: Step | Checkpoint, definition: MethodDefinition, paths: Mapping[str, str] | None
+) -> bool:
+    """Tell whether a step or checkpoint applies to a project on the chosen paths."""
+    return path_filter_applies(element.paths, path_group_map(definition), paths)
+
+
+def apply_outcome_path(
+    definition: MethodDefinition, paths: Mapping[str, str] | None, outcome: Outcome
+) -> dict[str, str]:
+    """Return the chosen paths after an outcome is recorded.
+
+    An outcome with ``sets_path`` replaces the choice in that path's group; a
+    ``stop`` or ``complete`` outcome and an unknown path leave the choices as they are.
+
+    Parameters
+    ----------
+    definition
+        The method.
+    paths
+        Chosen path key per group key before the outcome.
+    outcome
+        The recorded outcome.
+
+    Returns
+    -------
+    dict[str, str]
+        A new mapping of chosen path key per group key.
+    """
+    updated = dict(paths or {})
+    if outcome.sets_path is None or outcome.effect in END_EFFECTS:
+        return updated
+    group = path_group_of(definition, outcome.sets_path)
+    if group is not None:
+        updated[group.key] = outcome.sets_path
+    return updated
+
+
+def possible_paths(definition: MethodDefinition) -> dict[str, list[str]]:
+    """Return, per path group, the paths that some outcome of the method can set.
+
+    Groups keep their order and paths their declared order; a group no outcome
+    sets maps to an empty list.
+    """
+    settable = {
+        outcome.sets_path
+        for phase in definition.phases
+        for checkpoint in phase.checkpoints
+        for outcome in checkpoint.outcomes
+        if outcome.sets_path is not None and outcome.effect not in END_EFFECTS
+    }
+    return {
+        group.key: [path.key for path in group.paths if path.key in settable]
+        for group in definition.path_groups
+    }
+
+
 def _phase_index(definition: MethodDefinition, phase_key: str) -> int:
     """Return the position of a phase, raising KeyError when it does not exist."""
     for index, phase in enumerate(definition.phases):
@@ -263,13 +367,41 @@ def _phase_index(definition: MethodDefinition, phase_key: str) -> int:
     raise KeyError(phase_key)
 
 
+def steps_for(
+    definition: MethodDefinition,
+    phase_key: str,
+    track_key: str | None = None,
+    paths: Mapping[str, str] | None = None,
+) -> list[Step]:
+    """Return the steps of a phase that apply to a track and the chosen paths, in order.
+
+    Raises
+    ------
+    KeyError
+        When the phase does not exist.
+    """
+    phase = definition.phases[_phase_index(definition, phase_key)]
+    group_of = path_group_map(definition)
+    return [
+        step
+        for step in phase.steps
+        if applies_to_track(step.tracks, track_key)
+        and path_filter_applies(step.paths, group_of, paths)
+    ]
+
+
 def checkpoints_for(
-    definition: MethodDefinition, phase_key: str, track_key: str | None = None
+    definition: MethodDefinition,
+    phase_key: str,
+    track_key: str | None = None,
+    paths: Mapping[str, str] | None = None,
 ) -> list[Checkpoint]:
-    """Return the checkpoints of a phase that apply to a track, in flow order.
+    """Return the checkpoints of a phase that apply to a track and the chosen paths.
 
     Checkpoints after a step come in step order, phase-end checkpoints last;
-    checkpoints at the same position keep their order in the method.
+    checkpoints at the same position keep their order in the method. ``paths``
+    maps a group key to the chosen path key; without it, checkpoints limited to
+    paths do not apply.
 
     Raises
     ------
@@ -278,7 +410,12 @@ def checkpoints_for(
     """
     phase = definition.phases[_phase_index(definition, phase_key)]
     step_order = {step.key: index for index, step in enumerate(phase.steps)}
-    applicable = [cp for cp in phase.checkpoints if applies_to_track(cp.tracks, track_key)]
+    group_of = path_group_map(definition)
+    applicable = [
+        cp
+        for cp in phase.checkpoints
+        if applies_to_track(cp.tracks, track_key) and path_filter_applies(cp.paths, group_of, paths)
+    ]
 
     def order(checkpoint: Checkpoint) -> int:
         if checkpoint.position == "phase_end":
@@ -289,10 +426,13 @@ def checkpoints_for(
 
 
 def phase_end_checkpoint(
-    definition: MethodDefinition, phase_key: str, track_key: str | None = None
+    definition: MethodDefinition,
+    phase_key: str,
+    track_key: str | None = None,
+    paths: Mapping[str, str] | None = None,
 ) -> Checkpoint | None:
-    """Return the checkpoint that closes a phase for a track, if there is one."""
-    for checkpoint in checkpoints_for(definition, phase_key, track_key):
+    """Return the checkpoint that closes a phase for a track and the chosen paths, if any."""
+    for checkpoint in checkpoints_for(definition, phase_key, track_key, paths):
         if checkpoint.position == "phase_end":
             return checkpoint
     return None
@@ -437,6 +577,10 @@ class _Comparer:
             self.add("end_state_changed", f"{path}.kind", True, f"The kind of {path} changed.")
         self.attributes(old, new, path, skip=("kind",))
 
+    def path_group(self, old: PathGroup, new: PathGroup, path: str) -> None:
+        self.attributes(old, new, path, skip=("paths",))
+        self.keyed(old.paths, new.paths, f"{path}.paths", "path", removed_breaking=True)
+
     def step(self, old: Step, new: Step, path: str) -> None:
         self.attributes(old, new, path, skip=("deliverables",))
         self.keyed(old.deliverables, new.deliverables, f"{path}.deliverables", "deliverable")
@@ -506,7 +650,16 @@ class _Comparer:
                     True,
                     f"The rule of the checkpoint '{key}' changed.",
                 )
-            self.attributes(before, checkpoint, path, skip=("position", "rule", "outcomes"))
+            if before.paths != checkpoint.paths:
+                self.add(
+                    "checkpoint_paths_changed",
+                    f"{path}.paths",
+                    True,
+                    f"The path filter of the checkpoint '{key}' changed.",
+                )
+            self.attributes(
+                before, checkpoint, path, skip=("position", "rule", "outcomes", "paths")
+            )
             self.keyed(
                 before.outcomes,
                 checkpoint.outcomes,
@@ -520,16 +673,33 @@ class _Comparer:
         routing = ("effect", "target_phase", "end_state")
         if any(getattr(old, name) != getattr(new, name) for name in routing):
             self.add("outcome_changed", path, True, f"Where the outcome {path} leads changed.")
-        self.attributes(old, new, path, skip=routing)
+        if old.sets_path != new.sets_path:
+            if old.sets_path is None:
+                self.add(
+                    "outcome_path_added",
+                    f"{path}.sets_path",
+                    False,
+                    f"The outcome {path} now sets a path.",
+                )
+            else:
+                self.add(
+                    "outcome_path_changed",
+                    f"{path}.sets_path",
+                    True,
+                    f"The path the outcome {path} sets changed.",
+                )
+        self.attributes(old, new, path, skip=(*routing, "sets_path"))
 
 
 def compare_definitions(old: MethodDefinition, new: MethodDefinition) -> DefinitionComparison:
     """Compare two method versions and sort every change into compatible or breaking.
 
     Breaking: a phase removed, re-keyed, inserted before an existing phase or
-    reordered; a checkpoint or outcome removed; a checkpoint's rule or position
-    changed; where an outcome leads changed; a track or end state removed; an end
-    state's kind or a field's type changed. Everything else is compatible.
+    reordered; a checkpoint or outcome removed; a checkpoint's rule, position or
+    path filter changed; where an outcome leads, or the path it sets, changed
+    (setting a path where none was set is compatible); a track, path group, path
+    or end state removed; an end state's kind or a field's type changed.
+    Everything else is compatible.
 
     Parameters
     ----------
@@ -547,6 +717,14 @@ def compare_definitions(old: MethodDefinition, new: MethodDefinition) -> Definit
     comparer.attributes(old.meta, new.meta, "meta")
     comparer.attributes(old.settings, new.settings, "settings")
     comparer.keyed(old.tracks, new.tracks, "tracks", "track", removed_breaking=True)
+    comparer.keyed(
+        old.path_groups,
+        new.path_groups,
+        "path_groups",
+        "path_group",
+        removed_breaking=True,
+        inner=comparer.path_group,
+    )
     comparer.keyed(old.roles, new.roles, "roles", "role")
     comparer.keyed(old.authorities, new.authorities, "authorities", "authority")
     comparer.keyed(old.fields, new.fields, "fields", "field", inner=comparer.field)
