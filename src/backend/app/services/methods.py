@@ -13,7 +13,7 @@ import uuid
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from pydantic import ValidationError
 from sqlalchemy import func
@@ -21,7 +21,7 @@ from sqlmodel import Session, col, select
 
 from app.models.decision import CheckpointReview, ReviewStatus
 from app.models.method import AuthorityBinding, Method, MethodVersion, MethodVersionStatus
-from app.models.project import AttemptStatus, CheckpointAttempt, Project
+from app.models.project import AttemptStatus, CheckpointAttempt, Project, ProjectStatus
 from app.models.team import Team
 from app.models.user import User
 from app.schemas.method import (
@@ -36,6 +36,9 @@ from app.services.method_validation import Issue, has_errors, validate_definitio
 from app.services.teams import register_team_usage_check
 from app.time_utils import now_utc
 
+if TYPE_CHECKING:
+    from app.services.method_migration import MigrationMapping, MigrationResult, Strategy
+
 _log = logging.getLogger(__name__)
 
 BUNDLED_METHOD_FILE = (
@@ -45,6 +48,11 @@ BUNDLED_METHOD_FILE = (
     / "five-phase-funnel.nodus-method.json"
 )
 EXPORT_SUFFIX = ".nodus-method.json"
+RUNNING_STATUSES = (
+    ProjectStatus.Planned.value,
+    ProjectStatus.Active.value,
+    ProjectStatus.OnHold.value,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -209,6 +217,34 @@ def project_count(session: Session, method: Method) -> int:
     return session.exec(
         select(func.count()).select_from(Project).where(Project.method_id == method.id)
     ).one()
+
+
+@dataclass(frozen=True, slots=True)
+class VersionCount:
+    """How many projects are pinned to one version, and how many of them are running."""
+
+    version: int
+    count: int
+    running: int
+
+
+def projects_by_version(session: Session, method: Method) -> list[VersionCount]:
+    """Count the projects per version of ``method``, archived ones included; newest first."""
+    rows = session.exec(
+        select(MethodVersion.version, Project.status, Project.archived_at)
+        .join(Project, col(Project.method_version_id) == col(MethodVersion.id))
+        .where(MethodVersion.method_id == method.id)
+    ).all()
+    totals: dict[int, list[int]] = {}
+    for number, status, archived_at in rows:
+        entry = totals.setdefault(number, [0, 0])
+        entry[0] += 1
+        if archived_at is None and status in RUNNING_STATUSES:
+            entry[1] += 1
+    return [
+        VersionCount(version=number, count=count, running=running)
+        for number, (count, running) in sorted(totals.items(), reverse=True)
+    ]
 
 
 def archive_method(session: Session, method: Method) -> Method:
@@ -381,9 +417,29 @@ def publish_version(
     change_summary: str | None = None,
     actor: User | None = None,
 ) -> MethodVersion:
-    """Publish draft ``number``; the version published before it becomes retired.
+    """Publish draft ``number``; see :func:`publish_with_migration`, without a strategy."""
+    version, _ = publish_with_migration(
+        session, method, number, change_summary=change_summary, actor=actor
+    )
+    return version
+
+
+def publish_with_migration(
+    session: Session,
+    method: Method,
+    number: int,
+    *,
+    change_summary: str | None = None,
+    actor: User | None = None,
+    strategy: Strategy | None = None,
+    mapping: MigrationMapping | None = None,
+) -> tuple[MethodVersion, MigrationResult]:
+    """Publish draft ``number``, retire the version before it and move running projects.
 
     The method's name and description follow the published definition's meta.
+    A compatible change upgrades the running projects of the previous version; a
+    breaking one needs ``strategy`` (see :mod:`app.services.method_migration`).
+    Everything happens in one transaction: on any error nothing is published.
 
     Raises
     ------
@@ -393,7 +449,13 @@ def publish_version(
         When the version is not the draft.
     MethodPublishBlockedError
         When the draft has error issues.
+    MigrationRequiredError
+        When the change is breaking for running projects and no strategy is given.
+    MappingIncompleteError
+        When ``migrate`` comes with a mapping that does not cover the projects.
     """
+    from app.services import method_migration
+
     draft = get_version(session, method, number)
     if draft.status != MethodVersionStatus.Draft.value:
         raise MethodConflictError(
@@ -403,29 +465,45 @@ def publish_version(
     issues = definition_issues(session, definition, method)
     if has_errors(issues):
         raise MethodPublishBlockedError(draft, issues)
+    preview, chosen = method_migration.prepare_publish(session, method, draft, strategy, mapping)
+    summary = change_summary.strip() or None if change_summary is not None else None
 
-    previous = published_of(session, method)
-    if previous is not None:
-        previous.status = MethodVersionStatus.Retired.value
-        session.add(previous)
+    try:
+        previous = published_of(session, method)
+        if previous is not None:
+            previous.status = MethodVersionStatus.Retired.value
+            session.add(previous)
+            session.flush()
+
+        actor_id, actor_name = actor_snapshot(actor)
+        now = now_utc()
+        draft.status = MethodVersionStatus.Published.value
+        draft.published_at = now
+        draft.published_by_id = actor_id
+        draft.published_by_name = actor_name
+        if change_summary is not None:
+            draft.change_summary = summary
+        method.name = definition.meta.name
+        method.description = definition.meta.description or None
+        method.updated_at = now
+        session.add(draft)
+        session.add(method)
         session.flush()
-
-    actor_id, actor_name = actor_snapshot(actor)
-    now = now_utc()
-    draft.status = MethodVersionStatus.Published.value
-    draft.published_at = now
-    draft.published_by_id = actor_id
-    draft.published_by_name = actor_name
-    if change_summary is not None:
-        draft.change_summary = change_summary.strip() or None
-    method.name = definition.meta.name
-    method.description = definition.meta.description or None
-    method.updated_at = now
-    session.add(draft)
-    session.add(method)
-    session.commit()
+        result = method_migration.finish_publish(
+            session,
+            method,
+            preview,
+            chosen,
+            mapping=mapping,
+            summary=draft.change_summary,
+            actor=actor,
+        )
+        session.commit()
+    except Exception:
+        session.rollback()
+        raise
     session.refresh(draft)
-    return draft
+    return draft, result
 
 
 def import_definition(
