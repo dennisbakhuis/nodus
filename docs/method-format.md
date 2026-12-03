@@ -202,7 +202,7 @@ Warnings: `phase_without_steps`, `phase_without_checkpoint` (also when only some
 
 The flow checks follow every combination of path choices that checkpoint filters depend on. When phases times combinations exceeds 5,000, each such group is checked on its own, with filters on other groups counted as met: a dead end that needs choices in two groups at once may then be missed.
 
-Publishing also requires every team authority to be bound to a team with members; that is checked against the database, not in the file.
+A team authority that is not yet bound to a team gives a warning when the version is shown, not an error: the version can be published, and until a team is bound only an administrator can decide for that authority.
 
 ## Compatible and breaking changes
 

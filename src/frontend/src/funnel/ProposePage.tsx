@@ -395,7 +395,13 @@ function ProposeForm({ methods, proposal, technology, notice }: FormProps) {
   );
 }
 
-function ProposalState({ proposal }: { proposal: Proposal }) {
+function ProposalState({
+  proposal,
+  questionTexts,
+}: {
+  proposal: Proposal;
+  questionTexts: Record<string, string>;
+}) {
   const navigate = useNavigate();
   const [current, setCurrent] = useState(proposal);
   const [error, setError] = useState<string | null>(null);
@@ -454,7 +460,11 @@ function ProposalState({ proposal }: { proposal: Proposal }) {
       {p.status === "withdrawn" && (
         <StatusBanner variant="info" message="Withdrawn" />
       )}
-      <ProposalCard proposal={p} linkTitle={false} />
+      <ProposalCard
+        proposal={p}
+        questionTexts={questionTexts}
+        linkTitle={false}
+      />
       <div className={styles.actions}>
         {p.status === "declined" && p.next_id && (
           <Link to={`/funnel/proposals/${p.next_id}`}>
@@ -550,7 +560,16 @@ export function ProposePage() {
     data.proposal &&
     !(data.proposal.status === "draft" && data.proposal.permissions.can_edit)
   ) {
-    body = <ProposalState proposal={data.proposal} />;
+    body = (
+      <ProposalState
+        proposal={data.proposal}
+        questionTexts={Object.fromEntries(
+          data.methods.flatMap((m) =>
+            (m.intake?.questions ?? []).map((q) => [q.key, q.text]),
+          ),
+        )}
+      />
+    );
   } else {
     body = (
       <ProposeForm

@@ -265,8 +265,11 @@ export function ReviewPage() {
         <h2 className={styles.sectionTitle}>
           {windowMode ? "Your response" : "Your review"}
         </h2>
-        {canReview && open && !recorded ? (
+        {canReview && open ? (
           <ReviewForm
+            key={(attempt.review_as ?? attempt.decide_as)
+              .map((d) => d.authority_key)
+              .join(",")}
             attempt={attempt}
             onRecorded={(next) => {
               setAttempt(next);
