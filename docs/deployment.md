@@ -43,6 +43,8 @@ Note: SQLite is convenient for proof-of-concept but unsuitable for multiple repl
 > upgrading. See the schema-evolution section in
 > [`../ARCHITECTURE.md`](../ARCHITECTURE.md) and
 > [`src/backend/app/migrations/README.md`](../src/backend/app/migrations/README.md).
+>
+> The innovation funnel adds tables through the revisions after the baseline and is off until an administrator switches it on (Settings → Innovation funnel); see [`funnel.md`](funnel.md). Backups are written as format version 2, which an older Nodus refuses, so keep a version 1 backup from before the upgrade as a way back.
 
 ### 3. Environment variables
 

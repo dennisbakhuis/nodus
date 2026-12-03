@@ -32,7 +32,7 @@ The frontend is a static bundle. The backend is a stateless Python process. The 
 
 | Layer    | Technology                                          |
 |----------|-----------------------------------------------------|
-| Backend  | Python 3.14+, FastAPI, SQLAlchemy, Pydantic v2      |
+| Backend  | Python 3.14, FastAPI, SQLAlchemy, Pydantic v2      |
 | Auth     | JWT (local) or Entra ID OIDC                        |
 | Frontend | Vite, React 19, TypeScript, D3.js, jsPDF            |
 | Tests    | pytest (backend), vitest + Playwright (frontend)    |
@@ -109,6 +109,64 @@ database.
 
 ---
 
+## Innovation funnel
+
+The funnel is an optional second part of Nodus: projects that move through the phases of a method and test technologies. The operator view is in [`docs/funnel.md`](docs/funnel.md), the file format in [`docs/method-format.md`](docs/method-format.md).
+
+### Backend modules
+
+| Area | Where |
+|------|-------|
+| Models | `app/models/`: `team.py`, `record_grant.py`, `method.py`, `project.py`, `decision.py` (proposals, decision sessions, checkpoint reviews), `project_initiative.py` |
+| Method definition | `app/schemas/method.py` (the document schema), `app/services/method_validation.py` (checks), `app/services/method_logic.py` (phases, paths, comparison of versions) |
+| Services | `methods.py`, `method_migration.py`, `teams.py`, `grants.py`, `projects.py`, `project_checkpoints.py`, `project_decisions.py`, `project_assessments.py`, `proposals.py`, `project_views.py`, `decision_views.py`, `project_radar.py`; visibility rules in `visibility.py` |
+| Routers | `methods.py`, `teams.py`, `funnel.py` (projects), `funnel_proposals.py`, `funnel_decisions.py`, `funnel_assessments.py`, `funnel_radar.py` |
+| Seed | `app/seed/methods/five-phase-funnel.nodus-method.json`, installed only when no method exists |
+| CLI and script | `app.cli method validate\|import\|export\|list`; `scripts/import-method.py` for a running deployment |
+| Migrations | `app/migrations/versions/`, listed below |
+
+Alembic revisions, in order:
+
+| Revision | Adds |
+|----------|------|
+| `0001_baseline` | the schema of release 0.8.10 |
+| `0002_teams_and_record_grants` | teams and per-record grants |
+| `0003_methods` | methods, versions and authority bindings |
+| `0004_projects` | projects and everything that hangs off them |
+| `0005_proposals_and_decisions` | proposals, decision sessions, per-authority reviews |
+| `0006_project_initiative` | the link between projects and initiatives |
+
+### Frontend modules
+
+- `src/frontend/src/funnel/` — the Funnel tab: My work, Board, All projects, Decisions, Proposals, Radar links, the project page, self-assessment and review pages, the method viewer.
+- `src/frontend/src/manage/process-editor/` — the method editor: outline forms, the visual canvas (`canvas/`), the issue panel and a dry run.
+- `src/frontend/src/manage/process-publish/` — the publish dialog with the migration preview and the mapping form for projects.
+- The Process and Teams pages in `src/frontend/src/manage/`.
+
+### New tables
+
+| Purpose | Tables |
+|---------|--------|
+| Access | `team`, `team_member`, `record_grant` |
+| Methods | `method`, `method_version`, `authority_binding` |
+| Projects | `project`, `project_counter`, `project_role_assignment`, `project_technology`, `project_initiative`, `project_link`, `project_relation`, `project_action`, `project_event` |
+| Decisions | `checkpoint_attempt`, `checkpoint_review`, `decision_session` |
+| Intake | `project_proposal` |
+
+### The funnel is additive
+
+No existing table gained, lost or changed a column, and no existing response changed shape. Everything new is behind the `funnel.enabled` setting and the `funnel_view` capability, and public and anonymous callers never receive funnel data: the server checks this in the routes and in the helpers that add linked projects to radar responses (`project_radar.py`). One addition sits inside stored JSON: a cycle snapshot also lists the linked projects of each entry, and that list is removed for callers without funnel access.
+
+### How a method is stored
+
+One method version is one JSON document in `method_version.definition` (a text column, like other JSON in the schema). It is parsed into `MethodDefinition` on every save and import, which refuses unknown properties and oversized documents, and then checked by `validate_definition`. A draft with errors can be saved but not published. A published version never changes; publishing a new one retires the old one and compares the two to upgrade or migrate running projects. A project stores keys only (phase, track, path, checkpoint), so labels can change freely.
+
+### Backup format
+
+`BACKUP_FORMAT_VERSION` is 2 and the restore accepts versions 1 and 2 (`SUPPORTED_FORMAT_VERSIONS`). A version 1 backup restores without funnel data, after which the bundled method is installed when no method exists. An older Nodus accepts only version 1 and refuses a version 2 backup.
+
+---
+
 ## Authentication and visibility
 
 Four roles, three modes — full reference in [`docs/auth.md`](docs/auth.md):
@@ -132,6 +190,7 @@ Routes are namespaced under `/api/` and the OpenAPI schema is the source of trut
 - `/api/technologies/*` — technology lifecycle, ring/segment, factsheets, assessments, initiatives, movements.
 - `/api/segments/*`, `/api/strategic-innovation-fields/*` — taxonomy.
 - `/api/cycles/*` — scouting cycle administration.
+- `/api/funnel/*`, `/api/methods/*`, `/api/teams/*` — the innovation funnel, its methods and the teams that decide.
 - `/api/auth/*` — login, logout, current user.
 - `/api/docs`, `/api/redoc`, `/api/openapi.json` — interactive documentation (configurable exposure, see [`docs/api-docs-deployment.md`](docs/api-docs-deployment.md)).
 
@@ -150,6 +209,8 @@ nodus/
 │   │   │   ├── models/         SQLAlchemy ORM models
 │   │   │   ├── schemas/        Pydantic request/response schemas
 │   │   │   ├── routers/        FastAPI routers (one per entity)
+│   │   │   ├── services/       Business logic, including the funnel
+│   │   │   ├── migrations/     Alembic revisions
 │   │   │   ├── auth.py         Auth core
 │   │   │   ├── auth_entra.py   Entra ID OIDC handling
 │   │   │   ├── cli.py          uv run nodus ...
@@ -164,7 +225,8 @@ nodus/
 │       │   ├── list/           List view
 │       │   ├── tree/           Group + dependency tree view
 │       │   ├── topic-detail/   Topic detail page
-│       │   ├── manage/         Admin/Writer management UI
+│       │   ├── funnel/         Innovation funnel tab
+│       │   ├── manage/         Admin/Writer management UI (process-editor/, process-publish/)
 │       │   ├── shared/         Cross-view components
 │       │   └── styles/
 │       ├── tests/              vitest + Playwright
@@ -181,5 +243,6 @@ nodus/
 - [`docs/methodology.md`](docs/methodology.md) — the tech-radar methodology being implemented.
 - [`docs/deployment.md`](docs/deployment.md) — deploying Nodus.
 - [`docs/auth.md`](docs/auth.md) — authentication modes and roles in full.
+- [`docs/funnel.md`](docs/funnel.md) — the optional innovation funnel.
 - [`src/backend/README.md`](src/backend/README.md) — backend setup, CLI, endpoint table.
 - [`src/frontend/README.md`](src/frontend/README.md) — frontend stack and scripts.

@@ -15,8 +15,8 @@ Nodus is a generic Technology Radar webapp.
 
 ## Innovation funnel
 
-- [`funnel.md`](funnel.md) — operator guide to the optional innovation funnel: enabling it, methods and versions, teams, permissions, backup.
-- [`method-format.md`](method-format.md) — reference for the method file format (phases, steps, checkpoints, roles, self-assessments).
+- [`funnel.md`](funnel.md) — operator guide to the optional innovation funnel: enabling it, methods and versions, decision paths, teams, permissions, proposals, reviews, radar links, backup.
+- [`method-format.md`](method-format.md) — reference for the method file format (phases, steps, checkpoints, decision paths, roles, self-assessments, intake, compatible and breaking changes).
 
 ## Operations
 
