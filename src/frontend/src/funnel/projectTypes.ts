@@ -155,6 +155,9 @@ export type OpenAttemptRef = {
   checkpoint_key: string;
   checkpoint_label: string;
   submitted_at: string;
+  due_at?: string | null;
+  paused?: boolean;
+  awaiting?: string[];
 };
 
 export type ProjectSummary = ProjectListItem;
@@ -238,6 +241,29 @@ export type CheckpointView = {
   can_decide: boolean;
   decide_as: DecideAs[];
   excluded_reason: string | null;
+  assessment?: CheckpointAssessment | null;
+  due_at?: string | null;
+  paused?: boolean;
+  awaiting?: string[];
+  continuing_at_risk?: ContinuingAtRisk | null;
+  can_reply?: boolean;
+  can_continue_at_risk?: boolean;
+};
+
+export type ContinuingAtRisk = {
+  reason: string;
+  by_name: string | null;
+  at: string;
+};
+
+export type CheckpointAssessment = {
+  attempt_id: string | null;
+  status: "draft" | "open" | null;
+  answered: number;
+  total: number;
+  flagged: number;
+  missing: number;
+  can_edit: boolean;
 };
 
 export type ProjectAction = {
@@ -557,6 +583,9 @@ export type MyWorkCounts = {
   badge: number;
   decisions_waiting?: number;
   my_submissions?: number;
+  reviews_waiting?: number;
+  awaiting_review?: number;
+  more_info_asked?: number;
 };
 
 export type MyWork = {
@@ -567,6 +596,9 @@ export type MyWork = {
   attention: MyWorkAttention[];
   decisions_waiting?: AttemptView[];
   my_submissions?: AttemptView[];
+  reviews_waiting?: AttemptView[];
+  awaiting_review?: AttemptView[];
+  more_info_asked?: AttemptView[];
   counts: MyWorkCounts;
 };
 

@@ -4,6 +4,7 @@
  * the interface shares.
  */
 
+import type { AnswerValue, ReviewQuestion } from "./assessmentTypes";
 import type {
   CheckpointAttempt,
   ProjectListItem,
@@ -75,6 +76,28 @@ export type Snapshot = {
 
 export type EvidenceLink = { label: string; url: string };
 
+export type ReviewMode = "decide" | "window" | "pass";
+
+export type AttemptReply = {
+  text: string;
+  by_name: string | null;
+  at: string;
+  changed: { questionnaire_key: string; question_key: string }[];
+};
+
+export type AttemptAssessment = {
+  flagged: ReviewQuestion[];
+  others: ReviewQuestion[];
+  diff: {
+    questionnaire_key: string;
+    question_key: string;
+    text: string;
+    before: AnswerValue;
+    after: AnswerValue;
+  }[];
+  previous_attempt_id: string | null;
+};
+
 export type AttemptBase = {
   id: string;
   status: AttemptState;
@@ -103,6 +126,25 @@ export type AttemptBase = {
   decide_as: DecideAs[];
   excluded_reason: string | null;
   can_withdraw: boolean;
+  review_mode?: ReviewMode | null;
+  due_at?: string | null;
+  paused?: boolean;
+  paused_at?: string | null;
+  remaining_days?: number | null;
+  flagged_count?: number;
+  awaiting?: string[];
+  continuing_at_risk?: {
+    reason: string;
+    by_name: string | null;
+    at: string;
+  } | null;
+  replies?: AttemptReply[];
+  assessment?: AttemptAssessment | null;
+  review_as?: DecideAs[];
+  can_review?: boolean;
+  can_reply?: boolean;
+  can_continue_at_risk?: boolean;
+  can_object_late?: boolean;
 };
 
 export type AttemptView = AttemptBase & { project: ProjectListItem };

@@ -33,6 +33,8 @@ import { FunnelPage } from "./funnel/FunnelPage";
 import { LoadingState } from "./shared/LoadingState";
 
 const ProjectPage = lazy(() => import("./funnel/ProjectPage"));
+const AssessmentPage = lazy(() => import("./funnel/AssessmentPage"));
+const ReviewPage = lazy(() => import("./funnel/ReviewPage"));
 const ProposePage = lazy(() => import("./funnel/ProposePage"));
 const DecisionSessionPage = lazy(() => import("./funnel/DecisionSessionPage"));
 const ProcessEditorPage = lazy(
@@ -123,6 +125,30 @@ function RoutedContent() {
               <div style={{ height: "100%", overflowY: "auto" }}>
                 <Suspense fallback={<LoadingState block />}>
                   <DecisionSessionPage />
+                </Suspense>
+              </div>
+            </CapabilityRoute>
+          }
+        />
+        <Route
+          path="/funnel/:identifier/assess/:checkpointKey"
+          element={
+            <CapabilityRoute capability="canViewFunnel">
+              <div style={{ height: "100%", overflowY: "auto" }}>
+                <Suspense fallback={<LoadingState block />}>
+                  <AssessmentPage />
+                </Suspense>
+              </div>
+            </CapabilityRoute>
+          }
+        />
+        <Route
+          path="/funnel/:identifier/review/:attemptId"
+          element={
+            <CapabilityRoute capability="canViewFunnel">
+              <div style={{ height: "100%", overflowY: "auto" }}>
+                <Suspense fallback={<LoadingState block />}>
+                  <ReviewPage />
                 </Suspense>
               </div>
             </CapabilityRoute>

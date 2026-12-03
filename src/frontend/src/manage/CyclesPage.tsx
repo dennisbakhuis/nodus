@@ -11,6 +11,7 @@ import type { CycleRead, DeliverableType } from "./types";
 import { useConfirm } from "../shared/ConfirmDialog";
 import { LoadingState } from "../shared/LoadingState";
 import { CycleColorPicker } from "../shared/CycleColorPicker";
+import { CycleProjectActivity } from "../funnel/CycleProjectActivity";
 import { themeByKey, DEFAULT_SEGMENT_THEME } from "../radar/segmentThemes";
 import styles from "./CyclesPage.module.css";
 
@@ -528,6 +529,7 @@ export function CyclesPage() {
                         ))}
                       </div>
                     </div>
+                    <CycleProjectActivity cycleId={cycle.id} />
                   </>
                 )}
               </div>

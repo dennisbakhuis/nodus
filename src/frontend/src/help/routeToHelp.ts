@@ -30,6 +30,16 @@ const routes: Route[] = [
     slug: "funnel-decisions",
     title: "Decisions",
   },
+  {
+    match: /^\/funnel\/[^/]+\/assess\/[^/]+\/?$/,
+    slug: "funnel-assessment",
+    title: "Self-assessment",
+  },
+  {
+    match: /^\/funnel\/[^/]+\/review\/[^/]+\/?$/,
+    slug: "funnel-assessment",
+    title: "Reviewing a self-assessment",
+  },
   { match: /^\/funnel\/[^/]+/, slug: "funnel-project", title: "Project page" },
   { match: /^\/funnel\/?$/, slug: "funnel", title: "Funnel" },
   { match: /^\/tree(\/|$)/, slug: "tree", title: "Tree view" },

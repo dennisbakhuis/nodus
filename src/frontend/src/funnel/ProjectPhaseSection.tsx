@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
 import { Button } from "../shared/Button";
 import {
   ErrorNote,
@@ -23,6 +24,7 @@ import {
   recordCheckpointDecision,
   updateProjectStep,
 } from "../api/funnel";
+import assessmentStyles from "./Assessment.module.css";
 import styles from "./ProjectPage.module.css";
 
 type Props = SectionProps & { definition?: MethodDefinition | null };
@@ -159,7 +161,25 @@ function CheckpointBlock({
   const p = detail.permissions;
   const archived = Boolean(detail.archived_at);
   const active = detail.status === "active" || detail.status === "on_hold";
+  const hasAssessment = checkpoint.form.questionnaires.length > 0;
+  const assessment = checkpoint.assessment ?? null;
+  const reviewing =
+    checkpoint.open_attempt?.review_mode === "window" ||
+    checkpoint.open_attempt?.review_mode === "decide";
+  const canAssess =
+    hasAssessment &&
+    !archived &&
+    !checkpoint.open_attempt &&
+    checkpoint.state !== "passed" &&
+    (assessment ? assessment.can_edit : p.can_edit);
+  const assessLabel =
+    assessment?.status === "draft"
+      ? `Continue self-assessment (${assessment.answered} of ${assessment.total} answered)`
+      : checkpoint.state === "not_passed"
+        ? "Revise and resubmit"
+        : "Start self-assessment";
   const canTeam =
+    !hasAssessment &&
     checkpoint.rule === "team_records" &&
     p.can_record_team_checkpoints &&
     !archived &&
@@ -172,11 +192,17 @@ function CheckpointBlock({
   const latest = checkpoint.latest_decision;
   const openAttempt = checkpoint.open_attempt;
   const canSubmit =
+    !hasAssessment &&
     checkpoint.rule === "authority_decides" &&
     checkpoint.can_submit &&
     !openAttempt &&
     !archived;
-  const canDecide = Boolean(openAttempt) && checkpoint.can_decide && !archived;
+  const canDecide =
+    Boolean(openAttempt) && checkpoint.can_decide && !archived && !reviewing;
+  const canReview =
+    reviewing &&
+    !archived &&
+    (openAttempt?.can_review ?? checkpoint.can_decide);
   const excluded =
     Boolean(openAttempt) &&
     !checkpoint.can_decide &&
@@ -190,7 +216,9 @@ function CheckpointBlock({
           {checkpoint.passed
             ? "Passed"
             : openAttempt
-              ? "Waiting for decision"
+              ? reviewing
+                ? "Under review"
+                : "Waiting for decision"
               : checkpoint.required
                 ? "Required"
                 : "Optional"}
@@ -235,6 +263,14 @@ function CheckpointBlock({
         </p>
       )}
       <div className={styles.row}>
+        {canAssess && (
+          <Link
+            to={`/funnel/${detail.identifier}/assess/${checkpoint.key}`}
+            className={assessmentStyles.linkButton}
+          >
+            {assessLabel}
+          </Link>
+        )}
         {canTeam && (
           <Button size="sm" onClick={() => setMode("team")}>
             Record result
@@ -244,6 +280,14 @@ function CheckpointBlock({
           <Button size="sm" onClick={() => setMode("submit")}>
             Submit for decision
           </Button>
+        )}
+        {canReview && openAttempt && (
+          <Link
+            to={`/funnel/${detail.identifier}/review/${openAttempt.id}`}
+            className={assessmentStyles.linkButton}
+          >
+            Review this self-assessment
+          </Link>
         )}
         {canDecide && (
           <Button size="sm" onClick={() => setMode("decide")}>

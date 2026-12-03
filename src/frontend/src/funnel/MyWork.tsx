@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { LoadingState } from "../shared/LoadingState";
 import { StatusBanner } from "../shared/StatusBanner";
 import { AttemptRow } from "./AttemptRow";
+import { ReviewsList } from "./ReviewsList";
 import { PhaseChip } from "./PhaseChip";
 import { ProjectStatusChip } from "./ProjectStatusChip";
 import {
@@ -128,6 +129,9 @@ export function MyWork({ data, loading, error }: Props) {
 
   const waiting = data.decisions_waiting ?? [];
   const submissions = data.my_submissions ?? [];
+  const reviews = data.reviews_waiting ?? [];
+  const awaitingReview = data.awaiting_review ?? [];
+  const moreInfo = data.more_info_asked ?? [];
   const mine = [
     ...data.owned.map((project) => ({ project, tag: "Owner" })),
     ...data.editing.map((project) => ({ project, tag: "Editor" })),
@@ -154,6 +158,26 @@ export function MyWork({ data, loading, error }: Props) {
         My work
       </h1>
 
+      {reviews.length > 0 && (
+        <Section
+          title="Reviews waiting for me"
+          count={reviews.length}
+          emptyText=""
+        >
+          <ReviewsList items={reviews} />
+        </Section>
+      )}
+
+      {moreInfo.length > 0 && (
+        <Section
+          title="More information asked"
+          count={moreInfo.length}
+          emptyText=""
+        >
+          <ReviewsList items={moreInfo} audience="submitter" />
+        </Section>
+      )}
+
       {waiting.length > 0 && (
         <Section
           title="Waiting for my decision"
@@ -175,6 +199,16 @@ export function MyWork({ data, loading, error }: Props) {
           {submissions.map((attempt) => (
             <AttemptRow key={attempt.id} attempt={attempt} showState />
           ))}
+        </Section>
+      )}
+
+      {awaitingReview.length > 0 && (
+        <Section
+          title="Awaiting review"
+          count={awaitingReview.length}
+          emptyText=""
+        >
+          <ReviewsList items={awaitingReview} audience="submitter" />
         </Section>
       )}
 

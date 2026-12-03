@@ -26,7 +26,8 @@ export type FunnelView =
   | "board"
   | "all"
   | "decisions"
-  | "proposals";
+  | "proposals"
+  | "radar";
 
 export const FUNNEL_VIEW_KEYS = [
   "my-work",
@@ -34,6 +35,7 @@ export const FUNNEL_VIEW_KEYS = [
   "all",
   "decisions",
   "proposals",
+  "radar",
 ] as const;
 
 export const FUNNEL_VIEWS: { key: FunnelView; label: string }[] = [
@@ -43,6 +45,9 @@ export const FUNNEL_VIEWS: { key: FunnelView; label: string }[] = [
   { key: "decisions", label: "Decisions" },
   { key: "proposals", label: "Proposals" },
 ];
+
+/** The writer-only view that lists radar and funnel mismatches. */
+export const RADAR_LINKS_VIEW = { key: "radar", label: "Radar links" } as const;
 
 /** True for the views that list projects and use the sidebar filters. */
 export function isProjectView(view: FunnelView): boolean {

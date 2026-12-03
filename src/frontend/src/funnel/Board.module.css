@@ -219,3 +219,13 @@
   text-align: center;
   color: var(--color-muted-text);
 }
+
+.versionStrip {
+  margin: 0 var(--space-6) var(--space-2);
+  padding: 4px 10px;
+  font-size: var(--font-size-xs);
+  color: var(--color-muted-text);
+  background: #eef1f5;
+  border: 1px solid #c9d4e4;
+  border-radius: var(--radius-sm);
+}

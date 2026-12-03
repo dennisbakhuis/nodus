@@ -27,3 +27,10 @@ Each closed cycle stays viewable and can be re-themed:
 - **Edit name & colour**.
 - **Deliverables** — download the **Radar JSON**, **Summary Brief**, **Detailed
   Report**, and **Delta Document**.
+
+## Project activity
+
+With funnel access, a closed cycle also shows a **Project activity** section:
+projects started, phase changes, stops with their lesson learned, and
+completions inside the cycle, per technology. It is absent when nothing
+happened. The delta document carries the same section.

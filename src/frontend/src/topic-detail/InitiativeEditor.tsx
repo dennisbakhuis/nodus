@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   createInitiative,
   deleteInitiative,
@@ -21,6 +21,8 @@ type Props = {
   editable?: boolean;
   /** Optional callback invoked after any mutation completes. */
   onChange?: () => void;
+  /** Extra content under each read-only initiative (funnel links). */
+  renderItemExtra?: (item: InitiativeRead) => ReactNode;
 };
 
 type DraftInitiative = {
@@ -237,6 +239,7 @@ export function InitiativeEditor({
   technologyId,
   editable = true,
   onChange,
+  renderItemExtra,
 }: Props) {
   const [items, setItems] = useState<InitiativeRead[]>([]);
   const [loading, setLoading] = useState(false);
@@ -725,6 +728,7 @@ export function InitiativeEditor({
                     Contact: {contactNames[item.contact_person_id]}
                   </p>
                 )}
+              {renderItemExtra?.(item)}
             </article>
           ),
         )}

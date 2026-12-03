@@ -1,0 +1,36 @@
+.clock {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  font-size: var(--font-size-sm);
+  font-family: var(--font-family);
+}
+
+.badge {
+  padding: 0 8px;
+  border-radius: 999px;
+  background: rgba(45, 139, 201, 0.12);
+  color: var(--color-brand-dark-blue);
+  font-weight: var(--font-weight-medium);
+  white-space: nowrap;
+}
+
+.soon {
+  background: #fdf1d6;
+  color: #7a5200;
+}
+
+.overdue {
+  background: #f8e0dc;
+  color: #8a2a1b;
+}
+
+.paused {
+  background: #ececec;
+  color: var(--color-dark-text);
+}
+
+.date {
+  color: var(--color-muted-text);
+}

@@ -70,3 +70,11 @@ what the result means.
 - **Owners and editors** of a project change it and move it through its phases.
 - **Writers** add projects and become their owner, and validate proposals.
 - **Admins** can do everything, including when the funnel is switched off.
+
+## Radar links
+
+Writers and admins also see **Radar links**, a review aid that lists places
+where the radar and the projects tell a different story, for example an Invest
+ring without an active project. Nothing is changed automatically; the rings
+remain the curators' judgement. When there is nothing to show, it says that
+radar and funnel agree.

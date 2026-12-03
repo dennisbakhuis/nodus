@@ -13,6 +13,7 @@ import {
   useAction,
   type SectionProps,
 } from "./ProjectCommonSection";
+import { ProjectInitiativesList } from "./ProjectInitiativesList";
 import { ProjectStatusChip } from "./ProjectStatusChip";
 import { TechnologyPicker } from "./TechnologyPicker";
 import {
@@ -387,6 +388,8 @@ export function ProjectLinksSection({ detail, apply }: SectionProps) {
       {canEdit && (
         <TechnologyPicker
           linked={detail.technologies}
+          projectIdentifier={detail.identifier}
+          onNominated={(updated) => void apply(Promise.resolve(updated))}
           onAdd={(technologyId, relevance) =>
             apply(
               linkProjectTechnology(detail.identifier, {
@@ -397,6 +400,11 @@ export function ProjectLinksSection({ detail, apply }: SectionProps) {
           }
         />
       )}
+      <ProjectInitiativesList
+        identifier={detail.identifier}
+        technologies={detail.technologies}
+        canEdit={canEdit}
+      />
       <OtherLinks detail={detail} apply={apply} canEdit={canEdit} />
       <Relations detail={detail} apply={apply} canEdit={canEdit} />
 

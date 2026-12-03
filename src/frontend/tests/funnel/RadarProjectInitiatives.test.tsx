@@ -1,0 +1,101 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { makeDetail } from "./ProjectFixtures";
+import type { ProjectInitiative } from "../../src/funnel/radarTypes";
+
+const radar = vi.hoisted(() => ({
+  listProjectInitiatives: vi.fn(),
+  linkProjectInitiative: vi.fn(),
+  unlinkProjectInitiative: vi.fn(),
+}));
+const initiatives = vi.hoisted(() => ({ listInitiatives: vi.fn() }));
+vi.mock("../../src/api/funnelRadar", () => radar);
+vi.mock("../../src/api/initiatives", () => initiatives);
+
+import { ProjectInitiativesList } from "../../src/funnel/ProjectInitiativesList";
+
+const technologies = makeDetail().technologies;
+const linkedRow: ProjectInitiative = {
+  initiative_id: "i1",
+  title: "Twin pilot",
+  description: "One substation",
+  status: "Pilot",
+  technology_id: technologies[0]!.technology_id,
+  technology_name: technologies[0]!.name,
+  linked_at: "2026-11-01T10:00:00Z",
+  linked_by_name: "Olive Owner",
+};
+
+describe("ProjectInitiativesList", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    radar.listProjectInitiatives.mockResolvedValue([linkedRow]);
+    initiatives.listInitiatives.mockResolvedValue([
+      { id: "i1", title: "Twin pilot" },
+      { id: "i2", title: "Twin rollout" },
+    ]);
+  });
+
+  it("lists linked initiatives read-only for non-editors", async () => {
+    render(
+      <ProjectInitiativesList
+        identifier="INN-0001"
+        technologies={technologies}
+        canEdit={false}
+      />,
+    );
+    expect(await screen.findByText("Twin pilot")).toBeInTheDocument();
+    expect(screen.getByText("Linked initiatives")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Unlink/ })).toBeNull();
+    expect(screen.queryByLabelText("Initiative to link")).toBeNull();
+    expect(initiatives.listInitiatives).not.toHaveBeenCalled();
+  });
+
+  it("lets editors link an unlinked initiative of the project's technologies", async () => {
+    radar.linkProjectInitiative.mockResolvedValue([
+      linkedRow,
+      { ...linkedRow, initiative_id: "i2", title: "Twin rollout" },
+    ]);
+    render(
+      <ProjectInitiativesList
+        identifier="INN-0001"
+        technologies={technologies}
+        canEdit
+      />,
+    );
+    const select = await screen.findByLabelText("Initiative to link");
+    expect(screen.queryByRole("option", { name: /Twin pilot \(/ })).toBeNull();
+    fireEvent.change(select, { target: { value: "i2" } });
+    fireEvent.click(screen.getByRole("button", { name: "Link initiative" }));
+    await waitFor(() =>
+      expect(radar.linkProjectInitiative).toHaveBeenCalledWith(
+        "INN-0001",
+        "i2",
+      ),
+    );
+    expect(await screen.findByText("Twin rollout")).toBeInTheDocument();
+  });
+
+  it("lets editors unlink", async () => {
+    radar.unlinkProjectInitiative.mockResolvedValue([]);
+    render(
+      <ProjectInitiativesList
+        identifier="INN-0001"
+        technologies={technologies}
+        canEdit
+      />,
+    );
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "Unlink initiative Twin pilot",
+      }),
+    );
+    expect(
+      await screen.findByText("No initiatives linked."),
+    ).toBeInTheDocument();
+    expect(radar.unlinkProjectInitiative).toHaveBeenCalledWith(
+      "INN-0001",
+      "i1",
+    );
+  });
+});

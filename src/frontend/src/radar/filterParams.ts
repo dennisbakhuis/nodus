@@ -67,6 +67,7 @@ export function filtersFromParams(
       parseEnum(params, "vis", ["private", "all"] as const) ??
       (isWriter ? "public" : "all"),
     groupIds: parseStringList(params, "group"),
+    hasActiveProjects: parseBoolean(params, "has_active_projects"),
   };
 }
 
@@ -88,5 +89,6 @@ export function filtersToParams(filters: FilterState): URLSearchParams {
     setEnum(p, "vis", filters.visibility);
   }
   appendStringList(p, "group", filters.groupIds);
+  setBoolean(p, "has_active_projects", filters.hasActiveProjects ?? null);
   return p;
 }

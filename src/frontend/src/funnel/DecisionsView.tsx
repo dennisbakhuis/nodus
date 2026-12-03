@@ -9,6 +9,7 @@ import { useAuth } from "../shared/AuthContext";
 import { LoadingState } from "../shared/LoadingState";
 import { StatusBanner } from "../shared/StatusBanner";
 import { AttemptRow } from "./AttemptRow";
+import { ReviewsList } from "./ReviewsList";
 import { NewSessionDialog } from "./NewSessionDialog";
 import { formatDate } from "./ProjectCommonSection";
 import type { DecisionSession } from "./decisionTypes";
@@ -90,12 +91,21 @@ export function DecisionsView() {
 
   const waiting = mine.data?.items ?? [];
   const submissions = work.data?.my_submissions ?? [];
+  const reviews = work.data?.reviews_waiting ?? [];
   const openAll = all.data?.items ?? [];
   const sessionRows = orderSessions(sessions.data ?? []);
 
   return (
     <div className={styles.root}>
       <h1 className={styles.heading}>Decisions</h1>
+
+      <Section
+        title="Reviews waiting for me"
+        count={reviews.length}
+        emptyText="No reviews are waiting for you."
+      >
+        <ReviewsList items={reviews} />
+      </Section>
 
       <Section
         title="Waiting for my decision"

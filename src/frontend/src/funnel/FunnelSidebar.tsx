@@ -1,4 +1,5 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { useAuth } from "../shared/AuthContext";
 import {
   ResetButton,
   SectionLabel,
@@ -8,6 +9,7 @@ import {
 import {
   FUNNEL_VIEWS,
   PROJECT_STATUSES,
+  RADAR_LINKS_VIEW,
   hasActiveFilters,
   isProjectView,
   type FunnelFilters,
@@ -101,6 +103,8 @@ export function FunnelSidebar({
   onChange,
   onReset,
 }: Props) {
+  const { isWriter } = useAuth();
+  const views = isWriter ? [...FUNNEL_VIEWS, RADAR_LINKS_VIEW] : FUNNEL_VIEWS;
   const [search, setSearch] = useState(filters.q);
 
   useEffect(() => {
@@ -157,7 +161,7 @@ export function FunnelSidebar({
           aria-label="View"
           style={{ display: "flex", flexDirection: "column", gap: 2 }}
         >
-          {FUNNEL_VIEWS.map((v) => {
+          {views.map((v) => {
             const active = v.key === view;
             const count = badges[v.key] ?? 0;
             return (

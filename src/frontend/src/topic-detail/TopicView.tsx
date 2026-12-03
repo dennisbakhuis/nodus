@@ -32,8 +32,14 @@ import {
   type PersonReadManagement,
 } from "../manage/types";
 import type { TopicDetailNested } from "./types";
-import { Link } from "react-router-dom";
+import { Link, Navigate } from "react-router-dom";
 import { LinkedProjectsList } from "../funnel/LinkedProjectsList";
+import {
+  ConvertInitiativeDialog,
+  type ConvertibleInitiative,
+} from "../funnel/ConvertInitiativeDialog";
+import type { InitiativeProjectRef } from "../funnel/radarTypes";
+import { useAuth } from "../shared/AuthContext";
 import { useFunnelAccess } from "../shared/CapabilityRoute";
 
 function AutoGrowTextarea({
@@ -166,6 +172,10 @@ export function TopicView({
   movements,
 }: Props) {
   const funnelAccess = useFunnelAccess();
+  const { isWriter } = useAuth();
+  const [convertedTo, setConvertedTo] = useState<string | null>(null);
+  const [convertTarget, setConvertTarget] =
+    useState<ConvertibleInitiative | null>(null);
   const linkedProjects = detail.linked_projects ?? [];
   const projectsNode =
     funnelAccess.canView && linkedProjects.length > 0 ? (
@@ -198,11 +208,80 @@ export function TopicView({
 
   const technologyId =
     (detail.technology?.["id"] as string | undefined) ?? null;
+  const initiativeProjects = new Map<string, InitiativeProjectRef>();
+  const rawInitiatives = (
+    detail as {
+      initiatives?: Array<{
+        id: string;
+        project?: InitiativeProjectRef | null;
+      }>;
+    }
+  ).initiatives;
+  for (const row of rawInitiatives ?? []) {
+    if (row.project) initiativeProjects.set(row.id, row.project);
+  }
   const initiativesNode = technologyId ? (
-    <InitiativeEditor
-      technologyId={technologyId}
-      editable={Boolean(inlineEdit)}
-    />
+    <>
+      <InitiativeEditor
+        technologyId={technologyId}
+        editable={Boolean(inlineEdit)}
+        renderItemExtra={
+          funnelAccess.canView
+            ? (item) => {
+                const project = initiativeProjects.get(item.id);
+                if (project) {
+                  return (
+                    <p style={{ margin: "var(--space-2) 0 0 0", fontSize: 12 }}>
+                      Project:{" "}
+                      <Link
+                        to={`/funnel/${encodeURIComponent(project.identifier)}`}
+                      >
+                        {project.identifier} {project.title}
+                      </Link>
+                    </p>
+                  );
+                }
+                if (!isWriter) return null;
+                return (
+                  <p style={{ margin: "var(--space-2) 0 0 0", fontSize: 12 }}>
+                    <button
+                      type="button"
+                      onClick={() => setConvertTarget(item)}
+                      aria-label={`Convert initiative ${item.title} to project`}
+                      style={{
+                        background: "none",
+                        border: "none",
+                        padding: 0,
+                        cursor: "pointer",
+                        fontFamily: "var(--font-family)",
+                        fontSize: 12,
+                        color: "var(--color-brand-dark-blue)",
+                        textDecoration: "underline",
+                      }}
+                    >
+                      Convert to project…
+                    </button>
+                  </p>
+                );
+              }
+            : undefined
+        }
+      />
+      {funnelAccess.canView && (
+        <ConvertInitiativeDialog
+          open={convertTarget !== null}
+          initiative={convertTarget}
+          onClose={() => setConvertTarget(null)}
+          onConverted={(identifier) => {
+            setConvertTarget(null);
+            setConvertedTo(identifier);
+          }}
+        />
+      )}
+      {convertedTo && (
+        <Navigate to={`/funnel/${encodeURIComponent(convertedTo)}`} />
+      )}
+    </>
   ) : null;
 
   const proposeNode =

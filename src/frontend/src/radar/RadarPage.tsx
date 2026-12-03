@@ -8,6 +8,7 @@ import { DetailPanel } from "./DetailPanel";
 import { RadarView, type RadarViewControls } from "./RadarView";
 import { ReadOnlyRadarProvider } from "./ReadOnlyRadarContext";
 import { useRadarCycle } from "../shared/RadarCycleContext";
+import { useFunnelAccess } from "../shared/CapabilityRoute";
 import { useExportTarget } from "../shared/ExportContext";
 import { useDemoMode } from "../shared/DemoModeContext";
 import { EmptyState } from "../shared/EmptyState";
@@ -45,6 +46,7 @@ function filtersFromParams(params: URLSearchParams): FilterState {
     personIds: [],
     visibility: "all",
     groupIds: params.getAll("group"),
+    hasActiveProjects: params.get("has_active_projects") === "1" ? true : null,
   };
 }
 
@@ -55,6 +57,7 @@ function filtersToParams(filters: FilterState): URLSearchParams {
   filters.movements.forEach((m) => p.append("movement", m));
   if (filters.search) p.set("search", filters.search);
   filters.groupIds.forEach((id) => p.append("group", id));
+  if (filters.hasActiveProjects === true) p.set("has_active_projects", "1");
   return p;
 }
 
@@ -120,8 +123,16 @@ export function RadarPage() {
     }
   }, [sidebarCollapsed]);
 
-  const [filters, setFilters] = useState<FilterState>(() =>
+  const funnelAccess = useFunnelAccess();
+  const [rawFilters, setFilters] = useState<FilterState>(() =>
     filtersFromParams(searchParams),
+  );
+  const filters = useMemo<FilterState>(
+    () =>
+      funnelAccess.canView || rawFilters.hasActiveProjects == null
+        ? rawFilters
+        : { ...rawFilters, hasActiveProjects: null },
+    [rawFilters, funnelAccess.canView],
   );
   const [relations, setRelations] = useState<TechnologyRelation[]>([]);
   const [relationsLoading, setRelationsLoading] = useState(false);
@@ -261,9 +272,9 @@ export function RadarPage() {
   }, [data]);
 
   useEffect(() => {
-    const next = filtersToParams(filters);
+    const next = filtersToParams(rawFilters);
     setSearchParams(next, { replace: true });
-  }, [filters, setSearchParams]);
+  }, [rawFilters, setSearchParams]);
 
   const handleDotClick = useCallback((entry: RadarEntry) => {
     setSelectedEntry(entry);

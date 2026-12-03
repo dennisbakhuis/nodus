@@ -12,6 +12,7 @@ import {
   decisionSession,
   sessionDetail,
 } from "./DecisionFixtures";
+import { reviewAttempt } from "./AssessmentFixtures";
 import { myWork, project } from "./FunnelPageFixtures";
 
 const decisions = vi.hoisted(() => ({
@@ -103,6 +104,48 @@ describe("DecisionsView", () => {
     const mine = screen.getByRole("region", { name: "My submissions" });
     expect(within(mine).getByText("Gamma")).toBeVisible();
     expect(within(mine).getByText(/Waiting for Decision board/)).toBeVisible();
+  });
+
+  it("lists the reviews waiting for me above the decisions, by due date", async () => {
+    funnel.getMyWork.mockResolvedValue(
+      myWork({
+        reviews_waiting: [
+          reviewAttempt({
+            id: "late",
+            due_at: "2026-12-20",
+            project: project({
+              id: "r2",
+              identifier: "INN-0007",
+              title: "Later",
+            }),
+          }),
+          reviewAttempt({
+            id: "soon",
+            due_at: "2026-12-04",
+            project: project({
+              id: "r1",
+              identifier: "INN-0006",
+              title: "Sooner",
+            }),
+          }),
+        ],
+      }),
+    );
+    renderView();
+    const reviews = await screen.findByRole("region", {
+      name: "Reviews waiting for me",
+    });
+    expect(
+      within(reviews)
+        .getAllByRole("link")
+        .map((l) => l.textContent),
+    ).toEqual(["Sooner", "Later"]);
+    const sections = screen
+      .getAllByRole("region")
+      .map((r) => r.getAttribute("aria-label"));
+    expect(sections.indexOf("Reviews waiting for me")).toBeLessThan(
+      sections.indexOf("Waiting for my decision"),
+    );
   });
 
   it("shows all open decisions to admins only", async () => {

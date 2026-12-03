@@ -201,7 +201,7 @@ describe("FunnelPage", () => {
     );
   });
 
-  it("lists five views as a vertical switch with badges", async () => {
+  it("lists the views as a vertical switch with badges", async () => {
     getMyWork.mockResolvedValue(
       myWork({
         actions: [action()],
@@ -224,6 +224,7 @@ describe("FunnelPage", () => {
       "All projects",
       "Decisions",
       "Proposals",
+      "Radar links",
     ]);
     expect(
       screen.getByRole("button", { name: /Decisions/ }).textContent,

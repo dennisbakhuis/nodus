@@ -346,8 +346,7 @@ export function TopicDetailModal({
       setEditRelations(
         radarContext.relations
           .filter(
-            (r) =>
-              r.from_topic_id === topic.id || r.to_topic_id === topic.id,
+            (r) => r.from_topic_id === topic.id || r.to_topic_id === topic.id,
           )
           .map((r) => ({
             id: r.id,
@@ -707,11 +706,7 @@ export function TopicDetailModal({
       }
       for (const r of editRelations) {
         if (r._new && !r._deleted) {
-          await createRelation(
-            r.from_topic_id,
-            r.to_topic_id,
-            r.relation_type,
-          );
+          await createRelation(r.from_topic_id, r.to_topic_id, r.relation_type);
         }
       }
 
@@ -1612,6 +1607,7 @@ export function TopicDetailModal({
       )}
       {pendingTransition && (
         <RingPlacementDialog
+          technologyId={topic?.technology_id ?? null}
           segments={allSegments}
           requireSegment={false}
           currentSegmentId={topic?.current_segment_id ?? null}
@@ -1647,7 +1643,6 @@ export function TopicDetailModal({
     </Modal>
   );
 }
-
 
 const grSectionHeading: React.CSSProperties = {
   margin: "0 0 var(--space-2) 0",

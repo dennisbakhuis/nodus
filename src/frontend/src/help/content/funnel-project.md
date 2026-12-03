@@ -73,3 +73,11 @@ The **Actions** menu in the header offers the actions you may use.
 Readers see everything but change nothing. The owner and the editors of a
 project can edit it. The owner, or an administrator, adds and removes editors
 and can transfer ownership. Writers can reopen a project.
+
+## Linked initiatives and new technologies
+
+The links section lists the **initiatives** linked to the project; editors can
+link and unlink them. Writers can also convert an initiative into a project
+from the technology's detail page; the initiative itself stays as it is. When
+a technology is not on the radar, **Nominate a technology** sends it to the
+curators' Backlog and links it to the project right away.

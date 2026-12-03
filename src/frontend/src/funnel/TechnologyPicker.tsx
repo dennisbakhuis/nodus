@@ -1,8 +1,9 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Button } from "../shared/Button";
 import { listTopics } from "../api/topics";
+import { NominateTechnologyDialog } from "./NominateTechnologyDialog";
 import { ErrorNote, useAction } from "./ProjectCommonSection";
-import type { TechnologyChip } from "./projectTypes";
+import type { ProjectDetail, TechnologyChip } from "./projectTypes";
 import styles from "./ProjectPage.module.css";
 
 export const MAX_PROJECT_TECHNOLOGIES = 5;
@@ -17,6 +18,8 @@ type Props = {
   linked: TechnologyChip[];
   onAdd: (technologyId: string, relevance: string) => Promise<unknown>;
   max?: number;
+  projectIdentifier?: string;
+  onNominated?: (detail: ProjectDetail) => void;
 };
 
 /**
@@ -29,7 +32,10 @@ export function TechnologyPicker({
   linked,
   onAdd,
   max = MAX_PROJECT_TECHNOLOGIES,
+  projectIdentifier,
+  onNominated,
 }: Props) {
+  const [nominateOpen, setNominateOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Candidate[]>([]);
   const [picked, setPicked] = useState<Candidate | null>(null);
@@ -87,67 +93,97 @@ export function TechnologyPicker({
   }
 
   return (
-    <form className={styles.form} onSubmit={submit}>
-      {!picked ? (
-        <>
-          <input
-            className={styles.input}
-            aria-label="Search technologies to link"
-            placeholder="Search technologies…"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-          {results.length > 0 && (
-            <ul
-              className={styles.searchResults}
-              aria-label="Technology results"
-            >
-              {results.map((r) => (
-                <li key={r.technologyId}>
-                  <button type="button" onClick={() => setPicked(r)}>
-                    {r.name}
-                    {r.registryStatus && (
-                      <span className={styles.note}> {r.registryStatus}</span>
-                    )}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </>
-      ) : (
-        <>
-          <p style={{ margin: 0 }}>
-            Linking <strong>{picked.name}</strong>{" "}
-            <button
-              type="button"
-              className={styles.linkButton}
-              onClick={() => setPicked(null)}
-            >
-              Choose another
-            </button>
-          </p>
-          <label className={styles.label}>
-            Why is it relevant? (required)
-            <textarea
+    <>
+      <form className={styles.form} onSubmit={submit}>
+        {!picked ? (
+          <>
+            <input
               className={styles.input}
-              rows={2}
-              value={relevance}
-              onChange={(e) => setRelevance(e.target.value)}
+              aria-label="Search technologies to link"
+              placeholder="Search technologies…"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
             />
-          </label>
-          <ErrorNote message={error} />
-          <div>
-            <Button
-              type="submit"
-              size="sm"
-              disabled={busy || !relevance.trim()}
-            >
-              Link technology
-            </Button>
-          </div>
-        </>
+            {results.length > 0 && (
+              <ul
+                className={styles.searchResults}
+                aria-label="Technology results"
+              >
+                {results.map((r) => (
+                  <li key={r.technologyId}>
+                    <button type="button" onClick={() => setPicked(r)}>
+                      {r.name}
+                      {r.registryStatus && (
+                        <span className={styles.note}> {r.registryStatus}</span>
+                      )}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {projectIdentifier && (
+              <p className={styles.note} style={{ margin: 0 }}>
+                {query.trim().length >= 2 && results.length === 0
+                  ? "No technology found. "
+                  : ""}
+                Not on the radar?{" "}
+                <button
+                  type="button"
+                  className={styles.linkButton}
+                  onClick={() => setNominateOpen(true)}
+                >
+                  Nominate a technology
+                </button>
+              </p>
+            )}
+          </>
+        ) : (
+          <>
+            <p style={{ margin: 0 }}>
+              Linking <strong>{picked.name}</strong>{" "}
+              <button
+                type="button"
+                className={styles.linkButton}
+                onClick={() => setPicked(null)}
+              >
+                Choose another
+              </button>
+            </p>
+            <label className={styles.label}>
+              Why is it relevant? (required)
+              <textarea
+                className={styles.input}
+                rows={2}
+                value={relevance}
+                onChange={(e) => setRelevance(e.target.value)}
+              />
+            </label>
+            <ErrorNote message={error} />
+            <div>
+              <Button
+                type="submit"
+                size="sm"
+                disabled={busy || !relevance.trim()}
+              >
+                Link technology
+              </Button>
+            </div>
+          </>
+        )}
+      </form>
+      {projectIdentifier && (
+        <NominateTechnologyDialog
+          open={nominateOpen}
+          projectIdentifier={projectIdentifier}
+          initialName={query.trim()}
+          onClose={() => setNominateOpen(false)}
+          onNominated={(detail) => {
+            setNominateOpen(false);
+            setQuery("");
+            onNominated?.(detail);
+          }}
+        />
       )}
-    </form>
+    </>
   );
 }

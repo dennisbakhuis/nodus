@@ -23,6 +23,7 @@ import type { MethodDefinition } from "./methodTypes";
 import { MyWork } from "./MyWork";
 import { ProjectTable } from "./ProjectTable";
 import { ProposalsView } from "./ProposalsView";
+import { RadarLinksView } from "./RadarLinksView";
 import type { MyWork as MyWorkData, ProjectSort } from "./projectTypes";
 
 /** The funnel tab: sidebar with view switch and filters, and the chosen view. */
@@ -134,7 +135,8 @@ export function FunnelPage() {
     [filters, setSearchParams],
   );
 
-  const view: FunnelView = resolveView(filters, myWorkLoading ? null : myWork);
+  const resolved = resolveView(filters, myWorkLoading ? null : myWork);
+  const view: FunnelView = resolved === "radar" && !isWriter ? "all" : resolved;
   const waitingForDefault =
     !filters.view && !hasActiveFilters(filters) && myWorkLoading;
 
@@ -173,6 +175,8 @@ export function FunnelPage() {
           <DecisionsView />
         ) : view === "proposals" ? (
           <ProposalsView />
+        ) : view === "radar" ? (
+          <RadarLinksView />
         ) : waitingForDefault ? null : view === "board" ? (
           <Board
             filters={filters}

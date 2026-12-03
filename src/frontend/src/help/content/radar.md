@@ -77,3 +77,9 @@ changed since the previous cycle. Movement can also drive a dot's colour or shap
 - **Collapse** the sidebar with the **«** handle on its edge; the **»** tab
   reopens it.
 - **Export** (top bar) saves the current radar as **SVG**, **PNG**, or **PDF**.
+
+## Projects (when the funnel is on)
+
+If you can see the funnel, the sidebar ends with a **Funnel** section whose
+**Has active projects** filter dims technologies without a planned, active or
+on-hold project. Projects are context only: they never move or colour a dot.

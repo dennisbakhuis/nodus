@@ -45,3 +45,10 @@ the top bar to download every row or just the selected ones.
 
 Writers get a **+ Add** button in the top bar to create a new technology and
 fill in its details.
+
+## Projects (when the funnel is on)
+
+With funnel access the list ends with a **Projects** column showing how many
+active projects are linked to each technology; the number opens those projects
+in the funnel. The **Funnel** section of the sidebar adds a **Has active
+projects** filter.

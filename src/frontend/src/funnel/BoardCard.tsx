@@ -1,6 +1,20 @@
 import { Link } from "react-router-dom";
+import { formatDate } from "./ProjectCommonSection";
 import styles from "./Board.module.css";
 import type { ProjectListItem } from "./projectTypes";
+
+function waitingText(attempt: NonNullable<ProjectListItem["open_attempt"]>) {
+  const awaiting = attempt.awaiting ?? [];
+  if (awaiting.length === 0 && !attempt.due_at) {
+    return `Waiting for decision: ${attempt.checkpoint_label}`;
+  }
+  const who =
+    awaiting.length > 0
+      ? `Awaiting ${awaiting.join(", ")}`
+      : `Waiting for decision: ${attempt.checkpoint_label}`;
+  const due = attempt.due_at ? `, due ${formatDate(attempt.due_at)}` : "";
+  return `${who}${due}${attempt.paused ? " (paused)" : ""}`;
+}
 
 function pathText(key: string): string {
   const text = key.replace(/[_-]+/g, " ");
@@ -30,7 +44,7 @@ export function BoardCard({ item }: { item: ProjectListItem }) {
         ))}
         {item.open_attempt && (
           <span className={styles.chipWarn}>
-            Waiting for decision: {item.open_attempt.checkpoint_label}
+            {waitingText(item.open_attempt)}
           </span>
         )}
         {item.is_stale && <span className={styles.chipWarn}>Needs review</span>}

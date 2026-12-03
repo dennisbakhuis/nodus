@@ -107,6 +107,13 @@ describe("funnel views", () => {
     ]);
   });
 
+  it("keeps Radar links out of the shared view list but accepts it in the URL", () => {
+    expect(FUNNEL_VIEWS.map((v) => v.key)).not.toContain("radar");
+    const filters = filtersFromParams(new URLSearchParams("view=radar"));
+    expect(filters.view).toBe("radar");
+    expect(filtersToParams(filters).get("view")).toBe("radar");
+  });
+
   it("round-trips the new views through the URL", () => {
     for (const view of ["decisions", "proposals"] as const) {
       const params = filtersToParams({ ...EMPTY_FILTERS, view });

@@ -30,7 +30,10 @@ export type RegistryStatusName = RegistryStatus;
 export type RadarSegment = RadarSegmentSchema;
 export type RadarRing = RadarRingSchema;
 export type RadarMeta = RadarMetaSchema;
-export type RadarEntry = RadarEntrySchema;
+export type RadarEntry = RadarEntrySchema & {
+  /** Linked active projects; only sent to callers with funnel access. */
+  active_project_count?: number;
+};
 export type RadarSnapshotResponse = RadarSnapshotResponseSchema;
 export type PeerReferenceSummary = PeerReferenceSummarySchema;
 export type PersonPublic = PersonReadPublic;
@@ -124,6 +127,11 @@ export type FilterState = {
    * so two branches of the tree can be shown in one radar. Empty is a no-op.
    */
   groupIds: string[];
+  /**
+   * Funnel-only: keep entries with at least one active project. Ignored by
+   * the pages unless the caller has funnel access. `null`/absent is a no-op.
+   */
+  hasActiveProjects?: boolean | null;
 };
 
 /** Whether an entry belongs to any selected group (is the group or a descendant). */

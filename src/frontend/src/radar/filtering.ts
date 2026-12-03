@@ -50,6 +50,15 @@ function matchesTrlAndTime(entry: RadarEntry, filters: FilterState): boolean {
   return true;
 }
 
+/** The "has active projects" filter, shared by the radar and the list. */
+function matchesActiveProjects(
+  entry: RadarEntry,
+  filters: FilterState,
+): boolean {
+  if (filters.hasActiveProjects !== true) return true;
+  return (entry.active_project_count ?? 0) > 0;
+}
+
 export function isVisible(
   entry: RadarEntry,
   data: RadarData,
@@ -85,6 +94,7 @@ export function isVisible(
   }
   if (!matchesTrlAndTime(entry, filters)) return false;
   if (!matchesGroup(entry, filters.groupIds)) return false;
+  if (!matchesActiveProjects(entry, filters)) return false;
   return true;
 }
 
@@ -153,6 +163,7 @@ export function isVisibleInList(
     if (!hasMatch) return false;
   }
   if (!matchesGroup(entry, filters.groupIds)) return false;
+  if (!matchesActiveProjects(entry, filters)) return false;
   return true;
 }
 

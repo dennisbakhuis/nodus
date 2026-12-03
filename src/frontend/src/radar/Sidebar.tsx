@@ -13,6 +13,7 @@ import { COLOR_MODE_LABELS, SHAPE_MODE_LABELS } from "./types";
 import { SearchBox } from "./SearchBox";
 import { themeByKey, SEGMENT_THEMES } from "./segmentThemes";
 import { useAuth } from "../shared/AuthContext";
+import { useFunnelAccess } from "../shared/CapabilityRoute";
 import { Chip as SharedChip } from "../shared/Chip";
 import { altKeyLabel } from "../shared/platform";
 import { CyclePicker } from "../shared/CyclePicker";
@@ -258,6 +259,7 @@ export function Sidebar({
   // only On Radar entries are ever plotted.
   const showRegistryFilters = isList || isTree;
   const { isAdmin, isWriter } = useAuth();
+  const funnelAccess = useFunnelAccess();
   const readOnly = useReadOnlyRadar();
   const [segmentEditMode, setSegmentEditMode] = useState(false);
   const [groupTree, setGroupTree] = useState<GroupTreeNode[]>([]);
@@ -528,6 +530,7 @@ export function Sidebar({
       personIds: [],
       visibility: showRegistryFilters && isWriter ? "public" : "all",
       groupIds: [],
+      hasActiveProjects: null,
     });
     onSearchChange("");
     if (showColorPicker && colorMode !== "segment") {
@@ -563,6 +566,7 @@ export function Sidebar({
     (showColorPicker && colorMode !== "segment") ||
     (showShapePicker && shapeMode !== "dot") ||
     filters.groupIds.length > 0 ||
+    (funnelAccess.canView && filters.hasActiveProjects === true) ||
     search.trim().length > 0;
 
   return (
@@ -1235,6 +1239,43 @@ export function Sidebar({
             renderGroupNode(node, 0, [], j === groupTree.length - 1),
           )}
         </div>
+      )}
+
+      {funnelAccess.canView && (
+        <>
+          <Hr />
+          <SectionHeader
+            label="Funnel"
+            onReset={
+              filters.hasActiveProjects === true
+                ? () => onFiltersChange({ ...filters, hasActiveProjects: null })
+                : undefined
+            }
+            resetLabel="Reset funnel filter"
+          />
+          <label
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 6,
+              fontSize: "var(--font-size-sm)",
+              color: "var(--color-dark-text)",
+              cursor: "pointer",
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={filters.hasActiveProjects === true}
+              onChange={(e) =>
+                onFiltersChange({
+                  ...filters,
+                  hasActiveProjects: e.target.checked ? true : null,
+                })
+              }
+            />
+            Has active projects
+          </label>
+        </>
       )}
     </SidebarShell>
   );

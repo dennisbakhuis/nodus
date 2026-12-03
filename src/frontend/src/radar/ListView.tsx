@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import type { FilterState, RadarData, RadarEntry, RingName } from "./types";
 import { applyListFilters } from "./filtering";
 import { themeByKey } from "./segmentThemes";
 import { MovementIndicator } from "../shared/MovementIndicator";
+import { useFunnelAccess } from "../shared/CapabilityRoute";
 import { listGroupsTree } from "../api/topics";
 import type { GroupTreeNode } from "../manage/types";
 
@@ -97,7 +99,13 @@ export function ListView({
     }
   }
 
-  const visible = applyListFilters(data.entries, filters, data);
+  const funnelAccess = useFunnelAccess();
+  const showProjects = funnelAccess.canView;
+  const effectiveFilters =
+    showProjects || filters.hasActiveProjects == null
+      ? filters
+      : { ...filters, hasActiveProjects: null };
+  const visible = applyListFilters(data.entries, effectiveFilters, data);
 
   function getSegment(entry: RadarEntry) {
     return data.segments.find((s) => s.id === entry.segment_id);
@@ -236,7 +244,10 @@ export function ListView({
   // grouped layout still resolves each row to its global position.
   const indexById = new Map(sorted.map((e, i) => [e.id, i]));
   const colCount =
-    8 + (selectionEnabled ? 1 : 0) + (showVisibility ? 1 : 0);
+    8 +
+    (selectionEnabled ? 1 : 0) +
+    (showVisibility ? 1 : 0) +
+    (showProjects ? 1 : 0);
 
   // Bucket visible rows by root family (preserving sort order). Entries with
   // no group fall under "Ungrouped".
@@ -465,6 +476,28 @@ export function ListView({
             {entry.not_for_external_publication ? "🔒 Private" : "🌐 Public"}
           </td>
         )}
+        {showProjects && (
+          <td
+            style={{
+              ...tdStyle,
+              background: "transparent",
+              textAlign: "right",
+              fontVariantNumeric: "tabular-nums",
+            }}
+          >
+            {(entry.active_project_count ?? 0) > 0 && entry.technology_id ? (
+              <Link
+                to={`/funnel?view=all&technology=${encodeURIComponent(entry.technology_id)}`}
+                onClick={(e) => e.stopPropagation()}
+                aria-label={`${entry.active_project_count} active projects for ${entry.canonical_name}`}
+              >
+                {entry.active_project_count}
+              </Link>
+            ) : (
+              <span style={{ color: "var(--color-muted-text)" }}>0</span>
+            )}
+          </td>
+        )}
       </tr>
     );
   }
@@ -678,6 +711,15 @@ export function ListView({
                     title="Topic visibility flag"
                   >
                     Visibility
+                  </th>
+                )}
+                {showProjects && (
+                  <th
+                    scope="col"
+                    style={{ ...thStyle, textAlign: "right", width: 70 }}
+                    title="Linked projects that are planned, active or on hold"
+                  >
+                    Projects
                   </th>
                 )}
               </tr>

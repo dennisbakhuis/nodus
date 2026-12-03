@@ -86,6 +86,9 @@ superseded.
 
 The **Decisions** view of the Funnel shows:
 
+- **Reviews waiting for me**: self-assessments that flagged answers for your
+  team, ordered by due date with overdue, due-soon and paused marks. A row opens
+  the review page. See the page on self-assessment and review;
 - **Waiting for my decision**: open submissions you may decide, with who
   submitted them and the target date. A row opens the project at the checkpoint.
 - **My submissions**: your open submissions and who they wait for.
