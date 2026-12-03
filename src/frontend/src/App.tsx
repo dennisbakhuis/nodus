@@ -33,6 +33,11 @@ import { FunnelPage } from "./funnel/FunnelPage";
 import { LoadingState } from "./shared/LoadingState";
 
 const ProjectPage = lazy(() => import("./funnel/ProjectPage"));
+const ProposePage = lazy(() => import("./funnel/ProposePage"));
+const DecisionSessionPage = lazy(() => import("./funnel/DecisionSessionPage"));
+const ProcessEditorPage = lazy(
+  () => import("./manage/process-editor/ProcessEditorPage"),
+);
 
 /**
  * Routes wrapper that resets the route-level ErrorBoundary on navigation —
@@ -88,6 +93,42 @@ function RoutedContent() {
           }
         />
         <Route
+          path="/funnel/propose"
+          element={
+            <CapabilityRoute capability="canViewFunnel">
+              <div style={{ height: "100%", overflowY: "auto" }}>
+                <Suspense fallback={<LoadingState block />}>
+                  <ProposePage />
+                </Suspense>
+              </div>
+            </CapabilityRoute>
+          }
+        />
+        <Route
+          path="/funnel/proposals/:id"
+          element={
+            <CapabilityRoute capability="canViewFunnel">
+              <div style={{ height: "100%", overflowY: "auto" }}>
+                <Suspense fallback={<LoadingState block />}>
+                  <ProposePage />
+                </Suspense>
+              </div>
+            </CapabilityRoute>
+          }
+        />
+        <Route
+          path="/funnel/sessions/:id"
+          element={
+            <CapabilityRoute capability="canViewFunnel">
+              <div style={{ height: "100%", overflowY: "auto" }}>
+                <Suspense fallback={<LoadingState block />}>
+                  <DecisionSessionPage />
+                </Suspense>
+              </div>
+            </CapabilityRoute>
+          }
+        />
+        <Route
           path="/funnel/:identifier"
           element={
             <CapabilityRoute capability="canViewFunnel">
@@ -105,6 +146,18 @@ function RoutedContent() {
         <Route
           path="/manage/technologies"
           element={<Navigate to="/list" replace />}
+        />
+        <Route
+          path="/manage/process/:key/edit"
+          element={
+            <ProtectedRoute requireRole="admin" redirectTo="/manage/cycles">
+              <div style={{ height: "100%", overflowY: "auto" }}>
+                <Suspense fallback={<LoadingState block />}>
+                  <ProcessEditorPage />
+                </Suspense>
+              </div>
+            </ProtectedRoute>
+          }
         />
         <Route
           path="/manage"

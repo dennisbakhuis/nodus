@@ -2,9 +2,13 @@ import { Link } from "react-router-dom";
 import styles from "./Board.module.css";
 import type { ProjectListItem } from "./projectTypes";
 
+function pathText(key: string): string {
+  const text = key.replace(/[_-]+/g, " ");
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 /** A project card in a board column. */
 export function BoardCard({ item }: { item: ProjectListItem }) {
-  const canRecord = item.my_level !== null && item.status === "active";
   return (
     <article className={styles.card} data-identifier={item.identifier}>
       <span className={styles.cardId}>{item.identifier}</span>
@@ -19,6 +23,16 @@ export function BoardCard({ item }: { item: ProjectListItem }) {
         {item.status === "planned" && (
           <span className={styles.chip}>Planned</span>
         )}
+        {Object.values(item.paths ?? {}).map((path) => (
+          <span key={path} className={styles.chip}>
+            {pathText(path)}
+          </span>
+        ))}
+        {item.open_attempt && (
+          <span className={styles.chipWarn}>
+            Waiting for decision: {item.open_attempt.checkpoint_label}
+          </span>
+        )}
         {item.is_stale && <span className={styles.chipWarn}>Needs review</span>}
         {item.open_action_count > 0 && (
           <span>
@@ -28,7 +42,7 @@ export function BoardCard({ item }: { item: ProjectListItem }) {
           </span>
         )}
       </div>
-      {canRecord && (
+      {item.can_record && (
         <Link
           to={{
             pathname: `/funnel/${item.identifier}`,

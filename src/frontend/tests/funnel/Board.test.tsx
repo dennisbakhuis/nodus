@@ -7,6 +7,7 @@ import {
 } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { BoardCard } from "../../src/funnel/BoardCard";
 import { Board } from "../../src/funnel/Board";
 import { EMPTY_FILTERS } from "../../src/funnel/funnelFilters";
 import type { MethodDefinition } from "../../src/funnel/methodTypes";
@@ -55,6 +56,7 @@ const items = [
     phase_key: "ideation",
     phase_index: 0,
     my_level: "owner",
+    can_record: true,
   }),
   project({
     id: "2",
@@ -257,5 +259,44 @@ describe("Board", () => {
     renderBoard();
     const summary = await screen.findByRole("list", { name: "Funnel summary" });
     expect(within(summary).getAllByRole("listitem")).toHaveLength(3);
+  });
+});
+
+describe("BoardCard marks", () => {
+  it("shows path chips and a waiting-for-decision mark", () => {
+    render(
+      <MemoryRouter>
+        <BoardCard
+          item={project({
+            paths: { way: "buy_it" },
+            open_attempt: {
+              id: "a1",
+              checkpoint_key: "board",
+              checkpoint_label: "Board decision",
+              submitted_at: "2026-12-01T09:00:00Z",
+            },
+          })}
+        />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText("Buy it")).toBeInTheDocument();
+    expect(
+      screen.getByText("Waiting for decision: Board decision"),
+    ).toBeInTheDocument();
+  });
+
+  it("shows Record result only when the server says the caller can record", () => {
+    const { rerender } = render(
+      <MemoryRouter>
+        <BoardCard item={project({ my_level: "owner", can_record: false })} />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByText("Record result")).toBeNull();
+    rerender(
+      <MemoryRouter>
+        <BoardCard item={project({ can_record: true })} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText("Record result")).toBeInTheDocument();
   });
 });

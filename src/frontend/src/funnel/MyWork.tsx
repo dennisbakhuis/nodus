@@ -2,6 +2,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { LoadingState } from "../shared/LoadingState";
 import { StatusBanner } from "../shared/StatusBanner";
+import { AttemptRow } from "./AttemptRow";
 import { PhaseChip } from "./PhaseChip";
 import { ProjectStatusChip } from "./ProjectStatusChip";
 import {
@@ -125,6 +126,8 @@ export function MyWork({ data, loading, error }: Props) {
     );
   }
 
+  const waiting = data.decisions_waiting ?? [];
+  const submissions = data.my_submissions ?? [];
   const mine = [
     ...data.owned.map((project) => ({ project, tag: "Owner" })),
     ...data.editing.map((project) => ({ project, tag: "Editor" })),
@@ -150,6 +153,30 @@ export function MyWork({ data, loading, error }: Props) {
       >
         My work
       </h1>
+
+      {waiting.length > 0 && (
+        <Section
+          title="Waiting for my decision"
+          count={waiting.length}
+          emptyText=""
+        >
+          {waiting.map((attempt) => (
+            <AttemptRow key={attempt.id} attempt={attempt} />
+          ))}
+        </Section>
+      )}
+
+      {submissions.length > 0 && (
+        <Section
+          title="My submissions awaiting decision"
+          count={submissions.length}
+          emptyText=""
+        >
+          {submissions.map((attempt) => (
+            <AttemptRow key={attempt.id} attempt={attempt} showState />
+          ))}
+        </Section>
+      )}
 
       <Section
         title="Needs my attention"

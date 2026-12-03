@@ -103,7 +103,9 @@ describe("UsersPage", () => {
     renderPage();
     const cell = await screen.findByText("alice");
     const row = cell.closest("tr") as HTMLElement;
-    expect(within(row).getByRole("button", { name: "Edit" })).toBeInTheDocument();
+    expect(
+      within(row).getByRole("button", { name: "Edit" }),
+    ).toBeInTheDocument();
     expect(
       within(row).getByRole("button", { name: "Delete" }),
     ).toBeInTheDocument();
@@ -119,7 +121,9 @@ describe("UsersPage", () => {
     fireEvent.change(within(dialog).getByLabelText(/Username/i), {
       target: { value: "alice2" },
     });
-    fireEvent.click(within(dialog).getByRole("button", { name: /Save changes/i }));
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: /Save changes/i }),
+    );
 
     await waitFor(() => {
       expect(updateUser).toHaveBeenCalledWith(
@@ -140,7 +144,9 @@ describe("UsersPage", () => {
     fireEvent.click(within(row).getByRole("button", { name: "Delete" }));
 
     const dialog = await screen.findByRole("dialog");
-    fireEvent.click(within(dialog).getByRole("button", { name: "Delete user" }));
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Delete user" }),
+    );
 
     await waitFor(() => {
       expect(deleteUser).toHaveBeenCalledWith(
@@ -240,5 +246,52 @@ describe("UsersPage", () => {
     const values = Array.from(roleSelect.options).map((o) => o.value);
     expect(values).toEqual(["reader", "writer", "admin"]);
     expect(values).not.toContain("public_reader");
+  });
+});
+
+describe("UsersPage teams", () => {
+  const teams = (n: number) =>
+    Array.from({ length: n }, (_, i) => ({ id: `t${i}`, name: `Team ${i}` }));
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockAuth = { authEnabled: true, providers: ["local"] };
+    getSetting.mockResolvedValue({ key: "x", value: "false" });
+    getEntraConfig.mockResolvedValue({
+      enabled: false,
+      app_role_values: [],
+      groups: [],
+    });
+  });
+
+  it("shows up to three team chips and an overflow chip linking to the team filter", async () => {
+    listUsers.mockResolvedValue([localUser({ teams: teams(5) })]);
+    renderPage();
+    const link = await screen.findByRole("link", { name: "Team 0" });
+    expect(link.getAttribute("href")).toBe("/manage/teams?member=u-local");
+    expect(screen.getByRole("link", { name: "Team 2" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Team 3" })).toBeNull();
+    expect(screen.getByRole("link", { name: "+2" }).getAttribute("href")).toBe(
+      "/manage/teams?member=u-local",
+    );
+  });
+
+  it("filters by team and by no team", async () => {
+    listUsers.mockResolvedValue([
+      localUser({ teams: teams(1) }),
+      entraUser({ teams: [] }),
+    ]);
+    renderPage();
+    await screen.findByText("alice");
+    const select = screen.getByLabelText("Filter by team");
+    fireEvent.change(select, { target: { value: "t0" } });
+    expect(screen.getByText("alice")).toBeTruthy();
+    expect(screen.queryByText("bob")).toBeNull();
+    fireEvent.change(select, { target: { value: "__none__" } });
+    expect(screen.queryByText("alice")).toBeNull();
+    expect(screen.getByText("bob")).toBeTruthy();
+    fireEvent.change(select, { target: { value: "" } });
+    expect(screen.getByText("alice")).toBeTruthy();
+    expect(screen.getByText("bob")).toBeTruthy();
   });
 });

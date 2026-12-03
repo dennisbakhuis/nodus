@@ -10,10 +10,16 @@ import {
 import { ProjectCheckpointDialog } from "./ProjectCheckpointDialog";
 import { ProjectFieldsSection } from "./ProjectFieldsSection";
 import { deciderText } from "./PhaseBar";
+import { CheckpointStateBanner } from "./CheckpointStateBanner";
+import { DeciderList } from "./DeciderList";
+import { ProjectDecideDialog } from "./ProjectDecideDialog";
+import { ProjectSubmitDialog } from "./ProjectSubmitDialog";
 import type { MethodDefinition } from "./methodTypes";
 import type { CheckpointView, CurrentStepView } from "./projectTypes";
+import { submitCheckpoint } from "../api/decisions";
 import {
   advanceProject,
+  getProject,
   recordCheckpointDecision,
   updateProjectStep,
 } from "../api/funnel";
@@ -146,7 +152,10 @@ function CheckpointBlock({
   apply,
   definition,
 }: { checkpoint: CheckpointView } & Props) {
-  const [mode, setMode] = useState<"team" | "behalf" | null>(null);
+  const [mode, setMode] = useState<
+    "team" | "behalf" | "submit" | "decide" | null
+  >(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const p = detail.permissions;
   const archived = Boolean(detail.archived_at);
   const active = detail.status === "active" || detail.status === "on_hold";
@@ -161,28 +170,64 @@ function CheckpointBlock({
     !archived &&
     active;
   const latest = checkpoint.latest_decision;
+  const openAttempt = checkpoint.open_attempt;
+  const canSubmit =
+    checkpoint.rule === "authority_decides" &&
+    checkpoint.can_submit &&
+    !openAttempt &&
+    !archived;
+  const canDecide = Boolean(openAttempt) && checkpoint.can_decide && !archived;
+  const excluded =
+    Boolean(openAttempt) &&
+    !checkpoint.can_decide &&
+    checkpoint.excluded_reason;
 
   return (
-    <div className={styles.checkpoint}>
+    <div className={styles.checkpoint} id={`checkpoint-${checkpoint.key}`}>
       <div className={styles.cardHeader}>
         <strong>{checkpoint.label}</strong>
         <span className={styles.note}>
           {checkpoint.passed
             ? "Passed"
-            : checkpoint.required
-              ? "Required"
-              : "Optional"}
+            : openAttempt
+              ? "Waiting for decision"
+              : checkpoint.required
+                ? "Required"
+                : "Optional"}
         </span>
       </div>
       {checkpoint.description && (
         <p className={styles.note}>{checkpoint.description}</p>
       )}
-      <p className={styles.note}>{deciderText(checkpoint)}</p>
-      {checkpoint.rule !== "team_records" && (
-        <p className={styles.note}>
-          The decision is recorded by that authority.
+      {checkpoint.rule === "authority_decides" &&
+      checkpoint.deciders.length > 0 ? (
+        <DeciderList authorities={checkpoint.deciders} showStatus />
+      ) : (
+        <p className={styles.note}>{deciderText(checkpoint)}</p>
+      )}
+      {checkpoint.rule !== "team_records" &&
+        !(
+          checkpoint.rule === "authority_decides" &&
+          checkpoint.deciders.length > 0
+        ) && (
+          <p className={styles.note}>
+            The decision is recorded by that authority.
+          </p>
+        )}
+      {openAttempt && (
+        <CheckpointStateBanner
+          detail={detail}
+          apply={apply}
+          checkpoint={checkpoint}
+          compact
+        />
+      )}
+      {notice && (
+        <p role="alert" className={styles.warning}>
+          {notice}
         </p>
       )}
+      {excluded && <p className={styles.note}>{checkpoint.excluded_reason}</p>}
       {latest && (
         <p className={styles.note}>
           Latest result: {latest.outcome_label ?? "recorded"} on{" "}
@@ -195,7 +240,17 @@ function CheckpointBlock({
             Record result
           </Button>
         )}
-        {canBehalf && (
+        {canSubmit && (
+          <Button size="sm" onClick={() => setMode("submit")}>
+            Submit for decision
+          </Button>
+        )}
+        {canDecide && (
+          <Button size="sm" onClick={() => setMode("decide")}>
+            Record decision
+          </Button>
+        )}
+        {canBehalf && !openAttempt && (
           <Button
             size="sm"
             variant="secondary"
@@ -205,7 +260,37 @@ function CheckpointBlock({
           </Button>
         )}
       </div>
-      {mode && (
+      {mode === "submit" && (
+        <ProjectSubmitDialog
+          open
+          detail={detail}
+          checkpoint={checkpoint}
+          onSubmit={(body) =>
+            apply(submitCheckpoint(detail.identifier, checkpoint.key, body))
+          }
+          onClose={() => setMode(null)}
+        />
+      )}
+      {mode === "decide" && (
+        <ProjectDecideDialog
+          open
+          detail={detail}
+          checkpoint={checkpoint}
+          definition={definition}
+          onSubmit={(body) =>
+            apply(
+              recordCheckpointDecision(detail.identifier, checkpoint.key, body),
+            )
+          }
+          onConflict={(message) => {
+            setNotice(message);
+            setMode(null);
+            void apply(getProject(detail.identifier)).catch(() => undefined);
+          }}
+          onClose={() => setMode(null)}
+        />
+      )}
+      {(mode === "team" || mode === "behalf") && (
         <ProjectCheckpointDialog
           open
           detail={detail}

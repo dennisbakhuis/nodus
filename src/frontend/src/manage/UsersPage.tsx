@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import {
   createUser,
   deleteUser,
@@ -40,6 +41,10 @@ const ROLE_LABEL: Record<string, string> = {
   writer: "Writer",
   admin: "Admin",
 };
+
+const MAX_TEAM_CHIPS = 3;
+const TEAM_FILTER_ALL = "";
+const TEAM_FILTER_NONE = "__none__";
 
 type EditForm = {
   username: string;
@@ -91,6 +96,7 @@ export function UsersPage() {
   const [deleteState, setDeleteState] = useState<DeleteState | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [entraConfig, setEntraConfig] = useState<EntraAdminConfig | null>(null);
+  const [teamFilter, setTeamFilter] = useState(TEAM_FILTER_ALL);
   const [hideBadge, setHideBadge] = useState(false);
   const [savedHideBadge, setSavedHideBadge] = useState(false);
   const [savingBadge, setSavingBadge] = useState(false);
@@ -148,6 +154,26 @@ export function UsersPage() {
       setSavingBadge(false);
     }
   }
+
+  const teamOptions = useMemo(() => {
+    const byId = new Map<string, string>();
+    for (const u of users) {
+      for (const t of u.teams ?? []) byId.set(t.id, t.name);
+    }
+    return [...byId.entries()]
+      .map(([id, name]) => ({ id, name }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [users]);
+
+  const visibleUsers = useMemo(() => {
+    if (teamFilter === TEAM_FILTER_ALL) return users;
+    if (teamFilter === TEAM_FILTER_NONE) {
+      return users.filter((u) => (u.teams ?? []).length === 0);
+    }
+    return users.filter((u) =>
+      (u.teams ?? []).some((t) => t.id === teamFilter),
+    );
+  }, [users, teamFilter]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -245,7 +271,9 @@ export function UsersPage() {
     });
     void getUserLinkedPerson(user.id)
       .then((info) =>
-        setDeleteState((s) => (s && s.user.id === user.id ? { ...s, info } : s)),
+        setDeleteState((s) =>
+          s && s.user.id === user.id ? { ...s, info } : s,
+        ),
       )
       .catch(() => undefined);
   }
@@ -494,106 +522,165 @@ export function UsersPage() {
           </form>
         )}
 
-        <table className={styles.table}>
-          <thead>
-            <tr>
-              <th>Username</th>
-              <th>Name</th>
-              <th>Role</th>
-              <th>Status</th>
-              <th>Flags</th>
-              <th aria-label="Actions" />
-            </tr>
-          </thead>
-          <tbody>
-            {users.map((u) => {
-              const isEntra = u.entra_oid != null;
-              return (
-                <tr key={u.id}>
-                  <td>{u.username}</td>
-                  <td>
-                    {u.first_name} {u.last_name}
-                  </td>
-                  <td>
-                    {isEntra ? (
-                      ROLE_LABEL[u.role] ?? u.role
-                    ) : (
-                      <select
-                        className={styles.input}
-                        value={u.role}
-                        aria-label={`Role for ${u.username}`}
-                        onChange={(e) =>
-                          void handleRoleChange(u, e.target.value)
-                        }
+        <div style={{ margin: "0 0 var(--space-3)" }}>
+          <label>
+            <span className={styles.sectionDesc}>Team </span>
+            <select
+              className={styles.input}
+              aria-label="Filter by team"
+              value={teamFilter}
+              onChange={(e) => setTeamFilter(e.target.value)}
+            >
+              <option value={TEAM_FILTER_ALL}>All teams</option>
+              {teamOptions.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
+              <option value={TEAM_FILTER_NONE}>In no team</option>
+            </select>
+          </label>
+        </div>
+
+        <div style={{ overflowX: "auto" }}>
+          <table className={styles.table}>
+            <thead>
+              <tr>
+                <th>Username</th>
+                <th>Name</th>
+                <th>Role</th>
+                <th>Teams</th>
+                <th>Status</th>
+                <th>Flags</th>
+                <th aria-label="Actions" />
+              </tr>
+            </thead>
+            <tbody>
+              {visibleUsers.map((u) => {
+                const isEntra = u.entra_oid != null;
+                return (
+                  <tr key={u.id}>
+                    <td>{u.username}</td>
+                    <td>
+                      {u.first_name} {u.last_name}
+                    </td>
+                    <td>
+                      {isEntra ? (
+                        (ROLE_LABEL[u.role] ?? u.role)
+                      ) : (
+                        <select
+                          className={styles.input}
+                          value={u.role}
+                          aria-label={`Role for ${u.username}`}
+                          onChange={(e) =>
+                            void handleRoleChange(u, e.target.value)
+                          }
+                        >
+                          {ROLE_OPTIONS.map((r) => (
+                            <option key={r.value} value={r.value}>
+                              {ROLE_LABEL[r.value]}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                    </td>
+                    <td>
+                      <div
+                        style={{
+                          display: "flex",
+                          flexWrap: "wrap",
+                          gap: "var(--space-1)",
+                        }}
                       >
-                        {ROLE_OPTIONS.map((r) => (
-                          <option key={r.value} value={r.value}>
-                            {ROLE_LABEL[r.value]}
-                          </option>
+                        {(u.teams ?? []).slice(0, MAX_TEAM_CHIPS).map((t) => (
+                          <Link
+                            key={t.id}
+                            className={styles.chip}
+                            style={{ textDecoration: "none" }}
+                            to={`/manage/teams?member=${encodeURIComponent(u.id)}`}
+                            title={`Teams of ${u.first_name} ${u.last_name}`}
+                          >
+                            {t.name}
+                          </Link>
                         ))}
-                      </select>
-                    )}
-                  </td>
-                  <td>
-                    <span
-                      className={`${styles.chip} ${u.is_active ? "" : styles.chipMuted}`}
-                    >
-                      {u.is_active ? "active" : "inactive"}
-                    </span>
-                  </td>
-                  <td>
-                    {isEntra && <span className={styles.chip}>Entra</span>}{" "}
-                    {u.mfa_enabled && <span className={styles.chip}>MFA</span>}{" "}
-                    {u.must_change_password && (
-                      <span className={styles.chip}>must-reset</span>
-                    )}
-                  </td>
-                  <td>
-                    {isEntra ? (
-                      <span className={styles.sectionDesc}>
-                        Managed in Entra
+                        {(u.teams ?? []).length > MAX_TEAM_CHIPS && (
+                          <Link
+                            className={`${styles.chip} ${styles.chipMuted}`}
+                            style={{ textDecoration: "none" }}
+                            to={`/manage/teams?member=${encodeURIComponent(u.id)}`}
+                            title={(u.teams ?? [])
+                              .slice(MAX_TEAM_CHIPS)
+                              .map((t) => t.name)
+                              .join(", ")}
+                          >
+                            +{(u.teams ?? []).length - MAX_TEAM_CHIPS}
+                          </Link>
+                        )}
+                      </div>
+                    </td>
+                    <td>
+                      <span
+                        className={`${styles.chip} ${u.is_active ? "" : styles.chipMuted}`}
+                      >
+                        {u.is_active ? "active" : "inactive"}
                       </span>
-                    ) : (
-                      <>
-                        <button
-                          type="button"
-                          className={styles.btnSecondary}
-                          onClick={() => openEdit(u)}
-                        >
-                          Edit
-                        </button>{" "}
-                        <button
-                          type="button"
-                          className={styles.btnSecondary}
-                          onClick={() => {
-                            setResetTarget(u);
-                            setResetPwd("");
-                          }}
-                        >
-                          Reset password
-                        </button>{" "}
-                        <button
-                          type="button"
-                          className={styles.btnSecondary}
-                          onClick={() => void handleToggleActive(u)}
-                        >
-                          {u.is_active ? "Deactivate" : "Reactivate"}
-                        </button>{" "}
-                        <button
-                          type="button"
-                          className={styles.btnDanger}
-                          onClick={() => openDelete(u)}
-                        >
-                          Delete
-                        </button>
-                      </>
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+                    </td>
+                    <td>
+                      {isEntra && <span className={styles.chip}>Entra</span>}{" "}
+                      {u.mfa_enabled && (
+                        <span className={styles.chip}>MFA</span>
+                      )}{" "}
+                      {u.must_change_password && (
+                        <span className={styles.chip}>must-reset</span>
+                      )}
+                    </td>
+                    <td>
+                      {isEntra ? (
+                        <span className={styles.sectionDesc}>
+                          Managed in Entra
+                        </span>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            className={styles.btnSecondary}
+                            onClick={() => openEdit(u)}
+                          >
+                            Edit
+                          </button>{" "}
+                          <button
+                            type="button"
+                            className={styles.btnSecondary}
+                            onClick={() => {
+                              setResetTarget(u);
+                              setResetPwd("");
+                            }}
+                          >
+                            Reset password
+                          </button>{" "}
+                          <button
+                            type="button"
+                            className={styles.btnSecondary}
+                            onClick={() => void handleToggleActive(u)}
+                          >
+                            {u.is_active ? "Deactivate" : "Reactivate"}
+                          </button>{" "}
+                          <button
+                            type="button"
+                            className={styles.btnDanger}
+                            onClick={() => openDelete(u)}
+                          >
+                            Delete
+                          </button>
+                        </>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       </section>
 
       {entraEnabled && (
@@ -930,7 +1017,9 @@ export function UsersPage() {
                 )}
               </div>
             ) : (
-              <div className={styles.sectionDesc}>No linked People profile.</div>
+              <div className={styles.sectionDesc}>
+                No linked People profile.
+              </div>
             )}
             <fieldset
               style={{
@@ -983,7 +1072,9 @@ export function UsersPage() {
             )}
             {deleteState.action === "delete" &&
               (deleteState.info?.topic_link_count ?? 0) > 0 && (
-                <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                <label
+                  style={{ display: "flex", gap: 6, alignItems: "center" }}
+                >
                   <input
                     type="checkbox"
                     checked={deleteState.forceUnlink}

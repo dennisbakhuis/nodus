@@ -16,6 +16,7 @@ import type {
   ProjectOutcome,
   RecordDecisionBody,
 } from "./projectTypes";
+import { describeOutcomeEffect } from "./outcomeText";
 import styles from "./ProjectPage.module.css";
 
 type Props = {
@@ -27,17 +28,6 @@ type Props = {
   onSubmit: (body: RecordDecisionBody) => Promise<unknown>;
   onClose: () => void;
 };
-
-function pathLabel(
-  definition: MethodDefinition | null | undefined,
-  key: string,
-) {
-  for (const group of definition?.path_groups ?? []) {
-    const found = group.paths.find((p) => p.key === key);
-    if (found) return found.label;
-  }
-  return key;
-}
 
 /**
  * Explain in words what recording an outcome does to the project.
@@ -53,46 +43,12 @@ export function describeOutcome(
   checkpoint: CheckpointView,
   definition?: MethodDefinition | null,
 ): string {
-  const parts: string[] = [];
-  switch (outcome.effect) {
-    case "advance": {
-      const atEnd = checkpoint.position === "phase_end";
-      const next = nextPhase(detail);
-      parts.push(
-        atEnd && next
-          ? `moves to ${next.label}`
-          : "keeps the project in this phase and marks the checkpoint passed",
-      );
-      break;
-    }
-    case "hold":
-      parts.push("puts the project on hold");
-      break;
-    case "return":
-      parts.push(
-        outcome.target_phase
-          ? `returns the project to ${phaseLabel(detail, outcome.target_phase)}`
-          : "returns the project to an earlier phase",
-      );
-      break;
-    case "stop":
-      parts.push("stops the project");
-      break;
-    case "complete":
-      parts.push("completes the project");
-      break;
-    default:
-      parts.push("leaves the project where it is");
-  }
-  if (
-    outcome.sets_path &&
-    outcome.effect !== "stop" &&
-    outcome.effect !== "complete"
-  ) {
-    parts.push(`sets the path to ${pathLabel(definition, outcome.sets_path)}`);
-  }
-  const text = parts.join(" and ");
-  return text.charAt(0).toUpperCase() + text.slice(1);
+  return describeOutcomeEffect(outcome, {
+    atPhaseEnd: checkpoint.position === "phase_end",
+    nextPhaseLabel: nextPhase(detail)?.label ?? null,
+    phaseLabelOf: (key) => phaseLabel(detail, key),
+    definition,
+  });
 }
 
 function today(): string {
@@ -184,6 +140,10 @@ export function ProjectCheckpointDialog({
         )}
         {onBehalf && (
           <>
+            <p className={styles.warning}>
+              This is an administrative record on behalf of the authority. It is
+              logged and marked as such in the decisions.
+            </p>
             <label className={styles.label}>
               Recorded on behalf of (required)
               <input

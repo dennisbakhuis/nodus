@@ -28,3 +28,10 @@ hierarchy of technologies; teams are sets of people and have no hierarchy.
 
 Only admins can create, edit, or delete teams. Signed-in internal readers can
 see them.
+
+## Finding who is in which team
+
+Type in the search box above the list to find teams by team name or by the name
+of a member; matching member names are highlighted. Use **+n more** to show
+every member of a team. The **Teams** column on the Users page links here with
+a "Teams of ..." filter, which you can remove with the cross.

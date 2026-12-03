@@ -4,6 +4,13 @@
  */
 
 import type {
+  AuthorityState,
+  AttemptView,
+  CheckpointAttemptView,
+  CheckpointState,
+  DecideAs,
+} from "./decisionTypes";
+import type {
   AuthorityKind,
   CheckpointPosition,
   CheckpointRule,
@@ -138,6 +145,16 @@ export type ProjectListItem = {
   created_at: string;
   updated_at: string;
   archived_at: string | null;
+  paths: Record<string, string>;
+  open_attempt: OpenAttemptRef | null;
+  can_record: boolean;
+};
+
+export type OpenAttemptRef = {
+  id: string;
+  checkpoint_key: string;
+  checkpoint_label: string;
+  submitted_at: string;
 };
 
 export type ProjectSummary = ProjectListItem;
@@ -180,6 +197,14 @@ export type CheckpointAttempt = {
   status_after: ProjectStatus | null;
   paths_after: Record<string, string>;
   condition_action_ids: string[];
+  vote_for: number | null;
+  vote_against: number | null;
+  veto: boolean;
+  session_id: string | null;
+  submitted_at: string | null;
+  submitted_by_name: string | null;
+  recommendation: string | null;
+  reviews: AuthorityState[];
 };
 
 export type ProjectDecision = CheckpointAttempt;
@@ -205,6 +230,14 @@ export type CheckpointView = {
   needs_authority: boolean;
   passed: boolean;
   latest_decision: CheckpointAttempt | null;
+  state: CheckpointState;
+  open_attempt: CheckpointAttemptView | null;
+  deciders: AuthorityState[];
+  can_submit: boolean;
+  can_withdraw: boolean;
+  can_decide: boolean;
+  decide_as: DecideAs[];
+  excluded_reason: string | null;
 };
 
 export type ProjectAction = {
@@ -480,6 +513,12 @@ export type RecordDecisionBody = {
   authority_key?: string | null;
   on_behalf?: string | null;
   supersedes_id?: string | null;
+  attempt_id?: string | null;
+  follow_ups?: DecisionCondition[];
+  vote_for?: number | null;
+  vote_against?: number | null;
+  veto?: boolean;
+  session_id?: string | null;
 };
 
 export type StopProjectBody = {
@@ -516,6 +555,8 @@ export type MyWorkCounts = {
   overdue_actions: number;
   attention: number;
   badge: number;
+  decisions_waiting?: number;
+  my_submissions?: number;
 };
 
 export type MyWork = {
@@ -524,6 +565,8 @@ export type MyWork = {
   maintaining: ProjectListItem[];
   actions: ProjectAction[];
   attention: MyWorkAttention[];
+  decisions_waiting?: AttemptView[];
+  my_submissions?: AttemptView[];
   counts: MyWorkCounts;
 };
 

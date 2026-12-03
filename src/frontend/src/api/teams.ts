@@ -26,8 +26,21 @@ export type TeamUpdatePayload = {
   description?: string | null;
 };
 
-export function listTeams(): Promise<Team[]> {
-  return request<Team[]>("/teams");
+export type TeamListFilter = {
+  q?: string;
+  member?: string;
+};
+
+export function listTeams(filter: TeamListFilter = {}): Promise<Team[]> {
+  const params = new URLSearchParams();
+  if (filter.q) params.set("q", filter.q);
+  if (filter.member) params.set("member", filter.member);
+  const qs = params.toString();
+  return request<Team[]>(qs ? `/teams?${qs}` : "/teams");
+}
+
+export function listMyTeams(): Promise<Team[]> {
+  return request<Team[]>("/teams/mine");
 }
 
 export function createTeam(payload: TeamCreatePayload): Promise<Team> {

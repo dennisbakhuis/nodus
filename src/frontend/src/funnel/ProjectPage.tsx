@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useLocation, useParams } from "react-router-dom";
 import { ApiError } from "../api/client";
 import { getProject } from "../api/funnel";
 import { getVersion } from "../api/methods";
 import { EmptyState } from "../shared/EmptyState";
 import { LoadingState } from "../shared/LoadingState";
+import { ProjectStateBanners } from "./CheckpointStateBanner";
 import { PhaseBar } from "./PhaseBar";
 import { ProjectActionsSection } from "./ProjectActionsSection";
 import { ProjectActivitySection } from "./ProjectActivitySection";
@@ -79,6 +80,13 @@ export function ProjectPage() {
     };
   }, [methodKey, methodVersion]);
 
+  const { hash } = useLocation();
+  const ready = state.kind === "ready";
+  useEffect(() => {
+    if (!ready || !hash) return;
+    document.getElementById(hash.slice(1))?.scrollIntoView?.();
+  }, [ready, hash]);
+
   const apply: ApplyMutation = useCallback(async (mutation) => {
     const next = await mutation;
     setState({ kind: "ready", detail: next });
@@ -126,6 +134,7 @@ export function ProjectPage() {
           This project is archived and read-only.
         </p>
       )}
+      <ProjectStateBanners {...sectionProps} />
       <ProjectHeaderSection {...sectionProps} />
       <ProjectAskSection {...sectionProps} />
       <SectionCard id="project-phases" title="Phases">

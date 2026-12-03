@@ -20,6 +20,16 @@ type Route = HelpPage & {
 const routes: Route[] = [
   { match: /^\/radar(\/|$)/, slug: "radar", title: "Radar view" },
   { match: /^\/list(\/|$)/, slug: "list", title: "Technology list" },
+  {
+    match: /^\/funnel\/(propose|proposals\/[^/]+)\/?$/,
+    slug: "funnel-propose",
+    title: "Propose a project",
+  },
+  {
+    match: /^\/funnel\/sessions\/[^/]+\/?$/,
+    slug: "funnel-decisions",
+    title: "Decisions",
+  },
   { match: /^\/funnel\/[^/]+/, slug: "funnel-project", title: "Project page" },
   { match: /^\/funnel\/?$/, slug: "funnel", title: "Funnel" },
   { match: /^\/tree(\/|$)/, slug: "tree", title: "Tree view" },
@@ -28,6 +38,11 @@ const routes: Route[] = [
   { match: /^\/manage\/segments/, slug: "manage-segments", title: "Segments" },
   { match: /^\/manage\/groups/, slug: "manage-groups", title: "Groups" },
   { match: /^\/manage\/persons/, slug: "manage-persons", title: "People" },
+  {
+    match: /^\/manage\/process\/[^/]+\/edit/,
+    slug: "manage-process-editor",
+    title: "Process editor",
+  },
   { match: /^\/manage\/process/, slug: "manage-process", title: "Process" },
   { match: /^\/manage\/users/, slug: "manage-users", title: "Users" },
   { match: /^\/manage\/teams/, slug: "manage-teams", title: "Teams" },

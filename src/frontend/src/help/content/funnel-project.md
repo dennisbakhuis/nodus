@@ -12,7 +12,7 @@ at the top returns you to the Funnel.
 - **The ask** - a one-line summary and what the project needs now.
 - **Phases** - every phase of the method version the project was started on. The
   current phase is highlighted, passed phases show the date of the decision, and
-  the next checkpoint shows who decides it.
+  the next checkpoint shows who decides it and, when submitted, that it is waiting for a decision.
 - **Current phase** - the steps that apply, the fields this phase asks for, and
   the checkpoints.
 - **Actions**, **Team**, **Links**, **Decisions** and **Activity** follow below.
@@ -34,9 +34,13 @@ the outcome asks for one. Each outcome says in words what it does, for example
 "Moves to Demonstration" or "Puts the project on hold". Conditions you add
 become actions on the project.
 
-Where another authority decides, the page shows who decides and that the
-decision is recorded by that authority. An administrator can record it **on
-behalf** of that authority and must say for whom. This is marked as an
+Where another authority decides, the checkpoint says who decides, with the
+team members or the role holders. Editors choose **Submit for decision**, with a
+recommendation, and the people who decide choose **Record decision**. A banner
+at the top of the page shows the state, with **Withdraw** and **Copy as e-mail**.
+See the Decisions help for the full flow, including the rule that editors of a
+project cannot decide it as team members. An administrator can still record a
+result **on behalf** of an authority and must say for whom. This is marked as an
 administrative record in the decisions.
 
 When no checkpoint ends the phase, editors see **Move to next phase**.

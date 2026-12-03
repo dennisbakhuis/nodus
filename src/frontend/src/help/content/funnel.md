@@ -25,6 +25,9 @@ copied link opens the same view and Back steps through your choices.
   a row of numbers above the board shows how the funnel narrows. The board
   loads up to 500 projects.
 - **All projects** — every project in a sortable table.
+- **Proposals** — your own proposals and their status. Writers and admins also
+  see **To validate**, the submitted proposals of others, oldest first, with
+  **Accept** and **Decline**. A number shows how many wait for validation.
 
 The number on the Funnel tab is what waits for you: open actions plus projects
 that need attention. It refreshes when you return to the window.
@@ -54,9 +57,16 @@ method (and track, if the method has them), then give a title, a one-line
 summary, and optionally a division and a business owner. Search for a person,
 or type a name when they are not listed. Saving opens the new project.
 
+## Proposing a project
+
+Readers see **Propose a project** in the header instead of **Add a project**.
+A proposal is checked by a writer before a project exists; when it is accepted
+the proposer becomes the owner. See the help on proposing for the questions and
+what the result means.
+
 ## Who can do what
 
-- **Readers** can see all projects, My work and the table.
+- **Readers** can see all projects, My work and the table, and propose projects.
 - **Owners and editors** of a project change it and move it through its phases.
-- **Writers** add projects and become their owner.
+- **Writers** add projects and become their owner, and validate proposals.
 - **Admins** can do everything, including when the funnel is switched off.

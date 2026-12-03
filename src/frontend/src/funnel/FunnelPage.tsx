@@ -6,6 +6,7 @@ import { useAddAction } from "../shared/AddActionContext";
 import { useAuth } from "../shared/AuthContext";
 import { useRadarCycle } from "../shared/RadarCycleContext";
 import { Board } from "./Board";
+import { DecisionsView } from "./DecisionsView";
 import { CreateProjectDialog } from "./CreateProjectDialog";
 import { FunnelSidebar, type MethodOption } from "./FunnelSidebar";
 import {
@@ -14,12 +15,14 @@ import {
   hasActiveFilters,
   resetFilters,
   resolveView,
+  viewBadges,
   type FunnelFilters,
   type FunnelView,
 } from "./funnelFilters";
 import type { MethodDefinition } from "./methodTypes";
 import { MyWork } from "./MyWork";
 import { ProjectTable } from "./ProjectTable";
+import { ProposalsView } from "./ProposalsView";
 import type { MyWork as MyWorkData, ProjectSort } from "./projectTypes";
 
 /** The funnel tab: sidebar with view switch and filters, and the chosen view. */
@@ -113,13 +116,16 @@ export function FunnelPage() {
   }, [effectiveMethod]);
 
   useEffect(() => {
-    if (!isWriter) return;
-    setAddTarget({
-      onClick: () => setCreateOpen(true),
-      label: "Add a project",
-    });
+    setAddTarget(
+      isWriter
+        ? { onClick: () => setCreateOpen(true), label: "Add a project" }
+        : {
+            onClick: () => navigate("/funnel/propose"),
+            label: "Propose a project",
+          },
+    );
     return () => setAddTarget(null);
-  }, [isWriter, setAddTarget]);
+  }, [isWriter, navigate, setAddTarget]);
 
   const update = useCallback(
     (patch: Partial<FunnelFilters>, replace = false) => {
@@ -149,6 +155,7 @@ export function FunnelPage() {
         view={view}
         methods={methods}
         definition={definition}
+        badges={viewBadges(myWork)}
         onViewChange={(next) => update({ view: next })}
         onChange={update}
         onReset={() => update(resetFilters(filters))}
@@ -162,6 +169,10 @@ export function FunnelPage() {
       >
         {view === "my-work" ? (
           <MyWork data={myWork} loading={myWorkLoading} error={myWorkError} />
+        ) : view === "decisions" ? (
+          <DecisionsView />
+        ) : view === "proposals" ? (
+          <ProposalsView />
         ) : waitingForDefault ? null : view === "board" ? (
           <Board
             filters={filters}

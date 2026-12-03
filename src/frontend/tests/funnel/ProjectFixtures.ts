@@ -74,6 +74,14 @@ export const teamCheckpoint: CheckpointView = {
   needs_authority: false,
   passed: false,
   latest_decision: null,
+  state: "not_started",
+  open_attempt: null,
+  deciders: [],
+  can_submit: false,
+  can_withdraw: false,
+  can_decide: false,
+  decide_as: [],
+  excluded_reason: null,
 };
 
 export const boardCheckpoint: CheckpointView = {
@@ -132,6 +140,8 @@ export function makeDetail(
     created_at: "2026-10-01T10:00:00Z",
     updated_at: "2026-11-01T10:00:00Z",
     archived_at: null,
+    open_attempt: null,
+    can_record: true,
     method: {
       key: "innovation",
       name: "Innovation",
@@ -274,6 +284,14 @@ export function makeDetail(
         status_after: "active",
         paths_after: {},
         condition_action_ids: ["a1"],
+        vote_for: null,
+        vote_against: null,
+        veto: false,
+        session_id: null,
+        submitted_at: null,
+        submitted_by_name: null,
+        recommendation: null,
+        reviews: [],
       },
     ],
     current_phase: {

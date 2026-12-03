@@ -41,6 +41,40 @@ function DecisionRow({
             decision.phase_before !== decision.phase_after &&
             ` · ${decision.phase_before_label} to ${decision.phase_after_label}`}
         </div>
+        {decision.submitted_at && (
+          <div className={styles.note}>
+            Submitted
+            {decision.submitted_by_name &&
+              ` by ${decision.submitted_by_name}`}{" "}
+            on {formatDate(decision.submitted_at)}
+            {decision.session_id && " · decided in a session"}
+          </div>
+        )}
+        {(decision.vote_for !== null || decision.vote_against !== null) && (
+          <div className={styles.note}>
+            Votes: {decision.vote_for ?? 0} for, {decision.vote_against ?? 0}{" "}
+            against
+          </div>
+        )}
+        {decision.veto && <span className={styles.chip}>Veto used</span>}
+        {decision.reviews.length > 1 && (
+          <ul className={styles.list} aria-label="Reviews per authority">
+            {decision.reviews.map((r) => (
+              <li key={r.key} className={styles.note}>
+                {r.label}: {r.outcome_label ?? "not recorded"}
+                {r.decided_by_name && ` by ${r.decided_by_name}`}
+                {r.on_behalf && ` on behalf of ${r.on_behalf}`}
+                {r.admin_override && " (administrative record)"}
+                {r.veto && " · veto used"}
+              </li>
+            ))}
+          </ul>
+        )}
+        {decision.recommendation && (
+          <p className={styles.note}>
+            Recommendation: {decision.recommendation}
+          </p>
+        )}
         {decision.rationale && (
           <p style={{ margin: "4px 0 0" }}>{decision.rationale}</p>
         )}

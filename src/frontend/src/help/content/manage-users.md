@@ -30,6 +30,10 @@ offered to **link** that profile or **create a new** one.
   choose whether to keep or also delete the linked person, and must unlink them
   from any technologies first.
 
+The **Teams** column shows each person's teams (the first three, then "+n").
+Click a team chip to see all teams of that person, or use the **Team** filter
+above the table to list one team's members or people in no team.
+
 Row **flags** mark **Entra** (single sign-on), **MFA** enabled, or a pending
 password reset.
 

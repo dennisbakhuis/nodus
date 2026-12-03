@@ -1,4 +1,5 @@
 import { formatDate } from "./ProjectCommonSection";
+import { authorityNames } from "./decisionTypes";
 import type { MethodDefinition } from "./methodTypes";
 import type {
   CheckpointAttempt,
@@ -88,6 +89,12 @@ export function PhaseBar({
         <div className={styles.nextCheckpoint}>
           <strong>Next checkpoint: {nextCheckpoint.label}</strong>
           <div>{deciderText(nextCheckpoint)}</div>
+          {nextCheckpoint.state === "open" && nextCheckpoint.open_attempt && (
+            <div>
+              Submitted, waiting for{" "}
+              {authorityNames(nextCheckpoint.open_attempt)}
+            </div>
+          )}
         </div>
       )}
     </div>

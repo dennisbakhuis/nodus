@@ -2,6 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import { MyWork } from "../../src/funnel/MyWork";
+import { attemptView } from "./DecisionFixtures";
 import { action, myWork, project } from "./FunnelPageFixtures";
 
 function renderMyWork(data: ReturnType<typeof myWork> | null, error = null) {
@@ -66,6 +67,46 @@ describe("MyWork", () => {
     expect(
       screen.getByText("Not reviewed recently, On hold"),
     ).toBeInTheDocument();
+  });
+
+  it("lists decisions waiting and my submissions above the other sections", () => {
+    renderMyWork(
+      myWork({
+        decisions_waiting: [attemptView({ id: "w1" })],
+        my_submissions: [
+          attemptView({
+            id: "s1",
+            project: project({
+              id: "p9",
+              identifier: "INN-0009",
+              title: "Nine",
+            }),
+          }),
+        ],
+      }),
+    );
+    const sections = screen.getAllByRole("region").map((r) => r.ariaLabel);
+    expect(sections.slice(0, 3)).toEqual([
+      "Waiting for my decision",
+      "My submissions awaiting decision",
+      "Needs my attention",
+    ]);
+    const waiting = screen.getByRole("region", {
+      name: "Waiting for my decision",
+    });
+    expect(
+      within(waiting).getByRole("link", { name: "Grid digital twin" }),
+    ).toHaveAttribute("href", "/funnel/INN-0001#checkpoint-board");
+    const mine = screen.getByRole("region", {
+      name: "My submissions awaiting decision",
+    });
+    expect(within(mine).getByText(/Waiting for Decision board/)).toBeVisible();
+  });
+
+  it("omits the decision sections when they are empty", () => {
+    renderMyWork(myWork());
+    expect(screen.queryByText("Waiting for my decision")).toBeNull();
+    expect(screen.queryByText("My submissions awaiting decision")).toBeNull();
   });
 
   it("shows an error banner", () => {

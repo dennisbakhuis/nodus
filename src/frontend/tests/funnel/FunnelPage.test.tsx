@@ -19,12 +19,19 @@ vi.mock("../../src/api/funnel", () => ({
   createProject: vi.fn(),
   searchPersonOptions: vi.fn().mockResolvedValue([]),
 }));
+vi.mock("../../src/api/proposals", () => ({
+  listProposals: vi.fn().mockResolvedValue({ items: [], total: 0 }),
+  getIntake: vi.fn().mockResolvedValue({ methods: [] }),
+}));
+vi.mock("../../src/funnel/DecisionsView", () => ({
+  DecisionsView: () => <div>Decisions view</div>,
+}));
 vi.mock("../../src/api/methods", () => ({
   listMethods: () => listMethods(),
   getPublishedVersion: (k: string) => getPublishedVersion(k),
 }));
 vi.mock("../../src/shared/AuthContext", () => ({
-  useAuth: () => ({ isWriter }),
+  useAuth: () => ({ isWriter, isAdmin: false }),
 }));
 vi.mock("../../src/shared/RadarCycleContext", () => ({
   useRadarCycle: () => ({ setFullBleed: vi.fn() }),
@@ -185,11 +192,58 @@ describe("FunnelPage", () => {
     );
   });
 
-  it("does not offer the add action to a reader", async () => {
+  it("offers readers to propose a project", async () => {
     isWriter = false;
     renderPage();
     await screen.findByRole("heading", { name: "All projects" });
-    expect(setAddTarget).not.toHaveBeenCalled();
+    expect(setAddTarget).toHaveBeenCalledWith(
+      expect.objectContaining({ label: "Propose a project" }),
+    );
+  });
+
+  it("lists five views as a vertical switch with badges", async () => {
+    getMyWork.mockResolvedValue(
+      myWork({
+        actions: [action()],
+        counts: {
+          ...myWork().counts,
+          decisions_waiting: 3,
+          proposals_to_validate: 2,
+        } as never,
+      }),
+    );
+    renderPage();
+    await screen.findByRole("heading", { name: "My work" });
+    const group = screen.getByRole("group", { name: "View" });
+    const labels = Array.from(group.querySelectorAll("button")).map(
+      (b) => b.querySelector("span")?.textContent,
+    );
+    expect(labels).toEqual([
+      "My work",
+      "Board",
+      "All projects",
+      "Decisions",
+      "Proposals",
+    ]);
+    expect(
+      screen.getByRole("button", { name: /Decisions/ }).textContent,
+    ).toContain("3");
+    expect(
+      screen.getByRole("button", { name: /Proposals/ }).textContent,
+    ).toContain("2");
+    expect(screen.getByLabelText("3 waiting")).toBeInTheDocument();
+  });
+
+  it("opens the decisions and proposals views without the filter block", async () => {
+    renderPage("/funnel?view=decisions");
+    expect(await screen.findByText("Decisions view")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Search projects")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Proposals" }));
+    expect(
+      await screen.findByRole("heading", { name: "Proposals", level: 2 }),
+    ).toBeInTheDocument();
+    expect(search()).toBe("?view=proposals");
+    expect(screen.queryByLabelText("Search projects")).toBeNull();
   });
 
   it("shows the method picker only with several published methods", async () => {

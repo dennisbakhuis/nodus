@@ -32,6 +32,7 @@ import {
   type PersonReadManagement,
 } from "../manage/types";
 import type { TopicDetailNested } from "./types";
+import { Link } from "react-router-dom";
 import { LinkedProjectsList } from "../funnel/LinkedProjectsList";
 import { useFunnelAccess } from "../shared/CapabilityRoute";
 
@@ -204,10 +205,32 @@ export function TopicView({
     />
   ) : null;
 
+  const proposeNode =
+    funnelAccess.canView && technologyId ? (
+      <div style={{ marginBottom: "var(--space-6)" }}>
+        <Link
+          to={`/funnel/propose?technology=${encodeURIComponent(technologyId)}&name=${encodeURIComponent(String(detail.topic["canonical_name"] ?? ""))}`}
+          style={{
+            display: "inline-block",
+            padding: "4px 10px",
+            fontSize: "var(--font-size-sm)",
+            fontFamily: "var(--font-family)",
+            color: "var(--color-brand-dark-blue)",
+            border: "2px solid var(--color-brand-dark-blue)",
+            borderRadius: "var(--radius-md)",
+            textDecoration: "none",
+          }}
+        >
+          Propose a project from this technology
+        </Link>
+      </div>
+    ) : null;
+
   const main = (
     <>
       {factsheetNode}
       {projectsNode}
+      {proposeNode}
       {initiativesNode}
       {peerRefsNode}
     </>
@@ -324,6 +347,7 @@ export function TopicView({
               )}
           <MovementTimeline events={events} />
           {projectsNode}
+          {proposeNode}
           {initiativesNode}
           {peerRefsNode}
           {detail.created_by && (

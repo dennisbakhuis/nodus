@@ -9,8 +9,10 @@ import {
   FUNNEL_VIEWS,
   PROJECT_STATUSES,
   hasActiveFilters,
+  isProjectView,
   type FunnelFilters,
   type FunnelView,
+  type ViewBadges,
 } from "./funnelFilters";
 import { PROJECT_STATUS_LABELS, type ProjectStatus } from "./projectTypes";
 import type { MethodDefinition } from "./methodTypes";
@@ -24,6 +26,7 @@ type Props = {
   view: FunnelView;
   methods: MethodOption[];
   definition: MethodDefinition | null;
+  badges?: ViewBadges;
   onViewChange: (view: FunnelView) => void;
   onChange: (patch: Partial<FunnelFilters>, replace?: boolean) => void;
   onReset: () => void;
@@ -93,6 +96,7 @@ export function FunnelSidebar({
   view,
   methods,
   definition,
+  badges = {},
   onViewChange,
   onChange,
   onReset,
@@ -115,7 +119,7 @@ export function FunnelSidebar({
 
   const tracks = definition?.tracks ?? [];
   const phases = definition?.phases ?? [];
-  const inTable = view !== "my-work";
+  const inTable = isProjectView(view);
 
   return (
     <SidebarShell
@@ -148,9 +152,14 @@ export function FunnelSidebar({
       )}
 
       <Group label="View">
-        <div role="group" aria-label="View" style={{ display: "flex", gap: 4 }}>
+        <div
+          role="group"
+          aria-label="View"
+          style={{ display: "flex", flexDirection: "column", gap: 2 }}
+        >
           {FUNNEL_VIEWS.map((v) => {
             const active = v.key === view;
+            const count = badges[v.key] ?? 0;
             return (
               <button
                 key={v.key}
@@ -158,22 +167,48 @@ export function FunnelSidebar({
                 aria-pressed={active}
                 onClick={() => onViewChange(v.key)}
                 style={{
-                  flex: 1,
-                  padding: "4px 6px",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 6,
+                  padding: "6px 10px",
                   fontSize: 13,
                   fontFamily: "var(--font-family)",
+                  textAlign: "left",
                   cursor: "pointer",
                   borderRadius: 4,
-                  border: "1px solid var(--color-brand-dark-blue)",
+                  border: "none",
+                  fontWeight: active ? 600 : 400,
                   background: active
                     ? "var(--color-brand-dark-blue)"
-                    : "var(--color-white)",
+                    : "transparent",
                   color: active
                     ? "var(--color-white)"
                     : "var(--color-brand-dark-blue)",
                 }}
               >
-                {v.label}
+                <span>{v.label}</span>
+                {count > 0 && (
+                  <span
+                    aria-label={`${count} waiting`}
+                    style={{
+                      minWidth: 18,
+                      padding: "0 6px",
+                      borderRadius: 9,
+                      fontSize: 11,
+                      lineHeight: "18px",
+                      textAlign: "center",
+                      background: active
+                        ? "var(--color-white)"
+                        : "var(--color-brand-dark-blue)",
+                      color: active
+                        ? "var(--color-brand-dark-blue)"
+                        : "var(--color-white)",
+                    }}
+                  >
+                    {count}
+                  </span>
+                )}
               </button>
             );
           })}

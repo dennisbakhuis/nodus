@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   createTeam,
   deleteTeam,
@@ -28,6 +29,25 @@ type EditorState = { team: Team | null };
 function errorMessage(e: unknown, fallback: string): string {
   if (e instanceof ApiError && typeof e.detail === "string") return e.detail;
   return e instanceof Error ? e.message : fallback;
+}
+
+function highlight(text: string, needle: string) {
+  const term = needle.trim();
+  if (!term) return text;
+  const lower = text.toLowerCase();
+  const target = term.toLowerCase();
+  const parts: React.ReactNode[] = [];
+  let from = 0;
+  let at = lower.indexOf(target, from);
+  while (at !== -1) {
+    if (at > from) parts.push(text.slice(from, at));
+    parts.push(<mark key={at}>{text.slice(at, at + target.length)}</mark>);
+    from = at + target.length;
+    at = lower.indexOf(target, from);
+  }
+  if (from === 0) return text;
+  if (from < text.length) parts.push(text.slice(from));
+  return <>{parts}</>;
 }
 
 function memberPreview(team: Team): string {
@@ -254,21 +274,63 @@ export function TeamsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [editor, setEditor] = useState<EditorState | null>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const memberId = searchParams.get("member") ?? "";
+  const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const [memberName, setMemberName] = useState<string | null>(null);
+
+  useEffect(() => {
+    const handle = window.setTimeout(
+      () => setDebouncedSearch(search.trim()),
+      SEARCH_DEBOUNCE_MS,
+    );
+    return () => window.clearTimeout(handle);
+  }, [search]);
 
   const load = useCallback(async () => {
     setError(null);
     try {
-      setTeams(await listTeams());
+      const result = await listTeams({
+        q: debouncedSearch || undefined,
+        member: memberId || undefined,
+      });
+      setTeams(result);
+      if (memberId) {
+        const found = result
+          .flatMap((t) => t.members)
+          .find((m) => m.user_id === memberId);
+        if (found) setMemberName(found.display_name);
+      }
     } catch (e) {
       setError(errorMessage(e, "Failed to load teams"));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [debouncedSearch, memberId]);
 
   useEffect(() => {
     void load();
   }, [load]);
+
+  function clearMember() {
+    const next = new URLSearchParams(searchParams);
+    next.delete("member");
+    setSearchParams(next);
+    setMemberName(null);
+  }
+
+  function toggleExpanded(id: string) {
+    setExpanded((cur) => {
+      const next = new Set(cur);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  const filtering = debouncedSearch !== "" || memberId !== "";
 
   async function handleDelete(team: Team) {
     const ok = await confirm({
@@ -318,7 +380,69 @@ export function TeamsPage() {
           </Button>
         </div>
 
-        {teams.length === 0 ? (
+        <div
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            alignItems: "center",
+            gap: "var(--space-2)",
+            marginBottom: "var(--space-3)",
+          }}
+        >
+          <input
+            type="search"
+            className={styles.input}
+            aria-label="Search teams"
+            placeholder="Search by team or member name"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            style={{ minWidth: 280 }}
+          />
+          {search !== "" && (
+            <button
+              type="button"
+              className={styles.btnSecondary}
+              onClick={() => {
+                setSearch("");
+                setDebouncedSearch("");
+              }}
+            >
+              Clear search
+            </button>
+          )}
+          {memberId && (
+            <span className={styles.chip}>
+              Teams of {memberName ?? "this person"}{" "}
+              <button
+                type="button"
+                aria-label="Remove member filter"
+                onClick={clearMember}
+                style={{
+                  border: 0,
+                  background: "transparent",
+                  cursor: "pointer",
+                  color: "inherit",
+                }}
+              >
+                ×
+              </button>
+            </span>
+          )}
+        </div>
+        {debouncedSearch !== "" && (
+          <p
+            role="status"
+            className={styles.sectionDesc}
+            style={{ marginTop: 0 }}
+          >
+            {teams.length} {teams.length === 1 ? "team" : "teams"} with a name
+            or member matching &lsquo;{debouncedSearch}&rsquo;
+          </p>
+        )}
+
+        {teams.length === 0 && filtering ? (
+          <EmptyState>No teams match the current filter.</EmptyState>
+        ) : teams.length === 0 ? (
           <EmptyState>
             Teams group user accounts, for example a decision board, so that
             later features can ask a whole team to approve a checkpoint.
@@ -347,7 +471,41 @@ export function TeamsPage() {
               {
                 key: "preview",
                 header: "Who",
-                render: (t) => memberPreview(t),
+                render: (t) => {
+                  const open = expanded.has(t.id);
+                  const canExpand = t.members.length > PREVIEW_MEMBERS;
+                  const shown = open
+                    ? t.members
+                    : t.members.slice(0, PREVIEW_MEMBERS);
+                  if (!filtering && !canExpand) return memberPreview(t);
+                  return (
+                    <div>
+                      {shown.map((m, i) => (
+                        <Fragment key={m.user_id}>
+                          {i > 0 && ", "}
+                          {highlight(m.display_name, debouncedSearch)}
+                        </Fragment>
+                      ))}
+                      {t.members.length === 0 && "No members"}
+                      {canExpand && (
+                        <>
+                          {" "}
+                          <button
+                            type="button"
+                            className={styles.btnSecondary}
+                            aria-expanded={open}
+                            aria-label={`${open ? "Hide" : "Show all"} members of ${t.name}`}
+                            onClick={() => toggleExpanded(t.id)}
+                          >
+                            {open
+                              ? "Show fewer"
+                              : `+${t.members.length - PREVIEW_MEMBERS} more`}
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  );
+                },
               },
               {
                 key: "actions",

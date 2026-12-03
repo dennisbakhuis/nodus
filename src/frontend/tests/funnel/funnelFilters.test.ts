@@ -4,9 +4,12 @@ import {
   filtersFromParams,
   filtersToParams,
   filtersToQuery,
+  FUNNEL_VIEWS,
   hasActiveFilters,
+  isProjectView,
   resetFilters,
   resolveView,
+  viewBadges,
 } from "../../src/funnel/funnelFilters";
 import { action, myWork, project } from "./FunnelPageFixtures";
 
@@ -90,5 +93,47 @@ describe("default view", () => {
     expect(resolveView({ ...EMPTY_FILTERS, view: "my-work" }, myWork())).toBe(
       "my-work",
     );
+  });
+});
+
+describe("funnel views", () => {
+  it("lists five views in order", () => {
+    expect(FUNNEL_VIEWS.map((v) => v.label)).toEqual([
+      "My work",
+      "Board",
+      "All projects",
+      "Decisions",
+      "Proposals",
+    ]);
+  });
+
+  it("round-trips the new views through the URL", () => {
+    for (const view of ["decisions", "proposals"] as const) {
+      const params = filtersToParams({ ...EMPTY_FILTERS, view });
+      expect(params.toString()).toBe(`view=${view}`);
+      expect(filtersFromParams(params).view).toBe(view);
+    }
+  });
+
+  it("keeps the filter block for the project views only", () => {
+    expect(isProjectView("board")).toBe(true);
+    expect(isProjectView("all")).toBe(true);
+    expect(isProjectView("my-work")).toBe(false);
+    expect(isProjectView("decisions")).toBe(false);
+    expect(isProjectView("proposals")).toBe(false);
+  });
+
+  it("reads the badges from the my-work counts", () => {
+    const base = myWork();
+    const data = {
+      ...base,
+      counts: {
+        ...base.counts,
+        decisions_waiting: 2,
+        proposals_to_validate: 4,
+      },
+    };
+    expect(viewBadges(data)).toEqual({ decisions: 2, proposals: 4 });
+    expect(viewBadges(null)).toEqual({ decisions: 0, proposals: 0 });
   });
 });

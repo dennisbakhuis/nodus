@@ -147,3 +147,75 @@ describe("TeamsPage", () => {
     expect(deleteTeam).toHaveBeenCalledWith("t1");
   });
 });
+
+describe("TeamsPage finding members", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    listTeams.mockResolvedValue([team()]);
+  });
+
+  it("searches by q after the debounce and shows a result line", async () => {
+    renderPage();
+    await screen.findByText("Decision board");
+    listTeams.mockResolvedValue([team({ members: [ann] })]);
+    fireEvent.change(screen.getByLabelText("Search teams"), {
+      target: { value: "ash" },
+    });
+    await waitFor(() =>
+      expect(listTeams).toHaveBeenLastCalledWith({
+        q: "ash",
+        member: undefined,
+      }),
+    );
+    expect(await screen.findByRole("status")).toHaveProperty(
+      "textContent",
+      "1 team with a name or member matching ‘ash’",
+    );
+    expect(document.querySelector("mark")?.textContent).toBe("Ash");
+    fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
+    await waitFor(() =>
+      expect(listTeams).toHaveBeenLastCalledWith({
+        q: undefined,
+        member: undefined,
+      }),
+    );
+  });
+
+  it("shows a removable member chip from the URL", async () => {
+    render(
+      <MemoryRouter initialEntries={["/manage/teams?member=u2"]}>
+        <ConfirmProvider>
+          <TeamsPage />
+        </ConfirmProvider>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText(/Teams of Bob Birch/)).toBeTruthy();
+    expect(listTeams).toHaveBeenCalledWith({ q: undefined, member: "u2" });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Remove member filter" }),
+    );
+    await waitFor(() =>
+      expect(listTeams).toHaveBeenLastCalledWith({
+        q: undefined,
+        member: undefined,
+      }),
+    );
+    expect(screen.queryByText(/Teams of/)).toBeNull();
+  });
+
+  it("expands to show every member", async () => {
+    const dan = { user_id: "u4", display_name: "Dan Dale", department: null };
+    const eve = { user_id: "u5", display_name: "Eve Elm", department: null };
+    listTeams.mockResolvedValue([team({ members: [ann, bob, cy, dan, eve] })]);
+    renderPage();
+    await screen.findByText("Decision board");
+    expect(screen.queryByText(/Eve Elm/)).toBeNull();
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Show all members of Decision board",
+      }),
+    );
+    expect(screen.getByText(/Eve Elm/)).toBeTruthy();
+    expect(screen.getByText(/Dan Dale/)).toBeTruthy();
+  });
+});

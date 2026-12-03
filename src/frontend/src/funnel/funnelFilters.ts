@@ -21,13 +21,46 @@ import type {
   ProjectStatus,
 } from "./projectTypes";
 
-export type FunnelView = "my-work" | "board" | "all";
+export type FunnelView =
+  | "my-work"
+  | "board"
+  | "all"
+  | "decisions"
+  | "proposals";
+
+export const FUNNEL_VIEW_KEYS = [
+  "my-work",
+  "board",
+  "all",
+  "decisions",
+  "proposals",
+] as const;
 
 export const FUNNEL_VIEWS: { key: FunnelView; label: string }[] = [
   { key: "my-work", label: "My work" },
   { key: "board", label: "Board" },
   { key: "all", label: "All projects" },
+  { key: "decisions", label: "Decisions" },
+  { key: "proposals", label: "Proposals" },
 ];
+
+/** True for the views that list projects and use the sidebar filters. */
+export function isProjectView(view: FunnelView): boolean {
+  return view === "board" || view === "all";
+}
+
+export type ViewBadges = Partial<Record<FunnelView, number>>;
+
+/** Small counts shown next to the Decisions and Proposals entries. */
+export function viewBadges(myWork: MyWork | null): ViewBadges {
+  const counts = (myWork?.counts ?? {}) as Partial<
+    Record<"decisions_waiting" | "proposals_to_validate", number>
+  >;
+  return {
+    decisions: counts.decisions_waiting ?? 0,
+    proposals: counts.proposals_to_validate ?? 0,
+  };
+}
 
 export const PROJECT_STATUSES: ProjectStatus[] = [
   "planned",
@@ -91,7 +124,7 @@ function parseSort(params: URLSearchParams): ProjectSort | null {
 /** Read the funnel state from URL params; never throws. */
 export function filtersFromParams(params: URLSearchParams): FunnelFilters {
   return {
-    view: parseEnum(params, "view", ["my-work", "board", "all"] as const),
+    view: parseEnum(params, "view", FUNNEL_VIEW_KEYS),
     method: parseString(params, "method"),
     phase: parseStringList(params, "phase"),
     status: parseEnumList(params, "status", PROJECT_STATUSES),
