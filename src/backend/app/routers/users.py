@@ -12,6 +12,7 @@ from app.models.auth_session import AuthSession
 from app.models.media_asset import MediaAsset
 from app.models.mfa_challenge import MfaChallenge
 from app.models.person import Person
+from app.models.team import Team
 from app.models.topic_person_link import TopicPersonLink
 from app.models.user import User, UserRole
 from app.schemas.person import PersonReadManagement
@@ -22,6 +23,7 @@ from app.schemas.user import (
     UserDeleteOptions,
     UserLinkedPersonRead,
     UserPasswordReset,
+    UserTeamRef,
 )
 from app.services.persons import (
     count_topic_links_for_person,
@@ -29,6 +31,7 @@ from app.services.persons import (
     find_unlinked_person_candidates,
     get_person_for_user,
 )
+from app.services.teams import teams_by_user
 from app.time_utils import now_utc
 
 router = APIRouter(prefix="/admin/users", tags=["admin-users"])
@@ -62,11 +65,23 @@ def _validate_role(role: str) -> None:
         )
 
 
+def _read(user: User, teams: list[Team] | None = None) -> UserAdminRead:
+    """Return the admin view of an account with its teams (id and name only)."""
+    read = UserAdminRead.model_validate(user)
+    read.teams = [UserTeamRef(id=t.id, name=t.name) for t in teams or []]
+    return read
+
+
+def _read_one(session: SessionDep, user: User) -> UserAdminRead:
+    return _read(user, teams_by_user(session, [user.id]).get(user.id, []))
+
+
 @router.get("", response_model=list[UserAdminRead])
 def list_users(session: SessionDep, _admin: AdminDep) -> list[UserAdminRead]:
     """Return every user (active and inactive) ordered by username."""
     rows = session.exec(select(User).order_by(User.username)).all()
-    return [UserAdminRead.model_validate(u) for u in rows]
+    teams = teams_by_user(session, (u.id for u in rows))
+    return [_read(u, teams.get(u.id, [])) for u in rows]
 
 
 @router.post("", response_model=UserAdminRead, status_code=201)
@@ -139,7 +154,7 @@ def create_user(payload: UserAdminCreate, session: SessionDep, _admin: AdminDep)
     else:
         ensure_person_for_user(session, user)
 
-    return UserAdminRead.model_validate(user)
+    return _read_one(session, user)
 
 
 @router.get("/person-candidates", response_model=list[PersonReadManagement])
@@ -244,7 +259,7 @@ def update_user(
     session.add(user)
     session.commit()
     session.refresh(user)
-    return UserAdminRead.model_validate(user)
+    return _read_one(session, user)
 
 
 @router.post("/{user_id}/reset-password", response_model=UserAdminRead)
@@ -266,7 +281,7 @@ def reset_password(
     session.add(user)
     session.commit()
     session.refresh(user)
-    return UserAdminRead.model_validate(user)
+    return _read_one(session, user)
 
 
 @router.delete("/{user_id}", response_model=UserAdminRead)
@@ -303,7 +318,7 @@ def delete_user(
         if not other_admins:
             raise HTTPException(status_code=409, detail="Cannot delete the last active admin")
 
-    snapshot = UserAdminRead.model_validate(user)
+    snapshot = _read_one(session, user)
     linked_persons = list(session.exec(select(Person).where(Person.user_id == user_id)).all())
 
     if opts.person_action == "delete":
@@ -376,4 +391,4 @@ def change_own_password(
     session.add(admin)
     session.commit()
     session.refresh(admin)
-    return UserAdminRead.model_validate(admin)
+    return _read_one(session, admin)

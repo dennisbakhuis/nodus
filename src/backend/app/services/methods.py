@@ -19,8 +19,9 @@ from pydantic import ValidationError
 from sqlalchemy import func
 from sqlmodel import Session, col, select
 
+from app.models.decision import CheckpointReview, ReviewStatus
 from app.models.method import AuthorityBinding, Method, MethodVersion, MethodVersionStatus
-from app.models.project import Project
+from app.models.project import AttemptStatus, CheckpointAttempt, Project
 from app.models.team import Team
 from app.models.user import User
 from app.schemas.method import (
@@ -516,6 +517,8 @@ def set_bindings(
     MethodInputError
         When an authority is not a team authority of the published version or
         the draft, or a team does not exist.
+    MethodConflictError
+        When an authority to unbind has open submissions waiting for it.
     """
     allowed = _team_authorities(session, method)
     wanted = dict(items)
@@ -527,6 +530,14 @@ def set_bindings(
         if team_id is not None and session.get(Team, team_id) is None:
             raise MethodInputError(f"Team {team_id} does not exist")
     existing = _bindings(session, method)
+    for authority_key, team_id in wanted.items():
+        if team_id is None and authority_key in existing:
+            waiting = waiting_attempts(session, method.id, authority_key)
+            if waiting:
+                raise MethodConflictError(
+                    f"Authority '{allowed[authority_key]}' has {waiting} open submission(s) "
+                    "waiting for a decision; decide or withdraw them first"
+                )
     for authority_key, team_id in wanted.items():
         row = existing.get(authority_key)
         if team_id is None:
@@ -573,6 +584,32 @@ def team_binding_usage(session: Session, team: Team) -> str | None:
 
 
 register_team_usage_check(team_binding_usage)
+
+
+def waiting_attempts(session: Session, method_id: uuid.UUID, authority_key: str) -> int:
+    """Count open checkpoint attempts on the method's projects that wait for this authority."""
+    return session.exec(
+        select(func.count())
+        .select_from(CheckpointReview)
+        .join(CheckpointAttempt, col(CheckpointAttempt.id) == col(CheckpointReview.attempt_id))
+        .join(Project, col(Project.id) == col(CheckpointAttempt.project_id))
+        .where(CheckpointReview.authority_key == authority_key)
+        .where(CheckpointReview.status == ReviewStatus.Pending.value)
+        .where(CheckpointAttempt.status == AttemptStatus.Open.value)
+        .where(Project.method_id == method_id)
+    ).one()
+
+
+def team_waiting_usage(session: Session, team: Team) -> str | None:
+    """Report open submissions waiting for ``team``'s decision, for the team delete check."""
+    rows = session.exec(select(AuthorityBinding).where(AuthorityBinding.team_id == team.id)).all()
+    waiting = sum(waiting_attempts(session, row.method_id, row.authority_key) for row in rows)
+    if not waiting:
+        return None
+    return f"{waiting} open submission(s) wait for this team's decision"
+
+
+register_team_usage_check(team_waiting_usage)
 
 
 def load_bundled_definition() -> MethodDefinition:

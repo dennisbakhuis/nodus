@@ -11,6 +11,13 @@ from app.models.assessment import (
 )
 from app.models.auth_session import AuthSession
 from app.models.cycle import Cycle
+from app.models.decision import (
+    CheckpointReview,
+    DecisionSession,
+    ProjectProposal,
+    ProposalStatus,
+    ReviewStatus,
+)
 from app.models.factsheet import Factsheet, TaxCreditCandidate
 from app.models.initiative import Initiative, InitiativeStatus
 from app.models.media_asset import MediaAsset
@@ -60,8 +67,10 @@ __all__ = [
     "AuthorityBinding",
     "AuthSession",
     "CheckpointAttempt",
+    "CheckpointReview",
     "CollaborationPotential",
     "Cycle",
+    "DecisionSession",
     "EventType",
     "Factsheet",
     "GrantLevel",
@@ -85,15 +94,18 @@ __all__ = [
     "ProjectCounter",
     "ProjectEvent",
     "ProjectLink",
+    "ProjectProposal",
     "ProjectRelation",
     "ProjectRoleAssignment",
     "ProjectStatus",
     "ProjectTechnology",
+    "ProposalStatus",
     "RecordGrant",
     "RegistryStatus",
     "Relation",
     "RelationKind",
     "RelationType",
+    "ReviewStatus",
     "Ring",
     "ScoreHML",
     "Segment",

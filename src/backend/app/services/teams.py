@@ -139,10 +139,62 @@ def team_members(session: Session, team: Team) -> list[MemberDisplay]:
     return sorted(rows, key=lambda m: m.display_name.lower())
 
 
-def list_teams(session: Session) -> list[Team]:
-    """Return every team ordered by name, case-insensitive."""
-    teams = session.exec(select(Team)).all()
+def list_teams(
+    session: Session, *, member: uuid.UUID | None = None, query: str | None = None
+) -> list[Team]:
+    """Return teams ordered by name, case-insensitive.
+
+    Parameters
+    ----------
+    member
+        Only teams this account belongs to.
+    query
+        Only teams whose name, or the name of one of whose members, contains it.
+    """
+    stmt = select(Team)
+    if member is not None:
+        stmt = stmt.where(
+            col(Team.id).in_(select(TeamMember.team_id).where(TeamMember.user_id == member))
+        )
+    cleaned = " ".join((query or "").split())
+    if cleaned:
+        pattern = _like_pattern(cleaned)
+        full_name = func.lower(col(User.first_name) + " " + col(User.last_name))
+        matching_users = (
+            select(User.id)
+            .join(Person, col(Person.user_id) == col(User.id), isouter=True)
+            .where(
+                or_(
+                    func.lower(col(Person.full_name)).like(pattern, escape="\\"),
+                    full_name.like(pattern, escape="\\"),
+                )
+            )
+        )
+        with_member = select(TeamMember.team_id).where(col(TeamMember.user_id).in_(matching_users))
+        stmt = stmt.where(
+            or_(
+                func.lower(col(Team.name)).like(pattern, escape="\\"),
+                col(Team.id).in_(with_member),
+            )
+        )
+    teams = session.exec(stmt).all()
     return sorted(teams, key=lambda t: t.name.lower())
+
+
+def teams_by_user(session: Session, user_ids: Iterable[uuid.UUID]) -> dict[uuid.UUID, list[Team]]:
+    """Return the teams of each account, by name."""
+    ids = list(user_ids)
+    if not ids:
+        return {}
+    rows = session.exec(
+        select(TeamMember, Team)
+        .join(Team, col(Team.id) == col(TeamMember.team_id))
+        .where(col(TeamMember.user_id).in_(ids))
+    ).all()
+    result: dict[uuid.UUID, list[Team]] = {}
+    for member, team in rows:
+        result.setdefault(member.user_id, []).append(team)
+    return {k: sorted(v, key=lambda t: t.name.lower()) for k, v in result.items()}
 
 
 def get_team(session: Session, team_id: uuid.UUID) -> Team | None:

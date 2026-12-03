@@ -13,7 +13,7 @@ import uuid
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
-from typing import Any
+from typing import Any, Literal
 from urllib.parse import urlsplit
 
 from sqlalchemy import func
@@ -27,6 +27,8 @@ from app.models.project import (
     PROJECT_RECORD_TYPE,
     ActionKind,
     ActionStatus,
+    AttemptStatus,
+    CheckpointAttempt,
     Project,
     ProjectAction,
     ProjectCounter,
@@ -582,13 +584,32 @@ def _insert_project(
     return project
 
 
-def create_project(session: Session, actor: User, data: ProjectInput) -> Project:
+def create_project(
+    session: Session,
+    actor: User,
+    data: ProjectInput,
+    *,
+    owner: User | None | Literal["actor"] = "actor",
+    registrant: tuple[uuid.UUID | None, str | None] | None = None,
+    commit: bool = True,
+) -> Project:
     """Create a project in the first phase of a published method, status active.
 
     The creator receives the owner grant (the local admin of auth mode
     ``disabled`` has no user row and gets none). The identifier is allocated in
     the same transaction; when another transaction took it first, the whole
     creation is retried.
+
+    Parameters
+    ----------
+    owner
+        Who receives the owner grant: the actor (default), another internal
+        account (an accepted proposal's proposer), or None for no owner.
+    registrant
+        ``(user_id, name)`` stored as "registered by"; defaults to the actor.
+    commit
+        Commit at the end; with False the project is only flushed and an
+        identifier clash raises instead of being retried.
 
     Raises
     ------
@@ -610,11 +631,13 @@ def create_project(session: Session, actor: User, data: ProjectInput) -> Project
     if not definition.phases:
         raise ProjectConflictError(f"Method '{method.key}' has no phases")
     method_id, version_id = method.id, version.id
-    for _ in range(IDENTIFIER_ATTEMPTS):
+    for _ in range(IDENTIFIER_ATTEMPTS if commit else 1):
         try:
             project = _insert_project(session, actor, data, method, version, definition)
         except IntegrityError:
             session.rollback()
+            if not commit:
+                raise ProjectConflictError("Could not allocate an identifier; try again") from None
             refreshed_method = session.get(Method, method_id)
             refreshed_version = session.get(MethodVersion, version_id)
             if refreshed_method is None or refreshed_version is None:
@@ -624,12 +647,15 @@ def create_project(session: Session, actor: User, data: ProjectInput) -> Project
         break
     else:
         raise ProjectConflictError("Could not allocate an identifier; try again")
-    if not is_synthetic_admin(actor):
+    if registrant is not None:
+        project.created_by_id, project.created_by_name = registrant
+    holder = actor if owner == "actor" else owner
+    if holder is not None and not is_synthetic_admin(holder):
         grants.grant(
             session,
             PROJECT_RECORD_TYPE,
             project.id,
-            actor,
+            holder,
             GrantLevel.Owner.value,
             actor,
             commit=False,
@@ -644,6 +670,9 @@ def create_project(session: Session, actor: User, data: ProjectInput) -> Project
     )
     for item in data.technologies:
         _link_technology(session, project, actor, item)
+    if not commit:
+        session.flush()
+        return project
     session.commit()
     session.refresh(project)
     return project
@@ -1256,6 +1285,53 @@ def close_action(
     session.commit()
 
 
+def void_open_attempts(
+    session: Session,
+    project: Project,
+    actor: User | None,
+    reason: str,
+    *,
+    keep: uuid.UUID | None = None,
+) -> int:
+    """Withdraw every open checkpoint attempt of the project except ``keep``; returns the count.
+
+    Used when the project leaves the phase or ends, so a submission waits on
+    nothing that no longer applies. The attempt keeps its evidence and records
+    why it was voided.
+    """
+    _, actor_name = actor_snapshot(actor)
+    rows = session.exec(
+        select(CheckpointAttempt)
+        .where(CheckpointAttempt.project_id == project.id)
+        .where(CheckpointAttempt.status == AttemptStatus.Open.value)
+    ).all()
+    count = 0
+    for row in rows:
+        if row.id == keep:
+            continue
+        evidence = loads(row.evidence)
+        evidence["withdrawal"] = {
+            "reason": reason,
+            "by_name": actor_name,
+            "at": now_utc().isoformat(),
+            "voided": True,
+        }
+        row.evidence = dumps(evidence)
+        row.status = AttemptStatus.Withdrawn.value
+        session.add(row)
+        count += 1
+    if count:
+        add_event(
+            session,
+            project,
+            actor,
+            "submission_withdrawn",
+            f"Voided {count} open submission(s): {reason}",
+            {"reason": reason, "voided": count},
+        )
+    return count
+
+
 def step_warnings(
     definition: MethodDefinition, project: Project, phase: Phase, step: Step
 ) -> list[str]:
@@ -1398,6 +1474,7 @@ def stop(
     project.status_reason = reason.strip()
     project.stop_reason = reason.strip()
     project.lesson_learned = lesson_learned.strip()
+    void_open_attempts(session, project, actor, "The project was stopped")
     add_event(
         session,
         project,
@@ -1451,6 +1528,8 @@ def correct_phase(
     before = project.phase_key
     project.phase_key = phase_key
     project.phase_entered_at = now_utc()
+    if before != phase_key:
+        void_open_attempts(session, project, actor, "The phase was corrected by an admin")
     add_event(
         session,
         project,

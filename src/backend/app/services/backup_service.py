@@ -35,7 +35,9 @@ from app.models import (
     Assessment,
     AuthorityBinding,
     CheckpointAttempt,
+    CheckpointReview,
     Cycle,
+    DecisionSession,
     Factsheet,
     Initiative,
     MediaAsset,
@@ -51,6 +53,7 @@ from app.models import (
     ProjectCounter,
     ProjectEvent,
     ProjectLink,
+    ProjectProposal,
     ProjectRelation,
     ProjectRoleAssignment,
     ProjectTechnology,
@@ -109,6 +112,7 @@ _TABLE_ORDER: list[tuple[str, type[SQLModel]]] = [
     ("method", Method),
     ("method_version", MethodVersion),
     ("authority_binding", AuthorityBinding),
+    ("decision_session", DecisionSession),
     ("project_counter", ProjectCounter),
     ("project", Project),
     ("project_role_assignment", ProjectRoleAssignment),
@@ -116,8 +120,10 @@ _TABLE_ORDER: list[tuple[str, type[SQLModel]]] = [
     ("project_link", ProjectLink),
     ("project_relation", ProjectRelation),
     ("checkpoint_attempt", CheckpointAttempt),
+    ("checkpoint_review", CheckpointReview),
     ("project_action", ProjectAction),
     ("project_event", ProjectEvent),
+    ("project_proposal", ProjectProposal),
 ]
 
 # Tables whose data is intentionally excluded from backups (ephemeral auth
@@ -163,6 +169,7 @@ _PROJECT_CHILD_TABLES = frozenset(
         "project_link",
         "project_relation",
         "checkpoint_attempt",
+        "checkpoint_review",
         "project_action",
         "project_event",
     }
@@ -170,7 +177,11 @@ _PROJECT_CHILD_TABLES = frozenset(
 
 # Tables whose foreign keys follow parents matched on a natural key (a method
 # matched by key, a user matched by username, a project matched by identifier).
-_REMAPPED_TABLES = _METHOD_CHILD_TABLES | _PROJECT_CHILD_TABLES | {"project"}
+_REMAPPED_TABLES = (
+    _METHOD_CHILD_TABLES
+    | _PROJECT_CHILD_TABLES
+    | {"project", "project_proposal", "decision_session"}
+)
 
 _IdMap = dict[str, dict[str, str]]
 
@@ -490,7 +501,8 @@ def _project_kept_away(
 
     A project is skipped when its method version is not in the database (its
     method exists locally with its own history); rows of a project that exists
-    locally or was skipped are skipped too. Skipped projects join ``kept_away``.
+    locally or was skipped are skipped too, and so are proposals that point at
+    such a project. Skipped projects join ``kept_away``.
     """
     if table_name == "project":
         version_id = _coerce_value(Project, "method_version_id", incoming.get("method_version_id"))
@@ -498,13 +510,14 @@ def _project_kept_away(
             return False
         kept_away.add(str(incoming.get("id")))
         return True
-    if table_name not in _PROJECT_CHILD_TABLES:
+    if table_name == "project_proposal":
+        owners = [incoming.get("project_id"), incoming.get("second_project_id")]
+    elif table_name not in _PROJECT_CHILD_TABLES:
         return False
-    owners = (
-        [incoming.get("from_project_id"), incoming.get("to_project_id")]
-        if table_name == "project_relation"
-        else [incoming.get("project_id")]
-    )
+    elif table_name == "project_relation":
+        owners = [incoming.get("from_project_id"), incoming.get("to_project_id")]
+    else:
+        owners = [incoming.get("project_id")]
     return any(str(owner) in kept_away for owner in owners if owner is not None)
 
 

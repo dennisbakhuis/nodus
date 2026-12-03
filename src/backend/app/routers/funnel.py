@@ -20,6 +20,7 @@ from app.db import SessionDep
 from app.models.project import Project
 from app.models.user import User
 from app.services import project_checkpoints as checkpoints
+from app.services import project_decisions as decisions
 from app.services import project_views as views
 from app.services import projects as svc
 from app.services.projects import (
@@ -74,6 +75,10 @@ def _errors(session: SessionDep) -> Iterator[None]:
 def _project(session: SessionDep, identifier: str) -> Project:
     with _errors(session):
         return svc.get_project(session, identifier)
+
+
+service_errors = _errors
+project_or_404 = _project
 
 
 def _detail(
@@ -219,6 +224,12 @@ class DecisionBody(BaseModel):
     authority_key: str | None = Field(default=None, max_length=64)
     on_behalf: str | None = Field(default=None, max_length=200)
     supersedes_id: uuid.UUID | None = None
+    attempt_id: uuid.UUID | None = None
+    follow_ups: list[ConditionBody] = Field(default_factory=list, max_length=30)
+    vote_for: int | None = Field(default=None, ge=0, le=10000)
+    vote_against: int | None = Field(default=None, ge=0, le=10000)
+    veto: bool = False
+    session_id: uuid.UUID | None = None
 
 
 class NoteBody(BaseModel):
@@ -619,7 +630,7 @@ def record_decision(
     project = _project(session, identifier)
     definitions = Definitions(session)
     with _errors(session):
-        checkpoints.record_decision(
+        decisions.record(
             session,
             project,
             user,
@@ -629,24 +640,34 @@ def record_decision(
                 outcome_key=payload.outcome_key,
                 decision_date=payload.decision_date,
                 rationale=payload.rationale,
-                conditions=tuple(
-                    ActionInput(
-                        text=c.text,
-                        kind="condition",
-                        owner_name=c.owner_name,
-                        owner_user_id=c.owner_user_id,
-                        due_date=c.due_date,
-                    )
-                    for c in payload.conditions
-                ),
+                conditions=_action_inputs(payload.conditions, "condition"),
                 stop_reason=payload.stop_reason,
                 lesson_learned=payload.lesson_learned,
                 authority_key=payload.authority_key,
                 on_behalf=payload.on_behalf,
                 supersedes_id=payload.supersedes_id,
+                attempt_id=payload.attempt_id,
+                follow_ups=_action_inputs(payload.follow_ups, "follow_up"),
+                vote_for=payload.vote_for,
+                vote_against=payload.vote_against,
+                veto=payload.veto,
+                session_id=payload.session_id,
             ),
         )
     return views.project_detail(session, project, user, definitions)
+
+
+def _action_inputs(items: list[ConditionBody], kind: str) -> tuple[ActionInput, ...]:
+    return tuple(
+        ActionInput(
+            text=c.text,
+            kind=kind,
+            owner_name=c.owner_name,
+            owner_user_id=c.owner_user_id,
+            due_date=c.due_date,
+        )
+        for c in items
+    )
 
 
 @router.post("/projects/{identifier}/advance")

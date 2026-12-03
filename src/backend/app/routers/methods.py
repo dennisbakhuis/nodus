@@ -415,12 +415,17 @@ def get_bindings(key: str, session: SessionDep, _user: MethodReaderDep) -> list[
 def put_bindings(
     key: str, payload: BindingsBody, session: SessionDep, _admin: AdminDep
 ) -> list[BindingRead]:
-    """Bind team authorities to teams; a null team unbinds, unlisted authorities stay."""
+    """Bind team authorities to teams; a null team unbinds, unlisted authorities stay.
+
+    409 when an authority to unbind has open submissions waiting for it.
+    """
     method = _method_or_404(session, key)
     try:
         views = method_service.set_bindings(
             session, method, [(b.authority_key, b.team_id) for b in payload.bindings]
         )
+    except MethodConflictError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     except MethodInputError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)

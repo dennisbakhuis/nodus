@@ -1,11 +1,11 @@
-"""Checkpoint decisions on projects and advancing a phase without a checkpoint.
-
-This round records decisions directly (no submission or review step):
+"""Checkpoint decisions recorded directly, and advancing a phase without a checkpoint.
 
 - Rule ``team_records``: the project's editors (and admins) record the outcome.
-- Any other rule needs a decision by the checkpoint's authority, which a later
-  round builds. Until then only an admin may enter it, as an administrative
-  record: ``admin_override`` is set and ``on_behalf`` says for whom.
+- Rule ``authority_decides``: an editor submits the checkpoint and its
+  authority decides the open attempt (see :mod:`app.services.project_decisions`).
+  Without an open attempt only an admin may enter it directly, as an
+  administrative record: ``admin_override`` is set and ``on_behalf`` says for whom.
+- Other rules are recorded the same administrative way until their round.
 
 A decision is never edited or deleted. Only the project's latest decision can
 be superseded, by a new record on the same checkpoint that references it. The
@@ -52,13 +52,19 @@ from app.services.projects import (
     new_action,
     phase_label,
     require_editor,
+    void_open_attempts,
 )
 from app.time_utils import now_utc
 
 TEAM_RULE = "team_records"
+AUTHORITY_RULE = "authority_decides"
 AUTHORITY_NEEDED = (
     "This checkpoint needs a decision by its authority, which is not available yet; "
     "an admin can enter an administrative record on its behalf"
+)
+SUBMIT_FIRST = (
+    "This checkpoint needs a decision by its authority: submit it for decision first "
+    "(an admin can enter an administrative record on its behalf)"
 )
 
 
@@ -75,6 +81,12 @@ class DecisionInput:
     authority_key: str | None = None
     on_behalf: str | None = None
     supersedes_id: uuid.UUID | None = None
+    attempt_id: uuid.UUID | None = None
+    follow_ups: tuple[ActionInput, ...] = ()
+    vote_for: int | None = None
+    vote_against: int | None = None
+    veto: bool = False
+    session_id: uuid.UUID | None = None
 
 
 def find_checkpoint(
@@ -117,7 +129,8 @@ def superseded_ids(attempts: Sequence[CheckpointAttempt]) -> set[uuid.UUID]:
     return {a.supersedes_id for a in attempts if a.supersedes_id is not None}
 
 
-def _authority_label(definition: MethodDefinition, key: str | None) -> str | None:
+def authority_label(definition: MethodDefinition, key: str | None) -> str | None:
+    """Return the label of an authority, the key itself when unknown, None for None."""
     if key is None:
         return None
     authority = next((a for a in definition.authorities if a.key == key), None)
@@ -132,7 +145,9 @@ def _check_permission(
         require_editor(session, project, actor)
         return False
     if not is_admin(actor):
-        raise ProjectConflictError(AUTHORITY_NEEDED)
+        raise ProjectConflictError(
+            SUBMIT_FIRST if checkpoint.rule == AUTHORITY_RULE else AUTHORITY_NEEDED
+        )
     if project.archived_at is not None:
         raise ProjectConflictError("Project is archived")
     if not (data.on_behalf or "").strip():
@@ -160,7 +175,8 @@ def _check_supersede(
     return target
 
 
-def _validate(checkpoint: Checkpoint, data: DecisionInput) -> Outcome:
+def validate_outcome(checkpoint: Checkpoint, data: DecisionInput) -> Outcome:
+    """Return the chosen outcome; raise ProjectInputError for invalid input."""
     outcome = next((o for o in checkpoint.outcomes if o.key == data.outcome_key), None)
     if outcome is None:
         raise ProjectInputError(
@@ -181,7 +197,7 @@ def _validate(checkpoint: Checkpoint, data: DecisionInput) -> Outcome:
     return outcome
 
 
-def _apply_effect(
+def apply_effect(
     project: Project,
     definition: MethodDefinition,
     phase: Phase,
@@ -189,6 +205,7 @@ def _apply_effect(
     outcome: Outcome,
     data: DecisionInput,
 ) -> None:
+    """Apply an outcome's effect to the project from where it is now."""
     effect = outcome.effect
     target_phase = project.phase_key
     if effect == "advance":
@@ -225,7 +242,8 @@ def _apply_effect(
         project.phase_entered_at = now_utc()
 
 
-def _next_attempt_no(session: Session, project: Project, checkpoint_key: str | None) -> int:
+def next_attempt_no(session: Session, project: Project, checkpoint_key: str | None) -> int:
+    """Return the number of the next attempt at a checkpoint."""
     count = session.exec(
         select(func.count())
         .select_from(CheckpointAttempt)
@@ -233,6 +251,34 @@ def _next_attempt_no(session: Session, project: Project, checkpoint_key: str | N
         .where(col(CheckpointAttempt.checkpoint_key) == checkpoint_key)
     ).one()
     return count + 1
+
+
+def add_decision_actions(
+    session: Session,
+    project: Project,
+    actor: User,
+    data: DecisionInput,
+    attempt_id: uuid.UUID,
+) -> int:
+    """Add the decision's conditions and follow-ups as actions; returns how many."""
+    items = [(c, "condition") for c in data.conditions] + [
+        (f, "follow_up") for f in data.follow_ups
+    ]
+    for item, kind in items:
+        new_action(
+            session,
+            project,
+            actor,
+            ActionInput(
+                text=item.text,
+                kind=kind,
+                owner_name=item.owner_name,
+                owner_user_id=item.owner_user_id,
+                due_date=item.due_date,
+            ),
+            source_attempt_id=attempt_id,
+        )
+    return len(items)
 
 
 def record_decision(
@@ -275,10 +321,10 @@ def record_decision(
         raise ProjectConflictError(
             f"Checkpoint '{checkpoint.label}' does not apply to the project's current phase"
         )
-    outcome = _validate(checkpoint, data)
+    outcome = validate_outcome(checkpoint, data)
 
     phase_before = project.phase_key
-    _apply_effect(project, definition, phase, checkpoint, outcome, data)
+    apply_effect(project, definition, phase, checkpoint, outcome, data)
     authority_key = data.authority_key or (
         checkpoint.authorities[0] if checkpoint.authorities else None
     )
@@ -289,7 +335,7 @@ def record_decision(
         kind=AttemptKind.Checkpoint.value,
         checkpoint_key=checkpoint.key,
         method_version_id=project.method_version_id,
-        attempt_no=_next_attempt_no(session, project, checkpoint.key),
+        attempt_no=next_attempt_no(session, project, checkpoint.key),
         status=AttemptStatus.Decided.value,
         result=outcome.effect,
         outcome_key=outcome.key,
@@ -297,13 +343,16 @@ def record_decision(
         checkpoint_label=checkpoint.label,
         outcome_label=outcome.label,
         authority_key=authority_key,
-        authority_label=_authority_label(definition, authority_key),
+        authority_label=authority_label(definition, authority_key),
         decision_date=data.decision_date or now.date(),
         decided_at=now,
         decided_by_id=actor_id,
         decided_by_name=actor_name,
         on_behalf=(data.on_behalf or "").strip()[:200] or None,
         rationale=(data.rationale or "").strip() or None,
+        vote_for=data.vote_for,
+        vote_against=data.vote_against,
+        veto=data.veto,
         admin_override=admin_record,
         supersedes_id=supersedes.id if supersedes is not None else None,
         phase_before=phase_before,
@@ -316,19 +365,10 @@ def record_decision(
     )
     session.add(attempt)
     session.flush()
-    for condition in data.conditions:
-        new_action(
-            session,
-            project,
-            actor,
-            ActionInput(
-                text=condition.text,
-                kind="condition",
-                owner_name=condition.owner_name,
-                owner_user_id=condition.owner_user_id,
-                due_date=condition.due_date,
-            ),
-            source_attempt_id=attempt.id,
+    add_decision_actions(session, project, actor, data, attempt.id)
+    if project.phase_key != phase_before or project.status in END_STATUSES:
+        void_open_attempts(
+            session, project, actor, f"{checkpoint.label}: {outcome.label}", keep=attempt.id
         )
     summary = f"{checkpoint.label}: {outcome.label}"
     if admin_record:
@@ -352,6 +392,7 @@ def record_decision(
             "admin_override": admin_record,
             "supersedes_id": str(supersedes.id) if supersedes is not None else None,
             "conditions": len(data.conditions),
+            "follow_ups": len(data.follow_ups),
         },
     )
     session.add(project)
@@ -408,6 +449,7 @@ def advance(
     project.phase_entered_at = now_utc()
     project.status = ProjectStatus.Active.value
     project.status_reason = None
+    void_open_attempts(session, project, actor, f"Advanced to {following.label}")
     actor_id, actor_name = actor_snapshot(actor)
     now = now_utc()
     attempt = CheckpointAttempt(
@@ -415,7 +457,7 @@ def advance(
         kind=AttemptKind.Advance.value,
         checkpoint_key=None,
         method_version_id=project.method_version_id,
-        attempt_no=_next_attempt_no(session, project, None),
+        attempt_no=next_attempt_no(session, project, None),
         status=AttemptStatus.Decided.value,
         result="advance",
         effect="advance",

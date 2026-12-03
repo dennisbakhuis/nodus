@@ -14,6 +14,7 @@ from app.auth import AdminDep, ReaderDep
 from app.db import SessionDep
 from app.models.team import Team
 from app.services import teams as team_service
+from app.services.grants import teams_of
 from app.services.teams import (
     MemberDisplay,
     TeamConflictError,
@@ -88,9 +89,25 @@ def _get_or_404(session: SessionDep, team_id: uuid.UUID) -> Team:
 
 
 @router.get("", response_model=list[TeamRead])
-def list_teams(session: SessionDep, _user: ReaderDep) -> list[TeamRead]:
-    """Return every team with its members, ordered by name."""
-    return [_team_read(session, t) for t in team_service.list_teams(session)]
+def list_teams(
+    session: SessionDep,
+    _user: ReaderDep,
+    member: uuid.UUID | None = None,
+    q: str = Query(default="", max_length=100),
+) -> list[TeamRead]:
+    """Return teams with their members, ordered by name.
+
+    ``member`` keeps the teams of one account; ``q`` matches the team name or a
+    member's name.
+    """
+    teams = team_service.list_teams(session, member=member, query=q)
+    return [_team_read(session, t) for t in teams]
+
+
+@router.get("/mine", response_model=list[TeamRead])
+def my_teams(session: SessionDep, user: ReaderDep) -> list[TeamRead]:
+    """Return the caller's teams with their members."""
+    return [_team_read(session, t) for t in teams_of(session, user)]
 
 
 @router.get("/member-options", response_model=list[TeamMemberRead])

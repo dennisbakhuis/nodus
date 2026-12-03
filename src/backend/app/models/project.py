@@ -14,7 +14,7 @@ import uuid
 from datetime import UTC, date, datetime
 from typing import ClassVar
 
-from sqlalchemy import Index, Text, UniqueConstraint
+from sqlalchemy import Index, Text, UniqueConstraint, text
 from sqlmodel import Field, SQLModel
 
 PROJECT_RECORD_TYPE = "project"
@@ -206,13 +206,21 @@ class CheckpointAttempt(SQLModel, table=True):
     Decisions are never edited or deleted through the API; a correction is a
     new attempt whose ``supersedes_id`` points at the one it replaces. JSON
     snapshots (questions, answers, evidence, paths) are stored as text.
-    ``session_id`` refers to a decision session (a later table), so it carries
-    no foreign key yet.
+    ``session_id`` refers to a decision session; it carries no foreign key
+    because the column predates that table. The partial unique index allows
+    one open attempt per checkpoint per project.
     """
 
     __tablename__: ClassVar[str] = "checkpoint_attempt"
     __table_args__ = (
         Index("ix_checkpoint_attempt_project_checkpoint", "project_id", "checkpoint_key"),
+        Index(
+            "ux_checkpoint_attempt_one_open",
+            "project_id",
+            "checkpoint_key",
+            text("(CASE WHEN status = 'open' THEN status END)"),
+            unique=True,
+        ),
     )
 
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)

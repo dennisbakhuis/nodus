@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.schemas.person import PersonReadManagement
 
@@ -22,6 +22,13 @@ class UserMe(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class UserTeamRef(BaseModel):
+    """A team an account belongs to."""
+
+    id: uuid.UUID
+    name: str
+
+
 class UserAdminRead(BaseModel):
     """Admin-surface user record. Excludes password_hash and totp_secret."""
 
@@ -36,6 +43,7 @@ class UserAdminRead(BaseModel):
     entra_oid: str | None = None
     created_at: datetime
     updated_at: datetime
+    teams: list[UserTeamRef] = Field(default_factory=list)
 
     model_config = {"from_attributes": True}
 
