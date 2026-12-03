@@ -49,6 +49,8 @@ type AuthContextValue = {
   canBrowseCycles: boolean;
   /** Whether the current role may open the list view (`/list`). Admin-configurable. */
   canViewList: boolean;
+  /** Whether the current role holds the `funnel_view` capability (not the `funnel.enabled` setting; see `useFunnelAccess`). */
+  canViewFunnel: boolean;
   canOpenTopicDetail: boolean;
   canOpenFullTopicModal: boolean;
   authEnabled: boolean;
@@ -71,6 +73,7 @@ const Ctx = createContext<AuthContextValue>({
   effectiveRole: "public_reader",
   canBrowseCycles: true,
   canViewList: false,
+  canViewFunnel: false,
   canOpenTopicDetail: true,
   canOpenFullTopicModal: false,
   authEnabled: true,
@@ -289,6 +292,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         effectiveRole,
       ),
       canViewList: roleHasCapability(capabilities, "list_view", effectiveRole),
+      canViewFunnel: roleHasCapability(
+        capabilities,
+        "funnel_view",
+        effectiveRole,
+      ),
       canOpenTopicDetail: true,
       // The full TopicDetailModal calls endpoints that require Writer+
       // (manage peer-references mutations, etc. — though reads are public,

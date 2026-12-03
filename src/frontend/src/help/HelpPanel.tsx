@@ -7,7 +7,7 @@ import { routeToHelp } from "./routeToHelp";
 
 const HEADER_HEIGHT = 56;
 const PANEL_WIDTH = 440;
-const MOBILE_BREAKPOINT = 640;
+const MOBILE_BREAKPOINT = 900;
 
 export function HelpPanel() {
   const { open, setOpen, triggerRef } = useHelp();

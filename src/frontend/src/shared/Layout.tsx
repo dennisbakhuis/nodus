@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { NavLink } from "react-router-dom";
 import { Button } from "./Button";
 import { useRadarCycle } from "./RadarCycleContext";
@@ -13,6 +13,36 @@ import { prepareTreeExportSvg } from "../tree/treeExport";
 import { HelpButton } from "../help/HelpButton";
 import { HelpPanel } from "../help/HelpPanel";
 import { ProfileCompletionModal } from "./ProfileCompletionModal";
+import { useFunnelAccess } from "./CapabilityRoute";
+
+export type NavGroup = "radar" | "funnel" | "manage";
+
+export type NavItem = {
+  label: string;
+  to: string;
+  group: NavGroup;
+  /** When provided, the item is only shown while this is true. */
+  visible?: boolean;
+  /** Optional count badge rendered after the label. */
+  count?: number;
+};
+
+/** Keeps visible items and records where a divider belongs: between two
+ * adjacent items whose groups differ and are both radar/funnel. */
+export function buildNavEntries(
+  items: NavItem[],
+): Array<{ item: NavItem; dividerBefore: boolean }> {
+  const shown = items.filter((i) => i.visible !== false);
+  return shown.map((item, index) => {
+    const prev = shown[index - 1];
+    const dividerBefore =
+      !!prev &&
+      prev.group !== item.group &&
+      prev.group !== "manage" &&
+      item.group !== "manage";
+    return { item, dividerBefore };
+  });
+}
 
 function usePrefersReducedMotion(): boolean {
   const [prefers, setPrefers] = useState(false);
@@ -40,12 +70,21 @@ export function Layout({ children }: Props) {
   const { target: demoTarget } = useDemoMode();
   const reducedMotion = usePrefersReducedMotion();
   const showDemoBtn = !!demoTarget && !reducedMotion && isAuthenticated;
-  const navItems = [
-    "Radar",
-    ...(canViewList ? ["Tree", "List"] : []),
-    ...(isWriter ? ["Manage"] : []),
-    "Guide",
+  const funnel = useFunnelAccess();
+  const navItems: NavItem[] = [
+    { label: "Radar", to: "/radar", group: "radar" },
+    { label: "Tree", to: "/tree", group: "radar", visible: canViewList },
+    { label: "List", to: "/list", group: "radar", visible: canViewList },
+    {
+      label: funnel.tabLabel,
+      to: "/funnel",
+      group: "funnel",
+      visible: funnel.canView,
+    },
+    { label: "Manage", to: "/manage", group: "manage", visible: isWriter },
+    { label: "Guide", to: "/guide", group: "manage" },
   ];
+  const navEntries = buildNavEntries(navItems);
 
   return (
     <div
@@ -129,30 +168,58 @@ export function Layout({ children }: Props) {
               gap: "var(--space-1)",
             }}
           >
-            {navItems.map((label) => (
-              <NavLink
-                key={label}
-                to={`/${label.toLowerCase()}`}
-                style={({ isActive }) => ({
-                  color: "var(--color-white)",
-                  textDecoration: "none",
-                  padding: "var(--space-2) var(--space-3)",
-                  borderRadius: "var(--radius-md)",
-                  fontWeight: isActive
-                    ? "var(--font-weight-bold)"
-                    : "var(--font-weight-regular)",
-                  borderBottom: isActive
-                    ? "2px solid var(--color-brand-orange)"
-                    : "2px solid transparent",
-                  fontSize: "var(--font-size-body)",
-                  transition: "background-color var(--transition-fast)",
-                  backgroundColor: isActive
-                    ? "rgba(255,255,255,0.1)"
-                    : "transparent",
-                })}
-              >
-                {label}
-              </NavLink>
+            {navEntries.map(({ item, dividerBefore }) => (
+              <Fragment key={item.to}>
+                {dividerBefore && (
+                  <span
+                    role="separator"
+                    aria-orientation="vertical"
+                    className="app-header__divider"
+                    style={{
+                      width: 1,
+                      alignSelf: "stretch",
+                      margin: "var(--space-2) var(--space-1)",
+                      backgroundColor: "rgba(255,255,255,0.25)",
+                    }}
+                  />
+                )}
+                <NavLink
+                  to={item.to}
+                  style={({ isActive }) => ({
+                    color: "var(--color-white)",
+                    textDecoration: "none",
+                    padding: "var(--space-2) var(--space-3)",
+                    borderRadius: "var(--radius-md)",
+                    fontWeight: isActive
+                      ? "var(--font-weight-bold)"
+                      : "var(--font-weight-regular)",
+                    borderBottom: isActive
+                      ? "2px solid var(--color-brand-orange)"
+                      : "2px solid transparent",
+                    fontSize: "var(--font-size-body)",
+                    transition: "background-color var(--transition-fast)",
+                    backgroundColor: isActive
+                      ? "rgba(255,255,255,0.1)"
+                      : "transparent",
+                  })}
+                >
+                  {item.label}
+                  {item.count !== undefined && (
+                    <span
+                      className="app-header__count"
+                      style={{
+                        marginLeft: "var(--space-2)",
+                        padding: "0 var(--space-2)",
+                        borderRadius: "var(--radius-md)",
+                        backgroundColor: "rgba(255,255,255,0.2)",
+                        fontSize: "var(--font-size-xs)",
+                      }}
+                    >
+                      {item.count}
+                    </span>
+                  )}
+                </NavLink>
+              </Fragment>
             ))}
           </nav>
           <div
@@ -220,7 +287,7 @@ export function Layout({ children }: Props) {
                 variant="header"
                 size="xs"
                 onClick={addTarget.onClick}
-                title="Add a new technology"
+                title={addTarget.label ?? "Add a new technology"}
               >
                 + Add
               </Button>
@@ -280,8 +347,9 @@ export function Layout({ children }: Props) {
           from { transform: scaleX(1); }
           to { transform: scaleX(0); }
         }
-        @media (max-width: 640px) {
+        @media (max-width: 900px) {
           .app-header__menu-toggle { display: block !important; }
+          .app-header__divider { display: none !important; }
           #app-nav {
             display: ${navOpen ? "flex" : "none"} !important;
             flex-direction: column;
