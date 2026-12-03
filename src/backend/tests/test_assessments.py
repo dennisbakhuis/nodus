@@ -142,6 +142,17 @@ def test_autosave_rejects_unknown_keys_and_wrong_types(w: SW) -> None:
     assert w.save({"new-tech": False}, key="notify").status_code == 409
 
 
+def test_choice_answers_are_a_single_known_option(w: SW) -> None:
+    assert w.save({"hosting": ["sandbox", "cloud"]}).status_code == 422
+    assert w.save({"hosting": ["sandbox"] * 50}).status_code == 422
+    assert w.save({"hosting": ["sandbox", "mars"]}).status_code == 422
+    assert w.save({"hosting": [{"key": "sandbox"}]}).status_code == 422
+    response = w.save({"hosting": ["cloud", "cloud"]})
+    assert response.status_code == 200, response.text
+    questions = {q["key"]: q for q in response.json()["questionnaires"][0]["questions"]}
+    assert questions["hosting"]["answer"] == "cloud"
+
+
 def test_missing_required_answers_block_submission_with_a_list(w: SW) -> None:
     w.save({"new-tech": False})
     response = w.submit()

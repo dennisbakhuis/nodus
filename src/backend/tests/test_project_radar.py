@@ -457,12 +457,56 @@ def test_nominate_creates_backlog_entry_and_link(
     movement = session.exec(
         select(MovementEvent).where(MovementEvent.technology_id == tech.id)
     ).all()
-    assert any(f"Nominated from project {live.identifier}" in m.rationale for m in movement)
+    assert topic.not_for_external_publication is True
+    assert [m.rationale for m in movement] == ["Nominated from a project"]
     kinds = {
         e.kind for e in session.exec(select(ProjectEvent).where(ProjectEvent.project_id == live.id))
     }
     assert {"technology_nominated", "technology_linked"} <= kinds
     assert anon_client.post(path, json=body, headers=world.h("editor")).status_code == 409
+
+
+def test_nominated_topic_stays_hidden_from_anonymous_callers(
+    anon_client: TestClient, client: TestClient, session: Session, world: World
+) -> None:
+    cycle_id = client.post("/api/cycles", json={"name": "C1", "start_date": "2026-01-01"}).json()[
+        "id"
+    ]
+    live = world.projects["live"]
+    body = {"name": "Quiet Widget", "summary": "Hush", "relevance": "CONFIDENTIAL relevance"}
+    resp = anon_client.post(
+        f"/api/funnel/projects/{live.identifier}/nominate-technology",
+        json=body,
+        headers=world.h("editor"),
+    )
+    assert resp.status_code == 201, resp.text
+    topic = session.exec(select(Topic).where(Topic.canonical_name == "Quiet Widget")).one()
+    tech = session.exec(select(Technology).where(Technology.topic_id == topic.id)).one()
+
+    def hidden(text: str) -> None:
+        assert live.identifier not in text
+        assert "CONFIDENTIAL" not in text
+        assert "Quiet Widget" not in text
+
+    assert anon_client.get(f"/api/technologies/{tech.id}/movements").status_code == 404
+    for path in (
+        "/api/topics",
+        "/api/radar/current",
+        f"/api/cycles/{cycle_id}/deliverables/delta.md",
+        f"/api/cycles/{cycle_id}/deliverables/radar.json",
+    ):
+        response = anon_client.get(path)
+        assert response.status_code == 200, path
+        hidden(response.text)
+    assert anon_client.get(f"/api/topics/{topic.slug}").status_code == 404
+
+    internal = anon_client.get(f"/api/technologies/{tech.id}/movements", headers=world.h("reader"))
+    assert internal.status_code == 200
+    assert live.identifier not in internal.text and "CONFIDENTIAL" not in internal.text
+    events = anon_client.get(
+        f"/api/funnel/projects/{live.identifier}/events", headers=world.h("reader")
+    ).json()["items"]
+    assert any(e["kind"] == "technology_nominated" for e in events)
 
 
 def test_nominate_fails_cleanly_at_five_links(

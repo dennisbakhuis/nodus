@@ -67,6 +67,7 @@ from app.services.projects import (
     Definitions,
     aware,
     aware_or_none,
+    can_assign_authority_roles,
     can_edit,
     can_transfer_owner,
     display_name,
@@ -1102,6 +1103,7 @@ def _permissions(
         "can_record_team_checkpoints": editor and not ended,
         "can_record_authority_checkpoints": admin and not archived and not ended,
         "can_correct_phase": admin and not archived,
+        "can_assign_authority_roles": editor and can_assign_authority_roles(user),
         "is_admin": admin,
     }
 

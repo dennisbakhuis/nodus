@@ -18,7 +18,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 
-from sqlalchemy import func
+from sqlalchemy import func, update
 from sqlmodel import Session, col, select
 
 from app.models.project import (
@@ -282,6 +282,28 @@ def add_decision_actions(
     return len(items)
 
 
+def _claim_state(session: Session, project: Project) -> None:
+    """Touch the project only while it is as this request read it.
+
+    A conditional update, so of two concurrent records on the same project
+    state only one goes on; the other is rolled back with a conflict.
+    """
+    changed = session.exec(
+        update(Project)
+        .where(col(Project.id) == project.id)
+        .where(col(Project.phase_key) == project.phase_key)
+        .where(col(Project.status) == project.status)
+        .where(col(Project.updated_at) == project.updated_at)
+        .values(updated_at=now_utc())
+    )
+    if changed.rowcount != 1:
+        session.rollback()
+        raise ProjectConflictError(
+            "The project changed while this decision was recorded; reload and try again"
+        )
+    session.refresh(project)
+
+
 def record_decision(
     session: Session,
     project: Project,
@@ -323,6 +345,7 @@ def record_decision(
             f"Checkpoint '{checkpoint.label}' does not apply to the project's current phase"
         )
     outcome = validate_outcome(checkpoint, data)
+    _claim_state(session, project)
 
     phase_before = project.phase_key
     apply_effect(project, definition, phase, checkpoint, outcome, data)

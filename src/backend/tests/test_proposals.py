@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import uuid
 from dataclasses import dataclass
 from typing import Any
 
@@ -11,10 +12,12 @@ from fastapi.testclient import TestClient
 from sqlmodel import Session, select
 
 from app import config
+from app.models.decision import ProjectProposal
 from app.models.person import Person
 from app.models.project import Project, ProjectEvent, ProjectRelation
 from app.models.user import User, UserRole
 from app.services import projects as svc
+from app.services import proposals
 from tests.decision_helpers import SECRET_EMAIL, fast_user, headers, publish_deck
 from tests.project_helpers import technology
 
@@ -367,6 +370,27 @@ def test_no_email_address_in_proposal_payloads(pw: PW) -> None:
         assert SECRET_EMAIL not in response.text
         assert "@" not in json.dumps(response.json())
     assert accepted["business_owner"]["name"] == "Bea Owner"
+
+
+def test_accept_creates_projects_once_under_a_stale_second_request(
+    pw: PW, session: Session
+) -> None:
+    proposal = _submitted(pw, intake_answers={"new": True, "tech": True, "case": True})
+    other = Session(session.get_bind())
+    stale = other.get(ProjectProposal, uuid.UUID(proposal["id"]))
+    stale_writer = other.get(User, pw.users["writer2"].id)
+    assert stale is not None and stale_writer is not None
+    assert (stale.status, stale_writer.role) == ("submitted", "writer")
+
+    assert pw.call("writer", "POST", f"/{proposal['id']}/accept").status_code == 200
+    with pytest.raises(svc.ProjectConflictError):
+        proposals.accept(other, stale, stale_writer, proposals.AcceptInput())
+    other.close()
+
+    assert len(session.exec(select(Project)).all()) == 2
+    session.expire_all()
+    row = session.get(ProjectProposal, uuid.UUID(proposal["id"]))
+    assert row is not None and row.decided_by_name == "Writer Tester"
 
 
 def test_writers_keep_the_direct_create_route(pw: PW) -> None:

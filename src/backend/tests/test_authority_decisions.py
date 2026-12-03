@@ -11,11 +11,22 @@ from sqlmodel import Session, col, select
 
 from app import config
 from app.models.decision import CheckpointReview
-from app.models.project import CheckpointAttempt, ProjectAction
+from app.models.person import Person
+from app.models.project import CheckpointAttempt, Project, ProjectAction, ProjectRoleAssignment
+from app.models.user import User
+from app.services import project_checkpoints as checkpoints
 from app.services import project_decisions as decisions
 from app.services import projects as svc
+from app.services.project_checkpoints import DecisionInput
 from app.services.projects import Definitions
-from tests.decision_helpers import DW, SECRET_EMAIL, bind, decision_world, headers
+from tests.decision_helpers import (
+    DW,
+    SECRET_EMAIL,
+    bind,
+    decision_world,
+    deck_definition,
+    headers,
+)
 
 
 @pytest.fixture(autouse=True)
@@ -181,6 +192,104 @@ def test_role_assignment_names_the_holder(dw: DW) -> None:
     dw.submit("owner-gate")
     assert dw.decide("bo_user", key="owner-gate").status_code == 403
     assert dw.decide("outsider", key="owner-gate").status_code == 201
+
+
+def _role(dw: DW, who: str, role_key: str, **body: Any) -> Any:
+    path = f"/projects/{dw.project.identifier}/roles"
+    return dw.call(who, "POST", path, {"role_key": role_key} | body)
+
+
+def _linked_person(dw: DW, who: str) -> Person:
+    person = Person(full_name=f"{who} profile", company="Org", user_id=dw.users[who].id)
+    dw.session.add(person)
+    dw.session.commit()
+    dw.session.refresh(person)
+    return person
+
+
+def test_plain_editors_cannot_change_who_holds_an_authority_role(dw: DW) -> None:
+    outsider = str(dw.users["outsider"].id)
+    denied = _role(dw, "editor", "business-owner", user_id=outsider)
+    assert denied.status_code == 403
+    assert "decides a checkpoint" in denied.json()["detail"]
+    assert _role(dw, "editor", "business-owner", name="Someone").status_code == 403
+    assert _role(dw, "editor", "sponsor", user_id=outsider).status_code == 200
+    assert _role(dw, "owner", "business-owner", user_id=outsider).status_code == 200
+    assignment = dw.session.exec(
+        select(ProjectRoleAssignment).where(ProjectRoleAssignment.role_key == "business-owner")
+    ).one()
+    path = f"/projects/{dw.project.identifier}/roles/{assignment.id}"
+    assert dw.call("editor", "DELETE", path).status_code == 403
+    assert dw.call("owner", "DELETE", path).status_code == 200
+
+
+def test_only_admins_name_themselves_for_an_authority_role(dw: DW) -> None:
+    dw.project.business_owner_person_id = None
+    dw.session.add(dw.project)
+    dw.session.commit()
+    own = _role(dw, "owner", "business-owner", user_id=str(dw.users["owner"].id))
+    assert own.status_code == 403
+    assert "cannot name yourself" in own.json()["detail"]
+    person = _linked_person(dw, "owner")
+    assert _role(dw, "owner", "business-owner", person_id=str(person.id)).status_code == 403
+    assert _role(dw, "owner", "sponsor", user_id=str(dw.users["owner"].id)).status_code == 200
+    admin = _role(dw, "admin", "business-owner", user_id=str(dw.users["admin"].id))
+    assert admin.status_code == 200
+    dw.to_phase("owned")
+    dw.submit("owner-gate")
+    assert dw.decide("owner", key="owner-gate").status_code == 403
+
+
+def test_business_owner_field_follows_the_authority_role_rules(dw: DW) -> None:
+    path = f"/projects/{dw.project.identifier}"
+    own = _linked_person(dw, "owner")
+    other = _linked_person(dw, "outsider")
+    assert dw.call("editor", "PATCH", path, {"business_owner_person_id": None}).status_code == 403
+    assert dw.call("editor", "PATCH", path, {"title": "Renamed"}).status_code == 200
+    mine = dw.call("owner", "PATCH", path, {"business_owner_person_id": str(own.id)})
+    assert mine.status_code == 403
+    theirs = dw.call("owner", "PATCH", path, {"business_owner_person_id": str(other.id)})
+    assert theirs.status_code == 200
+    assert dw.refresh().business_owner_person_id == other.id
+    created = dw.call(
+        "writer",
+        "POST",
+        "/projects",
+        {
+            "title": "Self approved",
+            "method_key": "deck",
+            "track_key": "alpha",
+            "business_owner_person_id": str(_linked_person(dw, "writer").id),
+        },
+    )
+    assert created.status_code == 403
+
+
+def test_assign_permission_hint(dw: DW) -> None:
+    def hint(who: str) -> bool:
+        return bool(dw.detail(who)["permissions"]["can_assign_authority_roles"])
+
+    assert (hint("owner"), hint("admin")) == (True, True)
+    assert (hint("editor"), hint("writer"), hint("outsider")) == (False, False, False)
+
+
+def test_role_holder_who_edits_the_project_is_flagged_in_the_activity(dw: DW) -> None:
+    svc.add_editor(dw.session, dw.project, dw.users["owner"], dw.users["bo_user"].id)
+    dw.to_phase("owned")
+    dw.submit("owner-gate")
+    assert dw.decide("bo_user", key="owner-gate").status_code == 201
+    events = dw.call("bo_user", "GET", f"/projects/{dw.project.identifier}/events").json()
+    recorded = [e for e in events["items"] if e["kind"] == "decision_recorded"]
+    assert recorded and recorded[0]["detail"]["decider_is_editor"] is True
+
+
+def test_role_holder_without_a_grant_is_not_flagged(dw: DW) -> None:
+    dw.to_phase("owned")
+    dw.submit("owner-gate")
+    assert dw.decide("bo_user", key="owner-gate").status_code == 201
+    events = dw.call("bo_user", "GET", f"/projects/{dw.project.identifier}/events").json()
+    recorded = [e for e in events["items"] if e["kind"] == "decision_recorded"]
+    assert recorded and "decider_is_editor" not in recorded[0]["detail"]
 
 
 def test_only_authority_checkpoints_in_the_current_phase_are_submitted(dw: DW) -> None:
@@ -440,6 +549,83 @@ def test_no_email_address_in_decision_payloads(dw: DW) -> None:
         text = dw.call("board_member", "GET", path).text
         assert SECRET_EMAIL not in text
         assert "@" not in text, path
+
+
+def test_direct_record_is_applied_once_under_a_stale_second_request(dw: DW) -> None:
+    other = Session(dw.session.get_bind())
+    stale_project = other.get(Project, dw.project.id)
+    stale_owner = other.get(User, dw.users["owner"].id)
+    assert stale_project is not None and stale_owner is not None
+    _ = stale_project.updated_at, stale_owner.role
+
+    ok = DecisionInput(outcome_key="ok")
+    checkpoints.record_decision(
+        dw.session, dw.project, dw.users["owner"], Definitions(dw.session), "self", ok
+    )
+    with pytest.raises(svc.ProjectConflictError):
+        checkpoints.record_decision(
+            other, stale_project, stale_owner, Definitions(other), "self", ok
+        )
+    other.close()
+
+    recorded = dw.session.exec(
+        select(CheckpointAttempt).where(CheckpointAttempt.checkpoint_key == "self")
+    ).all()
+    assert len(recorded) == 1
+
+
+def test_no_email_username_in_funnel_payloads(dw: DW) -> None:
+    for who in ("owner", "editor", "board_member", "writer", "admin", "outsider"):
+        user = dw.users[who]
+        user.first_name, user.last_name = "", ""
+        user.username = f"{who}.private@example.org"
+        dw.session.add(user)
+    dw.session.commit()
+    ident = dw.project.identifier
+    assert dw.call("owner", "PATCH", f"/projects/{ident}", {"title": "Renamed"}).status_code == 200
+    assert dw.submit().status_code == 201
+    attempt_id = str(dw.session.exec(select(CheckpointAttempt)).one().id)
+    created = dw.call(
+        "board_member",
+        "POST",
+        "/sessions",
+        {"title": "Board", "held_on": "2026-12-04", "team_id": str(dw.board.id)},
+    )
+    assert created.status_code == 201, created.text
+    session_id = created.json()["id"]
+    assert dw.decide("board_member", session_id=session_id).status_code == 201
+    proposal = dw.call(
+        "outsider",
+        "POST",
+        "/proposals",
+        {"title": "Mail idea", "summary": "Sense things", "method_key": "deck"},
+    ).json()
+    assert dw.call("outsider", "POST", f"/proposals/{proposal['id']}/submit").status_code == 200
+    assert dw.call("writer", "POST", f"/proposals/{proposal['id']}/accept").status_code == 200
+    imported = dw.client.post(
+        "/api/methods/import",
+        json={"definition": deck_definition()},
+        headers=headers(dw.tokens["admin"]),
+    )
+    assert imported.status_code == 201, imported.text
+    texts = [
+        dw.call("owner", "GET", path).text
+        for path in (
+            f"/projects/{ident}",
+            f"/projects/{ident}/events",
+            "/projects",
+            "/projects.csv",
+            f"/attempts/{attempt_id}",
+            f"/sessions/{session_id}",
+            "/sessions",
+            "/proposals",
+            f"/proposals/{proposal['id']}",
+        )
+    ]
+    texts.append(imported.text)
+    for text in texts:
+        assert "@" not in text
+    assert "Unnamed user" in texts[1]
 
 
 def test_unbinding_or_deleting_a_waited_on_team_is_refused(dw: DW) -> None:

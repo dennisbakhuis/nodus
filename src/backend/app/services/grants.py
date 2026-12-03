@@ -22,7 +22,7 @@ from app.db import SessionDep
 from app.models.record_grant import GrantLevel, RecordGrant
 from app.models.team import Team, TeamMember
 from app.models.user import User, UserRole
-from app.services.teams import find_team
+from app.services.teams import find_team, user_display_name
 
 GRANT_LEVELS: tuple[str, ...] = (GrantLevel.Owner.value, GrantLevel.Editor.value)
 
@@ -44,7 +44,7 @@ def actor_snapshot(user: User | None) -> tuple[uuid.UUID | None, str | None]:
     """Return ``(user_id, name)`` to store for "who did it"; no id for the synthetic admin."""
     if user is None:
         return None, None
-    name = f"{user.first_name} {user.last_name}".strip() or user.username
+    name = user_display_name(user)
     if is_synthetic_admin(user):
         return None, name
     return user.id, name

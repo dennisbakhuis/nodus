@@ -64,6 +64,7 @@ from app.services.project_checkpoints import (
     validate_outcome,
 )
 from app.services.projects import (
+    BUSINESS_OWNER_ROLE_KEYS,
     END_STATUSES,
     Definitions,
     ProjectConflictError,
@@ -87,7 +88,6 @@ from app.time_utils import now_utc
 
 TEAM_KIND = "team"
 ROLE_KIND = "role"
-BUSINESS_OWNER_ROLE_KEYS = frozenset({"business-owner", "business_owner"})
 SEVERITY = {"stop": 5, "return": 4, "hold": 3, "stay": 2, "advance": 1, "complete": 1}
 MAX_EVIDENCE = 20
 WINDOW_RULE = "objection_window"
@@ -360,6 +360,7 @@ class Closing:
     veto: bool = False
     note: str | None = None
     keep_hold: bool = False
+    decider_is_editor: bool = False
 
 
 def worst_review(reviews: Sequence[CheckpointReview]) -> CheckpointReview | None:
@@ -515,7 +516,8 @@ def close_attempt(
             "authorities": {r.authority_key: r.status for r in reviews},
             "session_id": str(attempt.session_id) if attempt.session_id else None,
             "system": closing.decided_by_id is None and closing.note is not None,
-        },
+        }
+        | ({"decider_is_editor": True} if closing.decider_is_editor else {}),
     )
     session.add(project)
     upgrade_if_possible(session, project, actor)
@@ -994,6 +996,10 @@ def _decide_attempt(
         attempt.session_id = ds.id
 
     actor_id, actor_name = actor_snapshot(actor)
+    decider_is_editor = (
+        mode == MODE_ROLE_HOLDER
+        and grants.user_level(session, PROJECT_RECORD_TYPE, project.id, actor) is not None
+    )
     now = now_utc()
     decision_date = data.decision_date or now.date()
     if review is not None:
@@ -1038,7 +1044,8 @@ def _decide_attempt(
             "review_recorded",
             f"{checkpoint.label}: {review.authority_label if review else ''} recorded "
             f"{outcome.label}",
-            {"attempt_id": str(attempt.id), "authority": key, "outcome": outcome.key},
+            {"attempt_id": str(attempt.id), "authority": key, "outcome": outcome.key}
+            | ({"decider_is_editor": True} if decider_is_editor else {}),
         )
         session.add(attempt)
         session.commit()
@@ -1062,6 +1069,7 @@ def _decide_attempt(
     closing.vote_for = data.vote_for
     closing.vote_against = data.vote_against
     closing.veto = data.veto
+    closing.decider_is_editor = decider_is_editor
     if not close_attempt(
         session, project, actor, definition, phase, checkpoint, attempt, closing, reviews
     ):

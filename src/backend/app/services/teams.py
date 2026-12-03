@@ -96,17 +96,26 @@ def _looks_like_email(value: str) -> bool:
     return "@" in value
 
 
-def _display_name(user: User, person: Person | None) -> str:
+UNNAMED_USER = "Unnamed user"
+
+
+def user_display_name(user: User, person: Person | None = None) -> str:
+    """Return the name shown for an account, never an e-mail address.
+
+    Tries the linked profile's name, then first and last name, then the
+    username; a candidate containing "@" is skipped. Falls back to
+    ``UNNAMED_USER``.
+    """
     candidates = [
         person.full_name if person is not None else "",
-        f"{user.first_name} {user.last_name}",
+        f"{user.first_name or ''} {user.last_name or ''}",
         user.username,
     ]
     for candidate in candidates:
         cleaned = " ".join((candidate or "").split())
         if cleaned and not _looks_like_email(cleaned):
             return cleaned
-    return "Unnamed user"
+    return UNNAMED_USER
 
 
 def member_display(user: User, person: Person | None) -> MemberDisplay:
@@ -115,7 +124,7 @@ def member_display(user: User, person: Person | None) -> MemberDisplay:
     if department is not None and (not department.strip() or _looks_like_email(department)):
         department = None
     return MemberDisplay(
-        user_id=user.id, display_name=_display_name(user, person), department=department
+        user_id=user.id, display_name=user_display_name(user, person), department=department
     )
 
 

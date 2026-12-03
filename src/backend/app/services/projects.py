@@ -4,7 +4,9 @@ Every change to a project writes a :class:`ProjectEvent` in the same
 transaction. Permission checks live here, not in the router, so scripts and
 tests get the same rules: viewing needs the funnel (checked by the router),
 editing needs an owner/editor grant or the admin role, managing editors needs
-the owner grant or admin, creating and reopening need the writer role.
+the owner grant or admin, creating and reopening need the writer role, and so
+does changing who holds a role that decides a checkpoint (only an admin may
+name themselves for one).
 Workflow rules other than "who may record a decision" only warn.
 """
 
@@ -48,6 +50,7 @@ from app.services import grants
 from app.services.grants import actor_snapshot
 from app.services.method_logic import applies_to_paths, applies_to_track
 from app.services.methods import published_of, stored_definition
+from app.services.teams import user_display_name
 from app.services.visibility import can_view_funnel
 from app.time_utils import now_utc
 
@@ -61,6 +64,7 @@ STATUS_ORDER = {
     ProjectStatus.Stopped.value: 3,
     ProjectStatus.Completed.value: 4,
 }
+BUSINESS_OWNER_ROLE_KEYS = frozenset({"business-owner", "business_owner"})
 MAX_FIELD_TEXT = 4000
 MAX_DELIVERABLE_TEXT = 2000
 
@@ -108,8 +112,8 @@ def dumps(value: Mapping[str, Any]) -> str:
 
 
 def display_name(user: User) -> str:
-    """Return the name shown for an account."""
-    return f"{user.first_name} {user.last_name}".strip() or user.username
+    """Return the name shown for an account, never an e-mail address."""
+    return user_display_name(user)
 
 
 def is_admin(user: User | None) -> bool:
@@ -268,6 +272,58 @@ def require_owner(session: Session, project: Project, user: User | None) -> None
     if not is_owner(session, project, user):
         raise ProjectForbiddenError("Only the owner or an admin can do this")
     _not_archived(project)
+
+
+def authority_role_keys(definition: MethodDefinition) -> frozenset[str]:
+    """Return the project roles that an authority of the method points at."""
+    return frozenset(
+        a.role_key for a in definition.authorities if a.kind == "role" and a.role_key is not None
+    )
+
+
+def can_assign_authority_roles(user: User | None) -> bool:
+    """Whether ``user`` may name or remove someone for a role that decides a checkpoint."""
+    return is_writer(user)
+
+
+def _person_account(session: Session, person_id: uuid.UUID | None) -> uuid.UUID | None:
+    if person_id is None:
+        return None
+    person = session.get(Person, person_id)
+    return person.user_id if person is not None else None
+
+
+def check_authority_assignment(
+    session: Session,
+    definition: MethodDefinition,
+    actor: User | None,
+    role_keys: Iterable[str],
+    *,
+    person_id: uuid.UUID | None = None,
+    user_id: uuid.UUID | None = None,
+) -> None:
+    """Raise unless ``actor`` may name this person or account for the roles.
+
+    Only writers and admins change who holds a role that an authority of the
+    method points at, and only an admin names themselves for one.
+
+    Raises
+    ------
+    ProjectForbiddenError
+        A plain editor changing an authority role, or a non-admin naming themselves.
+    """
+    if authority_role_keys(definition).isdisjoint(role_keys):
+        return
+    if not can_assign_authority_roles(actor):
+        raise ProjectForbiddenError(
+            "Only writers and admins can change who holds a role that decides a checkpoint"
+        )
+    if actor is None or is_admin(actor):
+        return
+    if actor.id in (user_id, _person_account(session, person_id)):
+        raise ProjectForbiddenError(
+            "You cannot name yourself for a role that decides a checkpoint; ask an admin"
+        )
 
 
 def add_event(
@@ -630,6 +686,13 @@ def create_project(
     definition = stored_definition(version)
     if not definition.phases:
         raise ProjectConflictError(f"Method '{method.key}' has no phases")
+    check_authority_assignment(
+        session,
+        definition,
+        actor,
+        BUSINESS_OWNER_ROLE_KEYS,
+        person_id=data.business_owner_person_id,
+    )
     method_id, version_id = method.id, version.id
     for _ in range(IDENTIFIER_ATTEMPTS if commit else 1):
         try:
@@ -726,6 +789,9 @@ def update_project(
         else:
             name = project.business_owner_name
         if (person_id, name) != (project.business_owner_person_id, project.business_owner_name):
+            check_authority_assignment(
+                session, definition, actor, BUSINESS_OWNER_ROLE_KEYS, person_id=person_id
+            )
             project.business_owner_person_id = person_id
             project.business_owner_name = name
             changed["business_owner"] = name
@@ -880,12 +946,19 @@ def add_role(
     user_id: uuid.UUID | None = None,
     name: str | None = None,
 ) -> ProjectRoleAssignment:
-    """Name a person, an account or a free-text name for one of the method's roles."""
+    """Name a person, an account or a free-text name for one of the method's roles.
+
+    A role that decides a checkpoint is assigned by writers and admins only,
+    and only an admin names themselves for one.
+    """
     require_editor(session, project, actor)
     definition = definitions.of(project)
     role = next((r for r in definition.roles if r.key == role_key), None)
     if role is None:
         raise ProjectInputError(f"The method has no role '{role_key}'")
+    check_authority_assignment(
+        session, definition, actor, (role_key,), person_id=person_id, user_id=user_id
+    )
     resolved = _clean(name, limit=200)
     if person_id is not None:
         resolved = _person(session, person_id).full_name
@@ -915,11 +988,12 @@ def add_role(
 
 
 def remove_role(session: Session, project: Project, actor: User, assignment_id: uuid.UUID) -> None:
-    """Remove a role assignment."""
+    """Remove a role assignment; writers and admins only for a role that decides a checkpoint."""
     require_editor(session, project, actor)
     row = session.get(ProjectRoleAssignment, assignment_id)
     if row is None or row.project_id != project.id:
         raise ProjectNotFoundError("Role assignment not found")
+    check_authority_assignment(session, Definitions(session).of(project), actor, (row.role_key,))
     session.delete(row)
     add_event(
         session,

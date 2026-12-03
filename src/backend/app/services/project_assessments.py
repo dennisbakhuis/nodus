@@ -294,9 +294,16 @@ def _check_answer(question: Question, value: Any) -> Any:
     if question.type == "choice":
         keys = {o.key for o in question.options}
         chosen = value if isinstance(value, list) else [value]
-        if not chosen or not all(isinstance(c, str) and c in keys for c in chosen):
+        if (
+            not chosen
+            or len(chosen) > len(keys)
+            or not all(isinstance(c, str) and c in keys for c in chosen)
+        ):
             raise ProjectInputError(f"'{question.key}' takes one of its option keys")
-        return value
+        distinct = list(dict.fromkeys(chosen))
+        if len(distinct) > 1:
+            raise ProjectInputError(f"'{question.key}' takes a single option key")
+        return distinct[0]
     if question.type == "number":
         if isinstance(value, bool) or not isinstance(value, int | float):
             raise ProjectInputError(f"'{question.key}' takes a number")

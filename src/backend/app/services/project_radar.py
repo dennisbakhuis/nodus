@@ -47,6 +47,7 @@ from app.services.projects import (
     TechnologyInput,
 )
 
+NOMINATED_RATIONALE = "Nominated from a project"
 ACTIVE_STATUSES = (
     ProjectStatus.Planned.value,
     ProjectStatus.Active.value,
@@ -608,8 +609,9 @@ def nominate_technology(
 ) -> Technology:
     """Create a Backlog technology on behalf of a project and link the project to it.
 
-    The ``Added`` movement event carries the project identifier so curators can
-    see where the nomination came from.
+    The topic starts as not for external publication, so public callers do not
+    see it until a curator publishes it. The ``Added`` movement event only says
+    it came from a project; the project's own activity names the technology.
 
     Raises
     ------
@@ -630,7 +632,9 @@ def nominate_technology(
             f"'{existing.canonical_name}' is already in the registry; link that topic instead"
         )
     actor_id, _ = actor_snapshot(actor)
-    topic = Topic(canonical_name=clean, slug=_slug(session, clean))
+    topic = Topic(
+        canonical_name=clean, slug=_slug(session, clean), not_for_external_publication=True
+    )
     session.add(topic)
     session.flush()
     session.add(
@@ -664,7 +668,7 @@ def nominate_technology(
         EventType.Added,
         None,
         RegistryStatus.Backlog.value,
-        f"Nominated from project {project.identifier}: {relevance.strip()}",
+        NOMINATED_RATIONALE,
     )
     svc.add_event(
         session,

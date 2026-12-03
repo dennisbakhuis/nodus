@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from sqlalchemy import or_
+from sqlalchemy import update as sql_update
 from sqlmodel import Session, col, select
 
 from app.auth import is_internal_user, is_synthetic_admin
@@ -546,6 +547,9 @@ def accept(
 ) -> ProjectProposal:
     """Accept a submitted proposal and create its project(s) with the proposer as owner.
 
+    The status flips through a conditional update first, so of two concurrent
+    callers only the one that moved the proposal from submitted creates projects.
+
     Raises
     ------
     ProjectForbiddenError
@@ -577,6 +581,15 @@ def accept(
         else ()
     )
     _, actor_name = actor_snapshot(actor)
+    claimed = session.exec(
+        sql_update(ProjectProposal)
+        .where(col(ProjectProposal.id) == row.id)
+        .where(col(ProjectProposal.status) == ProposalStatus.Submitted.value)
+        .values(status=ProposalStatus.Accepted.value)
+    )
+    if claimed.rowcount != 1:
+        session.rollback()
+        raise ProjectConflictError("Only a submitted proposal can be accepted")
     created: list[Project] = []
     for track in tracks:
         project = create_project(
