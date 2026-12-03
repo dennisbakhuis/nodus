@@ -1539,6 +1539,10 @@ def correct_phase(
         f"{phase_label(definition, phase_key)}: {reason.strip()}",
         {"phase_before": before, "phase_after": phase_key, "reason": reason.strip()},
     )
+    session.flush()
+    from app.services.method_migration import upgrade_if_possible
+
+    upgrade_if_possible(session, project, actor)
     session.commit()
 
 

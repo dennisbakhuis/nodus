@@ -52,6 +52,7 @@ from app.services.grouping import (
 )
 from app.services.movements import record_event
 from app.services.normalize import normalize_alias
+from app.services.project_radar import initiative_projects
 from app.services.project_views import topic_linked_projects
 from app.services.visibility import apply_field_visibility
 from app.time_utils import now_utc
@@ -358,6 +359,9 @@ def get_topic(slug: str, session: SessionDep, user: OptionalUserDep) -> dict[str
             .order_by(Initiative.display_order, Initiative.created_at)  # type: ignore[arg-type]
         ).all()
         initiatives = [InitiativeRead.model_validate(r).model_dump() for r in initiative_rows]
+        projects_of = initiative_projects(session, [r.id for r in initiative_rows], user)
+        for item, row in zip(initiatives, initiative_rows, strict=True):
+            item["project"] = projects_of.get(row.id)
 
     peer_refs = session.exec(select(PeerReference).where(PeerReference.topic_id == topic.id)).all()
     party_ids = {pr.party_id for pr in peer_refs}

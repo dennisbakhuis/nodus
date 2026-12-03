@@ -13,9 +13,10 @@ from pydantic import BaseModel, Field
 
 from app.db import SessionDep
 from app.models.decision import DecisionSession
-from app.models.project import CheckpointAttempt, Project
+from app.models.project import AttemptStatus, CheckpointAttempt, Project
 from app.routers.funnel import FunnelUser, project_or_404, service_errors
 from app.services import decision_views
+from app.services import project_assessments as assessments
 from app.services import project_decisions as decisions
 from app.services import project_views as views
 from app.services.projects import Definitions
@@ -72,7 +73,7 @@ class SessionItemsBody(BaseModel):
 
 def _attempt(session: SessionDep, attempt_id: uuid.UUID) -> CheckpointAttempt:
     row = session.get(CheckpointAttempt, attempt_id)
-    if row is None or row.checkpoint_key is None:
+    if row is None or row.checkpoint_key is None or row.status == AttemptStatus.Draft.value:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Submission not found")
     return row
 
@@ -133,7 +134,9 @@ def withdraw_checkpoint(
 @router.get("/attempts/{attempt_id}")
 def get_attempt(attempt_id: uuid.UUID, session: SessionDep, user: FunnelUser) -> Json:
     """Return a submission with its frozen evidence, authorities and the caller's rights."""
+    assessments.sweep(session)
     attempt = _attempt(session, attempt_id)
+    session.refresh(attempt)
     project = session.get(Project, attempt.project_id)
     if project is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found")

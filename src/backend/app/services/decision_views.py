@@ -8,6 +8,7 @@ from sqlmodel import Session, col, select
 from app.models.decision import DecisionSession
 from app.models.project import AttemptStatus, CheckpointAttempt, Project
 from app.models.user import User
+from app.services.project_assessments import sweep
 from app.services.project_decisions import is_session_manager, session_items
 from app.services.project_views import attempt_view, attempt_views, list_items, pair_adjacent
 from app.services.projects import Definitions, aware, aware_or_none
@@ -64,6 +65,7 @@ def list_sessions(
 
 def session_detail(session: Session, ds: DecisionSession, user: User | None) -> dict[str, Any]:
     """Return a session with its items in order, paired projects adjacent."""
+    sweep(session)
     session.refresh(ds)
     ids = session_items(ds)
     rows = (

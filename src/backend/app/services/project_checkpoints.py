@@ -37,6 +37,7 @@ from app.services.method_logic import (
     next_phase,
     phase_end_checkpoint,
 )
+from app.services.method_migration import upgrade_if_possible
 from app.services.projects import (
     END_STATUSES,
     ActionInput,
@@ -396,6 +397,8 @@ def record_decision(
         },
     )
     session.add(project)
+    session.flush()
+    upgrade_if_possible(session, project, actor)
     session.commit()
     session.refresh(attempt)
     return attempt
@@ -484,6 +487,8 @@ def advance(
         f"Advanced from {phase_label(definition, before)} to {following.label}",
         {"attempt_id": str(attempt.id), "phase_before": before, "phase_after": following.key},
     )
+    session.flush()
+    upgrade_if_possible(session, project, actor)
     session.commit()
     session.refresh(attempt)
     return attempt

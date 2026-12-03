@@ -44,6 +44,7 @@ from app.models.project import (
     ProjectTechnology,
     RelationKind,
 )
+from app.models.project_initiative import ProjectInitiative
 from app.models.record_grant import GrantLevel, RecordGrant
 from app.models.relation import Relation, RelationType
 from app.models.segment import Segment
@@ -93,6 +94,7 @@ __all__ = [
     "ProjectAction",
     "ProjectCounter",
     "ProjectEvent",
+    "ProjectInitiative",
     "ProjectLink",
     "ProjectProposal",
     "ProjectRelation",

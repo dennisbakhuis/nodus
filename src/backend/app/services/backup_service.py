@@ -52,6 +52,7 @@ from app.models import (
     ProjectAction,
     ProjectCounter,
     ProjectEvent,
+    ProjectInitiative,
     ProjectLink,
     ProjectProposal,
     ProjectRelation,
@@ -117,6 +118,7 @@ _TABLE_ORDER: list[tuple[str, type[SQLModel]]] = [
     ("project", Project),
     ("project_role_assignment", ProjectRoleAssignment),
     ("project_technology", ProjectTechnology),
+    ("project_initiative", ProjectInitiative),
     ("project_link", ProjectLink),
     ("project_relation", ProjectRelation),
     ("checkpoint_attempt", CheckpointAttempt),
@@ -166,6 +168,7 @@ _PROJECT_CHILD_TABLES = frozenset(
     {
         "project_role_assignment",
         "project_technology",
+        "project_initiative",
         "project_link",
         "project_relation",
         "checkpoint_attempt",

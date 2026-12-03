@@ -37,6 +37,7 @@ from app.models.technology import Technology
 from app.models.topic import Topic
 from app.models.user import User
 from app.schemas.method import Checkpoint, MethodDefinition
+from app.services import project_assessments as assessments
 from app.services import proposals as proposal_service
 from app.services.method_logic import PASS_EFFECTS, next_phase, steps_for
 from app.services.methods import published_of
@@ -53,6 +54,7 @@ from app.services.project_decisions import (
     TEAM_KIND,
     AuthorityInfo,
     DecideAs,
+    attempt_authority_keys,
     authority_infos,
     decide_options,
     evidence_of,
@@ -124,6 +126,7 @@ class _Batch:
     users: dict[uuid.UUID, User] = field(default_factory=dict)
     open_attempts: dict[uuid.UUID, list[CheckpointAttempt]] = field(default_factory=dict)
     can_record: dict[uuid.UUID, bool] = field(default_factory=dict)
+    awaiting: dict[uuid.UUID, list[str]] = field(default_factory=dict)
 
 
 def _uuid(raw: str) -> uuid.UUID | None:
@@ -211,9 +214,11 @@ def _decide_as(
     found = find_checkpoint(definition, attempt.checkpoint_key or "")
     if found is None:
         return [], None, []
-    infos = authority_infos(session, project, definition, found[1])
     reviews = reviews_by_attempt(session, [attempt.id]).get(attempt.id, [])
-    pending = [r.authority_key for r in reviews if r.status == ReviewStatus.Pending.value]
+    infos = authority_infos(
+        session, project, definition, found[1], attempt_authority_keys(found[1], reviews)
+    )
+    pending = [r.authority_key for r in reviews if r.status in assessments.OPEN_REVIEW]
     if not reviews:
         options = [DecideAs("", MODE_ADMIN)] if is_admin(user) else []
         return options, None, infos
@@ -283,6 +288,12 @@ def _batch(
             batch.next_due[project_id] = due if isinstance(due, date) else date.fromisoformat(due)
     batch.open_attempts = open_attempts_of(session, ids)
     definitions = definitions or Definitions(session)
+    by_id = {p.id: p for p in projects}
+    batch.awaiting = assessments.awaiting_by_attempt(
+        session,
+        [(rows[0], by_id[pid]) for pid, rows in batch.open_attempts.items() if rows],
+        definitions,
+    )
     admin = is_admin(user)
     for project in projects:
         editor = admin or project.id in batch.levels
@@ -300,7 +311,9 @@ def _owner(batch: _Batch, project: Project) -> dict[str, Any] | None:
     return {"user_id": grant.user_id, "name": display_name(user) if user else "Unknown account"}
 
 
-def _open_attempt_brief(attempts: Sequence[CheckpointAttempt]) -> dict[str, Any] | None:
+def _open_attempt_brief(
+    attempts: Sequence[CheckpointAttempt], awaiting: Mapping[uuid.UUID, list[str]]
+) -> dict[str, Any] | None:
     if not attempts:
         return None
     first = attempts[0]
@@ -309,6 +322,9 @@ def _open_attempt_brief(attempts: Sequence[CheckpointAttempt]) -> dict[str, Any]
         "checkpoint_key": first.checkpoint_key,
         "checkpoint_label": first.checkpoint_label,
         "submitted_at": aware_or_none(first.submitted_at),
+        "due_at": aware_or_none(first.due_at),
+        "paused": first.paused_at is not None,
+        "awaiting": awaiting.get(first.id, []),
     }
 
 
@@ -363,7 +379,9 @@ def _list_item(
         "technologies": batch.technologies.get(project.id, []),
         "my_level": batch.levels.get(project.id),
         "paths": loads(project.paths),
-        "open_attempt": _open_attempt_brief(batch.open_attempts.get(project.id, [])),
+        "open_attempt": _open_attempt_brief(
+            batch.open_attempts.get(project.id, []), batch.awaiting
+        ),
         "can_record": batch.can_record.get(project.id, False),
         "created_at": aware(project.created_at),
         "updated_at": aware(project.updated_at),
@@ -413,6 +431,7 @@ def query_projects(
     session: Session, user: User | None, filters: ListFilters
 ) -> list[dict[str, Any]]:
     """Return every list row matching ``filters``, sorted, without paging."""
+    assessments.sweep(session)
     stmt = select(Project)
     if not filters.include_archived:
         stmt = stmt.where(col(Project.archived_at).is_(None))
@@ -785,9 +804,15 @@ def attempt_view(
     definition = definitions.definition(attempt.method_version_id)
     found = find_checkpoint(definition, attempt.checkpoint_key or "")
     checkpoint = found[1] if found is not None else None
-    infos = authority_infos(session, project, definition, checkpoint) if checkpoint else []
     reviews = ordered_reviews(
         reviews_by_attempt(session, [attempt.id]).get(attempt.id, []), checkpoint
+    )
+    infos = (
+        authority_infos(
+            session, project, definition, checkpoint, attempt_authority_keys(checkpoint, reviews)
+        )
+        if checkpoint
+        else []
     )
     by_key = {r.authority_key: r for r in reviews}
     is_open = attempt.status == AttemptStatus.Open.value
@@ -815,12 +840,14 @@ def attempt_view(
             {attempt.id: reviews},
         )
     labels = [info.label for info in infos]
+    verb = "decide on" if checkpoint is None or checkpoint.rule == AUTHORITY_RULE else "review"
     ask = (
-        f"{', '.join(labels)}: decide on {attempt.checkpoint_label}"
+        f"{', '.join(labels)}: {verb} {attempt.checkpoint_label}"
         if labels
         else f"Decide on {attempt.checkpoint_label}"
     )
-    return {
+    rights = assessments.editor_rights(session, project, user, checkpoint, attempt, reviews)
+    view: dict[str, Any] = {
         "id": attempt.id,
         "status": attempt.status,
         "project": item,
@@ -851,6 +878,21 @@ def attempt_view(
         and project.archived_at is None
         and can_edit(session, project, user),
     }
+    view.update(
+        assessments.attempt_extras(session, project, definition, checkpoint, attempt, reviews)
+    )
+    view.update(
+        {
+            "review_as": view["decide_as"],
+            "can_review": view["can_decide"],
+            "can_reply": rights["can_reply"],
+            "can_continue_at_risk": rights["can_continue_at_risk"],
+            "can_object_late": assessments.can_object_late(
+                session, project, definition, checkpoint, attempt, reviews, user
+            ),
+        }
+    )
+    return view
 
 
 def _checkpoint_state(
@@ -918,6 +960,9 @@ def _augment_checkpoints(
                 can_decide = editor and not ended
             else:
                 can_decide = is_admin(user) and not archived and not ended
+        submittable = checkpoint.rule == AUTHORITY_RULE or (
+            checkpoint.rule == assessments.WINDOW_RULE and not checkpoint.form.questionnaires
+        )
         view.update(
             {
                 "state": _checkpoint_state(
@@ -925,14 +970,20 @@ def _augment_checkpoints(
                 ),
                 "open_attempt": opened,
                 "deciders": deciders,
-                "can_submit": editor
-                and not ended
-                and checkpoint.rule == AUTHORITY_RULE
-                and attempt is None,
+                "can_submit": editor and not ended and submittable and attempt is None,
                 "can_withdraw": editor and attempt is not None,
                 "can_decide": can_decide,
                 "decide_as": decide_as,
                 "excluded_reason": excluded,
+                "assessment": assessments.checkpoint_summary(
+                    session, project, user, definition, checkpoint, attempt
+                ),
+                "due_at": opened["due_at"] if opened else None,
+                "paused": opened["paused"] if opened else False,
+                "awaiting": opened["awaiting"] if opened else [],
+                "continuing_at_risk": opened["continuing_at_risk"] if opened else None,
+                "can_reply": opened["can_reply"] if opened else False,
+                "can_continue_at_risk": opened["can_continue_at_risk"] if opened else False,
             }
         )
 
@@ -1064,6 +1115,7 @@ def project_detail(
 ) -> dict[str, Any]:
     """Return everything the project page needs in one payload."""
     definitions = definitions or Definitions(session)
+    assessments.sweep(session, definitions)
     session.refresh(project)
     definition = definitions.of(project)
     version = definitions.version(project.method_version_id)
@@ -1239,22 +1291,26 @@ def _open_pairs(session: Session) -> list[tuple[CheckpointAttempt, Project]]:
     return [(a, p) for a, p in rows]
 
 
-def up_for_decision(
+def is_review_attempt(attempt: CheckpointAttempt, definitions: Definitions) -> bool:
+    """Whether an attempt is reviewed (self-assessment or objection window), not decided."""
+    definition = definitions.definition(attempt.method_version_id)
+    found = find_checkpoint(definition, attempt.checkpoint_key or "")
+    return found is not None and found[1].rule != AUTHORITY_RULE
+
+
+def _waiting_pairs(
     session: Session,
     user: User | None,
+    definitions: Definitions,
     *,
-    scope: str = "mine",
-    genuine_only: bool = False,
-    definitions: Definitions | None = None,
-) -> list[dict[str, Any]]:
-    """Return open attempts: every one, or those the caller may decide or is excluded from.
-
-    With ``genuine_only`` an admin override counts only where nobody else can decide,
-    and excluded attempts are left out (the "waiting for my decision" list).
-    """
-    definitions = definitions or Definitions(session)
+    reviews: bool,
+    scope: str,
+    genuine_only: bool,
+) -> list[tuple[CheckpointAttempt, Project]]:
     selected: list[tuple[CheckpointAttempt, Project]] = []
     for attempt, project in _open_pairs(session):
+        if is_review_attempt(attempt, definitions) != reviews:
+            continue
         if scope == "all":
             selected.append((attempt, project))
             continue
@@ -1266,7 +1322,62 @@ def up_for_decision(
                 selected.append((attempt, project))
         elif options or excluded:
             selected.append((attempt, project))
+    return selected
+
+
+def up_for_decision(
+    session: Session,
+    user: User | None,
+    *,
+    scope: str = "mine",
+    genuine_only: bool = False,
+    definitions: Definitions | None = None,
+) -> list[dict[str, Any]]:
+    """Return open attempts decided by an authority: every one, or those the caller may decide.
+
+    With ``genuine_only`` an admin override counts only where nobody else can decide,
+    and excluded attempts are left out (the "waiting for my decision" list).
+    Attempts that are reviewed (self-assessments, objection windows) are listed by
+    :func:`reviews_waiting` instead.
+    """
+    definitions = definitions or Definitions(session)
+    assessments.sweep(session, definitions)
+    selected = _waiting_pairs(
+        session, user, definitions, reviews=False, scope=scope, genuine_only=genuine_only
+    )
     return attempt_views(session, selected, user, definitions)
+
+
+def _due_order(view: dict[str, Any]) -> tuple[bool, float, float]:
+    due = view.get("due_at")
+    submitted = view.get("submitted_at")
+    return (
+        due is None,
+        due.timestamp() if due is not None else 0.0,
+        submitted.timestamp() if submitted is not None else 0.0,
+    )
+
+
+def reviews_waiting(
+    session: Session,
+    user: User | None,
+    *,
+    scope: str = "mine",
+    genuine_only: bool = False,
+    definitions: Definitions | None = None,
+) -> list[dict[str, Any]]:
+    """Return open review attempts (self-assessments, objection windows), by due date.
+
+    ``mine`` lists those with a pending review the caller may record (or is
+    excluded from, unless ``genuine_only``); ``all`` lists every one.
+    """
+    definitions = definitions or Definitions(session)
+    assessments.sweep(session, definitions)
+    selected = _waiting_pairs(
+        session, user, definitions, reviews=True, scope=scope, genuine_only=genuine_only
+    )
+    views = attempt_views(session, selected, user, definitions)
+    return sorted(views, key=_due_order)
 
 
 def my_submissions(
@@ -1285,6 +1396,7 @@ def my_submissions(
 
 def my_work(session: Session, user: User) -> dict[str, Any]:
     """Return the caller's projects, open actions and what needs their attention."""
+    assessments.sweep(session)
     levels = grant_project_ids(session, user, (GrantLevel.Owner.value, GrantLevel.Editor.value))
     mine_ids = set(levels)
     maintained = set(
@@ -1365,7 +1477,13 @@ def my_work(session: Session, user: User) -> dict[str, Any]:
     ]
     overdue = sum(1 for a in actions if a["is_overdue"])
     waiting = up_for_decision(session, user, genuine_only=True, definitions=definitions)
+    reviews = reviews_waiting(session, user, genuine_only=True, definitions=definitions)
     submissions = my_submissions(session, user, definitions)
+    own_reviews = [s for s in submissions if s["review_mode"] is not None]
+    more_info = [
+        s for s in own_reviews if any(a["status"] == "more_info" for a in s["authorities"])
+    ]
+    awaiting = [s for s in own_reviews if s not in more_info]
     to_validate = proposal_service.to_validate(session, user)
     own_proposals = proposal_service.my_open(session, user)
     open_proposals = sum(1 for p in own_proposals if p.status in proposal_service.OPEN_STATUSES)
@@ -1376,6 +1494,9 @@ def my_work(session: Session, user: User) -> dict[str, Any]:
         "actions": actions,
         "attention": attention,
         "decisions_waiting": waiting,
+        "reviews_waiting": reviews,
+        "awaiting_review": awaiting,
+        "more_info_asked": more_info,
         "my_submissions": submissions,
         "proposals_to_validate": proposal_service.proposal_dicts(session, to_validate, user),
         "my_proposals": proposal_service.proposal_dicts(session, own_proposals, user),
@@ -1387,10 +1508,18 @@ def my_work(session: Session, user: User) -> dict[str, Any]:
             "overdue_actions": overdue,
             "attention": len(attention),
             "decisions_waiting": len(waiting),
+            "reviews_waiting": len(reviews),
+            "awaiting_review": len(awaiting),
+            "more_info_asked": len(more_info),
             "my_submissions": len(submissions),
             "proposals_to_validate": len(to_validate),
             "my_open_proposals": open_proposals,
-            "badge": len(actions) + len(attention) + len(waiting) + len(to_validate),
+            "badge": len(actions)
+            + len(attention)
+            + len(waiting)
+            + len(to_validate)
+            + len(reviews)
+            + len(more_info),
         },
     }
 

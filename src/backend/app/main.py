@@ -47,8 +47,10 @@ from app.routers import (
     users_router,
 )
 from app.routers.funnel import router as funnel_router
+from app.routers.funnel_assessments import router as funnel_assessments_router
 from app.routers.funnel_decisions import router as funnel_decisions_router
 from app.routers.funnel_proposals import router as funnel_proposals_router
+from app.routers.funnel_radar import router as funnel_radar_router
 from app.routers.methods import router as methods_router
 from app.routers.teams import router as teams_router
 from app.schemas import HealthResponse
@@ -383,7 +385,9 @@ application.include_router(teams_router, prefix="/api", dependencies=_gated)
 application.include_router(methods_router, prefix="/api", dependencies=_gated)
 application.include_router(funnel_router, prefix="/api", dependencies=_gated)
 application.include_router(funnel_decisions_router, prefix="/api", dependencies=_gated)
+application.include_router(funnel_assessments_router, prefix="/api", dependencies=_gated)
 application.include_router(funnel_proposals_router, prefix="/api", dependencies=_gated)
+application.include_router(funnel_radar_router, prefix="/api", dependencies=_gated)
 application.include_router(api_keys_router, prefix="/api", dependencies=_gated)
 application.include_router(backup_router, prefix="/api", dependencies=_gated)
 

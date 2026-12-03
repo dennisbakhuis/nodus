@@ -19,8 +19,8 @@ from app.auth import ReaderDep
 from app.db import SessionDep
 from app.models.project import Project
 from app.models.user import User
+from app.services import project_assessments as assessments
 from app.services import project_checkpoints as checkpoints
-from app.services import project_decisions as decisions
 from app.services import project_views as views
 from app.services import projects as svc
 from app.services.projects import (
@@ -630,7 +630,7 @@ def record_decision(
     project = _project(session, identifier)
     definitions = Definitions(session)
     with _errors(session):
-        decisions.record(
+        assessments.record(
             session,
             project,
             user,

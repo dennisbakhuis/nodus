@@ -28,6 +28,7 @@ from sqlalchemy import update
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, select
 
+from app import time_utils
 from app.auth import is_internal_user
 from app.models.decision import CheckpointReview, DecisionSession, ReviewStatus
 from app.models.method import AuthorityBinding
@@ -41,14 +42,16 @@ from app.models.project import (
     Project,
     ProjectAction,
     ProjectRoleAssignment,
+    ProjectStatus,
 )
 from app.models.team import Team, TeamMember
 from app.models.user import User
-from app.schemas.method import Checkpoint, MethodDefinition, Phase
+from app.schemas.method import Checkpoint, MethodDefinition, Outcome, Phase
 from app.services import grants
 from app.services import project_checkpoints as checkpoints
 from app.services.grants import actor_snapshot
-from app.services.method_logic import PASS_EFFECTS, steps_for
+from app.services.method_logic import PASS_EFFECTS, add_working_days, steps_for
+from app.services.method_migration import upgrade_if_possible
 from app.services.project_checkpoints import (
     AUTHORITY_RULE,
     DecisionInput,
@@ -87,6 +90,8 @@ ROLE_KIND = "role"
 BUSINESS_OWNER_ROLE_KEYS = frozenset({"business-owner", "business_owner"})
 SEVERITY = {"stop": 5, "return": 4, "hold": 3, "stay": 2, "advance": 1, "complete": 1}
 MAX_EVIDENCE = 20
+WINDOW_RULE = "objection_window"
+DEFAULT_WAIT_DAYS = 5
 
 MODE_MEMBER = "member"
 MODE_ROLE_HOLDER = "role_holder"
@@ -178,13 +183,21 @@ def _role_holders(
 
 
 def authority_infos(
-    session: Session, project: Project, definition: MethodDefinition, checkpoint: Checkpoint
+    session: Session,
+    project: Project,
+    definition: MethodDefinition,
+    checkpoint: Checkpoint,
+    keys: Sequence[str] | None = None,
 ) -> list[AuthorityInfo]:
-    """Return who stands behind each authority of the checkpoint for this project."""
+    """Return who stands behind each authority of the checkpoint for this project.
+
+    ``keys`` replaces the checkpoint's own authorities, for attempts reviewed by
+    the authorities a self-assessment names.
+    """
     authorities = {a.key: a for a in definition.authorities}
     bound = _bindings(session, project.method_id)
     result: list[AuthorityInfo] = []
-    for key in checkpoint.authorities:
+    for key in checkpoint.authorities if keys is None else keys:
         authority = authorities.get(key)
         kind = authority.kind if authority is not None else TEAM_KIND
         info = AuthorityInfo(
@@ -310,6 +323,270 @@ def ordered_reviews(
     return sorted(reviews, key=lambda r: order.get(r.authority_key, len(order)))
 
 
+def attempt_authority_keys(
+    checkpoint: Checkpoint, reviews: Sequence[CheckpointReview]
+) -> list[str]:
+    """Return the authorities of an attempt: its reviews, else the checkpoint's authorities."""
+    return [r.authority_key for r in reviews] if reviews else list(checkpoint.authorities)
+
+
+def fresh_reviews(
+    session: Session, attempt_id: uuid.UUID, checkpoint: Checkpoint | None
+) -> list[CheckpointReview]:
+    """Reload an attempt's reviews from the database, bypassing the session's cached rows."""
+    rows = session.exec(
+        select(CheckpointReview)
+        .where(CheckpointReview.attempt_id == attempt_id)
+        .execution_options(populate_existing=True)
+    ).all()
+    return ordered_reviews(sorted(rows, key=lambda r: aware(r.created_at)), checkpoint)
+
+
+@dataclass
+class Closing:
+    """How an attempt closes: the outcome applied and who stands behind it."""
+
+    outcome: Outcome
+    effect_data: DecisionInput
+    authority_key: str | None
+    rationale: str | None
+    on_behalf: str | None
+    admin_override: bool
+    decided_by_id: uuid.UUID | None
+    decided_by_name: str | None
+    decision_date: date
+    vote_for: int | None = None
+    vote_against: int | None = None
+    veto: bool = False
+    note: str | None = None
+    keep_hold: bool = False
+
+
+def worst_review(reviews: Sequence[CheckpointReview]) -> CheckpointReview | None:
+    """Return the recorded review with the most severe effect (ties: first listed)."""
+    recorded = [
+        r
+        for r in reviews
+        if r.status in (ReviewStatus.Passed.value, ReviewStatus.NotPassed.value)
+        and r.outcome_key is not None
+    ]
+    if not recorded:
+        return None
+    order = {r.id: i for i, r in enumerate(reviews)}
+    return max(recorded, key=lambda r: (SEVERITY.get(r.effect or "", 0), -order[r.id]))
+
+
+def closing_from_reviews(
+    checkpoint: Checkpoint,
+    reviews: Sequence[CheckpointReview],
+    decided_by: tuple[uuid.UUID | None, str | None],
+    decision_date: date,
+) -> Closing | None:
+    """Return the closing the worst recorded review stands for, or None."""
+    winner = worst_review(reviews)
+    if winner is None:
+        return None
+    outcome = next((o for o in checkpoint.outcomes if o.key == winner.outcome_key), None)
+    if outcome is None:
+        return None
+    return Closing(
+        outcome=outcome,
+        effect_data=DecisionInput(
+            outcome_key=outcome.key,
+            rationale=winner.rationale,
+            stop_reason=winner.stop_reason,
+            lesson_learned=winner.lesson_learned,
+        ),
+        authority_key=winner.authority_key,
+        rationale=winner.rationale,
+        on_behalf=winner.on_behalf,
+        admin_override=any(r.admin_override for r in reviews if r.decided_at is not None),
+        decided_by_id=decided_by[0],
+        decided_by_name=decided_by[1],
+        decision_date=decision_date,
+    )
+
+
+def close_attempt(
+    session: Session,
+    project: Project,
+    actor: User | None,
+    definition: MethodDefinition,
+    phase: Phase,
+    checkpoint: Checkpoint,
+    attempt: CheckpointAttempt,
+    closing: Closing,
+    reviews: Sequence[CheckpointReview],
+    *,
+    session_id: uuid.UUID | None = None,
+    unpaused: bool = False,
+) -> bool:
+    """Close an open attempt and apply its outcome, without committing.
+
+    The status changes through a conditional update, so of two concurrent
+    callers only one closes the attempt and applies the effect. With
+    ``unpaused`` the attempt only closes while its clock is not paused.
+
+    Returns
+    -------
+    bool
+        False when the attempt was no longer open (nothing was changed).
+    """
+    session.flush()
+    statement = (
+        update(CheckpointAttempt)
+        .where(col(CheckpointAttempt.id) == attempt.id)
+        .where(col(CheckpointAttempt.status) == AttemptStatus.Open.value)
+    )
+    if unpaused:
+        statement = statement.where(col(CheckpointAttempt.paused_at).is_(None))
+    changed = session.exec(statement.values(status=AttemptStatus.Decided.value))
+    if changed.rowcount == 0:
+        return False
+    session.refresh(attempt)
+    session.refresh(project)
+    outcome = closing.outcome
+    phase_before = project.phase_key
+    status_before, reason_before = project.status, project.status_reason
+    apply_effect(project, definition, phase, checkpoint, outcome, closing.effect_data)
+    if (
+        closing.keep_hold
+        and status_before == ProjectStatus.OnHold.value
+        and outcome.effect == "advance"
+        and project.phase_key == phase_before
+    ):
+        project.status, project.status_reason = status_before, reason_before
+    now = now_utc()
+    attempt.result = outcome.effect
+    attempt.outcome_key = outcome.key
+    attempt.effect = outcome.effect
+    attempt.outcome_label = outcome.label
+    attempt.authority_key = closing.authority_key
+    attempt.authority_label = authority_label(definition, closing.authority_key)
+    attempt.decision_date = closing.decision_date
+    attempt.decided_at = now
+    attempt.decided_by_id = closing.decided_by_id
+    attempt.decided_by_name = closing.decided_by_name
+    attempt.on_behalf = closing.on_behalf
+    attempt.rationale = closing.rationale
+    attempt.vote_for = closing.vote_for
+    attempt.vote_against = closing.vote_against
+    attempt.veto = closing.veto
+    attempt.admin_override = closing.admin_override
+    attempt.phase_before = phase_before
+    attempt.phase_before_label = phase_label(definition, phase_before)
+    attempt.phase_after = project.phase_key
+    attempt.phase_after_label = phase_label(definition, project.phase_key)
+    attempt.status_after = project.status
+    attempt.paths_after = project.paths
+    if session_id is not None:
+        attempt.session_id = session_id
+    session.add(attempt)
+    session.flush()
+    if project.phase_key != phase_before or project.status in END_STATUSES:
+        void_open_attempts(
+            session, project, actor, f"{checkpoint.label}: {outcome.label}", keep=attempt.id
+        )
+    summary = f"{checkpoint.label}: {outcome.label}"
+    if attempt.authority_label:
+        summary += f" ({attempt.authority_label})"
+    if closing.note:
+        summary += f" ({closing.note})"
+    elif closing.admin_override:
+        behalf = closing.on_behalf
+        summary += " (administrative record" + (f" for {behalf})" if behalf else ")")
+    elif closing.on_behalf:
+        summary += f" on behalf of {closing.on_behalf}"
+    add_event(
+        session,
+        project,
+        actor,
+        "decision_recorded",
+        summary,
+        {
+            "attempt_id": str(attempt.id),
+            "checkpoint": checkpoint.key,
+            "outcome": outcome.key,
+            "effect": outcome.effect,
+            "phase_before": phase_before,
+            "phase_after": project.phase_key,
+            "status_after": project.status,
+            "admin_override": closing.admin_override,
+            "authorities": {r.authority_key: r.status for r in reviews},
+            "session_id": str(attempt.session_id) if attempt.session_id else None,
+            "system": closing.decided_by_id is None and closing.note is not None,
+        },
+    )
+    session.add(project)
+    upgrade_if_possible(session, project, actor)
+    return True
+
+
+def settle_attempt(
+    session: Session,
+    project: Project,
+    definitions: Definitions,
+    attempt_id: uuid.UUID,
+    actor: User | None = None,
+) -> bool:
+    """Close an open attempt whose reviews are all recorded, or one of which did not pass.
+
+    Safe to call at any time and from concurrent requests: the close is a
+    conditional update and the effect is applied once. Commits when it closes.
+
+    Returns
+    -------
+    bool
+        True when this call closed the attempt.
+    """
+    attempt = session.get(CheckpointAttempt, attempt_id, populate_existing=True)
+    if attempt is None or attempt.status != AttemptStatus.Open.value:
+        return False
+    if project.archived_at is not None or project.status in END_STATUSES:
+        return False
+    definition = definitions.definition(attempt.method_version_id)
+    found = find_checkpoint(definition, attempt.checkpoint_key or "")
+    if found is None:
+        return False
+    phase, checkpoint = found
+    reviews = fresh_reviews(session, attempt.id, checkpoint)
+    if not reviews:
+        return False
+    rejected = any(r.status == ReviewStatus.NotPassed.value for r in reviews)
+    waiting = any(
+        r.status in (ReviewStatus.Pending.value, ReviewStatus.MoreInfo.value) for r in reviews
+    )
+    if waiting and not rejected:
+        return False
+    decided = [r for r in reviews if r.decided_at is not None]
+    last = max(decided, key=lambda r: aware(r.decided_at or r.created_at), default=None)
+    winner = worst_review(reviews)
+    source = winner if rejected else last
+    closing = closing_from_reviews(
+        checkpoint,
+        reviews,
+        (source.decided_by_id, source.decided_by_name) if source else (None, None),
+        (source.decision_date if source and source.decision_date else now_utc().date()),
+    )
+    if closing is None:
+        return False
+    closing.vote_for = winner.vote_for if winner else None
+    closing.vote_against = winner.vote_against if winner else None
+    closing.veto = bool(winner.veto) if winner else False
+    try:
+        closed = close_attempt(
+            session, project, actor, definition, phase, checkpoint, attempt, closing, reviews
+        )
+    except ProjectConflictError:
+        session.rollback()
+        return False
+    if not closed:
+        session.rollback()
+        return False
+    session.commit()
+    return True
+
+
 def evidence_of(attempt: CheckpointAttempt) -> dict[str, Any]:
     """Return the stored evidence document of an attempt (links, snapshot, withdrawal)."""
     return loads(attempt.evidence)
@@ -410,7 +687,11 @@ def submit(
     """
     require_editor(session, project, actor)
     definition, _, checkpoint = _authority_checkpoint(definitions, project, checkpoint_key)
-    if checkpoint.rule != AUTHORITY_RULE:
+    if checkpoint.rule == WINDOW_RULE and checkpoint.form.questionnaires:
+        raise ProjectConflictError(
+            f"Checkpoint '{checkpoint.label}' has a self-assessment; fill it in and submit that"
+        )
+    if checkpoint.rule not in (AUTHORITY_RULE, WINDOW_RULE):
         raise ProjectConflictError(
             f"Checkpoint '{checkpoint.label}' is not decided by an authority; record it directly"
         )
@@ -438,7 +719,7 @@ def submit(
             raise ProjectInputError("An evidence link needs a label")
         links.append({"label": label[:200], "url": check_url(link.url)})
     actor_id, actor_name = actor_snapshot(actor)
-    now = now_utc()
+    now = time_utils.now_utc()
     attempt = CheckpointAttempt(
         project_id=project.id,
         kind=AttemptKind.Checkpoint.value,
@@ -455,6 +736,11 @@ def submit(
         submitted_at=now,
         submitted_by_id=actor_id,
         submitted_by_name=actor_name,
+        due_at=(
+            add_working_days(now, checkpoint.wait_days or DEFAULT_WAIT_DAYS)
+            if checkpoint.rule == WINDOW_RULE
+            else None
+        ),
         created_at=now,
     )
     session.add(attempt)
@@ -476,12 +762,13 @@ def submit(
             )
         )
     asked = ", ".join(authority_label(definition, k) or k for k in checkpoint.authorities)
+    purpose = "for objections" if checkpoint.rule == WINDOW_RULE else "for decision"
     add_event(
         session,
         project,
         actor,
         "submitted",
-        f"Submitted {checkpoint.label} for decision" + (f" by {asked}" if asked else ""),
+        f"Submitted {checkpoint.label} {purpose}" + (f" by {asked}" if asked else ""),
         {
             "attempt_id": str(attempt.id),
             "checkpoint": checkpoint.key,
@@ -529,6 +816,8 @@ def withdraw(
         f"Withdrew {checkpoint.label}: {text}",
         {"attempt_id": str(attempt.id), "checkpoint": checkpoint.key, "reason": text},
     )
+    session.flush()
+    upgrade_if_possible(session, project, actor)
     session.commit()
     session.refresh(attempt)
     return attempt
@@ -753,95 +1042,32 @@ def _decide_attempt(
         )
         session.add(attempt)
         session.commit()
+        settle_attempt(session, project, definitions, attempt.id, actor)
         session.refresh(attempt)
         return attempt
 
-    recorded = [r for r in reviews if r.status != ReviewStatus.Pending.value]
-    if recorded:
-        order = {r.id: i for i, r in enumerate(reviews)}
-        winner = max(recorded, key=lambda r: (SEVERITY.get(r.effect or "", 0), -order[r.id]))
-        outcome = next(o for o in checkpoint.outcomes if o.key == winner.outcome_key)
-        effect_data = DecisionInput(
-            outcome_key=outcome.key,
-            rationale=winner.rationale,
-            stop_reason=winner.stop_reason,
-            lesson_learned=winner.lesson_learned,
+    closing = closing_from_reviews(checkpoint, reviews, (actor_id, actor_name), decision_date)
+    if closing is None:
+        closing = Closing(
+            outcome=outcome,
+            effect_data=checked,
+            authority_key=None,
+            rationale=rationale,
+            on_behalf=on_behalf,
+            admin_override=True,
+            decided_by_id=actor_id,
+            decided_by_name=actor_name,
+            decision_date=decision_date,
         )
-        winner_key: str | None = winner.authority_key
-        winner_rationale, winner_behalf = winner.rationale, winner.on_behalf
-        override = any(r.admin_override for r in recorded)
-    else:
-        effect_data = checked
-        winner_key, winner_rationale, winner_behalf = None, rationale, on_behalf
-        override = True
-    changed = session.exec(
-        update(CheckpointAttempt)
-        .where(col(CheckpointAttempt.id) == attempt.id)
-        .where(col(CheckpointAttempt.status) == AttemptStatus.Open.value)
-        .values(status=AttemptStatus.Decided.value)
-    )
-    if changed.rowcount == 0:
+    closing.vote_for = data.vote_for
+    closing.vote_against = data.vote_against
+    closing.veto = data.veto
+    if not close_attempt(
+        session, project, actor, definition, phase, checkpoint, attempt, closing, reviews
+    ):
         session.rollback()
         fresh_attempt = session.get(CheckpointAttempt, attempt.id)
         raise _already_decided(fresh_attempt if fresh_attempt is not None else attempt)
-    session.refresh(attempt)
-    phase_before = project.phase_key
-    apply_effect(project, definition, phase, checkpoint, outcome, effect_data)
-    attempt.result = outcome.effect
-    attempt.outcome_key = outcome.key
-    attempt.effect = outcome.effect
-    attempt.outcome_label = outcome.label
-    attempt.authority_key = winner_key
-    attempt.authority_label = authority_label(definition, winner_key)
-    attempt.decision_date = decision_date
-    attempt.decided_at = now
-    attempt.decided_by_id = actor_id
-    attempt.decided_by_name = actor_name
-    attempt.on_behalf = winner_behalf
-    attempt.rationale = winner_rationale
-    attempt.vote_for = data.vote_for
-    attempt.vote_against = data.vote_against
-    attempt.veto = data.veto
-    attempt.admin_override = override
-    attempt.phase_before = phase_before
-    attempt.phase_before_label = phase_label(definition, phase_before)
-    attempt.phase_after = project.phase_key
-    attempt.phase_after_label = phase_label(definition, project.phase_key)
-    attempt.status_after = project.status
-    attempt.paths_after = project.paths
-    session.add(attempt)
-    session.flush()
-    if project.phase_key != phase_before or project.status in END_STATUSES:
-        void_open_attempts(
-            session, project, actor, f"{checkpoint.label}: {outcome.label}", keep=attempt.id
-        )
-    summary = f"{checkpoint.label}: {outcome.label}"
-    if attempt.authority_label:
-        summary += f" ({attempt.authority_label})"
-    if override:
-        summary += " (administrative record" + (f" for {winner_behalf})" if winner_behalf else ")")
-    elif winner_behalf:
-        summary += f" on behalf of {winner_behalf}"
-    add_event(
-        session,
-        project,
-        actor,
-        "decision_recorded",
-        summary,
-        {
-            "attempt_id": str(attempt.id),
-            "checkpoint": checkpoint.key,
-            "outcome": outcome.key,
-            "effect": outcome.effect,
-            "phase_before": phase_before,
-            "phase_after": project.phase_key,
-            "status_after": project.status,
-            "admin_override": override,
-            "authorities": {r.authority_key: r.status for r in reviews},
-            "session_id": str(ds.id) if ds is not None else None,
-        },
-    )
-    session.add(project)
     session.commit()
     session.refresh(attempt)
     return attempt

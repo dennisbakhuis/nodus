@@ -24,6 +24,7 @@ from app.schemas.person import PersonReadPublic
 from app.schemas.radar import RadarSnapshotResponse
 from app.services.grouping import ancestor_path as group_ancestor_path
 from app.services.grouping import build_parent_map
+from app.services.project_radar import active_project_counts
 from app.services.ring_movement import RingMovement
 from app.services.visibility import apply_field_visibility, load_visibility_config
 from app.time_utils import now_utc
@@ -258,6 +259,7 @@ def radar_current(
     )
     movement_by_tech = _bulk_derive_ring_movement(session, tech_ids, cycle.id)
     visibility_config = load_visibility_config(session) if not _is_admin(user) else None
+    project_counts = active_project_counts(session, user)
 
     # ------------------------------------------------------------------
     # Grouping hierarchy. Build the parent map once; under a public-only
@@ -350,7 +352,7 @@ def radar_current(
         if tech.hero_image_id is not None:
             hero_image_url = f"/api/media/{tech.hero_image_id}"
 
-        entry = {
+        entry: dict[str, Any] = {
             "id": str(topic.id),
             "topic_id": str(topic.id),
             "canonical_name": topic.canonical_name,
@@ -373,6 +375,7 @@ def radar_current(
             "time_to_mainstream": assessment.time_to_mainstream if assessment else None,
             "movement": movement_by_tech.get(tech.id, RingMovement.NoChange).value,
             "not_for_external_publication": topic.not_for_external_publication,
+            "active_project_count": project_counts.get(tech.id, 0),
         }
         group_parent, group_path, group_root = _grouping_for(topic.id)
         entry["parent_topic_id"] = group_parent
@@ -418,6 +421,7 @@ def radar_current(
                 "time_to_mainstream": None,
                 "movement": None,
                 "not_for_external_publication": topic.not_for_external_publication,
+                "active_project_count": 0,
             }
             group_parent, group_path, group_root = _grouping_for(topic.id)
             entry["parent_topic_id"] = group_parent
