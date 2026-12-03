@@ -3,6 +3,7 @@ import { getSetting, upsertSetting } from "./api";
 import { Field } from "../shared/Field";
 import { LoadingState } from "../shared/LoadingState";
 import { StatusBanner } from "../shared/StatusBanner";
+import { notifyFunnelSettingsChanged } from "../shared/CapabilityRoute";
 import styles from "./SettingsPage.module.css";
 
 const RADAR_LOGO_KEY = "radar.center_logo_url";
@@ -25,6 +26,11 @@ function parseGroupDepth(raw: string): number {
   if (!Number.isFinite(n)) return GROUP_DEPTH_DEFAULT;
   return Math.min(GROUP_DEPTH_HARD_LIMIT, Math.max(GROUP_DEPTH_MIN, n));
 }
+
+const FUNNEL_ENABLED_KEY = "funnel.enabled";
+const FUNNEL_TAB_LABEL_KEY = "funnel.tab_label";
+const FUNNEL_TAB_LABEL_MAX = 24;
+const FUNNEL_TAB_LABEL_DEFAULT = "Funnel";
 
 const DEMO_ENABLED_KEY = "demo.enabled";
 const DEMO_SECONDS_PER_STEP_KEY = "demo.seconds_per_step";
@@ -112,6 +118,15 @@ export function SettingsPage() {
   const [savedDemoModalPct, setSavedDemoModalPct] = useState<number>(
     DEMO_MODAL_PCT_DEFAULT,
   );
+  const [funnelEnabled, setFunnelEnabled] = useState<boolean>(false);
+  const [savedFunnelEnabled, setSavedFunnelEnabled] = useState<boolean>(false);
+  const [funnelLabel, setFunnelLabel] = useState<string>("");
+  const [savedFunnelLabel, setSavedFunnelLabel] = useState<string>("");
+  const [savingFunnel, setSavingFunnel] = useState(false);
+  const [funnelStatus, setFunnelStatus] = useState<{
+    kind: "ok" | "err";
+    msg: string;
+  } | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [savingOrg, setSavingOrg] = useState(false);
@@ -175,6 +190,14 @@ export function SettingsPage() {
         key: GROUP_MAX_DEPTH_KEY,
         value: String(GROUP_DEPTH_DEFAULT),
       })),
+      getSetting(FUNNEL_ENABLED_KEY).catch(() => ({
+        key: FUNNEL_ENABLED_KEY,
+        value: "false",
+      })),
+      getSetting(FUNNEL_TAB_LABEL_KEY).catch(() => ({
+        key: FUNNEL_TAB_LABEL_KEY,
+        value: "",
+      })),
     ])
       .then(
         ([
@@ -189,6 +212,8 @@ export function SettingsPage() {
           demoScroll,
           demoModal,
           groupDepth,
+          funnelOn,
+          funnelTabLabel,
         ]) => {
           if (cancelled) return;
           if (logo.value === NODUS_LOGO_SENTINEL) {
@@ -232,6 +257,11 @@ export function SettingsPage() {
           const depth = parseGroupDepth(groupDepth.value);
           setGroupMaxDepth(depth);
           setSavedGroupMaxDepth(depth);
+          const funnelIsOn = funnelOn.value === "true";
+          setFunnelEnabled(funnelIsOn);
+          setSavedFunnelEnabled(funnelIsOn);
+          setFunnelLabel(funnelTabLabel.value);
+          setSavedFunnelLabel(funnelTabLabel.value);
         },
       )
       .catch((e) => {
@@ -359,6 +389,38 @@ export function SettingsPage() {
       });
     } finally {
       setSavingGroups(false);
+    }
+  }
+
+  const funnelDirty =
+    funnelEnabled !== savedFunnelEnabled ||
+    funnelLabel.trim() !== savedFunnelLabel;
+
+  async function handleSaveFunnel() {
+    setSavingFunnel(true);
+    setFunnelStatus(null);
+    try {
+      const [enabledRow, labelRow] = await Promise.all([
+        upsertSetting(FUNNEL_ENABLED_KEY, funnelEnabled ? "true" : "false"),
+        upsertSetting(
+          FUNNEL_TAB_LABEL_KEY,
+          funnelLabel.trim().slice(0, FUNNEL_TAB_LABEL_MAX),
+        ),
+      ]);
+      const enabled = enabledRow.value === "true";
+      setFunnelEnabled(enabled);
+      setSavedFunnelEnabled(enabled);
+      setFunnelLabel(labelRow.value);
+      setSavedFunnelLabel(labelRow.value);
+      setFunnelStatus({ kind: "ok", msg: "Saved." });
+      notifyFunnelSettingsChanged();
+    } catch (e) {
+      setFunnelStatus({
+        kind: "err",
+        msg: e instanceof Error ? e.message : "Save failed",
+      });
+    } finally {
+      setSavingFunnel(false);
     }
   }
 
@@ -751,6 +813,68 @@ export function SettingsPage() {
             disabled={savingGroups || !groupsDirty}
           >
             {savingGroups ? "Saving…" : "Save"}
+          </button>
+        </div>
+      </section>
+
+      <section className={styles.section}>
+        <h2 className={styles.sectionTitle}>Innovation funnel</h2>
+        <p className={styles.sectionDesc}>
+          Adds a Funnel tab where innovation projects move through your process.
+          Off by default; turning it off hides the tab and keeps all data.
+        </p>
+
+        <div className={styles.field}>
+          <Field
+            label="Show the funnel"
+            helper="Turning it off hides the tab and keeps all data."
+          >
+            {({ id, describedBy }) => (
+              <input
+                id={id}
+                aria-describedby={describedBy}
+                type="checkbox"
+                role="switch"
+                checked={funnelEnabled}
+                onChange={(e) => setFunnelEnabled(e.target.checked)}
+                style={{ width: 18, height: 18 }}
+              />
+            )}
+          </Field>
+        </div>
+
+        <div className={styles.field}>
+          <Field
+            label="Tab label"
+            helper={`Name shown on the tab, up to ${FUNNEL_TAB_LABEL_MAX} characters. Leave empty to use "${FUNNEL_TAB_LABEL_DEFAULT}".`}
+          >
+            {({ id, describedBy }) => (
+              <input
+                id={id}
+                aria-describedby={describedBy}
+                className={styles.input}
+                value={funnelLabel}
+                maxLength={FUNNEL_TAB_LABEL_MAX}
+                disabled={!funnelEnabled}
+                placeholder={FUNNEL_TAB_LABEL_DEFAULT}
+                onChange={(e) => setFunnelLabel(e.target.value)}
+              />
+            )}
+          </Field>
+        </div>
+
+        <StatusBanner
+          variant={funnelStatus?.kind === "ok" ? "success" : "error"}
+          message={funnelStatus ? funnelStatus.msg : null}
+          onDismiss={() => setFunnelStatus(null)}
+        />
+        <div className={styles.actions}>
+          <button
+            className={styles.saveBtn}
+            onClick={handleSaveFunnel}
+            disabled={savingFunnel || !funnelDirty}
+          >
+            {savingFunnel ? "Saving…" : "Save"}
           </button>
         </div>
       </section>

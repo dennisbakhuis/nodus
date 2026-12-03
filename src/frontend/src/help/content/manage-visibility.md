@@ -18,11 +18,13 @@ leaves the server.
 
 ## View capabilities
 
-The second matrix controls *affordances* rather than fields:
+The second matrix controls _affordances_ rather than fields:
 
 - **Cycle selector** — whether a role can switch to historical cycles.
 - **List view** — whether a role can reach `/list` (the radar is always
   available).
+- **View the funnel** — whether a role can see innovation projects and the
+  process. Public readers can never see the funnel, so that box is locked off.
 
 ## Defaults
 

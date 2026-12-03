@@ -15,6 +15,7 @@ vi.mock("../../src/manage/api", () => ({
   DEFAULT_CAPABILITIES: {
     cycle_selector: ["reader", "writer", "admin"],
     list_view: ["reader", "writer", "admin"],
+    funnel_view: ["reader", "writer", "admin"],
   },
 }));
 
@@ -54,5 +55,23 @@ describe("VisibilityPage — view capabilities", () => {
       string[]
     >;
     expect(saved.list_view).toContain("public_reader");
+  });
+
+  it("shows the funnel capability with the public reader option locked off", async () => {
+    getCapabilityConfig.mockResolvedValue({
+      funnel_view: ["public_reader", "reader", "writer", "admin"],
+    });
+    render(<VisibilityPage />);
+    expect(await screen.findByText("View the funnel")).toBeInTheDocument();
+    const publicBox = screen.getByLabelText(
+      "Allow Public reader to use View the funnel",
+    ) as HTMLInputElement;
+    expect(publicBox).toBeDisabled();
+    expect(publicBox.checked).toBe(false);
+    fireEvent.click(publicBox);
+    expect(publicBox.checked).toBe(false);
+    expect(
+      screen.getByLabelText("Allow Reader to use View the funnel"),
+    ).not.toBeDisabled();
   });
 });

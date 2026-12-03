@@ -33,3 +33,11 @@ the radar (any real interaction stops the tour), then tune:
 - **Seconds per step** (1–60).
 - **Scroll the side panel** — the share of stops that scroll the detail panel.
 - **Open full detail** — the share of stops that open the full modal.
+
+## Innovation funnel
+
+**Show the funnel** adds a Funnel tab where innovation projects move through
+your process. It is off by default; turning it off hides the tab and keeps all
+data. **Tab label** (up to 24 characters, empty means "Funnel") renames the tab
+and is only editable while the funnel is on. Changes show in the header as soon
+as you save.

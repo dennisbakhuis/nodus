@@ -37,6 +37,12 @@ function isTruthySetting(value: string | undefined): boolean {
  * setting means false / default, so it is safe before the backend knows them.
  * Settings are only fetched when the capability is held.
  */
+export const FUNNEL_SETTINGS_CHANGED_EVENT = "nodus:funnel-settings-changed";
+
+export function notifyFunnelSettingsChanged(): void {
+  window.dispatchEvent(new Event(FUNNEL_SETTINGS_CHANGED_EVENT));
+}
+
 export function useFunnelAccess(): FunnelAccess {
   const { canViewFunnel } = useAuth();
   const hasCapability = !!canViewFunnel;
@@ -45,6 +51,14 @@ export function useFunnelAccess(): FunnelAccess {
     tabLabel: string;
     loaded: boolean;
   }>({ enabled: false, tabLabel: DEFAULT_FUNNEL_TAB_LABEL, loaded: false });
+  const [reloadToken, setReloadToken] = useState(0);
+
+  useEffect(() => {
+    const onChange = () => setReloadToken((n) => n + 1);
+    window.addEventListener(FUNNEL_SETTINGS_CHANGED_EVENT, onChange);
+    return () =>
+      window.removeEventListener(FUNNEL_SETTINGS_CHANGED_EVENT, onChange);
+  }, []);
 
   useEffect(() => {
     if (!hasCapability) return;
@@ -63,7 +77,7 @@ export function useFunnelAccess(): FunnelAccess {
     return () => {
       cancelled = true;
     };
-  }, [hasCapability]);
+  }, [hasCapability, reloadToken]);
 
   const enabled = hasCapability && state.enabled;
   return {

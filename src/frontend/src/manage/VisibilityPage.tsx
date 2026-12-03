@@ -122,12 +122,23 @@ const CAPABILITIES: FieldDef[] = [
     description:
       "Reach the dense table view at /list. The radar is always available.",
   },
+  {
+    path: "funnel_view",
+    label: "View the funnel",
+    description:
+      "See innovation projects and the process. Public readers can never see the funnel.",
+  },
 ];
+
+const PUBLIC_BLOCKED_CAPABILITIES = new Set(["funnel_view"]);
 
 function mergeCapabilities(saved: CapabilityConfig): CapabilityConfig {
   const out: CapabilityConfig = { ...DEFAULT_CAPABILITIES };
   for (const [k, v] of Object.entries(saved)) {
     if (Array.isArray(v)) out[k] = v;
+  }
+  for (const k of PUBLIC_BLOCKED_CAPABILITIES) {
+    out[k] = (out[k] ?? []).filter((r) => r !== "public_reader");
   }
   return out;
 }
@@ -201,6 +212,9 @@ export function VisibilityPage() {
   }
 
   function toggleCapability(path: string, role: string) {
+    if (role === "public_reader" && PUBLIC_BLOCKED_CAPABILITIES.has(path)) {
+      return;
+    }
     setCapConfig((prev) => {
       const current = prev[path] ?? DEFAULT_CAPABILITIES[path] ?? [];
       const next = current.includes(role)
@@ -393,12 +407,15 @@ export function VisibilityPage() {
                   {ROLES.map((r) => {
                     const checked = roles.includes(r.value);
                     const isAdmin = r.value === "admin";
+                    const publicBlocked =
+                      r.value === "public_reader" &&
+                      PUBLIC_BLOCKED_CAPABILITIES.has(cap.path);
                     return (
                       <td key={r.value} style={{ textAlign: "center" }}>
                         <input
                           type="checkbox"
-                          checked={checked || isAdmin}
-                          disabled={isAdmin}
+                          checked={(checked && !publicBlocked) || isAdmin}
+                          disabled={isAdmin || publicBlocked}
                           onChange={() => toggleCapability(cap.path, r.value)}
                           aria-label={`Allow ${r.label} to use ${cap.label}`}
                         />
