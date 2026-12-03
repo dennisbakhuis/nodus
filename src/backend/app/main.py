@@ -46,8 +46,10 @@ from app.routers import (
     topic_persons_router,
     users_router,
 )
+from app.routers.methods import router as methods_router
 from app.routers.teams import router as teams_router
 from app.schemas import HealthResponse
+from app.services.methods import seed_bundled_method
 from app.services.persons import ensure_person_for_user
 
 _log = logging.getLogger("app.main")
@@ -210,12 +212,22 @@ def seed_bootstrap_admin(session: Session) -> None:
     _log.info("Created bootstrap admin %r.", username)
 
 
+def seed_bundled_method_safely(session: Session) -> None:
+    """Install the bundled method when no method exists; a failure is logged, not raised."""
+    try:
+        seed_bundled_method(session)
+    except Exception:
+        session.rollback()
+        _log.exception("Could not install the bundled method; continuing without it.")
+
+
 @asynccontextmanager
 async def lifespan(fastapi_app: FastAPI) -> AsyncGenerator[None]:
     """Bootstrap on startup.
 
     Creates tables, writes default settings rows, seeds demo users in dev,
-    and creates a local admin from env vars if configured. Segments are
+    creates a local admin from env vars if configured, and installs the
+    bundled method when no method exists yet. Segments are
     intentionally left empty — operators add them via the management UI
     or by running ``make seed-dummy``.
     """
@@ -227,6 +239,7 @@ async def lifespan(fastapi_app: FastAPI) -> AsyncGenerator[None]:
         seed_settings(session)
         seed_demo_users(session)
         seed_bootstrap_admin(session)
+        seed_bundled_method_safely(session)
     yield
 
 
@@ -364,6 +377,7 @@ application.include_router(segments_router, prefix="/api", dependencies=_gated)
 application.include_router(settings_router, prefix="/api", dependencies=_gated)
 application.include_router(users_router, prefix="/api", dependencies=_gated)
 application.include_router(teams_router, prefix="/api", dependencies=_gated)
+application.include_router(methods_router, prefix="/api", dependencies=_gated)
 application.include_router(api_keys_router, prefix="/api", dependencies=_gated)
 application.include_router(backup_router, prefix="/api", dependencies=_gated)
 

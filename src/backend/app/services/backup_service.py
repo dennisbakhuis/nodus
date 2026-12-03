@@ -33,10 +33,13 @@ from app.models import (
     Alias,
     ApiKey,
     Assessment,
+    AuthorityBinding,
     Cycle,
     Factsheet,
     Initiative,
     MediaAsset,
+    Method,
+    MethodVersion,
     MovementEvent,
     Party,
     PeerReference,
@@ -56,7 +59,8 @@ from app.models import (
     User,
 )
 
-BACKUP_FORMAT_VERSION = 1
+BACKUP_FORMAT_VERSION = 2
+SUPPORTED_FORMAT_VERSIONS = frozenset({1, 2})
 ENVELOPE_MAGIC = b"NODUSBK1"
 SALT_BYTES = 16
 NONCE_BYTES = 12
@@ -93,6 +97,9 @@ _TABLE_ORDER: list[tuple[str, type[SQLModel]]] = [
     ("team", Team),
     ("team_member", TeamMember),
     ("record_grant", RecordGrant),
+    ("method", Method),
+    ("method_version", MethodVersion),
+    ("authority_binding", AuthorityBinding),
 ]
 
 # Tables whose data is intentionally excluded from backups (ephemeral auth
@@ -106,7 +113,9 @@ _EXCLUDED = {"auth_session", "mfa_challenge"}
 # Tables that import-by-`addon` should match on a natural key (instead of UUID
 # id) when comparing against existing rows. Fixes false-positive conflicts
 # when a fresh-installed peer reseeds segments / parties from defaults.
-_NATURAL_KEYS: dict[str, str] = {
+# A tuple names a key that is unique per parent row; conflicts on it are
+# reported and resolved by id, because the frontend reads one field only.
+_NATURAL_KEYS: dict[str, str | tuple[str, ...]] = {
     "segment": "slug",
     "party": "slug",
     "strategic_innovation_field": "slug",
@@ -114,7 +123,17 @@ _NATURAL_KEYS: dict[str, str] = {
     "topic": "slug",
     "setting": "key",
     "team": "key",
+    "method": "key",
+    "method_version": ("method_id", "version"),
+    "authority_binding": ("method_id", "authority_key"),
 }
+
+# Tables whose foreign keys are rewritten to the local row when the parent was
+# matched on its natural key, and which an add-on restore only merges into a
+# method that did not exist locally (a local method keeps its own history).
+_METHOD_CHILD_TABLES = frozenset({"method_version", "authority_binding"})
+
+_IdMap = dict[str, dict[str, str]]
 
 
 class BackupAuthError(ValueError):
@@ -338,7 +357,7 @@ def _read_manifest(zf: zipfile.ZipFile) -> dict[str, Any]:
         manifest: dict[str, Any] = json.loads(raw.decode("utf-8"))
     except json.JSONDecodeError as exc:
         raise BackupFormatError("Manifest is not valid JSON") from exc
-    if manifest.get("format_version") != BACKUP_FORMAT_VERSION:
+    if manifest.get("format_version") not in SUPPORTED_FORMAT_VERSIONS:
         raise BackupFormatError(
             f"Unsupported backup format_version {manifest.get('format_version')}"
         )
@@ -349,12 +368,117 @@ def _natural_key_lookup(
     session: Session, table_name: str, model_cls: type[SQLModel], value: Any
 ) -> SQLModel | None:
     field = _NATURAL_KEYS.get(table_name)
-    if field is None or value is None:
+    if not isinstance(field, str) or value is None:
         return None
     column = getattr(model_cls, field, None)
     if column is None:
         return None
     return session.exec(select(model_cls).where(column == value)).first()
+
+
+def _reported_natural_key(table_name: str) -> str | None:
+    """Return the single natural-key field of a table, or None when matched by id."""
+    field = _NATURAL_KEYS.get(table_name)
+    return field if isinstance(field, str) else None
+
+
+def _resolution_key(table_name: str, incoming: dict[str, Any]) -> str:
+    """Return the ``<table>:<key>`` a conflict resolution is looked up by."""
+    field = _reported_natural_key(table_name)
+    value = incoming.get(field) if field is not None else None
+    if value is not None:
+        return f"{table_name}:{value}"
+    return f"{table_name}:{incoming.get('id')}"
+
+
+def _find_existing(
+    session: Session, table_name: str, model_cls: type[SQLModel], incoming: dict[str, Any]
+) -> SQLModel | None:
+    """Return the local row an incoming row matches, by natural key first, then by id."""
+    existing: SQLModel | None = None
+    field = _NATURAL_KEYS.get(table_name)
+    if isinstance(field, str):
+        existing = _natural_key_lookup(session, table_name, model_cls, incoming.get(field))
+    elif field is not None:
+        values = [incoming.get(name) for name in field]
+        if all(value is not None for value in values):
+            stmt = select(model_cls)
+            for name, value in zip(field, values, strict=True):
+                stmt = stmt.where(getattr(model_cls, name) == _coerce_value(model_cls, name, value))
+            existing = session.exec(stmt).first()
+    if existing is None:
+        row_id = incoming.get("id")
+        if row_id is not None:
+            try:
+                coerced_id = uuid.UUID(row_id) if isinstance(row_id, str) else row_id
+                existing = session.get(model_cls, coerced_id)
+            except ValueError, TypeError:
+                existing = None
+    return existing
+
+
+def _record_match(
+    id_map: _IdMap, table_name: str, incoming: dict[str, Any], existing: SQLModel
+) -> None:
+    """Remember that an incoming id stands for an existing local row."""
+    incoming_id = incoming.get("id")
+    existing_id = getattr(existing, "id", None)
+    if incoming_id is not None and existing_id is not None:
+        id_map.setdefault(table_name, {})[str(incoming_id)] = str(existing_id)
+
+
+def _remap_foreign_keys(
+    table_name: str, incoming: dict[str, Any], id_map: _IdMap
+) -> dict[str, Any]:
+    """Point the foreign keys of a method child row at the local rows its parents matched."""
+    if table_name not in _METHOD_CHILD_TABLES:
+        return incoming
+    remapped = dict(incoming)
+    for fk in SQLModel.metadata.tables[table_name].foreign_keys:
+        value = remapped.get(fk.parent.name)
+        if value is None:
+            continue
+        local = id_map.get(fk.column.table.name, {}).get(str(value))
+        if local is not None:
+            remapped[fk.parent.name] = local
+    return remapped
+
+
+def _parents_first(table_name: str, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Order the rows of a self-referencing table so every parent precedes its children.
+
+    Rows of other tables, and rows whose parent is not in the backup, keep their order.
+    """
+    table = SQLModel.metadata.tables.get(table_name)
+    if table is None:
+        return rows
+    columns = [fk.parent.name for fk in table.foreign_keys if fk.column.table is table]
+    if not columns:
+        return rows
+    by_id = {str(row.get("id")): row for row in rows}
+    ordered: list[dict[str, Any]] = []
+    placed: set[str] = set()
+    entered: set[str] = set()
+    for start in rows:
+        stack: list[tuple[dict[str, Any], bool]] = [(start, False)]
+        while stack:
+            row, expanded = stack.pop()
+            row_id = str(row.get("id"))
+            if row_id in placed:
+                continue
+            if expanded:
+                placed.add(row_id)
+                ordered.append(row)
+                continue
+            if row_id in entered:
+                continue
+            entered.add(row_id)
+            stack.append((row, True))
+            for column in columns:
+                parent_id = row.get(column)
+                if parent_id is not None and str(parent_id) in by_id:
+                    stack.append((by_id[str(parent_id)], False))
+    return ordered
 
 
 def inspect_backup(
@@ -366,6 +490,7 @@ def inspect_backup(
 
     table_counts: dict[str, int] = {}
     conflicts: list[ConflictRow] = []
+    id_map: _IdMap = {}
 
     for table_name, model_cls in _TABLE_ORDER:
         try:
@@ -375,26 +500,16 @@ def inspect_backup(
         rows = json.loads(raw.decode("utf-8"))
         table_counts[table_name] = len(rows)
 
-        for incoming in rows:
-            existing: SQLModel | None = None
-            field = _NATURAL_KEYS.get(table_name)
-            value = incoming.get(field) if field else None
-            if field is not None and value is not None:
-                existing = _natural_key_lookup(session, table_name, model_cls, value)
-            if existing is None:
-                row_id = incoming.get("id")
-                if row_id is not None:
-                    try:
-                        coerced_id = uuid.UUID(row_id) if isinstance(row_id, str) else row_id
-                        existing = session.get(model_cls, coerced_id)
-                    except (ValueError, TypeError):
-                        existing = None
+        for raw_row in rows:
+            incoming = _remap_foreign_keys(table_name, raw_row, id_map)
+            existing = _find_existing(session, table_name, model_cls, incoming)
             if existing is not None:
+                _record_match(id_map, table_name, incoming, existing)
                 conflicts.append(
                     ConflictRow(
                         table=table_name,
-                        natural_key=field,
-                        incoming=incoming,
+                        natural_key=_reported_natural_key(table_name),
+                        incoming=raw_row,
                         existing=_row_to_dict(existing),
                     )
                 )
@@ -465,7 +580,10 @@ def restore_backup(
 
     mode = "fresh"  → wipe every table first, then load every row from the file.
     mode = "addon"  → leave existing rows; new IDs/keys inserted; per-conflict
-                       resolution drives skip / overwrite per row.
+                       resolution drives skip / overwrite per row. Versions and
+                       bindings of a method that already exists locally are
+                       merged only where they match a local row; the local
+                       method keeps its own history otherwise.
 
     `resolutions` is a map from "<table>:<natural-or-id>" to "skip" | "overwrite".
     Missing entries default to "skip" in addon mode.
@@ -491,6 +609,9 @@ def restore_backup(
         except KeyError:
             return None
 
+    id_map: _IdMap = {}
+    local_methods: set[str] = set()
+
     try:
         if mode == "fresh":
             _truncate_all(session)
@@ -500,29 +621,26 @@ def restore_backup(
                 raw = zf.read(f"{table_name}.json")
             except KeyError:
                 continue
-            rows = json.loads(raw.decode("utf-8"))
-            for incoming in rows:
-                existing = None
-                field = _NATURAL_KEYS.get(table_name)
-                value = incoming.get(field) if field else None
-                if field is not None and value is not None:
-                    existing = _natural_key_lookup(session, table_name, model_cls, value)
-                if existing is None:
-                    row_id = incoming.get("id")
-                    if row_id is not None:
-                        try:
-                            coerced_id = uuid.UUID(row_id) if isinstance(row_id, str) else row_id
-                            existing = session.get(model_cls, coerced_id)
-                        except (ValueError, TypeError):
-                            existing = None
+            rows = _parents_first(table_name, json.loads(raw.decode("utf-8")))
+            for raw_row in rows:
+                incoming = _remap_foreign_keys(table_name, raw_row, id_map)
+                existing = _find_existing(session, table_name, model_cls, incoming)
+                key = _resolution_key(table_name, raw_row)
+                if existing is not None:
+                    _record_match(id_map, table_name, incoming, existing)
 
-                key = (
-                    f"{table_name}:{value}"
-                    if field is not None and value is not None
-                    else f"{table_name}:{incoming.get('id')}"
-                )
+                if (
+                    mode == "addon"
+                    and existing is None
+                    and table_name in _METHOD_CHILD_TABLES
+                    and str(incoming.get("method_id")) in local_methods
+                ):
+                    counts["skipped"] += 1
+                    continue
 
                 if mode == "addon" and existing is not None:
+                    if table_name == "method":
+                        local_methods.add(str(getattr(existing, "id", "")))
                     action = resolutions.get(key, "skip")
                     if action == "skip":
                         counts["skipped"] += 1
@@ -579,6 +697,10 @@ def restore_backup(
         from app.services.persons import backfill_person_profiles
 
         backfill_person_profiles(session)
+
+        from app.services.methods import seed_bundled_method
+
+        seed_bundled_method(session)
 
         session.commit()
     except Exception:

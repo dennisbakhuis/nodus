@@ -14,6 +14,7 @@ from app.models.cycle import Cycle
 from app.models.factsheet import Factsheet, TaxCreditCandidate
 from app.models.initiative import Initiative, InitiativeStatus
 from app.models.media_asset import MediaAsset
+from app.models.method import AuthorityBinding, Method, MethodVersion, MethodVersionStatus
 from app.models.mfa_challenge import MfaChallenge
 from app.models.movement_event import EventType, MovementEvent
 from app.models.party import Party
@@ -35,6 +36,7 @@ __all__ = [
     "Alias",
     "ApiKey",
     "Assessment",
+    "AuthorityBinding",
     "AuthSession",
     "CollaborationPotential",
     "Cycle",
@@ -46,6 +48,9 @@ __all__ = [
     "Initiative",
     "InitiativeStatus",
     "MediaAsset",
+    "Method",
+    "MethodVersion",
+    "MethodVersionStatus",
     "MfaChallenge",
     "MovementEvent",
     "Party",
