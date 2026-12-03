@@ -1,0 +1,232 @@
+"""Tests for the method definition schema: shape, caps, parsing and serialisation."""
+
+import copy
+import json
+from pathlib import Path
+
+import pytest
+from pydantic import ValidationError
+
+from app.schemas.method import (
+    MAX_DOCUMENT_BYTES,
+    MAX_PHASES,
+    AfterStep,
+    MethodDefinition,
+    MethodDocumentTooLarge,
+    NumberRange,
+    dump_definition,
+    parse_definition,
+)
+
+BUNDLED = (
+    Path(__file__).resolve().parents[1]
+    / "app"
+    / "seed"
+    / "methods"
+    / "five-phase-funnel.nodus-method.json"
+)
+
+
+@pytest.fixture
+def raw() -> dict:
+    return json.loads(BUNDLED.read_text())
+
+
+def test_bundled_method_parses(raw):
+    definition = parse_definition(BUNDLED.read_text())
+    assert definition.meta.key == "five-phase-funnel"
+    assert [p.key for p in definition.phases] == [
+        "ideation",
+        "exploration",
+        "demonstration",
+        "evaluation",
+        "implementation",
+    ]
+    assert [p.group for p in definition.phases] == ["Innovation"] * 4 + ["Delivery"]
+    assert definition.tracks == []
+    assert definition.settings.item_word == "project"
+    assert definition.settings.identifier_prefix == "INN"
+    assert definition.settings.allow_editor_approval is False
+
+
+def test_parse_accepts_mapping_bytes_and_text(raw):
+    from_mapping = parse_definition(raw)
+    assert parse_definition(json.dumps(raw)) == from_mapping
+    assert parse_definition(json.dumps(raw).encode()) == from_mapping
+
+
+def test_round_trip_is_stable(raw):
+    definition = parse_definition(raw)
+    dumped = dump_definition(definition)
+    assert parse_definition(dumped) == definition
+    assert dump_definition(parse_definition(dumped)) == dumped
+    assert "null" not in dumped
+
+
+def test_position_and_safe_unions(raw):
+    definition = parse_definition(raw)
+    exploration = definition.phases[1]
+    positions = {cp.key: cp.position for cp in exploration.checkpoints}
+    assert positions["exploration-decision"] == "phase_end"
+    assert positions["poc-self-check"] == AfterStep(after_step="poc-proposal")
+    questions = {q.key: q for q in definition.questionnaires[0].questions}
+    assert questions["new-technology"].safe is False
+    assert questions["hosting"].safe == ["isolated-sandbox", "approved-cloud"]
+    assert questions["integrations"].safe == NumberRange(min=0, max=1)
+    assert questions["architecture-notes"].safe is None
+
+
+@pytest.mark.parametrize(
+    "mutate",
+    [
+        pytest.param(lambda d: d.update(unexpected=1), id="top-level"),
+        pytest.param(lambda d: d["meta"].update(colour="red"), id="meta"),
+        pytest.param(lambda d: d["phases"][0].update(colour="red"), id="phase"),
+        pytest.param(lambda d: d["phases"][0]["steps"][0].update(x=1), id="step"),
+        pytest.param(
+            lambda d: d["phases"][0]["checkpoints"][0]["outcomes"][0].update(x=1), id="outcome"
+        ),
+        pytest.param(lambda d: d["questionnaires"][0]["questions"][0].update(x=1), id="question"),
+    ],
+)
+def test_unknown_keys_are_refused(raw, mutate):
+    mutate(raw)
+    with pytest.raises(ValidationError, match="Extra inputs are not permitted"):
+        MethodDefinition.model_validate(raw)
+
+
+@pytest.mark.parametrize(
+    "key", ["Ideation", "1st", "has space", "trailing-", "double--dash", "a" * 65, ""]
+)
+def test_keys_must_be_slugs(raw, key):
+    raw["phases"][0]["key"] = key
+    with pytest.raises(ValidationError):
+        MethodDefinition.model_validate(raw)
+
+
+@pytest.mark.parametrize("key", ["a", "ideation", "phase-2", "run_team", "a" * 64])
+def test_valid_keys(raw, key):
+    raw["phases"][0]["key"] = key
+    MethodDefinition.model_validate(raw)
+
+
+def test_label_caps(raw):
+    raw["phases"][0]["label"] = "x" * 201
+    with pytest.raises(ValidationError):
+        MethodDefinition.model_validate(raw)
+    raw["phases"][0]["label"] = "   "
+    with pytest.raises(ValidationError):
+        MethodDefinition.model_validate(raw)
+    raw["phases"][0]["label"] = "  Ideation  "
+    assert MethodDefinition.model_validate(raw).phases[0].label == "Ideation"
+
+
+def test_text_cap(raw):
+    raw["phases"][0]["description"] = "x" * 4001
+    with pytest.raises(ValidationError):
+        MethodDefinition.model_validate(raw)
+
+
+def test_list_count_cap(raw):
+    phase = raw["phases"][0]
+    raw["phases"] = [dict(copy.deepcopy(phase), key=f"p{i}") for i in range(MAX_PHASES + 1)]
+    with pytest.raises(ValidationError, match="at most"):
+        MethodDefinition.model_validate(raw)
+
+
+@pytest.mark.parametrize(
+    "url",
+    ["javascript:alert(1)", "ftp://example.org/x", "file:///etc/passwd", "example.org", "https://"],
+)
+def test_urls_must_be_http(raw, url):
+    raw["meta"]["url"] = url
+    with pytest.raises(ValidationError):
+        MethodDefinition.model_validate(raw)
+
+
+@pytest.mark.parametrize("url", ["http://example.org", "https://example.org/method?v=1"])
+def test_http_urls_are_kept_verbatim(raw, url):
+    raw["meta"]["url"] = url
+    raw["questionnaires"][0]["questions"][0]["guidance_url"] = url
+    definition = MethodDefinition.model_validate(raw)
+    assert definition.meta.url == url
+    assert definition.questionnaires[0].questions[0].guidance_url == url
+
+
+def test_schema_version_and_format_are_checked(raw):
+    raw["schema_version"] = 2
+    with pytest.raises(ValidationError):
+        MethodDefinition.model_validate(raw)
+    raw["schema_version"] = 1
+    raw["format"] = "other"
+    with pytest.raises(ValidationError):
+        MethodDefinition.model_validate(raw)
+    del raw["format"]
+    assert MethodDefinition.model_validate(raw).format == "nodus.method"
+    del raw["schema_version"]
+    with pytest.raises(ValidationError):
+        MethodDefinition.model_validate(raw)
+
+
+def test_envelope_fields_are_accepted(raw):
+    raw["exported_at"] = "2026-12-03T10:00:00Z"
+    raw["nodus_version"] = "0.9.0"
+    definition = MethodDefinition.model_validate(raw)
+    assert definition.nodus_version == "0.9.0"
+
+
+def test_enums_are_checked(raw):
+    raw["phases"][0]["checkpoints"][0]["rule"] = "vote"
+    with pytest.raises(ValidationError):
+        MethodDefinition.model_validate(raw)
+
+
+def test_raci_letters_are_checked(raw):
+    raw["phases"][0]["raci"]["business-owner"] = "X"
+    with pytest.raises(ValidationError):
+        MethodDefinition.model_validate(raw)
+
+
+def test_safe_answer_must_be_strict(raw):
+    raw["questionnaires"][0]["questions"][0]["safe"] = "no"
+    with pytest.raises(ValidationError):
+        MethodDefinition.model_validate(raw)
+
+
+def test_identifier_prefix_pattern(raw):
+    raw["settings"]["identifier_prefix"] = "inn"
+    with pytest.raises(ValidationError):
+        MethodDefinition.model_validate(raw)
+
+
+def test_raw_document_size_cap():
+    oversized = " " * (MAX_DOCUMENT_BYTES + 1)
+    with pytest.raises(MethodDocumentTooLarge):
+        parse_definition(oversized)
+    with pytest.raises(MethodDocumentTooLarge):
+        parse_definition(oversized.encode())
+
+
+def _bloated(raw: dict) -> dict:
+    template = raw["phases"][0]
+    step = {"key": "s", "label": "Step", "description": "x" * 4000}
+    raw["phases"] = [
+        dict(
+            copy.deepcopy(template),
+            key=f"p{i}",
+            checkpoints=[],
+            steps=[dict(step, key=f"s{i}-{j}") for j in range(30)],
+        )
+        for i in range(10)
+    ]
+    return raw
+
+
+def test_mapping_size_cap(raw):
+    with pytest.raises(MethodDocumentTooLarge):
+        parse_definition(_bloated(raw))
+
+
+def test_model_size_cap_applies_without_parse_helper(raw):
+    with pytest.raises(ValidationError, match="exceeds"):
+        MethodDefinition.model_validate(_bloated(raw))
