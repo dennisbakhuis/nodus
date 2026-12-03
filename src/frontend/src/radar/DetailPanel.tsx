@@ -34,6 +34,15 @@ type Props = {
   /** Route prefix used when `syncUrl` is on. */
   basePath?: string;
   /**
+   * How the address bar is updated when `syncUrl` is on.
+   *
+   * `"replace"` (the default) overwrites the current history entry, which is
+   * what in-radar selection wants. `"push"` adds an entry so the browser Back
+   * button returns to the page the reader came from; opt in when opening a
+   * detail from a cross-link on another page.
+   */
+  historyMode?: DetailHistoryMode;
+  /**
    * Extra content above the factsheet.
    *
    * The tree uses it for a group profile: a technology that also heads a
@@ -41,6 +50,17 @@ type Props = {
    */
   extraSection?: ReactNode;
 };
+
+export type DetailHistoryMode = "replace" | "push";
+
+/** Write `url` to the address bar, replacing or pushing a history entry. */
+export function writeDetailUrl(
+  url: string,
+  mode: DetailHistoryMode = "replace",
+): void {
+  if (mode === "push") window.history.pushState({}, "", url);
+  else window.history.replaceState({}, "", url);
+}
 
 type MovementEvent = {
   id: string;
@@ -68,6 +88,7 @@ export function DetailPanel({
   disabled = false,
   syncUrl = true,
   basePath = "/radar",
+  historyMode = "replace",
   extraSection,
 }: Props) {
   const { canOpenFullTopicModal: canExpand } = useAuth();
@@ -99,10 +120,9 @@ export function DetailPanel({
     if (syncUrl) {
       // Keep the query string: it carries the cycle and the active filters,
       // so dropping it would silently move the reader to the current cycle.
-      window.history.replaceState(
-        {},
-        "",
+      writeDetailUrl(
         `${basePath}/${entry.slug}${window.location.search}`,
+        historyMode,
       );
     }
     setLoading(true);
@@ -131,7 +151,7 @@ export function DetailPanel({
         setDetail(null);
       })
       .finally(() => setLoading(false));
-  }, [entry, syncUrl, basePath]);
+  }, [entry, syncUrl, basePath, historyMode]);
 
   useEffect(() => {
     if (entry) {
