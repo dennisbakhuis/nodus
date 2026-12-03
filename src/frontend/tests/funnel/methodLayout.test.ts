@@ -43,17 +43,102 @@ describe("layoutMethod", () => {
     expect(stopped?.y).toBeGreaterThan(bottom);
   });
 
-  it("draws return edges back to the target phase, below the phases", () => {
+  it("draws return edges below the phases, back to the target phase", () => {
     const returns = layout.edges.filter((e) => e.kind === "return");
     expect(returns.length).toBeGreaterThanOrEqual(4);
     const bottom = Math.max(...layout.phases.map((p) => p.y + p.height));
     for (const edge of returns) {
-      expect(edge.curve).toBe(true);
-      expect(edge.points).toHaveLength(4);
-      expect(edge.points[1]?.y).toBeGreaterThan(bottom);
+      const depth = Math.max(...edge.points.map((p) => p.y));
+      expect(depth).toBeGreaterThan(bottom);
+      expect(edge.labelAt.y).toBe(depth);
     }
     const toIdeation = returns.find((e) => e.to === "phases.0");
     expect(toIdeation).toBeDefined();
+  });
+
+  it("keeps return edges out of every phase rectangle", () => {
+    const returns = layout.edges.filter((e) => e.kind === "return");
+    for (const edge of returns) {
+      for (let i = 1; i < edge.points.length; i += 1) {
+        const a = edge.points[i - 1] as { x: number; y: number };
+        const b = edge.points[i] as { x: number; y: number };
+        for (const phase of layout.phases) {
+          const xs = [Math.min(a.x, b.x), Math.max(a.x, b.x)];
+          const ys = [Math.min(a.y, b.y), Math.max(a.y, b.y)];
+          const overlapsX =
+            (xs[0] as number) < phase.x + phase.width - 0.5 &&
+            (xs[1] as number) > phase.x + 0.5;
+          const overlapsY =
+            (ys[0] as number) < phase.y + phase.height - 0.5 &&
+            (ys[1] as number) > phase.y + 0.5;
+          expect(
+            overlapsX && overlapsY,
+            `${edge.id} crosses ${phase.key}`,
+          ).toBe(false);
+        }
+      }
+    }
+  });
+
+  it("lays path-limited steps of one group out as separate lanes", () => {
+    const demo = layout.phases.find((p) => p.key === "demonstration");
+    expect(demo?.branches).toHaveLength(1);
+    const branch = demo?.branches[0];
+    expect(branch?.groupKey).toBe("way_forward");
+    expect(branch?.lanes.map((l) => l.pathKey)).toEqual([
+      "build",
+      "buy",
+      "partner",
+    ]);
+    const xs = branch?.lanes.map((l) => l.x) ?? [];
+    expect([...xs].sort((a, b) => a - b)).toEqual(xs);
+    expect(new Set(xs).size).toBe(3);
+    const laneSteps = demo?.steps.filter((s) => s.lane) ?? [];
+    expect(laneSteps.map((s) => s.lane)).toEqual(["build", "buy", "partner"]);
+    expect(new Set(laneSteps.map((s) => s.x)).size).toBe(3);
+    const right = (demo?.x ?? 0) + (demo?.width ?? 0);
+    for (const step of laneSteps) {
+      expect(step.x + step.width).toBeLessThanOrEqual(right);
+    }
+  });
+
+  it("keeps a single path-limited step in the normal list", () => {
+    const single: MethodDefinition = {
+      ...definition,
+      phases: definition.phases.map((p) =>
+        p.key === "demonstration"
+          ? {
+              ...p,
+              steps: (p.steps ?? []).map((s) =>
+                s.key === "select-supplier" || s.key === "agree-partnership"
+                  ? { ...s, paths: undefined }
+                  : s,
+              ),
+            }
+          : p,
+      ),
+    };
+    const demo = layoutMethod(single).phases.find(
+      (p) => p.key === "demonstration",
+    );
+    expect(demo?.branches).toHaveLength(0);
+    expect(demo?.steps.every((s) => s.lane === null)).toBe(true);
+  });
+
+  it("fans the checkpoint that sets a path out into one arrow per path", () => {
+    const fan = layout.edges.filter(
+      (e) => e.kind === "advance" && e.setsPath !== null,
+    );
+    expect(fan.map((e) => e.setsPath)).toEqual(["build", "buy", "partner"]);
+    expect(fan.map((e) => e.label)).toEqual(["Build", "Buy", "Partner"]);
+    expect(new Set(fan.map((e) => e.from)).size).toBe(1);
+    const ys = fan.map((e) => e.points[e.points.length - 1]?.y ?? 0);
+    expect(new Set(ys).size).toBe(3);
+    const demo = layout.phases.find((p) => p.key === "demonstration");
+    for (const edge of fan) {
+      expect(edge.to).toBe(demo?.path);
+      expect(edge.points[edge.points.length - 1]?.x).toBe(demo?.x);
+    }
   });
 
   it("draws advance, stop and complete edges", () => {

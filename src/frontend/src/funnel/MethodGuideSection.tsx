@@ -175,7 +175,9 @@ export function MethodGuideSection({
           {v.definition.meta.description && (
             <p style={small}>{v.definition.meta.description}</p>
           )}
-          <MethodViewer definition={v.definition} compact />
+          <div style={{ margin: "var(--space-3) 0 var(--space-4)" }}>
+            <MethodViewer definition={v.definition} compact />
+          </div>
           {v.definition.phases.map((phase, i) => (
             <PhaseSection
               key={phase.key}

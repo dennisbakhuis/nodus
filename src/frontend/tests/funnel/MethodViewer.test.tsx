@@ -91,4 +91,56 @@ describe("MethodViewer", () => {
       screen.getByRole("button", { name: /^Step 1 of Ideation.*path Build/ }),
     ).toHaveAttribute("opacity", "0.3");
   });
+
+  it("draws path-limited steps as labelled parallel branches", () => {
+    render(<MethodViewer definition={definition} compact />);
+    for (const name of ["Build", "Buy", "Partner"]) {
+      expect(screen.getByRole("group", { name: `Path ${name}` })).toBeDefined();
+    }
+    expect(
+      screen.getByRole("group", { name: "Branches by Way forward" }),
+    ).toBeInTheDocument();
+  });
+
+  it("dims the branches of the other paths", () => {
+    render(
+      <MethodViewer definition={definition} paths={{ way_forward: "buy" }} />,
+    );
+    expect(screen.getByRole("group", { name: "Path Buy" })).toHaveAttribute(
+      "opacity",
+      "1",
+    );
+    expect(screen.getByRole("group", { name: "Path Build" })).toHaveAttribute(
+      "opacity",
+      "0.3",
+    );
+    expect(
+      screen.getByRole("button", {
+        name: /^Step 2 of Demonstration.*path Build/,
+      }),
+    ).toHaveAttribute("opacity", "0.3");
+    expect(screen.queryByLabelText("Way forward")).toBeNull();
+  });
+
+  it("dims branches when a path is picked", () => {
+    render(<MethodViewer definition={definition} />);
+    fireEvent.change(screen.getByLabelText("Way forward"), {
+      target: { value: "partner" },
+    });
+    expect(screen.getByRole("group", { name: "Path Partner" })).toHaveAttribute(
+      "opacity",
+      "1",
+    );
+    expect(screen.getByRole("group", { name: "Path Buy" })).toHaveAttribute(
+      "opacity",
+      "0.3",
+    );
+  });
+
+  it("has a fit to view button", () => {
+    render(<MethodViewer definition={definition} />);
+    const button = screen.getByRole("button", { name: "Fit to view" });
+    fireEvent.click(button);
+    expect(button).toBeInTheDocument();
+  });
 });

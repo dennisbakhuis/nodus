@@ -160,6 +160,13 @@ describe("ProcessPage", () => {
     expect(within(table).getByText("3")).toBeInTheDocument();
   });
 
+  it("shows the Methods heading only once", async () => {
+    setup();
+    renderPage();
+    await screen.findByRole("grid", { name: "Methods" });
+    expect(screen.getAllByText("Methods")).toHaveLength(1);
+  });
+
   it("disables publish while the draft has errors", async () => {
     setup([
       {

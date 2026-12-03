@@ -1,5 +1,13 @@
-import { useId, useMemo, useState, type KeyboardEvent } from "react";
+import {
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useState,
+  type KeyboardEvent,
+} from "react";
 import { usePanZoom } from "../tree/usePanZoom";
+import { Button } from "../shared/Button";
+import { Select } from "../shared/Select";
 import { MethodDetailPanel, resolvePath } from "./MethodDetailPanel";
 import {
   RULE_LABELS,
@@ -9,6 +17,8 @@ import {
   type EdgeKind,
   type LayoutCheckpoint,
   type LayoutEdge,
+  type MethodLayout,
+  type Point,
 } from "./methodLayout";
 import type { Binding, CheckpointRule, MethodDefinition } from "./methodTypes";
 import styles from "./MethodViewer.module.css";
@@ -40,27 +50,76 @@ const RULE_ORDER: CheckpointRule[] = [
   "objection_window",
 ];
 
+const MIN_READABLE_SCALE = 0.55;
+const MAX_FIT_SCALE = 1.25;
+const FIT_PADDING = 48;
+const CHAR_WIDTH = 6.4;
+
+const layoutIds = new WeakMap<MethodLayout, number>();
+let nextLayoutId = 1;
+
+function layoutId(layout: MethodLayout): number {
+  let id = layoutIds.get(layout);
+  if (id === undefined) {
+    id = nextLayoutId++;
+    layoutIds.set(layout, id);
+  }
+  return id;
+}
+
 function trunc(text: string, max: number): string {
   return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 }
 
+function fitChars(width: number, padding = 16): number {
+  return Math.max(6, Math.floor((width - padding) / CHAR_WIDTH));
+}
+
+function wrapLines(text: string, max: number, maxLines: number): string[] {
+  const lines: string[] = [];
+  let current = "";
+  for (const word of text.split(/\s+/)) {
+    const next = current ? `${current} ${word}` : word;
+    if (next.length <= max || !current) current = next;
+    else {
+      lines.push(current);
+      current = word;
+    }
+  }
+  if (current) lines.push(current);
+  const kept = lines.slice(0, maxLines);
+  if (lines.length > maxLines) {
+    kept[maxLines - 1] = trunc(`${kept[maxLines - 1]} ${lines[maxLines]}`, max);
+  }
+  return kept.map((line) => trunc(line, max));
+}
+
 function edgePath(edge: LayoutEdge): string {
-  const p = edge.points;
+  const p = edge.points.filter(
+    (q, i, all) => i === 0 || q.x !== all[i - 1]?.x || q.y !== all[i - 1]?.y,
+  );
   const first = p[0];
   if (!first) return "";
-  if (edge.curve && p.length === 4) {
-    const [, b, c, d] = p as [
-      (typeof p)[0],
-      (typeof p)[0],
-      (typeof p)[0],
-      (typeof p)[0],
-    ];
-    return `M ${first.x} ${first.y} C ${b.x} ${b.y} ${c.x} ${c.y} ${d.x} ${d.y}`;
+  const radius = 8;
+  let d = `M ${first.x} ${first.y}`;
+  for (let i = 1; i < p.length; i += 1) {
+    const prev = p[i - 1] as Point;
+    const here = p[i] as Point;
+    const next = p[i + 1];
+    if (!next) {
+      d += ` L ${here.x} ${here.y}`;
+      break;
+    }
+    const lenIn = Math.hypot(here.x - prev.x, here.y - prev.y);
+    const lenOut = Math.hypot(next.x - here.x, next.y - here.y);
+    const r = Math.min(radius, lenIn / 2, lenOut / 2);
+    const ax = here.x - ((here.x - prev.x) / lenIn) * r;
+    const ay = here.y - ((here.y - prev.y) / lenIn) * r;
+    const bx = here.x + ((next.x - here.x) / lenOut) * r;
+    const by = here.y + ((next.y - here.y) / lenOut) * r;
+    d += ` L ${ax} ${ay} Q ${here.x} ${here.y} ${bx} ${by}`;
   }
-  return `M ${first.x} ${first.y} ${p
-    .slice(1)
-    .map((q) => `L ${q.x} ${q.y}`)
-    .join(" ")}`;
+  return d;
 }
 
 function Diamond({
@@ -150,7 +209,8 @@ function Diamond({
  * compact
  *     Hide the details panel, for embedding.
  * paths
- *     Chosen path per path group; hides the path pickers.
+ *     Chosen path per path group; hides the path pickers and dims the
+ *     branches of the other paths.
  */
 export function MethodViewer({
   definition,
@@ -168,13 +228,66 @@ export function MethodViewer({
   const [track, setTrack] = useState("");
   const [pickedPaths, setPickedPaths] = useState<Record<string, string>>({});
   const [showRaci, setShowRaci] = useState(false);
+  const [size, setSize] = useState({ width: 0, height: 0 });
   const selected = selectedPath !== undefined ? selectedPath : ownSelected;
   const activePaths = paths ?? pickedPaths;
   const selection = { track: track || null, paths: activePaths };
 
-  const fitKey = `${definition.meta.key}:${layout.width}:${layout.height}:${layout.phases.length}`;
+  const canvasHeight = compact
+    ? Math.min(460, Math.max(320, Math.round(layout.height * 0.62) + 90))
+    : Math.min(560, Math.max(420, Math.round(layout.height * 0.7) + 100));
+
+  const fit = useMemo(() => {
+    const { width, height } = size;
+    if (!width || !height) {
+      return {
+        x: 0,
+        y: layout.top,
+        width: layout.width,
+        height: layout.height,
+      };
+    }
+    const natural = Math.min(
+      (width - FIT_PADDING * 2) / layout.width,
+      (height - FIT_PADDING * 2) / layout.height,
+    );
+    const scale = Math.min(
+      MAX_FIT_SCALE,
+      Math.max(MIN_READABLE_SCALE, natural),
+    );
+    const w = (width - FIT_PADDING * 2) / scale;
+    const h = (height - FIT_PADDING * 2) / scale;
+    return {
+      x: w >= layout.width ? (layout.width - w) / 2 : 0,
+      y: h >= layout.height ? layout.top + (layout.height - h) / 2 : layout.top,
+      width: w,
+      height: h,
+    };
+  }, [size, layout]);
+
+  const fitKey = `${definition.meta.key}:${layoutId(layout)}:${size.width}x${size.height}`;
   const { wrapperRef, rootGRef, contentGRef, isDragging, controls } =
     usePanZoom({ fitKey });
+
+  useLayoutEffect(() => {
+    const el = wrapperRef.current;
+    if (!el) return;
+    const measure = () => {
+      const rect = el.getBoundingClientRect();
+      const next = {
+        width: Math.round(rect.width),
+        height: Math.round(rect.height),
+      };
+      setSize((prev) =>
+        prev.width === next.width && prev.height === next.height ? prev : next,
+      );
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [wrapperRef]);
 
   const select = (path: string) => {
     setOwnSelected(path);
@@ -204,15 +317,20 @@ export function MethodViewer({
       return elementApplies(r.checkpoint, definition, selection);
     return true;
   };
+  const pathActive = (pathKey: string): boolean => {
+    const info = pathMap.get(pathKey);
+    const pick = info ? activePaths[info.groupKey] : undefined;
+    return !pick || pick === pathKey;
+  };
 
   const groups = definition.path_groups ?? [];
   const tracks = definition.tracks ?? [];
   const padding = 400;
   const bounds = {
     x: -padding,
-    y: -padding,
+    y: layout.top - padding,
     width: layout.width + padding * 2,
-    height: layout.height + padding * 2 + 400,
+    height: layout.height + padding * 2,
   };
 
   const markerId = (kind: EdgeKind) => `${uid}-arrow-${kind}`;
@@ -221,43 +339,42 @@ export function MethodViewer({
   const cpAria = (c: LayoutCheckpoint) =>
     `Checkpoint ${c.label}, ${RULE_LABELS[c.rule]}${c.badge ? `, path ${c.badge}` : ""}`;
 
+  const selectStyle = { width: "auto", minWidth: 160 } as const;
+  const rail = "var(--color-brand-bright-blue)";
+
   return (
     <div className={styles.root}>
       <div className={styles.toolbar}>
         {tracks.length > 0 && (
-          <label>
-            Track
-            <select value={track} onChange={(e) => setTrack(e.target.value)}>
-              <option value="">All tracks</option>
-              {tracks.map((t) => (
-                <option key={t.key} value={t.key}>
-                  {t.label}
-                </option>
-              ))}
-            </select>
-          </label>
+          <Select
+            label="Track"
+            value={track}
+            style={selectStyle}
+            onChange={(e) => setTrack(e.target.value)}
+            options={[
+              { value: "", label: "All tracks" },
+              ...tracks.map((t) => ({ value: t.key, label: t.label })),
+            ]}
+          />
         )}
         {paths === undefined &&
           groups.map((group) => (
-            <label key={group.key}>
-              {group.label}
-              <select
-                value={pickedPaths[group.key] ?? ""}
-                onChange={(e) => {
-                  const next = { ...pickedPaths };
-                  if (e.target.value) next[group.key] = e.target.value;
-                  else delete next[group.key];
-                  setPickedPaths(next);
-                }}
-              >
-                <option value="">All paths</option>
-                {group.paths.map((p) => (
-                  <option key={p.key} value={p.key}>
-                    {p.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <Select
+              key={group.key}
+              label={group.label}
+              value={pickedPaths[group.key] ?? ""}
+              style={selectStyle}
+              onChange={(e) => {
+                const next = { ...pickedPaths };
+                if (e.target.value) next[group.key] = e.target.value;
+                else delete next[group.key];
+                setPickedPaths(next);
+              }}
+              options={[
+                { value: "", label: "All paths" },
+                ...group.paths.map((p) => ({ value: p.key, label: p.label })),
+              ]}
+            />
           ))}
         <label className={styles.checkbox}>
           <input
@@ -267,9 +384,10 @@ export function MethodViewer({
           />
           Show RACI
         </label>
-        <button type="button" onClick={() => controls.reset()}>
+        <div className={styles.spacer} />
+        <Button variant="secondary" size="sm" onClick={() => controls.reset()}>
           Fit to view
-        </button>
+        </Button>
       </div>
 
       <div className={styles.main}>
@@ -277,7 +395,7 @@ export function MethodViewer({
           ref={wrapperRef}
           className={styles.canvas}
           style={{
-            height: compact ? 360 : 460,
+            height: canvasHeight,
             cursor: isDragging ? "grabbing" : "grab",
           }}
         >
@@ -315,7 +433,16 @@ export function MethodViewer({
                 height={bounds.height}
                 fill="var(--color-page-background)"
               />
-              <g ref={contentGRef}>
+              <g ref={contentGRef} aria-hidden="true" pointerEvents="none">
+                <rect
+                  x={fit.x}
+                  y={fit.y}
+                  width={fit.width}
+                  height={fit.height}
+                  fill="none"
+                />
+              </g>
+              <g>
                 {layout.groups.map((g) => (
                   <g key={`${g.label}-${g.x}`}>
                     <rect
@@ -329,9 +456,9 @@ export function MethodViewer({
                     />
                     <text
                       x={g.x + g.width / 2}
-                      y={g.y + g.height / 2 + 4}
+                      y={g.y + g.height / 2 + 5}
                       textAnchor="middle"
-                      fontSize={12}
+                      fontSize={14}
                       fontWeight={700}
                       fill="var(--color-brand-dark-blue)"
                     >
@@ -343,7 +470,11 @@ export function MethodViewer({
                 {layout.edges.map((edge) => {
                   const style = EDGE_STYLE[edge.kind];
                   const source = cpByPath.get(edge.from);
-                  const dim = source ? !applies(source.path) : false;
+                  const dim = edge.setsPath
+                    ? !pathActive(edge.setsPath)
+                    : source
+                      ? !applies(source.path)
+                      : false;
                   return (
                     <g key={edge.id} opacity={dim ? 0.25 : 1}>
                       <path
@@ -357,15 +488,20 @@ export function MethodViewer({
                       {edge.label && (
                         <text
                           x={edge.labelAt.x}
-                          y={edge.labelAt.y - 4}
+                          y={
+                            edge.kind === "advance" || edge.kind === "complete"
+                              ? edge.labelAt.y - 5
+                              : edge.labelAt.y + 4
+                          }
                           textAnchor="middle"
-                          fontSize={10}
-                          fill="var(--color-muted-text)"
+                          fontSize={11}
+                          fontWeight={edge.kind === "advance" ? 600 : 400}
+                          fill="var(--color-dark-text)"
                           stroke="var(--color-page-background)"
-                          strokeWidth={3}
+                          strokeWidth={5}
                           paintOrder="stroke"
                         >
-                          {trunc(edge.label, edge.kind === "advance" ? 14 : 34)}
+                          {trunc(edge.label, edge.kind === "advance" ? 12 : 40)}
                         </text>
                       )}
                     </g>
@@ -416,28 +552,96 @@ export function MethodViewer({
                         />
                         <text
                           x={phase.x + 12}
-                          y={phase.y + (showRaci ? 20 : 29)}
-                          fontSize={14}
+                          y={phase.y + (showRaci ? 21 : 30)}
+                          fontSize={15}
                           fontWeight={700}
                           fill="var(--color-brand-dark-blue)"
                         >
-                          {phase.index + 1}. {trunc(phase.label, 24)}
+                          {phase.index + 1}.{" "}
+                          {trunc(phase.label, fitChars(phase.width, 24) - 2)}
                         </text>
                         {showRaci && (
                           <text
                             x={phase.x + 12}
                             y={phase.y + 38}
-                            fontSize={10}
+                            fontSize={11}
                             fill="var(--color-muted-text)"
                           >
-                            {raci ? trunc(raci, 40) : "No RACI"}
+                            {raci
+                              ? trunc(raci, fitChars(phase.width, 24) + 4)
+                              : "No RACI"}
                           </text>
                         )}
                       </g>
+
+                      {phase.branches.map((branch) => {
+                        const first = branch.lanes[0];
+                        const last = branch.lanes[branch.lanes.length - 1];
+                        if (!first || !last) return null;
+                        const left = first.x + first.width / 2;
+                        const right = last.x + last.width / 2;
+                        const mid = (left + right) / 2;
+                        return (
+                          <g
+                            key={`${branch.groupKey}-${branch.y}`}
+                            role="group"
+                            aria-label={`Branches by ${branch.groupLabel}`}
+                          >
+                            <path
+                              d={`M ${mid} ${branch.y} V ${branch.forkY} M ${left} ${branch.forkY} H ${right} M ${mid} ${branch.joinY} V ${branch.y + branch.height} M ${left} ${branch.joinY} H ${right}`}
+                              stroke={rail}
+                              strokeWidth={1.6}
+                              fill="none"
+                            />
+                            {branch.lanes.map((lane) => {
+                              const cx = lane.x + lane.width / 2;
+                              return (
+                                <g
+                                  key={lane.pathKey}
+                                  opacity={pathActive(lane.pathKey) ? 1 : 0.3}
+                                  role="group"
+                                  aria-label={`Path ${lane.label}`}
+                                >
+                                  <path
+                                    d={`M ${cx} ${branch.forkY} V ${lane.y} M ${cx} ${lane.y + lane.height} V ${branch.joinY}`}
+                                    stroke={rail}
+                                    strokeWidth={1.6}
+                                    fill="none"
+                                  />
+                                  <rect
+                                    x={lane.x - 2}
+                                    y={lane.y}
+                                    width={lane.width + 4}
+                                    height={lane.height}
+                                    rx={6}
+                                    fill="color-mix(in srgb, var(--color-brand-bright-blue) 7%, var(--color-white))"
+                                    stroke={rail}
+                                    strokeDasharray="4 3"
+                                  />
+                                  <text
+                                    x={cx}
+                                    y={lane.y + 15}
+                                    textAnchor="middle"
+                                    fontSize={12}
+                                    fontWeight={700}
+                                    fill="var(--color-brand-dark-blue)"
+                                  >
+                                    {trunc(lane.label, fitChars(lane.width, 8))}
+                                  </text>
+                                </g>
+                              );
+                            })}
+                          </g>
+                        );
+                      })}
+
                       {phase.steps.map((step, k) => {
                         const stepDef = def?.steps?.[k];
                         const stepSelected = selected === step.path;
                         const ok = applies(step.path);
+                        const chip = Boolean(
+                          step.badge && stepDef && !step.lane,
+                        );
                         return (
                           <g
                             key={step.path}
@@ -452,11 +656,12 @@ export function MethodViewer({
                             onClick={() => select(step.path)}
                             onKeyDown={keyHandler(step.path)}
                           >
+                            <title>{step.label}</title>
                             <rect
                               className={styles.focusRing}
                               x={step.x}
                               y={step.y + 2}
-                              width={step.width - 14}
+                              width={step.width}
                               height={step.height - 4}
                               rx={4}
                               fill={
@@ -468,32 +673,37 @@ export function MethodViewer({
                             />
                             <text
                               x={step.x + 8}
-                              y={step.y + 20}
-                              fontSize={12}
+                              y={
+                                chip
+                                  ? step.y + 20
+                                  : step.y + step.height / 2 + 4.5
+                              }
+                              fontSize={12.5}
                               fill="var(--color-dark-text)"
                             >
-                              {trunc(step.label, 28)}
+                              {trunc(step.label, fitChars(step.width))}
                             </text>
-                            {step.badge && stepDef && (
+                            {chip && step.badge && (
                               <g>
                                 <rect
                                   x={step.x + 8}
-                                  y={step.y + 25}
+                                  y={step.y + 26}
                                   width={Math.min(
-                                    190,
-                                    30 + step.badge.length * 5.4,
+                                    step.width - 16,
+                                    30 + step.badge.length * 5.6,
                                   )}
-                                  height={14}
-                                  rx={7}
+                                  height={15}
+                                  rx={7.5}
                                   fill="color-mix(in srgb, var(--color-brand-bright-blue) 20%, var(--color-white))"
                                 />
                                 <text
                                   x={step.x + 14}
-                                  y={step.y + 35}
-                                  fontSize={10}
+                                  y={step.y + 37}
+                                  fontSize={11}
                                   fill="var(--color-brand-dark-blue)"
                                 >
-                                  Path: {trunc(step.badge, 26)}
+                                  Path:{" "}
+                                  {trunc(step.badge, fitChars(step.width, 56))}
                                 </text>
                               </g>
                             )}
@@ -507,6 +717,14 @@ export function MethodViewer({
                 {layout.checkpoints.map((c) => {
                   const ok = applies(c.path);
                   const isSelected = selected === c.path;
+                  const lines =
+                    c.placement === "phase_end"
+                      ? wrapLines(c.label, 14, 2)
+                      : [];
+                  const chipLine = c.badge
+                    ? `Path: ${trunc(c.badge, 12)}`
+                    : null;
+                  const allLines = chipLine ? [chipLine, ...lines] : lines;
                   return (
                     <g
                       key={c.path}
@@ -533,36 +751,37 @@ export function MethodViewer({
                         />
                       )}
                       <Diamond rule={c.rule} x={c.x} y={c.y} size={c.size} />
-                      {c.placement === "phase_end" && (
+                      {c.placement === "phase_end" &&
+                        allLines.map((line, n) => (
+                          <text
+                            key={`${line}-${n}`}
+                            x={c.x}
+                            y={
+                              c.y -
+                              c.size / 2 -
+                              7 -
+                              (allLines.length - 1 - n) * 13
+                            }
+                            textAnchor="middle"
+                            fontSize={11}
+                            fontWeight={chipLine && n === 0 ? 400 : 600}
+                            fill="var(--color-dark-text)"
+                          >
+                            {line}
+                          </text>
+                        ))}
+                      {c.placement === "after_step" && chipLine && (
                         <text
                           x={c.x}
-                          y={c.y - c.size / 2 - 6}
+                          y={c.y - c.size / 2 - 4}
                           textAnchor="middle"
-                          fontSize={10}
-                          fill="var(--color-dark-text)"
-                        >
-                          {trunc(c.label, 22)}
-                        </text>
-                      )}
-                      {c.badge && (
-                        <text
-                          x={
-                            c.placement === "after_step"
-                              ? c.x + c.size / 2 + 4
-                              : c.x
-                          }
-                          y={
-                            c.placement === "after_step"
-                              ? c.y + 3
-                              : c.y + c.size / 2 + 12
-                          }
-                          textAnchor={
-                            c.placement === "after_step" ? "start" : "middle"
-                          }
-                          fontSize={10}
+                          fontSize={11}
                           fill="var(--color-brand-dark-blue)"
+                          stroke="var(--color-white)"
+                          strokeWidth={4}
+                          paintOrder="stroke"
                         >
-                          Path: {trunc(c.badge, 18)}
+                          {chipLine}
                         </text>
                       )}
                     </g>
@@ -605,13 +824,13 @@ export function MethodViewer({
                       />
                       <text
                         x={e.x + e.width / 2}
-                        y={e.y + e.height / 2 + 4}
+                        y={e.y + e.height / 2 + 5}
                         textAnchor="middle"
-                        fontSize={13}
+                        fontSize={14}
                         fontWeight={700}
                         fill="var(--color-dark-text)"
                       >
-                        {trunc(e.label, 20)}
+                        {trunc(e.label, fitChars(e.width, 16))}
                       </text>
                     </g>
                   );
@@ -626,6 +845,7 @@ export function MethodViewer({
             resolved={resolved}
             bindings={bindings}
             applies={selectedApplies}
+            className={styles.panel}
           />
         )}
       </div>

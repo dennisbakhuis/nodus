@@ -1,12 +1,11 @@
 /**
  * Pure layout of a method definition for the read-only viewer.
  *
- * Dagre positions the phases and the phase-end checkpoints on one row; the
- * remaining pieces (steps, step checkpoints, end states, return and stop
- * arrows) are derived from those positions.
+ * Phases and their phase-end checkpoints sit on one row; steps limited to
+ * different paths of one path group become parallel lanes inside the phase.
+ * End states, return arrows and stop arrows are derived from those positions.
  */
 
-import dagre from "@dagrejs/dagre";
 import type {
   MethodCheckpoint,
   MethodDefinition,
@@ -26,6 +25,29 @@ export type LayoutStep = {
   width: number;
   height: number;
   badge: string | null;
+  lane: string | null;
+};
+
+export type LayoutLane = {
+  pathKey: string;
+  label: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  headerHeight: number;
+};
+
+export type LayoutBranch = {
+  groupKey: string;
+  groupLabel: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  forkY: number;
+  joinY: number;
+  lanes: LayoutLane[];
 };
 
 export type LayoutPhase = {
@@ -39,6 +61,7 @@ export type LayoutPhase = {
   height: number;
   headerHeight: number;
   steps: LayoutStep[];
+  branches: LayoutBranch[];
 };
 
 export type LayoutCheckpoint = {
@@ -85,6 +108,7 @@ export type LayoutEdge = {
   curve: boolean;
   label: string | null;
   labelAt: Point;
+  setsPath: string | null;
 };
 
 export type MethodLayout = {
@@ -95,17 +119,29 @@ export type MethodLayout = {
   edges: LayoutEdge[];
   width: number;
   height: number;
+  top: number;
 };
 
-const PHASE_WIDTH = 240;
-const HEADER_HEIGHT = 48;
-const ROW_HEIGHT = 30;
-const BADGE_ROW_HEIGHT = 44;
+const PHASE_WIDTH = 196;
+const HEADER_HEIGHT = 46;
+const ROW_HEIGHT = 32;
+const BADGE_ROW_HEIGHT = 46;
 const PHASE_PADDING = 12;
 const DIAMOND = 30;
 const GROUP_BAND = 28;
 const END_HEIGHT = 40;
-const LANE_GAP = 18;
+const LANE_STEP = 22;
+const LANE_WIDTH = 132;
+const LANE_GAP = 8;
+const LANE_HEADER = 22;
+const FORK_HEIGHT = 16;
+const SIDE_LEFT = 10;
+const SIDE_RIGHT = 20;
+const GAP_PLAIN = 70;
+const GAP_CHECKPOINT = 104;
+const GAP_FAN = 150;
+const DIAMOND_OFFSET = 56;
+const FAN_SPREAD = 30;
 
 type Selection = {
   track?: string | null;
@@ -194,74 +230,144 @@ function edgeLabel(
   return `${outcome.label}${set}`;
 }
 
+type Segment =
+  | { kind: "row"; stepIndex: number }
+  | { kind: "branch"; groupKey: string; lanes: Map<string, number[]> };
+
+function planSegments(
+  phase: MethodDefinition["phases"][number],
+  definition: MethodDefinition,
+  index: ReturnType<typeof pathIndex>,
+): Segment[] {
+  const steps = phase.steps ?? [];
+  const groupOf = (k: number): string | null => {
+    const keys = steps[k]?.paths;
+    if (!keys || keys.length === 0) return null;
+    const groups = new Set(keys.map((p) => index.get(p)?.groupKey ?? p));
+    if (groups.size !== 1) return null;
+    const only = [...groups][0] ?? null;
+    return definition.path_groups?.some((g) => g.key === only) ? only : null;
+  };
+  const segments: Segment[] = [];
+  let run: number[] = [];
+  let runGroup: string | null = null;
+  const flush = () => {
+    const lanes = new Map<string, number[]>();
+    for (const k of run) {
+      const lane = steps[k]?.paths?.[0] ?? "";
+      lanes.set(lane, [...(lanes.get(lane) ?? []), k]);
+    }
+    if (runGroup && lanes.size >= 2) {
+      const group = definition.path_groups?.find((g) => g.key === runGroup);
+      const ordered = new Map<string, number[]>();
+      for (const p of group?.paths ?? []) {
+        const found = lanes.get(p.key);
+        if (found) ordered.set(p.key, found);
+      }
+      segments.push({ kind: "branch", groupKey: runGroup, lanes: ordered });
+    } else {
+      run.forEach((k) => segments.push({ kind: "row", stepIndex: k }));
+    }
+    run = [];
+    runGroup = null;
+  };
+  steps.forEach((_, k) => {
+    const group = groupOf(k);
+    if (group && group === runGroup) {
+      run.push(k);
+      return;
+    }
+    flush();
+    if (group) {
+      run = [k];
+      runGroup = group;
+    } else {
+      segments.push({ kind: "row", stepIndex: k });
+    }
+  });
+  flush();
+  return segments;
+}
+
+type DownEdge = {
+  kind: "return" | "stop";
+  outcome: MethodOutcome;
+  target: string;
+};
+
 /**
  * Compute positions for every phase, step, checkpoint, end state and arrow.
  *
  * Parameters
  * ----------
  * definition
- *     The method definition to lay out.
+ *     The method to lay out.
  *
  * Returns
  * -------
  * MethodLayout
- *     Absolute coordinates; phases run left to right, completed end states
- *     sit right of the last phase, stopped ones below, return arrows curve
- *     underneath the phases.
+ *     Absolute coordinates. Phases run left to right on one centre line;
+ *     steps limited to different paths of one group become side-by-side
+ *     lanes. Completed end states sit right of the last phase. Return arrows
+ *     run on lanes below the phases and the stopped end states sit below
+ *     those lanes.
  */
 export function layoutMethod(definition: MethodDefinition): MethodLayout {
   const index = pathIndex(definition);
   const phases = definition.phases;
-  const g = new dagre.graphlib.Graph();
-  g.setGraph({
-    rankdir: "LR",
-    ranksep: 70,
-    nodesep: 30,
-    marginx: 0,
-    marginy: 0,
-  });
-  g.setDefaultEdgeLabel(() => ({}));
-
-  const sizes = phases.map((phase) => {
-    let height = HEADER_HEIGHT + PHASE_PADDING;
-    const rows = (phase.steps ?? []).map((step) => {
-      const after = (phase.checkpoints ?? []).filter(
-        (c) =>
-          typeof c.position === "object" && c.position.after_step === step.key,
-      ).length;
-      const base =
-        step.paths && step.paths.length > 0 ? BADGE_ROW_HEIGHT : ROW_HEIGHT;
-      const rowHeight = Math.max(base, after * (DIAMOND + 4));
-      height += rowHeight;
-      return rowHeight;
-    });
-    return { height, rows };
-  });
 
   const phaseEndIndex = phases.map((phase) =>
     (phase.checkpoints ?? []).findIndex(
       (c) => (c.position ?? "phase_end") === "phase_end",
     ),
   );
+  const fanOutcomes = phases.map((phase, i) => {
+    const first = phaseEndIndex[i] ?? -1;
+    if (first < 0) return [];
+    return (phase.checkpoints?.[first]?.outcomes ?? []).filter(
+      (o) => o.effect === "advance" && o.sets_path,
+    );
+  });
 
-  phases.forEach((_, i) => {
-    g.setNode(`p${i}`, {
-      width: PHASE_WIDTH,
-      height: sizes[i]?.height ?? 0,
+  const plans = phases.map((phase) => {
+    const segments = planSegments(phase, definition, index);
+    const afterCount = (stepKey: string) =>
+      (phase.checkpoints ?? []).filter(
+        (c) =>
+          typeof c.position === "object" && c.position.after_step === stepKey,
+      ).length;
+    const stepHeight = (k: number, inLane: boolean) => {
+      const step = phase.steps?.[k];
+      const base =
+        !inLane && step?.paths && step.paths.length > 0
+          ? BADGE_ROW_HEIGHT
+          : ROW_HEIGHT;
+      return Math.max(base, afterCount(step?.key ?? "") * (DIAMOND + 4));
+    };
+    let height = HEADER_HEIGHT + PHASE_PADDING;
+    let maxLanes = 0;
+    const segmentHeights = segments.map((seg) => {
+      if (seg.kind === "row") return stepHeight(seg.stepIndex, false);
+      maxLanes = Math.max(maxLanes, seg.lanes.size);
+      const tallest = Math.max(
+        ...[...seg.lanes.values()].map((ks) =>
+          ks.reduce((n, k) => n + stepHeight(k, true), 0),
+        ),
+      );
+      return FORK_HEIGHT + LANE_HEADER + tallest + FORK_HEIGHT;
     });
-    if ((phaseEndIndex[i] ?? -1) >= 0) {
-      g.setNode(`c${i}`, { width: DIAMOND, height: DIAMOND });
-    }
+    height += segmentHeights.reduce((a, b) => a + b, 0);
+    const width = Math.max(
+      PHASE_WIDTH,
+      SIDE_LEFT +
+        SIDE_RIGHT +
+        maxLanes * LANE_WIDTH +
+        (maxLanes - 1) * LANE_GAP,
+    );
+    return { segments, segmentHeights, height, width, stepHeight };
   });
-  phases.forEach((_, i) => {
-    const hasCheckpoint = (phaseEndIndex[i] ?? -1) >= 0;
-    if (hasCheckpoint) g.setEdge(`p${i}`, `c${i}`);
-    if (i < phases.length - 1) {
-      g.setEdge(hasCheckpoint ? `c${i}` : `p${i}`, `p${i + 1}`);
-    }
-  });
-  dagre.layout(g);
 
+  const centreY = Math.max(0, ...plans.map((p) => p.height)) / 2;
   const layoutPhases: LayoutPhase[] = [];
   const checkpoints: LayoutCheckpoint[] = [];
   const checkpointByPath = new Map<string, LayoutCheckpoint>();
@@ -270,30 +376,92 @@ export function layoutMethod(definition: MethodDefinition): MethodLayout {
     layout: LayoutCheckpoint;
   }[] = [];
 
+  let cursorX = 0;
   phases.forEach((phase, i) => {
-    const node = g.node(`p${i}`);
-    const size = sizes[i];
-    if (!node || !size) return;
-    const x = node.x - PHASE_WIDTH / 2;
-    const y = node.y - size.height / 2;
+    const plan = plans[i];
+    if (!plan) return;
+    const x = cursorX;
+    const y = centreY - plan.height / 2;
+    const hasEnd = (phaseEndIndex[i] ?? -1) >= 0;
+    const gap =
+      (fanOutcomes[i]?.length ?? 0) > 0
+        ? GAP_FAN
+        : hasEnd
+          ? GAP_CHECKPOINT
+          : GAP_PLAIN;
+    cursorX = x + plan.width + gap;
+
     const steps: LayoutStep[] = [];
+    const branches: LayoutBranch[] = [];
     const rowTop = new Map<string, { top: number; height: number }>();
+    const inner = plan.width - SIDE_LEFT - SIDE_RIGHT;
     let cursor = y + HEADER_HEIGHT;
-    (phase.steps ?? []).forEach((step, k) => {
-      const height = size.rows[k] ?? ROW_HEIGHT;
+    const addStep = (
+      k: number,
+      sx: number,
+      top: number,
+      width: number,
+      lane: string | null,
+    ) => {
+      const step = phase.steps?.[k];
+      if (!step) return 0;
+      const height = plan.stepHeight(k, lane !== null);
       steps.push({
         path: `phases.${i}.steps.${k}`,
         key: step.key,
         label: step.label,
-        x: x + 8,
-        y: cursor,
-        width: PHASE_WIDTH - 16,
+        x: sx,
+        y: top,
+        width,
         height,
         badge: pathNames(step.paths, index),
+        lane,
       });
-      rowTop.set(step.key, { top: cursor, height });
-      cursor += height;
+      rowTop.set(step.key, { top, height });
+      return height;
+    };
+    plan.segments.forEach((seg, n) => {
+      const segHeight = plan.segmentHeights[n] ?? 0;
+      if (seg.kind === "row") {
+        addStep(seg.stepIndex, x + SIDE_LEFT, cursor, inner, null);
+      } else {
+        const count = seg.lanes.size;
+        const laneWidth = (inner - (count - 1) * LANE_GAP) / count;
+        const group = definition.path_groups?.find(
+          (g) => g.key === seg.groupKey,
+        );
+        const lanes: LayoutLane[] = [];
+        [...seg.lanes.entries()].forEach(([pathKey, ks], lanePos) => {
+          const lx = x + SIDE_LEFT + lanePos * (laneWidth + LANE_GAP);
+          const top = cursor + FORK_HEIGHT;
+          let stepTop = top + LANE_HEADER;
+          for (const k of ks)
+            stepTop += addStep(k, lx, stepTop, laneWidth, pathKey);
+          lanes.push({
+            pathKey,
+            label: index.get(pathKey)?.label ?? pathKey,
+            x: lx,
+            y: top,
+            width: laneWidth,
+            height: segHeight - 2 * FORK_HEIGHT,
+            headerHeight: LANE_HEADER,
+          });
+        });
+        branches.push({
+          groupKey: seg.groupKey,
+          groupLabel: group?.label ?? seg.groupKey,
+          x: x + SIDE_LEFT,
+          y: cursor,
+          width: inner,
+          height: segHeight,
+          forkY: cursor + 6,
+          joinY: cursor + segHeight - 6,
+          lanes,
+        });
+      }
+      cursor += segHeight;
     });
+
     layoutPhases.push({
       path: `phases.${i}`,
       key: phase.key,
@@ -301,10 +469,11 @@ export function layoutMethod(definition: MethodDefinition): MethodLayout {
       index: i,
       x,
       y,
-      width: PHASE_WIDTH,
-      height: size.height,
+      width: plan.width,
+      height: plan.height,
       headerHeight: HEADER_HEIGHT,
       steps,
+      branches,
     });
 
     const stacked = new Map<string, number>();
@@ -319,15 +488,13 @@ export function layoutMethod(definition: MethodDefinition): MethodLayout {
         const row = rowTop.get(position.after_step);
         const n = stacked.get(position.after_step) ?? 0;
         stacked.set(position.after_step, n + 1);
-        cx = x + PHASE_WIDTH;
+        cx = x + plan.width;
         cy = row
           ? row.top + DIAMOND / 2 + 2 + n * (DIAMOND + 4)
           : y + HEADER_HEIGHT / 2;
       } else {
-        const cpNode = g.node(`c${i}`);
-        const base = cpNode ?? { x: x + PHASE_WIDTH + 40, y: node.y };
-        cx = base.x;
-        cy = base.y + endStack * (DIAMOND + 8);
+        cx = x + plan.width + DIAMOND_OFFSET;
+        cy = centreY + endStack * (DIAMOND + 8);
         endStack += 1;
       }
       const layout: LayoutCheckpoint = {
@@ -354,55 +521,76 @@ export function layoutMethod(definition: MethodDefinition): MethodLayout {
     if (i >= phases.length - 1) return;
     const first = phaseEndIndex[i] ?? -1;
     const hasCheckpoint = first >= 0;
-    const fromId = hasCheckpoint ? `c${i}` : `p${i}`;
     const nextPhase = layoutPhases[i + 1];
     const thisPhase = layoutPhases[i];
     if (!nextPhase || !thisPhase) return;
     const cpLayout = hasCheckpoint
       ? checkpointByPath.get(`phases.${i}.checkpoints.${first}`)
       : undefined;
-    const advance = hasCheckpoint
-      ? (phases[i]?.checkpoints?.[first]?.outcomes ?? []).find(
-          (o) => o.effect === "advance",
-        )
-      : undefined;
+    const fan = fanOutcomes[i] ?? [];
     const startPoint = cpLayout
       ? { x: cpLayout.x + DIAMOND / 2, y: cpLayout.y }
-      : {
-          x: thisPhase.x + thisPhase.width,
-          y: thisPhase.y + thisPhase.height / 2,
-        };
-    const endPoint = { x: nextPhase.x, y: nextPhase.y + nextPhase.height / 2 };
-    const points = [
-      startPoint,
-      hasCheckpoint ? { x: endPoint.x, y: startPoint.y } : endPoint,
-    ];
-    edges.push({
-      id: `advance:${fromId}->p${i + 1}`,
-      kind: "advance",
-      from: cpLayout?.path ?? thisPhase.path,
-      to: nextPhase.path,
-      points,
-      curve: false,
-      label: advance?.sets_path ? edgeLabel(advance, index) : null,
-      labelAt: mid(points, false),
-    });
+      : { x: thisPhase.x + thisPhase.width, y: centreY };
+    const fromPath = cpLayout?.path ?? thisPhase.path;
+    if (fan.length > 0) {
+      const midX = startPoint.x + 26;
+      fan.forEach((outcome, n) => {
+        const ty =
+          nextPhase.y +
+          nextPhase.height / 2 +
+          (n - (fan.length - 1) / 2) * FAN_SPREAD;
+        const label = outcome.sets_path
+          ? (index.get(outcome.sets_path)?.label ?? outcome.label)
+          : outcome.label;
+        const points = [
+          startPoint,
+          { x: midX, y: startPoint.y },
+          { x: midX, y: ty },
+          { x: nextPhase.x, y: ty },
+        ];
+        edges.push({
+          id: `advance:${fromPath}:${outcome.key}`,
+          kind: "advance",
+          from: fromPath,
+          to: nextPhase.path,
+          points,
+          curve: false,
+          label,
+          labelAt: { x: (midX + nextPhase.x) / 2, y: ty },
+          setsPath: outcome.sets_path ?? null,
+        });
+      });
+    } else {
+      const points = [startPoint, { x: nextPhase.x, y: startPoint.y }];
+      edges.push({
+        id: `advance:${fromPath}->p${i + 1}`,
+        kind: "advance",
+        from: fromPath,
+        to: nextPhase.path,
+        points,
+        curve: false,
+        label: null,
+        labelAt: mid(points, false),
+        setsPath: null,
+      });
+    }
     if (cpLayout) {
       const out = { x: thisPhase.x + thisPhase.width, y: cpLayout.y };
+      const into = { x: cpLayout.x - DIAMOND / 2, y: cpLayout.y };
       edges.push({
         id: `link:p${i}->${cpLayout.path}`,
         kind: "advance",
         from: thisPhase.path,
         to: cpLayout.path,
-        points: [out, { x: cpLayout.x - DIAMOND / 2, y: cpLayout.y }],
+        points: [out, into],
         curve: false,
         label: null,
-        labelAt: mid([out, { x: cpLayout.x, y: cpLayout.y }], false),
+        labelAt: mid([out, into], false),
+        setsPath: null,
       });
     }
   });
 
-  const lastPhase = layoutPhases[layoutPhases.length - 1];
   const rightEdge = Math.max(
     0,
     ...layoutPhases.map((p) => p.x + p.width),
@@ -412,8 +600,12 @@ export function layoutMethod(definition: MethodDefinition): MethodLayout {
   const topEdge = layoutPhases.length
     ? Math.min(...layoutPhases.map((p) => p.y))
     : 0;
-  const centerY = lastPhase ? lastPhase.y + lastPhase.height / 2 : 0;
 
+  const endDefs = definition.end_states ?? [];
+  const completed = endDefs.filter((e) => e.kind === "completed");
+  const stopped = endDefs.filter((e) => e.kind === "stopped");
+
+  const downs = new Map<string, DownEdge[]>();
   type ReturnSpec = {
     layout: LayoutCheckpoint;
     outcome: MethodOutcome;
@@ -421,26 +613,80 @@ export function layoutMethod(definition: MethodDefinition): MethodLayout {
   };
   const returns: ReturnSpec[] = [];
   for (const { cp, layout } of sourceCheckpoint) {
+    const list: DownEdge[] = [];
     for (const outcome of cp.outcomes ?? []) {
-      if (outcome.effect !== "return") continue;
-      const target = layoutPhases.find((p) => p.key === outcome.target_phase);
-      if (target) returns.push({ layout, outcome, target });
+      if (outcome.effect === "return") {
+        const target = layoutPhases.find((p) => p.key === outcome.target_phase);
+        if (!target) continue;
+        returns.push({ layout, outcome, target });
+        list.push({ kind: "return", outcome, target: target.path });
+      }
     }
+    for (const outcome of cp.outcomes ?? []) {
+      if (
+        outcome.effect === "stop" &&
+        endDefs.some((e) => e.key === outcome.end_state)
+      ) {
+        list.push({ kind: "stop", outcome, target: outcome.end_state ?? "" });
+      }
+    }
+    downs.set(layout.path, list);
   }
+
+  const downStart = (layout: LayoutCheckpoint, slot: number): Point[] => {
+    const count = downs.get(layout.path)?.length ?? 1;
+    if (layout.placement === "phase_end") {
+      const off = (slot - (count - 1) / 2) * 8;
+      return [{ x: layout.x + off, y: layout.y + DIAMOND / 2 - Math.abs(off) }];
+    }
+    const gx = layout.x + DIAMOND / 2 + 8 + slot * 8;
+    return [
+      { x: layout.x + DIAMOND / 2, y: layout.y },
+      { x: gx, y: layout.y },
+    ];
+  };
+  const slotOf = (layout: LayoutCheckpoint, kind: string, outcomeKey: string) =>
+    Math.max(
+      0,
+      (downs.get(layout.path) ?? []).findIndex(
+        (d) => d.kind === kind && d.outcome.key === outcomeKey,
+      ),
+    );
+
   returns.sort(
     (a, b) =>
       Math.abs(a.layout.x - a.target.x) - Math.abs(b.layout.x - b.target.x),
   );
-  returns.forEach(({ layout, outcome, target }, lane) => {
-    const depth = bottomEdge + 36 + lane * LANE_GAP;
-    const start = { x: layout.x, y: layout.y + DIAMOND / 2 };
-    const targetX = target.x + target.width / 2 + ((lane % 3) - 1) * 14;
-    const end = { x: targetX, y: target.y + target.height };
+  const targetUse = new Map<string, number>();
+  const targetCount = new Map<string, number>();
+  returns.forEach((r) =>
+    targetCount.set(r.target.path, (targetCount.get(r.target.path) ?? 0) + 1),
+  );
+  const lanes: { from: number; to: number }[][] = [];
+  returns.forEach(({ layout, outcome, target }) => {
+    const slot = slotOf(layout, "return", outcome.key);
+    const head = downStart(layout, slot);
+    const last = head[head.length - 1] as Point;
+    const used = targetUse.get(target.path) ?? 0;
+    targetUse.set(target.path, used + 1);
+    const total = targetCount.get(target.path) ?? 1;
+    const targetX = target.x + target.width / 2 + (used - (total - 1) / 2) * 18;
+    const from = Math.min(last.x, targetX) - 14;
+    const to = Math.max(last.x, targetX) + 14;
+    let lane = lanes.findIndex((l) =>
+      l.every((s) => to < s.from || from > s.to),
+    );
+    if (lane < 0) {
+      lanes.push([]);
+      lane = lanes.length - 1;
+    }
+    lanes[lane]?.push({ from, to });
+    const depth = bottomEdge + 30 + lane * LANE_STEP;
     const points = [
-      start,
-      { x: start.x, y: depth },
+      ...head,
+      { x: last.x, y: depth },
       { x: targetX, y: depth },
-      end,
+      { x: targetX, y: target.y + target.height },
     ];
     edges.push({
       id: `return:${layout.path}:${outcome.key}`,
@@ -448,19 +694,17 @@ export function layoutMethod(definition: MethodDefinition): MethodLayout {
       from: layout.path,
       to: target.path,
       points,
-      curve: true,
+      curve: false,
       label: edgeLabel(outcome, index),
-      labelAt: { x: (start.x + targetX) / 2, y: depth + 12 },
+      labelAt: { x: (last.x + targetX) / 2, y: depth },
+      setsPath: outcome.sets_path ?? null,
     });
   });
 
-  const endDefs = definition.end_states ?? [];
-  const completed = endDefs.filter((e) => e.kind === "completed");
-  const stopped = endDefs.filter((e) => e.kind === "stopped");
+  const laneBottom = bottomEdge + 30 + Math.max(lanes.length, 1) * LANE_STEP;
+  const stopY = laneBottom + 26;
   const endStates: LayoutEndState[] = [];
-  const stopStartY =
-    bottomEdge + 36 + Math.max(returns.length, 1) * LANE_GAP + 50;
-  const completedX = rightEdge + 90;
+  const completedX = rightEdge + 56;
   completed.forEach((e, n) => {
     endStates.push({
       path: `end_states.${endDefs.indexOf(e)}`,
@@ -468,87 +712,84 @@ export function layoutMethod(definition: MethodDefinition): MethodLayout {
       label: e.label,
       kind: "completed",
       x: completedX,
-      y: centerY - END_HEIGHT / 2 + n * (END_HEIGHT + 16),
-      width: 140,
+      y: centreY - END_HEIGHT / 2 + n * (END_HEIGHT + 16),
+      width: 130,
       height: END_HEIGHT,
     });
   });
-  const stopWidths = new Map<string, number>();
-  stopped.forEach((e) => {
-    let count = 0;
-    for (const { cp } of sourceCheckpoint) {
-      for (const o of cp.outcomes ?? []) {
-        if (o.effect === "stop" && o.end_state === e.key) count += 1;
-      }
-    }
-    stopWidths.set(e.key, Math.max(160, count * 24 + 20));
-  });
-  let stopX = layoutPhases[0]?.x ?? 0;
-  stopped.forEach((e) => {
-    const width = stopWidths.get(e.key) ?? 160;
+  const stopSpan = Math.max(rightEdge, 160);
+  const stopWidth = stopped.length ? stopSpan / stopped.length : stopSpan;
+  stopped.forEach((e, n) => {
     endStates.push({
       path: `end_states.${endDefs.indexOf(e)}`,
       key: e.key,
       label: e.label,
       kind: "stopped",
-      x: stopX,
-      y: stopStartY,
-      width,
+      x: n * stopWidth,
+      y: stopY,
+      width: stopWidth - (stopped.length > 1 ? 12 : 0),
       height: END_HEIGHT,
     });
-    stopX += width + 40;
   });
 
-  const fanIn = new Map<string, number>();
   for (const { cp, layout } of sourceCheckpoint) {
     for (const outcome of cp.outcomes ?? []) {
-      const effect: OutcomeEffect = outcome.effect;
-      if (effect !== "stop" && effect !== "complete") continue;
-      const end = endStates.find((e) => e.key === outcome.end_state);
-      if (!end) continue;
-      if (effect === "complete") {
+      if (outcome.effect === "complete") {
+        const end = endStates.find((e) => e.key === outcome.end_state);
+        if (!end) continue;
         const start = { x: layout.x + DIAMOND / 2, y: layout.y };
         const finish = { x: end.x, y: end.y + end.height / 2 };
         const midX = (start.x + finish.x) / 2;
-        const points = [
-          start,
-          { x: midX, y: start.y },
-          { x: midX, y: finish.y },
-          finish,
-        ];
+        const points =
+          Math.abs(start.y - finish.y) < 1
+            ? [start, finish]
+            : [
+                start,
+                { x: midX, y: start.y },
+                { x: midX, y: finish.y },
+                finish,
+              ];
         edges.push({
           id: `complete:${layout.path}:${outcome.key}`,
           kind: "complete",
           from: layout.path,
           to: end.path,
           points,
-          curve: true,
+          curve: false,
           label: edgeLabel(outcome, index),
-          labelAt: mid(points, true),
+          labelAt: { x: (start.x + finish.x) / 2, y: start.y },
+          setsPath: null,
         });
-        continue;
+      } else if (outcome.effect === "stop") {
+        const end = endStates.find((e) => e.key === outcome.end_state);
+        if (!end) continue;
+        const head = downStart(layout, slotOf(layout, "stop", outcome.key));
+        const last = head[head.length - 1] as Point;
+        const ex = Math.min(
+          Math.max(last.x, end.x + 10),
+          end.x + end.width - 10,
+        );
+        const points =
+          ex === last.x
+            ? [...head, { x: ex, y: end.y }]
+            : [
+                ...head,
+                { x: last.x, y: end.y - 12 },
+                { x: ex, y: end.y - 12 },
+                { x: ex, y: end.y },
+              ];
+        edges.push({
+          id: `stop:${layout.path}:${outcome.key}`,
+          kind: "stop",
+          from: layout.path,
+          to: end.path,
+          points,
+          curve: false,
+          label: null,
+          labelAt: last,
+          setsPath: null,
+        });
       }
-      const slot = fanIn.get(end.key) ?? 0;
-      fanIn.set(end.key, slot + 1);
-      const start = { x: layout.x, y: layout.y + DIAMOND / 2 };
-      const finish = { x: end.x + 12 + slot * 24, y: end.y };
-      const midY = (start.y + finish.y) / 2;
-      const points = [
-        start,
-        { x: start.x, y: midY },
-        { x: finish.x, y: midY },
-        finish,
-      ];
-      edges.push({
-        id: `stop:${layout.path}:${outcome.key}`,
-        kind: "stop",
-        from: layout.path,
-        to: end.path,
-        points,
-        curve: true,
-        label: null,
-        labelAt: mid(points, true),
-      });
     }
   }
 
@@ -582,6 +823,7 @@ export function layoutMethod(definition: MethodDefinition): MethodLayout {
   const rights = [rightEdge, ...endStates.map((e) => e.x + e.width)];
   const bottoms = [
     bottomEdge,
+    laneBottom,
     ...endStates.map((e) => e.y + e.height),
     ...checkpoints.map((c) => c.y + c.size / 2),
   ];
@@ -594,6 +836,7 @@ export function layoutMethod(definition: MethodDefinition): MethodLayout {
     edges,
     width: Math.max(...rights),
     height: Math.max(...bottoms) - Math.min(...tops),
+    top: Math.min(...tops),
   };
 }
 

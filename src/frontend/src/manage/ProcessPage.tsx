@@ -374,7 +374,6 @@ export function ProcessPage() {
       {publishIssues.length > 0 && <IssueList issues={publishIssues} />}
 
       <section className={styles.section}>
-        <h2 className={styles.sectionTitle}>Methods</h2>
         {loading ? (
           <LoadingState>Loading methods…</LoadingState>
         ) : loadError ? (
@@ -382,35 +381,40 @@ export function ProcessPage() {
         ) : methods.length === 0 ? (
           <EmptyState>No methods yet. Import a method file below.</EmptyState>
         ) : (
-          <Table
-            caption="Methods"
-            rows={methods}
-            getRowKey={(m) => m.key}
-            onRowClick={selectMethod}
-            columns={[
-              { key: "name", header: "Name", render: (m) => m.name },
-              { key: "key", header: "Key", render: (m) => m.key },
-              {
-                key: "published",
-                header: "Published",
-                render: (m) =>
-                  m.published_version
-                    ? `Version ${m.published_version.version}`
-                    : "None",
-              },
-              {
-                key: "draft",
-                header: "Draft",
-                render: (m) =>
-                  m.draft_version ? `Version ${m.draft_version.version}` : "",
-              },
-              {
-                key: "projects",
-                header: "Projects",
-                render: (m) => String(m.project_count),
-              },
-            ]}
-          />
+          <>
+            <Table
+              caption="Methods"
+              rows={methods}
+              getRowKey={(m) => m.key}
+              onRowClick={selectMethod}
+              columns={[
+                { key: "name", header: "Name", render: (m) => m.name },
+                { key: "key", header: "Key", render: (m) => m.key },
+                {
+                  key: "published",
+                  header: "Published",
+                  render: (m) =>
+                    m.published_version
+                      ? `Version ${m.published_version.version}`
+                      : "None",
+                },
+                {
+                  key: "draft",
+                  header: "Draft",
+                  render: (m) =>
+                    m.draft_version ? `Version ${m.draft_version.version}` : "",
+                },
+                {
+                  key: "projects",
+                  header: "Projects",
+                  render: (m) => String(m.project_count),
+                },
+              ]}
+            />
+            <p className={styles.hint}>
+              Select a method to see its versions, its flow and who decides.
+            </p>
+          </>
         )}
       </section>
 
@@ -512,6 +516,7 @@ export function ProcessPage() {
           <Table
             caption="Versions"
             rows={detail.versions}
+            emptyMessage="This method has no versions yet."
             getRowKey={(v) => String(v.version)}
             onRowClick={(v) => void loadVersion(detail.key, v.version)}
             columns={[
@@ -574,6 +579,7 @@ export function ProcessPage() {
                 Issues in version {version.version}
               </h3>
               <IssueList issues={version.issues} />
+              <h3 className={styles.subtitle}>Flow</h3>
               <MethodViewer
                 definition={version.definition}
                 bindings={bindings}
@@ -588,6 +594,10 @@ export function ProcessPage() {
             <p className={styles.meta}>This method has no authorities.</p>
           ) : (
             <>
+              <p className={styles.meta}>
+                Team authorities are tied to a team here. Role authorities are
+                filled in per project.
+              </p>
               <Table
                 caption="Authorities"
                 rows={bindings}

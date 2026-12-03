@@ -13,37 +13,36 @@
   gap: var(--space-3);
 }
 
-.toolbar label {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  font-size: var(--font-size-sm);
-}
-
-.toolbar select {
-  height: 32px;
-  padding: 0 var(--space-2);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-md);
-  background: var(--color-white);
-  color: var(--color-dark-text);
+.spacer {
+  flex: 1;
 }
 
 .checkbox {
-  flex-direction: row !important;
+  display: inline-flex;
   align-items: center;
-  gap: var(--space-2) !important;
-  height: 32px;
+  gap: var(--space-2);
+  height: 36px;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+}
+
+.checkbox input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--color-brand-dark-blue);
+  cursor: pointer;
 }
 
 .main {
   display: flex;
+  flex-direction: column;
   gap: var(--space-4);
-  align-items: flex-start;
+  align-items: stretch;
 }
 
 .canvas {
-  flex: 1;
+  flex: none;
   min-width: 0;
   position: relative;
   overflow: hidden;
@@ -51,6 +50,18 @@
   border-radius: var(--radius-lg);
   background: var(--color-page-background);
   user-select: none;
+}
+
+.panel {
+  box-sizing: border-box;
+  width: 100%;
+  max-height: 360px;
+  overflow-y: auto;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-white);
+  color: var(--color-dark-text);
 }
 
 .node {

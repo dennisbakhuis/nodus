@@ -72,6 +72,7 @@ type Props = {
   resolved: Resolved | null;
   bindings?: Binding[];
   applies: boolean;
+  className?: string;
 };
 
 /** Side panel with the details of the selected phase, step, checkpoint or end state. */
@@ -80,6 +81,7 @@ export function MethodDetailPanel({
   resolved,
   bindings,
   applies,
+  className,
 }: Props) {
   const paths = pathIndex(definition);
   const fieldLabel = (key: string) =>
@@ -306,10 +308,8 @@ export function MethodDetailPanel({
   return (
     <aside
       aria-label="Details"
+      className={className}
       style={{
-        flex: "0 0 300px",
-        maxHeight: 460,
-        overflowY: "auto",
         padding: "var(--space-3) var(--space-4)",
         border: "1px solid var(--color-border)",
         borderRadius: "var(--radius-lg)",
