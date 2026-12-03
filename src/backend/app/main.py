@@ -46,6 +46,7 @@ from app.routers import (
     topic_persons_router,
     users_router,
 )
+from app.routers.teams import router as teams_router
 from app.schemas import HealthResponse
 from app.services.persons import ensure_person_for_user
 
@@ -100,6 +101,8 @@ def _env_allows_demo_seeding() -> bool:
 DEFAULT_SETTINGS = {
     "radar.title": "Technology Radar",
     "radar.center_logo_url": "nodus",
+    "funnel.enabled": "false",
+    "funnel.tab_label": "Funnel",
 }
 
 
@@ -360,6 +363,7 @@ application.include_router(peer_import_router, prefix="/api", dependencies=_gate
 application.include_router(segments_router, prefix="/api", dependencies=_gated)
 application.include_router(settings_router, prefix="/api", dependencies=_gated)
 application.include_router(users_router, prefix="/api", dependencies=_gated)
+application.include_router(teams_router, prefix="/api", dependencies=_gated)
 application.include_router(api_keys_router, prefix="/api", dependencies=_gated)
 application.include_router(backup_router, prefix="/api", dependencies=_gated)
 

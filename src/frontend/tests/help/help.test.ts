@@ -46,3 +46,13 @@ describe("loadHelpContent", () => {
     expect(md).toBe(loadHelpContent("default"));
   });
 });
+
+describe("teams help", () => {
+  it("maps /manage/teams and ships its content", () => {
+    expect(routeToHelp("/manage/teams")).toEqual({
+      slug: "manage-teams",
+      title: "Teams",
+    });
+    expect(loadHelpContent("manage-teams")).toContain("# Teams");
+  });
+});

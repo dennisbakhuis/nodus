@@ -19,11 +19,13 @@ from app.models.movement_event import EventType, MovementEvent
 from app.models.party import Party
 from app.models.peer_reference import PeerReference, PeerReferenceUrl
 from app.models.person import Person
+from app.models.record_grant import GrantLevel, RecordGrant
 from app.models.relation import Relation, RelationType
 from app.models.segment import Segment
 from app.models.setting import Setting
 from app.models.source import Source
 from app.models.strategic_innovation_field import StrategicInnovationField
+from app.models.team import Team, TeamMember
 from app.models.technology import RegistryStatus, Ring, Technology
 from app.models.topic import Topic
 from app.models.topic_person_link import PersonLinkRole, TopicPersonLink
@@ -38,6 +40,7 @@ __all__ = [
     "Cycle",
     "EventType",
     "Factsheet",
+    "GrantLevel",
     "ImpactPotential",
     "ImplementationFeasibility",
     "Initiative",
@@ -50,6 +53,7 @@ __all__ = [
     "PeerReferenceUrl",
     "Person",
     "PersonLinkRole",
+    "RecordGrant",
     "RegistryStatus",
     "Relation",
     "RelationType",
@@ -61,6 +65,8 @@ __all__ = [
     "StrategicInnovationField",
     "StrategicRelevance",
     "TaxCreditCandidate",
+    "Team",
+    "TeamMember",
     "Technology",
     "TimeToMainstream",
     "Topic",

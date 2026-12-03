@@ -38,7 +38,12 @@ describe("Manage navigation grouping", () => {
       "People",
       "Import References",
     ]);
-    expect(groupLabels("Access")).toEqual(["Users", "Data Visibility", "API"]);
+    expect(groupLabels("Access")).toEqual([
+      "Users",
+      "Teams",
+      "Data Visibility",
+      "API",
+    ]);
     expect(groupLabels("System")).toEqual(["Backup & Restore", "Settings"]);
     expect(screen.queryByRole("group", { name: "Funnel" })).toBeNull();
   });
@@ -57,7 +62,7 @@ describe("Manage navigation grouping", () => {
   });
 
   it("assigns every item to a group and keeps routes", () => {
-    expect(MANAGE_NAV).toHaveLength(10);
+    expect(MANAGE_NAV).toHaveLength(11);
     expect(MANAGE_NAV.every((i) => i.group)).toBe(true);
     expect(MANAGE_NAV.find((i) => i.to === "/manage/groups")?.label).toBe(
       "Technology groups",

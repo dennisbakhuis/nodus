@@ -6,6 +6,7 @@ export { SettingsPage } from "./SettingsPage";
 export { SegmentsPage } from "./SegmentsPage";
 export { PersonsPage } from "./PersonsPage";
 export { UsersPage } from "./UsersPage";
+export { TeamsPage } from "./TeamsPage";
 export { VisibilityPage } from "./VisibilityPage";
 export { BackupPage } from "./BackupPage";
 export * from "./types";

@@ -81,15 +81,81 @@ walkthrough in **§ Enabling Entra SSO** below).
 
 ## Permission enforcement
 
-Every router uses one of three FastAPI dependencies (defined in `auth.py`):
+Every router uses one of four FastAPI dependencies (defined in `auth.py`):
 
 - `OptionalUserDep` — endpoint is public; visibility filtered by
   `is_public_only(user)` server-side.
+- `ReaderDep` — requires an internal account: Reader, Writer or Admin.
+  Anonymous → 401, `public_reader` → 403. It does not rely on
+  `NODUS_PUBLIC_READER_DISABLED`: public callers are refused whether or not
+  that flag is set. The synthetic admin of auth mode `disabled` passes.
 - `WriterDep` — requires Writer or Admin. Anonymous → 401, Reader → 403.
 - `AdminDep` — requires Admin. Anonymous → 401, anyone else → 403.
 
 API keys (prefix `ntr_`) resolve to the owning user with that user's role and
 are accepted on any endpoint that accepts a bearer token.
+
+### Teams
+
+A team is a named set of user accounts (table `team`, members in
+`team_member`); a user can be in several teams. Each team has a `key`, a slug
+derived from its name at creation that never changes when the team is renamed,
+so configuration can refer to a team by key. Endpoints, under `/api/teams`:
+
+| Endpoint | Who | Notes |
+|---|---|---|
+| `GET /teams` | `ReaderDep` | Every team with its members |
+| `GET /teams/member-options?q=` | `ReaderDep` | Up to 20 active internal accounts matching by name |
+| `POST /teams` | `AdminDep` | 409 when the name or the derived key is taken |
+| `PATCH /teams/{id}` | `AdminDep` | Rename or change the description; the key stays |
+| `DELETE /teams/{id}` | `AdminDep` | 409 when the team is in use |
+| `PUT /teams/{id}/members` | `AdminDep` | Replaces the member list; unknown user → 404, public-reader account → 422 |
+
+Member data is a display name and a department only: the linked People
+profile's full name (falling back to the account's first and last name) and
+its department. E-mail addresses, usernames and roles are never returned, and
+the picker never matches on them, so a reader who can add people to a record
+gains no access to the user list or the person directory.
+
+"In use" is decided by checks that later features register with
+`register_team_usage_check(check)` in `app/services/teams.py`; a check returns a
+short reason or `None`.
+
+### Per-record grants
+
+Table `record_grant` gives one user the level `owner` or `editor` on one record,
+identified by `record_type` (e.g. `project`) and `record_id`. The table is
+generic so other record types can use it later. Grants sit on top of roles
+(`app/services/grants.py`):
+
+| Caller | Without a grant | With an owner or editor grant |
+|---|---|---|
+| Anonymous, `public_reader` | Cannot edit | Cannot edit (grant ignored) |
+| Reader | Cannot edit | Can edit that record |
+| Writer | Cannot edit | Can edit that record |
+| Admin (incl. the synthetic admin) | Can edit | Can edit |
+
+Grants are checked against an active internal account on every request, so a
+deactivated or demoted account loses its rights at once. Deleting a user
+removes their grants and team memberships (`ON DELETE CASCADE`); "granted by"
+is kept as a name snapshot. Routes guard a record with
+`Depends(require_record_editor("project", id_param="project_id"))`:
+anonymous → 401, anyone without edit rights → 403.
+
+### Funnel access
+
+The funnel is visible to a caller when all of these hold
+(`can_view_funnel` in `app/services/visibility.py`):
+
+- the caller is an active internal account (never anonymous or
+  `public_reader`, even if an admin grants them the capability);
+- the caller's role holds the `funnel_view` capability (default: reader,
+  writer, admin), configured in the `access.capabilities` setting;
+- the setting `funnel.enabled` is `true` (seeded as `false`).
+
+The tab label is the setting `funnel.tab_label` (seeded as `Funnel`). Both
+settings are read through `GET /api/settings/{key}` like other settings and
+written through `PUT /api/settings/{key}`, which requires Admin.
 
 ## What anonymous visitors can do (canonical contract)
 

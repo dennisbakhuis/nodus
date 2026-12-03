@@ -21,6 +21,7 @@ import { SegmentsPage } from "./manage/SegmentsPage";
 import { GroupsPage } from "./manage/GroupsPage";
 import { PersonsPage } from "./manage/PersonsPage";
 import { UsersPage } from "./manage/UsersPage";
+import { TeamsPage } from "./manage/TeamsPage";
 import { VisibilityPage } from "./manage/VisibilityPage";
 import { BackupPage } from "./manage/BackupPage";
 import { ImportPage } from "./manage/ImportPage";
@@ -105,6 +106,14 @@ function RoutedContent() {
             element={
               <ProtectedRoute requireRole="admin" redirectTo="/manage/cycles">
                 <UsersPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="teams"
+            element={
+              <ProtectedRoute requireRole="admin" redirectTo="/manage/cycles">
+                <TeamsPage />
               </ProtectedRoute>
             }
           />

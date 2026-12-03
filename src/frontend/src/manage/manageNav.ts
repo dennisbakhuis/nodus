@@ -32,6 +32,7 @@ export const MANAGE_NAV: ManageNavItem[] = [
   },
   { to: "/manage/persons", label: "People", role: "writer", group: "radar" },
   { to: "/manage/users", label: "Users", role: "admin", group: "access" },
+  { to: "/manage/teams", label: "Teams", role: "admin", group: "access" },
   {
     to: "/manage/visibility",
     label: "Data Visibility",

@@ -27,6 +27,7 @@ const routes: Route[] = [
   { match: /^\/manage\/groups/, slug: "manage-groups", title: "Groups" },
   { match: /^\/manage\/persons/, slug: "manage-persons", title: "People" },
   { match: /^\/manage\/users/, slug: "manage-users", title: "Users" },
+  { match: /^\/manage\/teams/, slug: "manage-teams", title: "Teams" },
   {
     match: /^\/manage\/visibility/,
     slug: "manage-visibility",

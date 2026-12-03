@@ -11,6 +11,7 @@ from typing import Any
 
 from sqlmodel import Session, select
 
+from app.auth import is_internal_user
 from app.models.setting import Setting
 from app.models.user import User, UserRole
 
@@ -62,7 +63,12 @@ CAPABILITY_SETTING_KEY = "access.capabilities"
 DEFAULT_CAPABILITIES: dict[str, list[str]] = {
     "cycle_selector": INTERNAL_ROLES,
     "list_view": INTERNAL_ROLES,
+    "funnel_view": INTERNAL_ROLES,
 }
+
+FUNNEL_CAPABILITY = "funnel_view"
+FUNNEL_ENABLED_SETTING_KEY = "funnel.enabled"
+FUNNEL_TAB_LABEL_SETTING_KEY = "funnel.tab_label"
 
 
 def _user_role(user: User | None) -> str:
@@ -112,6 +118,27 @@ def role_has_capability(config: dict[str, list[str]], capability: str, role: str
         return True
     allowed = config.get(capability, DEFAULT_CAPABILITIES.get(capability, []))
     return role in allowed
+
+
+def _setting_is_true(session: Session, key: str) -> bool:
+    """Whether a Setting row holds ``true`` or ``1``, the values the frontend treats as on."""
+    row = session.exec(select(Setting).where(Setting.key == key)).first()
+    return row is not None and row.value.strip().lower() in {"true", "1"}
+
+
+def can_view_funnel(session: Session, user: User | None) -> bool:
+    """Whether ``user`` may see the funnel.
+
+    Requires an active internal account (reader, writer or admin), the
+    ``funnel_view`` capability for that role, and the ``funnel.enabled``
+    setting. Anonymous callers and public readers are refused even when an
+    admin has granted them the capability.
+    """
+    if user is None or not is_internal_user(user):
+        return False
+    if not role_has_capability(load_capabilities(session), FUNNEL_CAPABILITY, user.role):
+        return False
+    return _setting_is_true(session, FUNNEL_ENABLED_SETTING_KEY)
 
 
 def _strip_path(payload: dict[str, Any], path: str) -> None:

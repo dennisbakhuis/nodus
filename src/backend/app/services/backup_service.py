@@ -42,11 +42,14 @@ from app.models import (
     PeerReference,
     PeerReferenceUrl,
     Person,
+    RecordGrant,
     Relation,
     Segment,
     Setting,
     Source,
     StrategicInnovationField,
+    Team,
+    TeamMember,
     Technology,
     Topic,
     TopicPersonLink,
@@ -87,6 +90,9 @@ _TABLE_ORDER: list[tuple[str, type[SQLModel]]] = [
     ("cycle", Cycle),
     ("movement_event", MovementEvent),
     ("setting", Setting),
+    ("team", Team),
+    ("team_member", TeamMember),
+    ("record_grant", RecordGrant),
 ]
 
 # Tables whose data is intentionally excluded from backups (ephemeral auth
@@ -107,6 +113,7 @@ _NATURAL_KEYS: dict[str, str] = {
     "user": "username",
     "topic": "slug",
     "setting": "key",
+    "team": "key",
 }
 
 

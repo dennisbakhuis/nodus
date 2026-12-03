@@ -4,7 +4,11 @@ import { getSetting, upsertSetting } from "./settings";
 
 export type CapabilityConfig = Record<string, string[]>;
 
-export const CAPABILITY_KEYS = ["cycle_selector", "list_view"] as const;
+export const CAPABILITY_KEYS = [
+  "cycle_selector",
+  "list_view",
+  "funnel_view",
+] as const;
 export type CapabilityKey = (typeof CAPABILITY_KEYS)[number];
 
 const CAPABILITY_SETTING_KEY = "access.capabilities";
@@ -16,6 +20,7 @@ const INTERNAL_ROLES = ["reader", "writer", "admin"];
 export const DEFAULT_CAPABILITIES: CapabilityConfig = {
   cycle_selector: INTERNAL_ROLES,
   list_view: INTERNAL_ROLES,
+  funnel_view: INTERNAL_ROLES,
 };
 
 export async function getCapabilityConfig(): Promise<CapabilityConfig> {
