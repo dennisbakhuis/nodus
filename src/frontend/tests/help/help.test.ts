@@ -56,3 +56,13 @@ describe("teams help", () => {
     expect(loadHelpContent("manage-teams")).toContain("# Teams");
   });
 });
+
+describe("process help", () => {
+  it("maps /manage/process and ships its content", () => {
+    expect(routeToHelp("/manage/process")).toEqual({
+      slug: "manage-process",
+      title: "Process",
+    });
+    expect(loadHelpContent("manage-process")).toContain("# Process");
+  });
+});

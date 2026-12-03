@@ -11,3 +11,4 @@ export { VisibilityPage } from "./VisibilityPage";
 export { BackupPage } from "./BackupPage";
 export * from "./types";
 export * from "./api";
+export { ProcessPage } from "./ProcessPage";

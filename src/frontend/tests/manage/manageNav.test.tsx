@@ -45,7 +45,7 @@ describe("Manage navigation grouping", () => {
       "API",
     ]);
     expect(groupLabels("System")).toEqual(["Backup & Restore", "Settings"]);
-    expect(screen.queryByRole("group", { name: "Funnel" })).toBeNull();
+    expect(groupLabels("Funnel")).toEqual(["Process"]);
   });
 
   it("omits headings that have no visible items for a writer", () => {
@@ -59,10 +59,11 @@ describe("Manage navigation grouping", () => {
     ]);
     expect(groupLabels("Access")).toEqual(["API"]);
     expect(groupLabels("System")).toEqual(["Settings"]);
+    expect(screen.queryByRole("group", { name: "Funnel" })).toBeNull();
   });
 
   it("assigns every item to a group and keeps routes", () => {
-    expect(MANAGE_NAV).toHaveLength(11);
+    expect(MANAGE_NAV).toHaveLength(12);
     expect(MANAGE_NAV.every((i) => i.group)).toBe(true);
     expect(MANAGE_NAV.find((i) => i.to === "/manage/groups")?.label).toBe(
       "Technology groups",

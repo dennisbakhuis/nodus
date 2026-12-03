@@ -1,6 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { HelpMarkdown, slugifyHeading } from "../help/HelpMarkdown";
 import source from "./content/methodology.md?raw";
+import { listMethods, getPublishedVersion } from "../api/methods";
+import { useFunnelAccess } from "../shared/CapabilityRoute";
+import {
+  MethodGuideSection,
+  PROCESS_SECTION_TITLE,
+} from "../funnel/MethodGuideSection";
+import type { VersionDetail } from "../funnel/methodTypes";
+
+const funnelDocs = import.meta.glob("./content/funnel.md", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+}) as Record<string, string>;
+const funnelSource = funnelDocs["./content/funnel.md"] ?? "";
 
 type Chapter = { id: string; title: string; level: 2 | 3 };
 
@@ -23,7 +37,57 @@ function parseChapters(md: string): Chapter[] {
 }
 
 export function GuidePage() {
-  const chapters = useMemo(() => parseChapters(source), []);
+  const funnel = useFunnelAccess();
+  const showFunnel = funnel.canView;
+  const [published, setPublished] = useState<VersionDetail[]>([]);
+
+  useEffect(() => {
+    if (!showFunnel) {
+      setPublished([]);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const methods = await listMethods();
+        const loaded = await Promise.all(
+          methods
+            .filter((m) => m.published_version)
+            .map((m) => getPublishedVersion(m.key).catch(() => null)),
+        );
+        if (!cancelled)
+          setPublished(loaded.filter((v): v is VersionDetail => v !== null));
+      } catch {
+        if (!cancelled) setPublished([]);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [showFunnel]);
+
+  const chapters = useMemo(() => {
+    const base = parseChapters(source);
+    if (!showFunnel) return base;
+    const generated: Chapter[] =
+      published.length > 0
+        ? [
+            {
+              id: slugifyHeading(PROCESS_SECTION_TITLE),
+              title: PROCESS_SECTION_TITLE,
+              level: 2,
+            },
+            ...published.map(
+              (v): Chapter => ({
+                id: slugifyHeading(v.method_name),
+                title: v.method_name,
+                level: 3,
+              }),
+            ),
+          ]
+        : [];
+    return [...base, ...parseChapters(funnelSource), ...generated];
+  }, [showFunnel, published]);
   const [activeId, setActiveId] = useState<string>(chapters[0]?.id ?? "");
   const contentRef = useRef<HTMLDivElement>(null);
   const navRef = useRef<HTMLElement>(null);
@@ -174,6 +238,10 @@ export function GuidePage() {
       >
         <div style={{ maxWidth: 760 }}>
           <HelpMarkdown source={source} withAnchors />
+          {showFunnel && funnelSource && (
+            <HelpMarkdown source={funnelSource} withAnchors />
+          )}
+          {showFunnel && <MethodGuideSection versions={published} />}
         </div>
       </div>
     </div>

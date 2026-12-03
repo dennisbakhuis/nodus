@@ -26,6 +26,7 @@
     "gen:api": "openapi-ts"
   },
   "dependencies": {
+    "@dagrejs/dagre": "^3.1.4",
     "d3": "^7.9.0",
     "jspdf": "^4.2.1",
     "react": "^19.2.0",

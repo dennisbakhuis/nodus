@@ -1,0 +1,651 @@
+{
+  "format": "nodus.method",
+  "schema_version": 1,
+  "meta": {
+    "key": "five-phase-funnel",
+    "name": "Five-phase innovation funnel",
+    "description": "A generic stage-gate process for innovation projects: an idea is defined, explored with a proof of concept, demonstrated in a pilot, evaluated, and handed over for implementation. Each phase ends with a checkpoint where the project goes on, waits, returns or stops.",
+    "version_label": "1.0",
+    "authors": ["Nodus"],
+    "notes": "Bundled with Nodus as a starting point. Copy it and adapt phases, checkpoints, roles and fields to your own process."
+  },
+  "settings": {
+    "item_word": "project",
+    "identifier_prefix": "INN",
+    "review_period_days": 90,
+    "allow_editor_approval": false
+  },
+  "tracks": [],
+  "path_groups": [
+    {
+      "key": "way_forward",
+      "label": "Way forward",
+      "description": "How the project continues after the proof of concept, chosen at the exploration decision.",
+      "paths": [
+        { "key": "build", "label": "Build", "description": "Build the solution in-house." },
+        { "key": "buy", "label": "Buy", "description": "Buy the solution from a supplier." },
+        { "key": "partner", "label": "Partner", "description": "Develop the solution together with a partner." }
+      ]
+    }
+  ],
+  "roles": [
+    {
+      "key": "business-owner",
+      "label": "Business owner",
+      "description": "Owns the problem and the business case, and is accountable for the project throughout."
+    },
+    {
+      "key": "innovation-team",
+      "label": "Innovation team",
+      "description": "Runs the project through ideation, exploration, demonstration and evaluation."
+    },
+    {
+      "key": "change-team",
+      "label": "Change team",
+      "description": "Prepares and carries out the implementation in the organisation."
+    },
+    {
+      "key": "run-team",
+      "label": "Run team",
+      "description": "Operates the result once it is in use."
+    }
+  ],
+  "authorities": [
+    {
+      "key": "business-owner",
+      "label": "Business owner",
+      "description": "The business owner named on the project.",
+      "kind": "role",
+      "role_key": "business-owner"
+    },
+    {
+      "key": "decision-board",
+      "label": "Decision board",
+      "description": "Decides on proofs of concept, pilots and scale-up, and allocates the innovation budget.",
+      "kind": "team"
+    },
+    {
+      "key": "portfolio-board",
+      "label": "Portfolio board",
+      "description": "Admits projects to the delivery portfolio.",
+      "kind": "team"
+    },
+    {
+      "key": "architecture-team",
+      "label": "Architecture team",
+      "description": "Reviews fit with the target architecture.",
+      "kind": "team"
+    },
+    {
+      "key": "security-team",
+      "label": "Security team",
+      "description": "Reviews information security and data protection.",
+      "kind": "team"
+    }
+  ],
+  "fields": [
+    {
+      "key": "division",
+      "label": "Division",
+      "type": "select",
+      "options": [
+        { "key": "division-a", "label": "Division A" },
+        { "key": "division-b", "label": "Division B" },
+        { "key": "division-c", "label": "Division C" }
+      ],
+      "help": "The part of the organisation the problem belongs to. Replace these options with your own divisions."
+    },
+    {
+      "key": "strategic-theme",
+      "label": "Strategic theme",
+      "type": "text",
+      "help": "The strategic goal or theme this project contributes to."
+    },
+    {
+      "key": "expected-value",
+      "label": "Expected value",
+      "type": "long_text",
+      "help": "What the organisation gains if this works: money, time, risk, quality or another measure."
+    },
+    {
+      "key": "way-forward",
+      "label": "Way forward",
+      "type": "select",
+      "options": [
+        { "key": "build", "label": "Build" },
+        { "key": "buy", "label": "Buy" },
+        { "key": "collaborate", "label": "Collaborate" },
+        { "key": "experiment", "label": "Experiment further" }
+      ],
+      "help": "How the project continues after the proof of concept."
+    },
+    {
+      "key": "receiving-team",
+      "label": "Receiving team",
+      "type": "text",
+      "required_from_phase": "implementation",
+      "help": "The team that takes over the result for implementation and operation."
+    }
+  ],
+  "questionnaires": [
+    {
+      "key": "architecture-security",
+      "label": "Architecture and security self-assessment",
+      "intro": "Answer these questions before the proof of concept starts. When every answer is safe, the architecture and security teams are notified and the checkpoint passes after five working days without objection. An answer outside the safe range is sent to the team that owns the question for a decision.",
+      "sections": [
+        { "key": "architecture", "label": "Architecture" },
+        { "key": "security", "label": "Security" }
+      ],
+      "questions": [
+        {
+          "key": "new-technology",
+          "text": "Does the solution introduce a technology that is not yet in use in the organisation?",
+          "type": "yes_no",
+          "safe": false,
+          "section": "architecture",
+          "guidance": "New technology is not a problem in itself, but the architecture team wants to know about it early.",
+          "authority": "architecture-team"
+        },
+        {
+          "key": "integrations",
+          "text": "How many existing systems does the solution need to exchange data with?",
+          "type": "number",
+          "safe": { "min": 0, "max": 1 },
+          "section": "architecture",
+          "guidance": "Count every system the solution reads from or writes to during the proof of concept.",
+          "authority": "architecture-team"
+        },
+        {
+          "key": "hosting",
+          "text": "Where does the solution run?",
+          "type": "choice",
+          "options": [
+            { "key": "isolated-sandbox", "label": "In an isolated sandbox" },
+            { "key": "approved-cloud", "label": "In an approved cloud environment" },
+            { "key": "supplier-hosted", "label": "Hosted by the supplier" },
+            { "key": "internal-network", "label": "On the internal network" }
+          ],
+          "safe": ["isolated-sandbox", "approved-cloud"],
+          "section": "security",
+          "guidance": "Supplier-hosted and internal-network set-ups need a security review.",
+          "authority": "security-team"
+        },
+        {
+          "key": "sensitive-data",
+          "text": "Does the proof of concept use personal or confidential data?",
+          "type": "yes_no",
+          "safe": false,
+          "section": "security",
+          "guidance": "Use synthetic or anonymised data where you can.",
+          "authority": "security-team"
+        },
+        {
+          "key": "live-systems",
+          "text": "Does the proof of concept connect to live systems?",
+          "type": "yes_no",
+          "safe": false,
+          "section": "security",
+          "authority": "security-team"
+        },
+        {
+          "key": "architecture-notes",
+          "text": "Describe the intended set-up in a few sentences.",
+          "type": "text",
+          "required": false,
+          "section": "architecture"
+        }
+      ],
+      "on_safe": "notify_wait",
+      "on_flagged": "decide",
+      "wait_days": 5
+    }
+  ],
+  "phases": [
+    {
+      "key": "ideation",
+      "label": "Ideation",
+      "description": "Turn an idea into a clearly defined problem with a first estimate of its value.",
+      "group": "Innovation",
+      "raci": {
+        "business-owner": "A",
+        "innovation-team": "R",
+        "run-team": "I"
+      },
+      "steps": [
+        {
+          "key": "define-problem",
+          "label": "Identify and define the problem",
+          "description": "Describe the problem, who has it and why it matters now.",
+          "deliverables": [
+            { "key": "problem-statement", "label": "Problem statement", "kind": "text" }
+          ]
+        },
+        {
+          "key": "strategic-relevance",
+          "label": "Assess strategic relevance",
+          "description": "Relate the problem to the organisation's strategy and goals.",
+          "fields": ["division", "strategic-theme"]
+        },
+        {
+          "key": "value-potential",
+          "label": "Estimate the value potential",
+          "description": "Estimate what solving the problem is worth.",
+          "fields": ["expected-value"]
+        },
+        {
+          "key": "lean-business-case",
+          "label": "Write a lean business case",
+          "description": "Summarise problem, value, risks and the next step on one or two pages.",
+          "deliverables": [
+            { "key": "lean-business-case-document", "label": "Lean business case", "kind": "link" }
+          ]
+        }
+      ],
+      "checkpoints": [
+        {
+          "key": "ideation-decision",
+          "label": "Ideation decision",
+          "description": "The business owner decides whether the problem is worth exploring.",
+          "position": "phase_end",
+          "form": {
+            "fields": ["division", "expected-value"],
+            "deliverables": ["lean-business-case-document"]
+          },
+          "rule": "authority_decides",
+          "authorities": ["business-owner"],
+          "outcomes": [
+            { "key": "go", "label": "Go to Exploration", "effect": "advance", "allows_conditions": true },
+            { "key": "hold", "label": "Hold", "effect": "hold", "requires_rationale": true },
+            { "key": "stop", "label": "Stop", "effect": "stop", "end_state": "stopped", "requires_rationale": true }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "exploration",
+      "label": "Exploration",
+      "description": "Explore possible solutions and test the most promising one in a small proof of concept.",
+      "group": "Innovation",
+      "raci": {
+        "business-owner": "A",
+        "innovation-team": "R",
+        "change-team": "C",
+        "run-team": "I"
+      },
+      "steps": [
+        {
+          "key": "explore-landscape",
+          "label": "Explore the landscape",
+          "description": "Look at what exists: suppliers, research, peers and technologies on the radar."
+        },
+        {
+          "key": "assess-solutions",
+          "label": "Assess possible solutions",
+          "description": "Compare the options and choose one to try.",
+          "deliverables": [
+            { "key": "solution-assessment", "label": "Solution assessment", "kind": "link" }
+          ]
+        },
+        {
+          "key": "poc-proposal",
+          "label": "Propose a proof of concept",
+          "description": "Describe scope, success criteria, duration, cost and set-up of the proof of concept.",
+          "deliverables": [
+            { "key": "poc-proposal-document", "label": "Proof-of-concept proposal", "kind": "link" }
+          ]
+        },
+        {
+          "key": "run-poc",
+          "label": "Run the proof of concept",
+          "description": "Carry out the proof of concept and record the results against the success criteria.",
+          "deliverables": [
+            { "key": "poc-results", "label": "Proof-of-concept results", "kind": "link" }
+          ]
+        },
+        {
+          "key": "way-forward",
+          "label": "Define the way forward",
+          "description": "Decide how to continue: build, buy, collaborate or experiment further.",
+          "fields": ["way-forward"]
+        }
+      ],
+      "checkpoints": [
+        {
+          "key": "poc-self-check",
+          "label": "Proof-of-concept self-check",
+          "description": "The team confirms that the proof of concept stays within the conditions for a light-weight start.",
+          "position": { "after_step": "poc-proposal" },
+          "form": {
+            "deliverables": ["poc-proposal-document"],
+            "criteria": [
+              { "key": "time-boxed", "label": "Time-boxed to a few weeks" },
+              { "key": "within-budget", "label": "Within the innovation budget" },
+              { "key": "no-live-systems", "label": "No live systems involved" },
+              { "key": "clear-success-criteria", "label": "Clear success criteria" }
+            ]
+          },
+          "rule": "team_records",
+          "outcomes": [
+            { "key": "go", "label": "Conditions met", "effect": "advance" },
+            { "key": "revise", "label": "Revise the proposal", "effect": "stay" },
+            { "key": "stop", "label": "Stop", "effect": "stop", "end_state": "stopped", "requires_rationale": true }
+          ]
+        },
+        {
+          "key": "architecture-security-check",
+          "label": "Architecture and security self-assessment",
+          "description": "Passes after five working days without objection when every answer is safe; otherwise the architecture or security team decides.",
+          "position": { "after_step": "poc-proposal" },
+          "form": {
+            "questionnaires": ["architecture-security"]
+          },
+          "rule": "auto_if_safe",
+          "outcomes": [
+            { "key": "go", "label": "Cleared", "effect": "advance", "allows_conditions": true },
+            { "key": "revise", "label": "Revise and resubmit", "effect": "stay", "requires_rationale": true },
+            { "key": "stop", "label": "Stop", "effect": "stop", "end_state": "stopped", "requires_rationale": true }
+          ]
+        },
+        {
+          "key": "exploration-decision",
+          "label": "Exploration decision",
+          "description": "The decision board decides whether the project moves on to a pilot.",
+          "position": "phase_end",
+          "form": {
+            "fields": ["way-forward"],
+            "deliverables": ["poc-results"]
+          },
+          "rule": "authority_decides",
+          "authorities": ["decision-board"],
+          "outcomes": [
+            { "key": "go", "label": "Go to Demonstration", "effect": "advance", "allows_conditions": true },
+            { "key": "hold", "label": "Hold", "effect": "hold", "requires_rationale": true },
+            { "key": "return", "label": "Return to Ideation", "effect": "return", "target_phase": "ideation", "requires_rationale": true },
+            { "key": "stop", "label": "Stop", "effect": "stop", "end_state": "stopped", "requires_rationale": true },
+            { "key": "go-build", "label": "Go: build", "description": "Go to Demonstration and build the solution in-house.", "effect": "advance", "allows_conditions": true, "sets_path": "build" },
+            { "key": "go-buy", "label": "Go: buy", "description": "Go to Demonstration and buy the solution from a supplier.", "effect": "advance", "allows_conditions": true, "sets_path": "buy" },
+            { "key": "go-partner", "label": "Go: partner", "description": "Go to Demonstration and develop the solution with a partner.", "effect": "advance", "allows_conditions": true, "sets_path": "partner" }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "demonstration",
+      "label": "Demonstration",
+      "description": "Show in a pilot under realistic conditions that the solution delivers its value.",
+      "group": "Innovation",
+      "raci": {
+        "business-owner": "A",
+        "innovation-team": "R",
+        "change-team": "C",
+        "run-team": "I"
+      },
+      "steps": [
+        {
+          "key": "test-plan",
+          "label": "Write the pilot test plan",
+          "description": "Set the scope, participants, measures and duration of the pilot.",
+          "deliverables": [
+            { "key": "pilot-test-plan", "label": "Pilot test plan", "kind": "link" }
+          ]
+        },
+        {
+          "key": "build-prototype",
+          "label": "Build the prototype",
+          "description": "Build the version of the solution that the pilot will use.",
+          "paths": ["build"]
+        },
+        {
+          "key": "select-supplier",
+          "label": "Select a supplier",
+          "description": "Choose the supplier and agree the terms for the pilot.",
+          "paths": ["buy"]
+        },
+        {
+          "key": "agree-partnership",
+          "label": "Agree the partnership",
+          "description": "Agree roles, costs and ownership of the results with the partner.",
+          "paths": ["partner"]
+        },
+        {
+          "key": "prepare-pilot",
+          "label": "Prepare the pilot",
+          "description": "Arrange people, environment, data and agreements."
+        },
+        {
+          "key": "run-pilot",
+          "label": "Run and monitor the pilot",
+          "description": "Carry out the pilot and follow it against the test plan."
+        },
+        {
+          "key": "measure-pilot",
+          "label": "Measure and evaluate",
+          "description": "Collect the results and compare them with the measures in the test plan.",
+          "deliverables": [
+            { "key": "pilot-results", "label": "Pilot results", "kind": "link" }
+          ]
+        }
+      ],
+      "checkpoints": [
+        {
+          "key": "pilot-plan-approval",
+          "label": "Pilot plan approval",
+          "description": "The decision board approves the pilot test plan before the pilot is prepared.",
+          "position": { "after_step": "test-plan" },
+          "form": {
+            "deliverables": ["pilot-test-plan"]
+          },
+          "rule": "authority_decides",
+          "authorities": ["decision-board"],
+          "outcomes": [
+            { "key": "go", "label": "Approve the pilot", "effect": "advance", "allows_conditions": true },
+            { "key": "hold", "label": "Hold", "effect": "hold", "requires_rationale": true },
+            { "key": "return", "label": "Return to Exploration", "effect": "return", "target_phase": "exploration", "requires_rationale": true },
+            { "key": "stop", "label": "Stop", "effect": "stop", "end_state": "stopped", "requires_rationale": true }
+          ]
+        },
+        {
+          "key": "demonstration-complete",
+          "label": "Pilot complete",
+          "description": "The team records that the pilot has run and its results are in.",
+          "position": "phase_end",
+          "form": {
+            "deliverables": ["pilot-results"]
+          },
+          "rule": "team_records",
+          "outcomes": [
+            { "key": "go", "label": "Go to Evaluation", "effect": "advance" },
+            { "key": "hold", "label": "Hold", "effect": "hold", "requires_rationale": true },
+            { "key": "stop", "label": "Stop", "effect": "stop", "end_state": "stopped", "requires_rationale": true }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "evaluation",
+      "label": "Evaluation",
+      "description": "Weigh the pilot results and decide whether to scale up.",
+      "group": "Innovation",
+      "raci": {
+        "business-owner": "A",
+        "innovation-team": "R",
+        "change-team": "C",
+        "run-team": "I"
+      },
+      "steps": [
+        {
+          "key": "evaluate-pilot",
+          "label": "Evaluate the pilot",
+          "description": "Draw conclusions from the pilot results and the lessons learned."
+        },
+        {
+          "key": "update-business-case",
+          "label": "Update the business case",
+          "description": "Revise value, cost and risk with what the pilot showed.",
+          "fields": ["expected-value"],
+          "deliverables": [
+            { "key": "business-case", "label": "Business case", "kind": "link" }
+          ]
+        },
+        {
+          "key": "scale-up-approach",
+          "label": "Define the scale-up approach",
+          "description": "Describe how the solution is rolled out and who takes it over.",
+          "fields": ["receiving-team"],
+          "deliverables": [
+            { "key": "scale-up-plan", "label": "Scale-up approach", "kind": "link" }
+          ]
+        }
+      ],
+      "checkpoints": [
+        {
+          "key": "evaluation-decision",
+          "label": "Scale-up decision",
+          "description": "The decision board decides whether the solution is scaled up and handed over for implementation.",
+          "position": "phase_end",
+          "form": {
+            "fields": ["receiving-team"],
+            "deliverables": ["business-case", "scale-up-plan"]
+          },
+          "rule": "authority_decides",
+          "authorities": ["decision-board"],
+          "outcomes": [
+            { "key": "go", "label": "Go to Implementation", "effect": "advance", "allows_conditions": true },
+            { "key": "hold", "label": "Hold", "effect": "hold", "requires_rationale": true },
+            { "key": "return", "label": "Return to Demonstration", "effect": "return", "target_phase": "demonstration", "requires_rationale": true },
+            { "key": "stop", "label": "Stop", "effect": "stop", "end_state": "stopped", "requires_rationale": true }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "implementation",
+      "label": "Implementation",
+      "description": "Implement the solution in the organisation and hand it over to operations.",
+      "group": "Delivery",
+      "raci": {
+        "business-owner": "A",
+        "innovation-team": "I",
+        "change-team": "R",
+        "run-team": "C"
+      },
+      "steps": [
+        {
+          "key": "project-charter",
+          "label": "Write the project charter",
+          "description": "Set scope, plan, budget and team for the implementation.",
+          "deliverables": [
+            { "key": "project-charter-document", "label": "Project charter", "kind": "link" }
+          ]
+        },
+        {
+          "key": "commit",
+          "label": "Commit and deliver",
+          "description": "Commit people and budget, and carry out the implementation."
+        },
+        {
+          "key": "monitor-and-close",
+          "label": "Monitor benefits and close",
+          "description": "Follow the benefits against the business case and close the project.",
+          "deliverables": [
+            { "key": "closing-report", "label": "Closing report", "kind": "link" }
+          ]
+        }
+      ],
+      "checkpoints": [
+        {
+          "key": "portfolio-approval",
+          "label": "Portfolio board approval",
+          "description": "The portfolio board admits the project to the delivery portfolio.",
+          "position": { "after_step": "project-charter" },
+          "form": {
+            "deliverables": ["project-charter-document"]
+          },
+          "rule": "authority_decides",
+          "authorities": ["portfolio-board"],
+          "outcomes": [
+            { "key": "go", "label": "Approve", "effect": "advance", "allows_conditions": true },
+            { "key": "hold", "label": "Hold", "effect": "hold", "requires_rationale": true },
+            { "key": "return", "label": "Return to Evaluation", "effect": "return", "target_phase": "evaluation", "requires_rationale": true },
+            { "key": "stop", "label": "Stop", "effect": "stop", "end_state": "stopped", "requires_rationale": true }
+          ]
+        },
+        {
+          "key": "project-closure",
+          "label": "Project closure",
+          "description": "The business owner confirms that the benefits are realised and the project can close.",
+          "position": "phase_end",
+          "form": {
+            "deliverables": ["closing-report"]
+          },
+          "rule": "authority_decides",
+          "authorities": ["business-owner"],
+          "outcomes": [
+            { "key": "complete", "label": "Complete", "effect": "complete", "end_state": "completed" },
+            { "key": "hold", "label": "Hold", "effect": "hold", "requires_rationale": true },
+            { "key": "stop", "label": "Stop", "effect": "stop", "end_state": "stopped", "requires_rationale": true }
+          ]
+        }
+      ]
+    }
+  ],
+  "end_states": [
+    {
+      "key": "completed",
+      "label": "Completed",
+      "description": "Implemented and handed over to operations.",
+      "kind": "completed"
+    },
+    {
+      "key": "stopped",
+      "label": "Stopped",
+      "description": "Ended before completion. The reason and lessons are kept on the project.",
+      "kind": "stopped"
+    }
+  ],
+  "intake": {
+    "questions": [
+      {
+        "key": "new-to-organisation",
+        "text": "Is the solution new to the organisation?",
+        "help": "Not used before here, even if it exists elsewhere."
+      },
+      {
+        "key": "uncertain-outcome",
+        "text": "Is it uncertain whether or how it works?",
+        "help": "Technically, in practice, or in the way people would use it."
+      },
+      {
+        "key": "needs-exploration",
+        "text": "Does it need exploration before it can be implemented?",
+        "help": "For example research, a proof of concept or a pilot."
+      }
+    ],
+    "rules": [
+      {
+        "key": "mostly-yes",
+        "label": "Two or more answers are yes",
+        "min_yes": { "count": 2 },
+        "result": "innovation-project"
+      },
+      {
+        "key": "otherwise",
+        "label": "Otherwise",
+        "result": "regular-improvement"
+      }
+    ],
+    "results": [
+      {
+        "key": "innovation-project",
+        "label": "Innovation project",
+        "kind": "proceed"
+      },
+      {
+        "key": "regular-improvement",
+        "label": "Regular improvement",
+        "kind": "stop",
+        "advice": "This looks like a regular improvement rather than an innovation. Take it up through the normal change or improvement process."
+      }
+    ]
+  }
+}
