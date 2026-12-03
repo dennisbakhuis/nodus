@@ -91,9 +91,11 @@ function RoutedContent() {
           path="/funnel/:identifier"
           element={
             <CapabilityRoute capability="canViewFunnel">
-              <Suspense fallback={<LoadingState block />}>
-                <ProjectPage />
-              </Suspense>
+              <div style={{ height: "100%", overflowY: "auto" }}>
+                <Suspense fallback={<LoadingState block />}>
+                  <ProjectPage />
+                </Suspense>
+              </div>
             </CapabilityRoute>
           }
         />
