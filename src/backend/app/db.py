@@ -1,13 +1,13 @@
 import logging
 import os
 import sqlite3
-from collections.abc import Generator
+from collections.abc import Generator, Sequence
 from pathlib import Path
 from typing import Annotated
 from urllib.parse import urlparse
 
 from fastapi import Depends
-from sqlalchemy import event
+from sqlalchemy import RowMapping, event, inspect
 from sqlalchemy.engine import Engine
 from sqlmodel import Session, SQLModel, create_engine, text
 
@@ -234,7 +234,7 @@ def _maybe_rebuild_technology_table(engine_to_use: object) -> bool:
 
 
 def _restore_technology_rows(
-    engine_to_use: object, technology_table: object, existing_rows: list
+    engine_to_use: object, technology_table: object, existing_rows: Sequence[RowMapping]
 ) -> None:
     """Re-insert the rows saved before the drop, keeping only known columns."""
 
@@ -330,15 +330,70 @@ def _ensure_person_profiles(engine_to_use: object) -> None:
         backfill_person_profiles(session)
 
 
+def application_tables(engine_to_use: Engine) -> set[str]:
+    """Return the names of the tables in the database that the models declare."""
+    existing = set(inspect(engine_to_use).get_table_names())
+    return existing & set(SQLModel.metadata.tables)
+
+
+def _create_baseline_tables(engine_to_use: Engine) -> None:
+    """Run ``create_all`` restricted to the tables the baseline revision owns.
+
+    Tables added by later revisions are left to those revisions, so a
+    pre-Alembic database is brought to exactly the baseline before it is
+    stamped, and every later revision then runs as it would anywhere else.
+    """
+    from app.migrations import BASELINE_TABLES
+
+    tables = [table for name, table in SQLModel.metadata.tables.items() if name in BASELINE_TABLES]
+    SQLModel.metadata.create_all(engine_to_use, tables=tables)
+
+
+def migrate_schema(engine_to_use: Engine | None = None) -> None:
+    """Bring the database schema to the Alembic head revision.
+
+    Three cases, decided by what the database already holds:
+
+    - an ``alembic_version`` row: ``alembic upgrade head``;
+    - application tables but no recorded revision (created before Alembic was
+      adopted): the pre-Alembic upgrade steps run as before (``create_all`` for
+      the baseline tables, plus the SQLite column and CHECK helpers), the
+      database is stamped at the baseline revision, then upgraded to head;
+    - no application tables: ``alembic upgrade head`` from nothing, so a new
+      database is built by the same revisions as an upgraded one.
+
+    Parameters
+    ----------
+    engine_to_use : Engine or None
+        Engine to migrate; defaults to the current ``app.db.engine``, read at
+        call time so a swapped engine is honoured.
+    """
+    import app.db as _db
+    import app.models  # noqa: F401
+    from app import migrations
+
+    target = engine_to_use if engine_to_use is not None else _db.engine
+    if migrations.current_revision(target) is None and application_tables(target):
+        _log.info(
+            "Database has no Alembic revision; stamping it at %s.", migrations.BASELINE_REVISION
+        )
+        _create_baseline_tables(target)
+        if target.dialect.name == "sqlite":
+            _apply_post_create_migrations(target)
+        migrations.stamp(target, migrations.BASELINE_REVISION)
+    migrations.upgrade(target, "head")
+
+
 def create_db_and_tables() -> None:
-    """Create all database tables from SQLModel metadata.
+    """Bring the database schema to the latest revision and backfill People profiles.
 
     On SQLite, if the existing DB file lacks the v2 schema (no 'topic' table),
     the operator must explicitly opt into a destructive rebuild by setting
     ``NODUS_RESET_DB=1``. Without that flag the function raises ``RuntimeError``
     so the application fails fast instead of silently deleting local data. On
     Postgres and other server databases this destructive rebuild path is
-    skipped — schema lifecycle is the operator's responsibility.
+    skipped. The schema itself, on every dialect, is handled by
+    :func:`migrate_schema`.
     """
     import app.models  # noqa: F401 — register every SQLModel table on metadata
 
@@ -364,14 +419,11 @@ def create_db_and_tables() -> None:
                 import app.db as _db
 
                 _db.engine = new_engine
-                SQLModel.metadata.create_all(new_engine)
-                _apply_post_create_migrations(new_engine)
+                migrate_schema(new_engine)
                 _ensure_person_profiles(new_engine)
                 return
 
-    SQLModel.metadata.create_all(engine)
-    if IS_SQLITE:
-        _apply_post_create_migrations(engine)
+    migrate_schema(engine)
     _ensure_person_profiles(engine)
 
 

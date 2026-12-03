@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := help
 
-.PHONY: help backend frontend run stop seed seed-dummy db-init db-reset seed-settings seed-demo-users backfill test test-backend test-frontend test-e2e version bump release docker-build docker-compose-build
+.PHONY: help backend frontend run stop seed seed-dummy db-init migrate db-reset seed-settings seed-demo-users backfill test test-backend test-frontend test-e2e version bump release docker-build docker-compose-build
 
 help:  ## Show this help.
 	@awk 'BEGIN {FS = ":.*##"; printf "Usage: make <target>\n\nTargets:\n"} \
@@ -25,6 +25,9 @@ stop:  ## Stop the backend + frontend started by `make run`
 
 db-init:  ## Create tables if missing (idempotent)
 	cd src/backend && uv run python -m app.cli db init
+
+migrate:  ## Upgrade the schema to the latest Alembic revision (run on deploy)
+	cd src/backend && uv run python -m app.cli db migrate
 
 db-reset:  ## Drop the SQLite DB file and recreate empty tables (destructive)
 	cd src/backend && uv run python -m app.cli db reset --confirm

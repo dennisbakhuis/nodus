@@ -13,6 +13,10 @@ Commands
 ``db init``
     Create all SQLModel tables if missing. Idempotent. Safe to run on a live
     database.
+``db migrate``
+    Bring the schema to the latest Alembic revision (``alembic upgrade head``).
+    A database created before Alembic was adopted is stamped at the baseline
+    revision first. Run on deploy, before traffic is switched to the release.
 ``db reset --confirm``
     Drop every table and recreate empty schema in place. The DB file (or
     backing Postgres database) is kept; only its contents are destroyed.
@@ -71,6 +75,26 @@ def _cmd_db_init(_args: argparse.Namespace) -> int:
 
     create_db_and_tables()
     logger.info("Database schema present (created if missing).")
+    return 0
+
+
+def _cmd_db_migrate(_args: argparse.Namespace) -> int:
+    from app import migrations
+    from app.db import V2_SENTINEL_TABLE, application_tables, engine, migrate_schema
+
+    present = application_tables(engine)
+    if present and V2_SENTINEL_TABLE not in present:
+        logger.error(
+            "Database at %s predates the v2 schema (no '%s' table). Run `db init` with "
+            "NODUS_RESET_DB=1 or `db reset --confirm` instead.",
+            _db_path(),
+            V2_SENTINEL_TABLE,
+        )
+        return 2
+    before = migrations.current_revision(engine)
+    migrate_schema(engine)
+    after = migrations.current_revision(engine)
+    logger.info("Database at %s migrated: %s -> %s.", _db_path(), before or "none", after)
     return 0
 
 
@@ -328,6 +352,10 @@ def _build_parser() -> argparse.ArgumentParser:
     db_sub = db.add_subparsers(dest="db_command", required=True)
     db_init = db_sub.add_parser("init", help="Create tables if missing (idempotent)")
     db_init.set_defaults(func=_cmd_db_init)
+    db_migrate = db_sub.add_parser(
+        "migrate", help="Upgrade the schema to the latest Alembic revision"
+    )
+    db_migrate.set_defaults(func=_cmd_db_migrate)
     db_reset = db_sub.add_parser("reset", help="Drop the database and recreate empty schema")
     db_reset.add_argument(
         "--confirm", action="store_true", help="Required: confirms destructive intent"
