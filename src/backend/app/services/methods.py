@@ -20,6 +20,7 @@ from sqlalchemy import func
 from sqlmodel import Session, col, select
 
 from app.models.method import AuthorityBinding, Method, MethodVersion, MethodVersionStatus
+from app.models.project import Project
 from app.models.team import Team
 from app.models.user import User
 from app.schemas.method import (
@@ -200,6 +201,36 @@ def version_count(session: Session, method: Method) -> int:
     return session.exec(
         select(func.count()).select_from(MethodVersion).where(MethodVersion.method_id == method.id)
     ).one()
+
+
+def project_count(session: Session, method: Method) -> int:
+    """Return how many projects run on ``method``, archived projects included."""
+    return session.exec(
+        select(func.count()).select_from(Project).where(Project.method_id == method.id)
+    ).one()
+
+
+def archive_method(session: Session, method: Method) -> Method:
+    """Archive a method that no project uses; its team bindings stay as they are.
+
+    Raises
+    ------
+    MethodConflictError
+        When projects run on the method, or it is already archived.
+    """
+    if method.archived_at is not None:
+        raise MethodConflictError(f"Method '{method.key}' is already archived")
+    count = project_count(session, method)
+    if count:
+        raise MethodConflictError(
+            f"Method '{method.key}' has {count} project(s) and cannot be archived"
+        )
+    method.archived_at = now_utc()
+    method.updated_at = now_utc()
+    session.add(method)
+    session.commit()
+    session.refresh(method)
+    return method
 
 
 def published_method_keys(session: Session) -> set[str]:

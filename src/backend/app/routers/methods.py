@@ -188,7 +188,7 @@ def _method_summary(session: SessionDep, method: Method) -> MethodSummary:
         published_version=_summary(method_service.published_of(session, method)),
         draft_version=_summary(method_service.draft_of(session, method)),
         version_count=method_service.version_count(session, method),
-        project_count=0,
+        project_count=method_service.project_count(session, method),
     )
 
 

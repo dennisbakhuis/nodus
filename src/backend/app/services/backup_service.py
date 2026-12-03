@@ -34,6 +34,7 @@ from app.models import (
     ApiKey,
     Assessment,
     AuthorityBinding,
+    CheckpointAttempt,
     Cycle,
     Factsheet,
     Initiative,
@@ -45,6 +46,14 @@ from app.models import (
     PeerReference,
     PeerReferenceUrl,
     Person,
+    Project,
+    ProjectAction,
+    ProjectCounter,
+    ProjectEvent,
+    ProjectLink,
+    ProjectRelation,
+    ProjectRoleAssignment,
+    ProjectTechnology,
     RecordGrant,
     Relation,
     Segment,
@@ -100,6 +109,15 @@ _TABLE_ORDER: list[tuple[str, type[SQLModel]]] = [
     ("method", Method),
     ("method_version", MethodVersion),
     ("authority_binding", AuthorityBinding),
+    ("project_counter", ProjectCounter),
+    ("project", Project),
+    ("project_role_assignment", ProjectRoleAssignment),
+    ("project_technology", ProjectTechnology),
+    ("project_link", ProjectLink),
+    ("project_relation", ProjectRelation),
+    ("checkpoint_attempt", CheckpointAttempt),
+    ("project_action", ProjectAction),
+    ("project_event", ProjectEvent),
 ]
 
 # Tables whose data is intentionally excluded from backups (ephemeral auth
@@ -126,12 +144,33 @@ _NATURAL_KEYS: dict[str, str | tuple[str, ...]] = {
     "method": "key",
     "method_version": ("method_id", "version"),
     "authority_binding": ("method_id", "authority_key"),
+    "project_counter": "prefix",
+    "project": "identifier",
 }
 
 # Tables whose foreign keys are rewritten to the local row when the parent was
 # matched on its natural key, and which an add-on restore only merges into a
 # method that did not exist locally (a local method keeps its own history).
 _METHOD_CHILD_TABLES = frozenset({"method_version", "authority_binding"})
+
+# Rows that belong to one project. An add-on restore merges them only into a
+# project that did not exist locally (a local project keeps its own history),
+# and skips them when their project was skipped.
+_PROJECT_CHILD_TABLES = frozenset(
+    {
+        "project_role_assignment",
+        "project_technology",
+        "project_link",
+        "project_relation",
+        "checkpoint_attempt",
+        "project_action",
+        "project_event",
+    }
+)
+
+# Tables whose foreign keys follow parents matched on a natural key (a method
+# matched by key, a user matched by username, a project matched by identifier).
+_REMAPPED_TABLES = _METHOD_CHILD_TABLES | _PROJECT_CHILD_TABLES | {"project"}
 
 _IdMap = dict[str, dict[str, str]]
 
@@ -430,8 +469,8 @@ def _record_match(
 def _remap_foreign_keys(
     table_name: str, incoming: dict[str, Any], id_map: _IdMap
 ) -> dict[str, Any]:
-    """Point the foreign keys of a method child row at the local rows its parents matched."""
-    if table_name not in _METHOD_CHILD_TABLES:
+    """Point the foreign keys of a method or project row at the local rows its parents matched."""
+    if table_name not in _REMAPPED_TABLES:
         return incoming
     remapped = dict(incoming)
     for fk in SQLModel.metadata.tables[table_name].foreign_keys:
@@ -442,6 +481,31 @@ def _remap_foreign_keys(
         if local is not None:
             remapped[fk.parent.name] = local
     return remapped
+
+
+def _project_kept_away(
+    session: Session, table_name: str, incoming: dict[str, Any], kept_away: set[str]
+) -> bool:
+    """Tell whether an add-on restore must skip a new project row or a row of a project.
+
+    A project is skipped when its method version is not in the database (its
+    method exists locally with its own history); rows of a project that exists
+    locally or was skipped are skipped too. Skipped projects join ``kept_away``.
+    """
+    if table_name == "project":
+        version_id = _coerce_value(Project, "method_version_id", incoming.get("method_version_id"))
+        if version_id is not None and session.get(MethodVersion, version_id) is not None:
+            return False
+        kept_away.add(str(incoming.get("id")))
+        return True
+    if table_name not in _PROJECT_CHILD_TABLES:
+        return False
+    owners = (
+        [incoming.get("from_project_id"), incoming.get("to_project_id")]
+        if table_name == "project_relation"
+        else [incoming.get("project_id")]
+    )
+    return any(str(owner) in kept_away for owner in owners if owner is not None)
 
 
 def _parents_first(table_name: str, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -611,6 +675,7 @@ def restore_backup(
 
     id_map: _IdMap = {}
     local_methods: set[str] = set()
+    kept_away_projects: set[str] = set()
 
     try:
         if mode == "fresh":
@@ -638,9 +703,19 @@ def restore_backup(
                     counts["skipped"] += 1
                     continue
 
+                if (
+                    mode == "addon"
+                    and existing is None
+                    and _project_kept_away(session, table_name, incoming, kept_away_projects)
+                ):
+                    counts["skipped"] += 1
+                    continue
+
                 if mode == "addon" and existing is not None:
                     if table_name == "method":
                         local_methods.add(str(getattr(existing, "id", "")))
+                    if table_name == "project":
+                        kept_away_projects.add(str(getattr(existing, "id", "")))
                     action = resolutions.get(key, "skip")
                     if action == "skip":
                         counts["skipped"] += 1

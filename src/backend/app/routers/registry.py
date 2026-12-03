@@ -52,6 +52,7 @@ from app.services.grouping import (
 )
 from app.services.movements import record_event
 from app.services.normalize import normalize_alias
+from app.services.project_views import topic_linked_projects
 from app.services.visibility import apply_field_visibility
 from app.time_utils import now_utc
 
@@ -458,6 +459,9 @@ def get_topic(slug: str, session: SessionDep, user: OptionalUserDep) -> dict[str
         "persons": persons_public,
         "hero_image_url": hero_image_url,
         "created_by": created_by,
+        "linked_projects": topic_linked_projects(
+            session, tech.id if tech is not None else None, user
+        ),
     }
 
     return apply_field_visibility(payload, session, user)

@@ -20,6 +20,23 @@ from app.models.movement_event import EventType, MovementEvent
 from app.models.party import Party
 from app.models.peer_reference import PeerReference, PeerReferenceUrl
 from app.models.person import Person
+from app.models.project import (
+    ActionKind,
+    ActionStatus,
+    AttemptKind,
+    AttemptStatus,
+    CheckpointAttempt,
+    Project,
+    ProjectAction,
+    ProjectCounter,
+    ProjectEvent,
+    ProjectLink,
+    ProjectRelation,
+    ProjectRoleAssignment,
+    ProjectStatus,
+    ProjectTechnology,
+    RelationKind,
+)
 from app.models.record_grant import GrantLevel, RecordGrant
 from app.models.relation import Relation, RelationType
 from app.models.segment import Segment
@@ -33,11 +50,16 @@ from app.models.topic_person_link import PersonLinkRole, TopicPersonLink
 from app.models.user import User, UserRole
 
 __all__ = [
+    "ActionKind",
+    "ActionStatus",
     "Alias",
     "ApiKey",
     "Assessment",
+    "AttemptKind",
+    "AttemptStatus",
     "AuthorityBinding",
     "AuthSession",
+    "CheckpointAttempt",
     "CollaborationPotential",
     "Cycle",
     "EventType",
@@ -58,9 +80,19 @@ __all__ = [
     "PeerReferenceUrl",
     "Person",
     "PersonLinkRole",
+    "Project",
+    "ProjectAction",
+    "ProjectCounter",
+    "ProjectEvent",
+    "ProjectLink",
+    "ProjectRelation",
+    "ProjectRoleAssignment",
+    "ProjectStatus",
+    "ProjectTechnology",
     "RecordGrant",
     "RegistryStatus",
     "Relation",
+    "RelationKind",
     "RelationType",
     "Ring",
     "ScoreHML",
