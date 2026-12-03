@@ -83,7 +83,7 @@ export function FilterFields({
   );
 }
 
-function OutcomeRow({
+export function OutcomeRow({
   phase,
   cp,
   outcome,

@@ -25,7 +25,8 @@ const api = vi.hoisted(() => ({
   validateMethod: vi.fn(),
   saveDraft: vi.fn(),
   importMethod: vi.fn(),
-  publishVersion: vi.fn(),
+  getPublishPreview: vi.fn(),
+  publishWithMigration: vi.fn(),
 }));
 
 vi.mock("../../../src/api/methods", () => api);
@@ -83,7 +84,30 @@ beforeEach(() => {
   api.saveDraft.mockResolvedValue(
     version({ id: "v2", version: 2, status: "draft" }),
   );
-  api.publishVersion.mockResolvedValue(version({ version: 2 }));
+  api.getPublishPreview.mockResolvedValue({
+    method_key: "five-phase-funnel",
+    from_version: 1,
+    to_version: 2,
+    compatible: true,
+    changes: [],
+    running_by_version: [],
+    candidates: 0,
+    would_move: [],
+    waiting: [],
+    needs: { phases: [], tracks: [], paths: [] },
+    fields_set_aside: [],
+    strategy_required: false,
+  });
+  api.publishWithMigration.mockResolvedValue({
+    ...version({ version: 2 }),
+    migration: {
+      to_version: 2,
+      strategy: "upgrade",
+      upgraded: [],
+      migrated: [],
+      waiting: [],
+    },
+  });
 });
 
 async function ready() {
@@ -209,20 +233,18 @@ describe("ProcessEditorPage", () => {
     await screen.findAllByText(/breaking changes/i);
     fireEvent.click(screen.getByRole("button", { name: "Publish" }));
     const dialog = await screen.findByRole("dialog");
-    expect(
-      within(dialog).getByText(/Running projects|projects running/i),
-    ).toBeTruthy();
-    fireEvent.change(within(dialog).getByLabelText("Change summary"), {
+    await within(dialog).findByText(
+      "Publishing makes this version the one new projects start on.",
+    );
+    fireEvent.change(within(dialog).getByLabelText(/Change summary/), {
       target: { value: "Rework" },
     });
-    fireEvent.click(
-      within(dialog).getByRole("button", { name: "Publish now" }),
-    );
+    fireEvent.click(within(dialog).getByRole("button", { name: "Publish" }));
     await waitFor(() =>
-      expect(api.publishVersion).toHaveBeenCalledWith(
+      expect(api.publishWithMigration).toHaveBeenCalledWith(
         "five-phase-funnel",
         2,
-        "Rework",
+        { change_summary: "Rework" },
       ),
     );
   });

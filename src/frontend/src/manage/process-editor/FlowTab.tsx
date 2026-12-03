@@ -1,16 +1,15 @@
-import { useDeferredValue, useState } from "react";
+import { Suspense, lazy, useDeferredValue, useState } from "react";
 import type {
   MethodCheckpoint,
   MethodPhase,
   MethodStep,
 } from "../../funnel/methodTypes";
 import { MethodViewer } from "../../funnel/MethodViewer";
+import { LoadingState } from "../../shared/LoadingState";
 import { Button } from "../../shared/Button";
 import { Chip } from "../../shared/Chip";
 import { Select } from "../../shared/Select";
-import { Textarea } from "../../shared/Textarea";
-import { AddInline } from "./AddInline";
-import { CheckpointForm, FilterFields } from "./CheckpointForm";
+import { CheckpointForm } from "./CheckpointForm";
 import { useEditor } from "./context";
 import {
   RULE_NAMES,
@@ -19,6 +18,7 @@ import {
   checkpointNumbers,
   outcomeSummary,
 } from "./describe";
+import { PhaseForm, StepForm } from "./FlowForms";
 import { openId } from "./issues";
 import {
   REFS,
@@ -44,7 +44,6 @@ import {
   Hint,
   KeyNote,
   LabelInput,
-  MultiPick,
   RowActions,
   Section,
   useDragReorder,
@@ -64,7 +63,7 @@ function StepCard({
   index: number;
   count: number;
 }) {
-  const { def, apply, update, remove } = useEditor();
+  const { apply, remove } = useEditor();
   const ref = REFS.steps(phase.key);
   const drag = useDragReorder({
     list: `steps:${phase.key}`,
@@ -72,7 +71,6 @@ function StepCard({
     index,
     onMoveTo: (key, to) => apply((d) => moveItemTo(d, ref, key, to)),
   });
-  const delRef = REFS.deliverables(phase.key, step.key);
   const parts = [
     (step.deliverables ?? []).length > 0 &&
       `${step.deliverables?.length} deliverable${step.deliverables?.length === 1 ? "" : "s"}`,
@@ -103,82 +101,7 @@ function StepCard({
         />
       }
     >
-      <div className={styles.formGrid}>
-        <LabelInput
-          label="Step label"
-          value={step.label}
-          onChange={(v) =>
-            apply((d) => renameItem(d, ref, step.key, v), `l:${step.key}`)
-          }
-        />
-        <KeyNote value={step.key} />
-      </div>
-      <Textarea
-        label="Description"
-        value={step.description ?? ""}
-        style={{ minHeight: 56 }}
-        onChange={(e) =>
-          update(
-            ref,
-            step.key,
-            { description: e.target.value },
-            `d:${step.key}`,
-          )
-        }
-      />
-      <div>
-        <span className={styles.subLabel}>Deliverable slots</span>
-        {(step.deliverables ?? []).length === 0 && (
-          <EmptyHint>
-            No deliverables. A step may ask for a link or a text.
-          </EmptyHint>
-        )}
-        {(step.deliverables ?? []).map((dl, i, all) => (
-          <div key={dl.key} className={styles.inlineRow}>
-            <LabelInput
-              label={`Deliverable ${i + 1}`}
-              value={dl.label}
-              onChange={(v) =>
-                apply((d) => renameItem(d, delRef, dl.key, v), `dl:${dl.key}`)
-              }
-            />
-            <Select
-              label="Kind"
-              style={{ height: 32 }}
-              value={dl.kind ?? "link"}
-              onChange={(e) => update(delRef, dl.key, { kind: e.target.value })}
-              options={[
-                { value: "link", label: "Link" },
-                { value: "text", label: "Text" },
-              ]}
-            />
-            <RowActions
-              what={`deliverable ${dl.label}`}
-              onUp={() => apply((d) => moveItem(d, delRef, dl.key, -1))}
-              onDown={() => apply((d) => moveItem(d, delRef, dl.key, 1))}
-              upDisabled={i === 0}
-              downDisabled={i === all.length - 1}
-              onRemove={() => void remove(delRef, dl.key, dl.label)}
-            />
-          </div>
-        ))}
-        <AddInline
-          label="Add deliverable"
-          nameLabel="Deliverable"
-          onAdd={(name) => apply((d) => addItem(d, delRef, name).definition)}
-        />
-      </div>
-      <MultiPick
-        legend="Fields asked in this step"
-        options={(def.fields ?? []).map((f) => ({
-          value: f.key,
-          label: f.label,
-        }))}
-        selected={step.fields ?? []}
-        empty="No fields yet. Add them on the Fields tab."
-        onChange={(next) => update(ref, step.key, { fields: next })}
-      />
-      <FilterFields list={ref} itemKey={step.key} element={step} />
+      <StepForm phase={phase} step={step} />
     </Card>
   );
 }
@@ -291,7 +214,7 @@ function PhaseCard({
   count: number;
   numbers: Map<string, number>;
 }) {
-  const { def, apply, update, remove, openAfterAdd } = useEditor();
+  const { def, apply, remove, openAfterAdd } = useEditor();
   const ref = REFS.phases;
   const drag = useDragReorder({
     list: "phases",
@@ -301,10 +224,6 @@ function PhaseCard({
   });
   const steps = phase.steps ?? [];
   const cps = phase.checkpoints ?? [];
-  const groups = [
-    ...new Set(def.phases.map((p) => p.group).filter((g): g is string => !!g)),
-  ];
-  const listId = `groups-${phase.key}`;
 
   return (
     <Card
@@ -332,47 +251,7 @@ function PhaseCard({
         />
       }
     >
-      <div className={styles.formGrid}>
-        <LabelInput
-          label="Phase label"
-          value={phase.label}
-          onChange={(v) =>
-            apply((d) => renameItem(d, ref, phase.key, v), `l:${phase.key}`)
-          }
-        />
-        <LabelInput
-          label="Group (shown over consecutive phases)"
-          value={phase.group ?? ""}
-          list={listId}
-          onChange={(v) =>
-            update(
-              ref,
-              phase.key,
-              { group: v === "" ? null : v },
-              `g:${phase.key}`,
-            )
-          }
-        />
-        <datalist id={listId}>
-          {groups.map((g) => (
-            <option key={g} value={g} />
-          ))}
-        </datalist>
-        <KeyNote value={phase.key} />
-      </div>
-      <Textarea
-        label="Description"
-        value={phase.description ?? ""}
-        style={{ minHeight: 56 }}
-        onChange={(e) =>
-          update(
-            ref,
-            phase.key,
-            { description: e.target.value },
-            `d:${phase.key}`,
-          )
-        }
-      />
+      <PhaseForm phase={phase} />
       {steps.length + cps.length === 0 && (
         <EmptyHint>
           This phase is empty. Add a step first, then a checkpoint where someone
@@ -509,7 +388,22 @@ function EndStates() {
   );
 }
 
-export function FlowTab() {
+const CanvasEditor = lazy(() => import("./canvas/CanvasEditor"));
+
+type FlowView = "outline" | "canvas";
+const VIEW_STORAGE_KEY = "nodus.processEditor.flowView";
+
+function storedView(): FlowView {
+  try {
+    return sessionStorage.getItem(VIEW_STORAGE_KEY) === "canvas"
+      ? "canvas"
+      : "outline";
+  } catch {
+    return "outline";
+  }
+}
+
+function OutlineFlow() {
   const { def, apply, openAfterAdd } = useEditor();
   const [showPreview, setShowPreview] = useState(true);
   const deferred = useDeferredValue(def);
@@ -599,6 +493,50 @@ export function FlowTab() {
         />
       </Section>
       <EndStates />
+    </div>
+  );
+}
+
+export function FlowTab() {
+  const [view, setView] = useState<FlowView>(storedView);
+
+  function choose(next: FlowView) {
+    setView(next);
+    try {
+      sessionStorage.setItem(VIEW_STORAGE_KEY, next);
+    } catch {
+      // storage unavailable: the choice only lasts for this visit
+    }
+  }
+
+  return (
+    <div>
+      <div
+        className={styles.viewSwitch}
+        role="group"
+        aria-label="Edit the flow as"
+      >
+        {(["outline", "canvas"] as const).map((v) => (
+          <button
+            key={v}
+            type="button"
+            className={view === v ? styles.viewActive : styles.viewButton}
+            aria-pressed={view === v}
+            onClick={() => choose(v)}
+          >
+            {v === "outline" ? "Outline" : "Canvas"}
+          </button>
+        ))}
+      </div>
+      {view === "canvas" ? (
+        <Suspense
+          fallback={<LoadingState block>Loading the canvas…</LoadingState>}
+        >
+          <CanvasEditor />
+        </Suspense>
+      ) : (
+        <OutlineFlow />
+      )}
     </div>
   );
 }

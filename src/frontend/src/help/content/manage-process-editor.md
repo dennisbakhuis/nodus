@@ -21,6 +21,20 @@ Phases are cards in order. Reorder with the drag handle or the arrow buttons. In
 
 A checkpoint form has five parts: where it sits, what is filled in, the rule, who decides, and the outcomes. Each outcome has an effect (advance, hold, return, stop, complete or stay), explained next to it. An outcome can also put the project on a **path**, which later steps and checkpoints can depend on.
 
+## The canvas
+
+On the **Flow** tab, switch from **Outline** to **Canvas** to edit the same flow as a diagram. Both views change the same draft, so saving, undo, redo and the checks work the same in either, and the layout is always tidy: it is worked out from the method and never stored.
+
+- Phases are large boxes from left to right, steps sit inside them, checkpoints are diamonds and end states are boxes. Arrows show the outcomes: solid for advance, dashed orange for return, red for stop and green for complete, each labelled with the outcome and the path it sets.
+- Drag a block from **Add** onto the canvas: a phase between two phases, a step onto a phase, a checkpoint onto a step (it then sits after that step) or onto a phase (at its end), an end state anywhere. You can also select a phase and click a block to add it there.
+- Drag a step up or down to reorder it, or into another phase to move it. Drag a phase left or right to reorder phases.
+- Drag from the dot of a checkpoint onto a phase or an end state to connect it. An earlier phase gives a return outcome, the next phase an advance outcome, and an end state a stop or complete outcome. A connection that is not allowed is refused with a short reason.
+- Select anything to edit it in the panel on the right; it holds the same forms as the outline. Remove asks first and lists what is cleaned up, as in the outline.
+- Select an issue under **Checks** to centre and select its element. Elements with issues carry the same mark as in the outline.
+- Use the controls at the bottom left to zoom, fit the view or show a minimap. With the keyboard, the arrow keys move between elements in flow order, Enter opens the panel and Delete removes the selected element.
+
+The canvas is a visual aid. The outline remains the fully accessible way to make every change.
+
 ## Checks
 
 The panel on the right checks the draft as you type. Errors block publishing; warnings do not. Select an issue to jump to the element. When a published version exists, the panel also says whether your changes are compatible or breaking.

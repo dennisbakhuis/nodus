@@ -19,7 +19,6 @@ import {
   importMethod,
   listBindings,
   listMethods,
-  publishVersion,
   saveDraft,
   validateMethod,
 } from "../../api/methods";
@@ -28,15 +27,14 @@ import type {
   Comparison,
   Issue,
   MethodDefinition,
+  PublishResult,
 } from "../../funnel/methodTypes";
-import { Badge } from "../../shared/Badge";
 import { Button } from "../../shared/Button";
 import { useConfirm } from "../../shared/ConfirmDialog";
 import { LoadingState } from "../../shared/LoadingState";
-import { Modal } from "../../shared/Modal";
 import { StatusBanner } from "../../shared/StatusBanner";
-import { Textarea } from "../../shared/Textarea";
 import { AssessmentsTab } from "./AssessmentsTab";
+import { requestCanvasJump } from "./canvas/jump";
 import { EditorProvider, type EditorApi } from "./context";
 import { FlowTab } from "./FlowTab";
 import { IntakeTab } from "./IntakeTab";
@@ -65,6 +63,7 @@ import {
 import { editorReducer, initialState, isDirty } from "./reducer";
 import { newMethodTemplate } from "./templates";
 import { TryModal } from "./TryModal";
+import { PublishDialog } from "../process-publish/PublishDialog";
 import { useUnsavedGuard } from "./useUnsavedGuard";
 import styles from "./ProcessEditor.module.css";
 
@@ -139,9 +138,6 @@ function ProcessEditorPage() {
   const [success, setSuccess] = useState<string | null>(null);
   const [tryOpen, setTryOpen] = useState(false);
   const [publishOpen, setPublishOpen] = useState(false);
-  const [summary, setSummary] = useState("");
-  const [publishIssues, setPublishIssues] = useState<Issue[]>([]);
-  const [publishError, setPublishError] = useState<string | null>(null);
 
   useEffect(() => {
     if (isNew) return;
@@ -367,6 +363,7 @@ function ProcessEditorPage() {
     setTab(target.tab);
     setOpen((prev) => new Set([...prev, ...target.open]));
     setJump(issue.path);
+    requestCanvasJump(issue.path);
   }
 
   const errorIssues = issues.filter((i) => i.severity === "error");
@@ -413,8 +410,6 @@ function ProcessEditorPage() {
   }
 
   async function startPublish() {
-    setPublishIssues([]);
-    setPublishError(null);
     let version = draftVersion;
     if (dirty || version === null) {
       version = await save();
@@ -424,37 +419,11 @@ function ProcessEditorPage() {
     setPublishOpen(true);
   }
 
-  async function doPublish() {
-    if (!methodKey || draftVersion === null) return;
-    setBusy(true);
-    setPublishError(null);
-    setPublishIssues([]);
-    try {
-      await publishVersion(
-        methodKey,
-        draftVersion,
-        summary.trim() || undefined,
-      );
-      setPublishOpen(false);
-      setSummary("");
-      setSuccess(`Version ${draftVersion} is published.`);
-      setBaseVersion(draftVersion);
-      setDraftVersion(null);
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 409) {
-        const body = e.body as { detail?: unknown; issues?: Issue[] };
-        setPublishIssues(body?.issues ?? []);
-        setPublishError(
-          typeof body?.detail === "string"
-            ? body.detail
-            : "The draft has errors and cannot be published.",
-        );
-      } else {
-        setPublishError(errorText(e, "Publishing failed"));
-      }
-    } finally {
-      setBusy(false);
-    }
+  function handlePublished(result: PublishResult) {
+    setPublishOpen(false);
+    setSuccess(`Version ${result.version} is published.`);
+    setBaseVersion(result.version);
+    setDraftVersion(null);
   }
 
   if (phase === "loading") {
@@ -632,57 +601,13 @@ function ProcessEditorPage() {
 
         <TryModal open={tryOpen} onClose={() => setTryOpen(false)} def={def} />
 
-        <Modal
+        <PublishDialog
           open={publishOpen}
           onClose={() => setPublishOpen(false)}
-          title="Publish version"
-        >
-          <div className={styles.publishBody}>
-            {breaking && comparison && (
-              <StatusBanner
-                variant="warning"
-                message="Breaking change: projects running on the published version are affected, and a migration step follows before they move."
-              />
-            )}
-            {comparison && comparison.changes.length > 0 && (
-              <ul className={styles.changeList} aria-label="Changes to publish">
-                {comparison.changes.map((c, i) => (
-                  <li key={`${c.path}-${i}`}>
-                    <Badge variant={c.breaking ? "danger" : "neutral"}>
-                      {c.breaking ? "Breaking" : "Compatible"}
-                    </Badge>{" "}
-                    {c.message}
-                  </li>
-                ))}
-              </ul>
-            )}
-            <p className={styles.usedLine}>
-              Publishing makes this version the one new projects start on.
-            </p>
-            <Textarea
-              label="Change summary"
-              value={summary}
-              onChange={(e) => setSummary(e.target.value)}
-              placeholder="What changed and why"
-            />
-            <StatusBanner variant="error" message={publishError} />
-            {publishIssues.length > 0 && (
-              <ul className={styles.changeList}>
-                {publishIssues.map((i, n) => (
-                  <li key={n}>{i.message}</li>
-                ))}
-              </ul>
-            )}
-            <div className={styles.publishActions}>
-              <Button onClick={() => void doPublish()} disabled={busy}>
-                Publish now
-              </Button>
-              <Button variant="secondary" onClick={() => setPublishOpen(false)}>
-                Cancel
-              </Button>
-            </div>
-          </div>
-        </Modal>
+          methodKey={methodKey ?? ""}
+          version={draftVersion}
+          onPublished={handlePublished}
+        />
       </div>
     </EditorProvider>
   );

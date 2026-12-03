@@ -807,3 +807,42 @@ export function moveCheckpointPlace(
     position: target,
   });
 }
+
+/**
+ * Move a step to a position in a phase, within its phase or into another.
+ *
+ * A checkpoint that sat after the step stays in the old phase and moves to
+ * its end. `index` counts the steps of the target phase without the moved
+ * step; omitted, the step goes last.
+ */
+export function moveStepToPhase(
+  def: MethodDefinition,
+  stepKey: string,
+  toPhaseKey: string,
+  index?: number,
+): MethodDefinition {
+  const from = def.phases.find((p) =>
+    (p.steps ?? []).some((s) => s.key === stepKey),
+  );
+  const to = def.phases.find((p) => p.key === toPhaseKey);
+  const step = from?.steps?.find((s) => s.key === stepKey);
+  if (!from || !to || !step) return def;
+  if (from === to) {
+    const last = (to.steps ?? []).length - 1;
+    return moveItemTo(def, REFS.steps(to.key), stepKey, index ?? last);
+  }
+  const detached = updateItem(def, REFS.phases, from.key, {
+    steps: (from.steps ?? []).filter((s) => s.key !== stepKey),
+    checkpoints: (from.checkpoints ?? []).map((c) =>
+      typeof c.position === "object" && c.position.after_step === stepKey
+        ? { ...c, position: "phase_end" }
+        : c,
+    ),
+  });
+  return insertItem(
+    detached,
+    REFS.steps(to.key),
+    step as unknown as Obj & Keyed,
+    index,
+  );
+}

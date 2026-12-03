@@ -660,3 +660,39 @@
   display: flex;
   gap: var(--space-2);
 }
+
+.viewSwitch {
+  display: inline-flex;
+  margin-bottom: var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.viewButton,
+.viewActive {
+  height: 30px;
+  padding: 0 var(--space-4);
+  border: 0;
+  background: var(--color-white);
+  color: var(--color-dark-blue);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+}
+
+.viewButton:hover {
+  background: var(--color-hover-bg);
+}
+
+.viewActive {
+  background: var(--color-brand-dark-blue);
+  color: var(--color-white);
+  font-weight: var(--font-weight-medium);
+}
+
+.viewButton:focus-visible,
+.viewActive:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: -2px;
+}
