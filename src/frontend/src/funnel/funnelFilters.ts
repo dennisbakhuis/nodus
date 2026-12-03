@@ -1,0 +1,188 @@
+/**
+ * Funnel page state <-> URL search-param serialisation.
+ *
+ * The URL is the canonical store for the view and the filters, so a link
+ * copied from the funnel opens the same selection and Back steps through it.
+ */
+
+import {
+  buildParams,
+  parseBoolean,
+  parseEnum,
+  parseEnumList,
+  parseString,
+  parseStringList,
+} from "../shared/urlFilters";
+import type {
+  MyWork,
+  ProjectListQuery,
+  ProjectSort,
+  ProjectSortField,
+  ProjectStatus,
+} from "./projectTypes";
+
+export type FunnelView = "my-work" | "board" | "all";
+
+export const FUNNEL_VIEWS: { key: FunnelView; label: string }[] = [
+  { key: "my-work", label: "My work" },
+  { key: "board", label: "Board" },
+  { key: "all", label: "All projects" },
+];
+
+export const PROJECT_STATUSES: ProjectStatus[] = [
+  "planned",
+  "active",
+  "on_hold",
+  "stopped",
+  "completed",
+];
+
+export const SORT_FIELDS: ProjectSortField[] = [
+  "identifier",
+  "title",
+  "phase",
+  "status",
+  "created_at",
+  "updated_at",
+  "last_reviewed_at",
+  "due",
+];
+
+export const DEFAULT_SORT: ProjectSort = "-updated_at";
+
+export type FunnelFilters = {
+  view: FunnelView | null;
+  method: string;
+  phase: string[];
+  status: ProjectStatus[];
+  track: string;
+  division: string;
+  technology: string;
+  q: string;
+  mine: boolean;
+  stale: boolean;
+  archived: boolean;
+  sort: ProjectSort | null;
+};
+
+export const EMPTY_FILTERS: FunnelFilters = {
+  view: null,
+  method: "",
+  phase: [],
+  status: [],
+  track: "",
+  division: "",
+  technology: "",
+  q: "",
+  mine: false,
+  stale: false,
+  archived: false,
+  sort: null,
+};
+
+function parseSort(params: URLSearchParams): ProjectSort | null {
+  const raw = parseString(params, "sort");
+  const field = raw.startsWith("-") ? raw.slice(1) : raw;
+  return (SORT_FIELDS as string[]).includes(field)
+    ? (raw as ProjectSort)
+    : null;
+}
+
+/** Read the funnel state from URL params; never throws. */
+export function filtersFromParams(params: URLSearchParams): FunnelFilters {
+  return {
+    view: parseEnum(params, "view", ["my-work", "board", "all"] as const),
+    method: parseString(params, "method"),
+    phase: parseStringList(params, "phase"),
+    status: parseEnumList(params, "status", PROJECT_STATUSES),
+    track: parseString(params, "track"),
+    division: parseString(params, "division"),
+    technology: parseString(params, "technology"),
+    q: parseString(params, "q"),
+    mine: parseBoolean(params, "mine") === true,
+    stale: parseBoolean(params, "stale") === true,
+    archived: parseBoolean(params, "archived") === true,
+    sort: parseSort(params),
+  };
+}
+
+/** Write the funnel state as URL params, leaving out defaults. */
+export function filtersToParams(filters: FunnelFilters): URLSearchParams {
+  return buildParams({
+    view: filters.view,
+    method: filters.method,
+    phase: filters.phase,
+    status: filters.status,
+    track: filters.track,
+    division: filters.division,
+    technology: filters.technology,
+    q: filters.q,
+    mine: filters.mine ? true : null,
+    stale: filters.stale ? true : null,
+    archived: filters.archived ? true : null,
+    sort: filters.sort,
+  });
+}
+
+/** True when any narrowing filter is set (view and sort do not count). */
+export function hasActiveFilters(filters: FunnelFilters): boolean {
+  return (
+    !!filters.method ||
+    filters.phase.length > 0 ||
+    filters.status.length > 0 ||
+    !!filters.track ||
+    !!filters.division ||
+    !!filters.technology ||
+    !!filters.q ||
+    filters.mine ||
+    filters.stale ||
+    filters.archived
+  );
+}
+
+/** Reset every narrowing filter but keep the view and the sort. */
+export function resetFilters(filters: FunnelFilters): FunnelFilters {
+  return { ...EMPTY_FILTERS, view: filters.view, sort: filters.sort };
+}
+
+/** The list API query for the current filters. */
+export function filtersToQuery(filters: FunnelFilters): ProjectListQuery {
+  return {
+    method: filters.method || undefined,
+    phase: filters.phase.length ? filters.phase : undefined,
+    status: filters.status.length ? filters.status : undefined,
+    track: filters.track || undefined,
+    division: filters.division || undefined,
+    technology: filters.technology || undefined,
+    q: filters.q || undefined,
+    mine: filters.mine || undefined,
+    stale: filters.stale || undefined,
+    include_archived: filters.archived || undefined,
+    sort: filters.sort ?? undefined,
+  };
+}
+
+/** True when My work holds anything at all. */
+export function hasMyWorkContent(data: MyWork | null): boolean {
+  if (!data) return false;
+  return (
+    data.owned.length > 0 ||
+    data.editing.length > 0 ||
+    data.maintaining.length > 0 ||
+    data.actions.length > 0 ||
+    data.attention.length > 0
+  );
+}
+
+/**
+ * The view to show. An explicit choice in the URL wins; filters imply the
+ * table; otherwise My work opens when it has something in it.
+ */
+export function resolveView(
+  filters: FunnelFilters,
+  myWork: MyWork | null,
+): FunnelView {
+  if (filters.view) return filters.view;
+  if (hasActiveFilters(filters)) return "all";
+  return hasMyWorkContent(myWork) ? "my-work" : "all";
+}

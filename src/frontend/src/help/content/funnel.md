@@ -1,0 +1,62 @@
+# Funnel
+
+The funnel follows innovation projects from idea to hand-over. The tab appears
+when the funnel is switched on and you have access to it.
+
+## Views
+
+The sidebar switches between views. Each choice is kept in the address, so a
+copied link opens the same view and Back steps through your choices.
+
+- **My work** — what is waiting for you. It opens first when it holds anything.
+  - **Needs my attention** — projects you maintain, own or edit that are overdue
+    for review, on hold, or (for writers) have no owner.
+  - **My open actions** — conditions, follow-ups and barriers assigned to you,
+    with the due date and an _Overdue_ mark. A row opens the project.
+  - **Projects I own or edit** — and, when you are a maintainer, **Projects I maintain**.
+- **Board** — one column per phase of the method, with a card for each active
+  or planned project. The header shows how many are in the phase, and a thin
+  band above neighbouring phases names their group. A card shows the
+  identifier, title, business owner, track, a **Needs review** mark and the
+  open actions. If you can edit a project, **Record result** takes you to its
+  current phase. Projects on hold or stopped in a phase sit in the strips
+  below the cards; completed ones are in the last column. Nothing is dragged:
+  moving a project is always a recorded decision. The same filters apply, and
+  a row of numbers above the board shows how the funnel narrows. The board
+  loads up to 500 projects.
+- **All projects** — every project in a sortable table.
+
+The number on the Funnel tab is what waits for you: open actions plus projects
+that need attention. It refreshes when you return to the window.
+
+## Table and filters
+
+Click a column header to sort; click again to flip the direction. The title
+opens the project page. A small **Needs review** mark shows when a project has
+not been reviewed within its method's review period.
+
+Filters in the sidebar:
+
+- **Search** — identifier, title and summary.
+- **Phase** and **Track** — taken from the method's published version. With
+  more than one method, pick the method first.
+- **Status** — planned, active, on hold, stopped, completed.
+- **Division** — as written on the project.
+- **Only mine**, **Needs review** and **Show archived**.
+
+The **↺** by the Filters heading clears them all. **Download CSV** exports the
+projects that match the current filters.
+
+## Adding a project
+
+Writers and admins see **+ Add** in the header while on this tab. Choose the
+method (and track, if the method has them), then give a title, a one-line
+summary, and optionally a division and a business owner. Search for a person,
+or type a name when they are not listed. Saving opens the new project.
+
+## Who can do what
+
+- **Readers** can see all projects, My work and the table.
+- **Owners and editors** of a project change it and move it through its phases.
+- **Writers** add projects and become their owner.
+- **Admins** can do everything, including when the funnel is switched off.

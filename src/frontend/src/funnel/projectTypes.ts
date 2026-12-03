@@ -1,0 +1,569 @@
+/**
+ * Types of the innovation projects API (`/api/funnel`) and label maps for the
+ * enums the interface shows.
+ */
+
+import type {
+  AuthorityKind,
+  CheckpointPosition,
+  CheckpointRule,
+  DeliverableKind,
+  FieldType,
+  OutcomeEffect,
+  RaciLetter,
+} from "./methodTypes";
+
+export type ProjectStatus =
+  | "planned"
+  | "active"
+  | "on_hold"
+  | "stopped"
+  | "completed";
+export type ProjectEffect = OutcomeEffect;
+export type ActionKind = "condition" | "follow_up" | "barrier";
+export type ActionStatus = "open" | "done" | "dropped";
+export type ActionCloseStatus = "done" | "dropped";
+export type DecisionKind = "checkpoint" | "advance";
+export type AttemptStatus = "decided";
+export type ProjectLevel = "owner" | "editor";
+export type RelationKind = "related" | "paired" | "depends_on" | "follows_from";
+export type RelationDirection = "outgoing" | "incoming";
+export type AttentionReason = "stale" | "no_owner" | "on_hold";
+export type ProjectSortField =
+  | "identifier"
+  | "title"
+  | "phase"
+  | "status"
+  | "created_at"
+  | "updated_at"
+  | "last_reviewed_at"
+  | "due";
+export type ProjectSort = ProjectSortField | `-${ProjectSortField}`;
+
+export const PROJECT_STATUS_LABELS: Record<ProjectStatus, string> = {
+  planned: "Planned",
+  active: "Active",
+  on_hold: "On hold",
+  stopped: "Stopped",
+  completed: "Completed",
+};
+
+export const ACTION_KIND_LABELS: Record<ActionKind, string> = {
+  condition: "Condition",
+  follow_up: "Follow-up",
+  barrier: "Barrier",
+};
+
+export const ACTION_STATUS_LABELS: Record<ActionStatus, string> = {
+  open: "Open",
+  done: "Done",
+  dropped: "Dropped",
+};
+
+export const ATTEMPT_STATUS_LABELS: Record<AttemptStatus, string> = {
+  decided: "Decided",
+};
+
+export const DECISION_KIND_LABELS: Record<DecisionKind, string> = {
+  checkpoint: "Checkpoint decision",
+  advance: "Advanced without checkpoint",
+};
+
+export const PROJECT_EFFECT_LABELS: Record<ProjectEffect, string> = {
+  advance: "Advance",
+  hold: "Hold",
+  return: "Return",
+  stop: "Stop",
+  complete: "Complete",
+  stay: "Stay",
+};
+
+export const RELATION_KIND_LABELS: Record<RelationKind, string> = {
+  related: "Related to",
+  paired: "Paired with",
+  depends_on: "Depends on",
+  follows_from: "Follows from",
+};
+
+export const ATTENTION_REASON_LABELS: Record<AttentionReason, string> = {
+  stale: "Not reviewed recently",
+  no_owner: "No owner",
+  on_hold: "On hold",
+};
+
+export type Person = { user_id: string | null; name: string };
+
+export type BusinessOwner = { person_id: string | null; name: string };
+
+export type TechnologyChip = {
+  link_id: string;
+  technology_id: string;
+  topic_slug: string;
+  name: string;
+  ring: string | null;
+  registry_status: string;
+  relevance: string;
+  created_at: string;
+  created_by_name: string | null;
+};
+
+export type ProjectListItem = {
+  id: string;
+  identifier: string;
+  title: string;
+  summary: string;
+  ask: string;
+  method_key: string;
+  method_name: string;
+  method_version: number;
+  track_key: string | null;
+  track_label: string | null;
+  phase_key: string;
+  phase_label: string;
+  phase_index: number;
+  phase_group: string | null;
+  status: ProjectStatus;
+  status_reason: string | null;
+  end_state_key: string | null;
+  end_state_label: string | null;
+  division: string | null;
+  business_owner: BusinessOwner | null;
+  maintainer: Person | null;
+  owner: Person | null;
+  last_reviewed_at: string | null;
+  is_stale: boolean;
+  open_action_count: number;
+  technologies: TechnologyChip[];
+  my_level: ProjectLevel | null;
+  created_at: string;
+  updated_at: string;
+  archived_at: string | null;
+};
+
+export type ProjectSummary = ProjectListItem;
+
+export type ProjectOutcome = {
+  key: string;
+  label: string;
+  effect: ProjectEffect;
+  target_phase: string | null;
+  end_state: string | null;
+  requires_rationale: boolean;
+  allows_conditions: boolean;
+  sets_path: string | null;
+};
+
+export type CheckpointAttempt = {
+  id: string;
+  kind: DecisionKind;
+  checkpoint_key: string | null;
+  checkpoint_label: string | null;
+  attempt_no: number;
+  status: AttemptStatus;
+  outcome_key: string | null;
+  outcome_label: string | null;
+  effect: ProjectEffect | null;
+  decision_date: string;
+  decided_at: string;
+  decided_by_name: string | null;
+  authority_key: string | null;
+  authority_label: string | null;
+  on_behalf: string | null;
+  rationale: string | null;
+  admin_override: boolean;
+  supersedes_id: string | null;
+  superseded_by_id: string | null;
+  phase_before: string | null;
+  phase_before_label: string | null;
+  phase_after: string | null;
+  phase_after_label: string | null;
+  status_after: ProjectStatus | null;
+  paths_after: Record<string, string>;
+  condition_action_ids: string[];
+};
+
+export type ProjectDecision = CheckpointAttempt;
+
+export type CheckpointAuthority = {
+  key: string;
+  label: string;
+  kind: AuthorityKind;
+};
+
+export type CheckpointView = {
+  key: string;
+  label: string;
+  description: string;
+  position: CheckpointPosition;
+  rule: CheckpointRule;
+  authorities: CheckpointAuthority[];
+  outcomes: ProjectOutcome[];
+  criteria: { key: string; label: string }[];
+  form: { fields: string[]; deliverables: string[]; questionnaires: string[] };
+  required: boolean;
+  editors_record: boolean;
+  needs_authority: boolean;
+  passed: boolean;
+  latest_decision: CheckpointAttempt | null;
+};
+
+export type ProjectAction = {
+  id: string;
+  project_identifier: string;
+  project_title: string;
+  kind: ActionKind;
+  text: string;
+  owner_name: string | null;
+  owner_user_id: string | null;
+  due_date: string | null;
+  is_overdue: boolean;
+  status: ActionStatus;
+  source_attempt_id: string | null;
+  created_at: string;
+  created_by_name: string | null;
+  closed_at: string | null;
+  closed_by_name: string | null;
+  close_note: string | null;
+};
+
+export type ProjectMethodInfo = {
+  key: string;
+  name: string;
+  version: number;
+  version_id: string;
+  item_word: string;
+  identifier_prefix: string;
+  review_period_days: number;
+  latest_published_version: number | null;
+};
+
+export type ProjectPhaseInfo = {
+  key: string;
+  label: string;
+  group: string | null;
+  index: number;
+};
+
+export type PathLabel = {
+  group_key: string;
+  group_label: string;
+  path_key: string;
+  path_label: string;
+};
+
+export type StepProgress = {
+  done: boolean;
+  done_at: string | null;
+  done_by_name: string | null;
+  deliverables: Record<string, string>;
+};
+
+export type ProjectEditor = {
+  user_id: string;
+  name: string;
+  granted_by_name: string | null;
+  created_at: string;
+};
+
+export type ProjectGrants = { owner: Person | null; editors: ProjectEditor[] };
+
+export type ProjectRole = {
+  id: string;
+  role_key: string;
+  role_label: string;
+  person_id: string | null;
+  user_id: string | null;
+  name: string;
+  raci: RaciLetter | null;
+};
+
+export type ProjectLink = {
+  id: string;
+  label: string;
+  url: string;
+  kind: string;
+  created_at: string;
+  created_by_name: string | null;
+};
+
+export type ProjectRelation = {
+  id: string;
+  kind: RelationKind;
+  direction: RelationDirection;
+  note: string | null;
+  other: {
+    identifier: string;
+    title: string;
+    phase_label: string;
+    status: ProjectStatus;
+  };
+};
+
+export type CurrentStepView = {
+  key: string;
+  label: string;
+  description: string;
+  deliverables: { key: string; label: string; kind: DeliverableKind }[];
+  fields: string[];
+  done: boolean;
+  done_at: string | null;
+  done_by_name: string | null;
+  deliverable_values: Record<string, string>;
+};
+
+export type CurrentPhaseView = {
+  key: string;
+  label: string;
+  group: string | null;
+  index: number;
+  description: string;
+  steps: CurrentStepView[];
+  checkpoints: CheckpointView[];
+  phase_end_checkpoint_key: string | null;
+  can_advance_without_checkpoint: boolean;
+};
+
+export type ProjectFieldView = {
+  key: string;
+  label: string;
+  type: FieldType | (string & {});
+  options: { key: string; label: string }[];
+  required_from_phase: string | null;
+  help: string;
+  missing: boolean;
+};
+
+export type RoleAvailable = { key: string; label: string; description: string };
+
+export type ProjectPermissions = {
+  can_edit: boolean;
+  can_manage_editors: boolean;
+  can_transfer_owner: boolean;
+  can_archive: boolean;
+  can_unarchive: boolean;
+  can_hold: boolean;
+  can_resume: boolean;
+  can_stop: boolean;
+  can_reopen: boolean;
+  can_advance: boolean;
+  can_record_team_checkpoints: boolean;
+  can_record_authority_checkpoints: boolean;
+  can_correct_phase: boolean;
+  is_admin: boolean;
+};
+
+export type ProjectDetail = ProjectListItem & {
+  method: ProjectMethodInfo;
+  phases: ProjectPhaseInfo[];
+  paths: Record<string, string>;
+  path_labels: PathLabel[];
+  field_values: Record<string, unknown>;
+  progress: Record<string, StepProgress>;
+  stop_reason: string | null;
+  lesson_learned: string | null;
+  phase_entered_at: string;
+  created_by_name: string | null;
+  grants: ProjectGrants;
+  roles: ProjectRole[];
+  links: ProjectLink[];
+  relations: ProjectRelation[];
+  actions: ProjectAction[];
+  decisions: CheckpointAttempt[];
+  current_phase: CurrentPhaseView;
+  next_checkpoint: CheckpointView | null;
+  fields: ProjectFieldView[];
+  roles_available: RoleAvailable[];
+  warnings: string[];
+  permissions: ProjectPermissions;
+};
+
+export type ProjectListQuery = {
+  method?: string;
+  phase?: string[];
+  status?: ProjectStatus[];
+  track?: string;
+  division?: string;
+  technology?: string;
+  mine?: boolean;
+  owner?: string;
+  maintainer?: string;
+  stale?: boolean;
+  q?: string;
+  include_archived?: boolean;
+  sort?: ProjectSort;
+  limit?: number;
+  offset?: number;
+};
+
+export type ProjectListResponse = { items: ProjectListItem[]; total: number };
+
+export type ProjectCsvExport = { blob: Blob; filename: string };
+
+export type ProjectTechnologyInput = {
+  technology_id: string;
+  relevance: string;
+};
+
+export type CreateProjectBody = {
+  title: string;
+  summary?: string;
+  ask?: string;
+  method_key?: string;
+  track_key?: string | null;
+  division?: string | null;
+  business_owner_person_id?: string | null;
+  business_owner_name?: string | null;
+  maintainer_user_id?: string | null;
+  field_values?: Record<string, unknown>;
+  technologies?: ProjectTechnologyInput[];
+};
+
+export type PatchProjectBody = Partial<{
+  title: string;
+  summary: string;
+  ask: string;
+  track_key: string | null;
+  division: string | null;
+  business_owner_person_id: string | null;
+  business_owner_name: string | null;
+  maintainer_user_id: string | null;
+  field_values: Record<string, unknown>;
+}>;
+
+export type AddRoleBody = {
+  role_key: string;
+  person_id?: string | null;
+  user_id?: string | null;
+  name?: string | null;
+};
+
+export type AddLinkBody = { label: string; url: string; kind?: string };
+export type PatchLinkBody = Partial<AddLinkBody>;
+
+export type AddRelationBody = {
+  to_identifier: string;
+  kind: RelationKind;
+  note?: string | null;
+};
+
+export type ActionBody = {
+  kind: ActionKind;
+  text: string;
+  owner_name?: string | null;
+  owner_user_id?: string | null;
+  due_date?: string | null;
+};
+
+export type PatchActionBody = Partial<ActionBody> & { status?: "open" };
+
+export type CloseActionBody = { status: ActionCloseStatus; note?: string };
+
+export type StepUpdateBody = {
+  done?: boolean;
+  deliverables?: Record<string, string | null>;
+};
+
+export type DecisionCondition = {
+  text: string;
+  owner_name?: string | null;
+  owner_user_id?: string | null;
+  due_date?: string | null;
+};
+
+export type RecordDecisionBody = {
+  outcome_key: string;
+  decision_date?: string;
+  rationale?: string | null;
+  conditions?: DecisionCondition[];
+  stop_reason?: string | null;
+  lesson_learned?: string | null;
+  authority_key?: string | null;
+  on_behalf?: string | null;
+  supersedes_id?: string | null;
+};
+
+export type StopProjectBody = {
+  reason: string;
+  lesson_learned: string;
+  end_state_key?: string;
+};
+
+export type CorrectPhaseBody = { phase_key: string; reason: string };
+
+export type ProjectEvent = {
+  id: string;
+  at: string;
+  actor_name: string | null;
+  kind: string;
+  summary: string;
+  detail: Record<string, unknown>;
+};
+
+export type ProjectEventsPage = { items: ProjectEvent[]; total: number };
+
+export type ProjectEventsQuery = { limit?: number; offset?: number };
+
+export type MyWorkAttention = {
+  project: ProjectListItem;
+  reasons: AttentionReason[];
+};
+
+export type MyWorkCounts = {
+  owned: number;
+  editing: number;
+  maintaining: number;
+  open_actions: number;
+  overdue_actions: number;
+  attention: number;
+  badge: number;
+};
+
+export type MyWork = {
+  owned: ProjectListItem[];
+  editing: ProjectListItem[];
+  maintaining: ProjectListItem[];
+  actions: ProjectAction[];
+  attention: MyWorkAttention[];
+  counts: MyWorkCounts;
+};
+
+export type StatusCounts = Record<ProjectStatus, number>;
+
+export type FunnelSummaryPhase = {
+  key: string;
+  label: string;
+  group: string | null;
+  total: number;
+  by_status: StatusCounts;
+};
+
+export type FunnelSummaryMethod = {
+  method_key: string;
+  method_name: string;
+  item_word: string;
+  phases: FunnelSummaryPhase[];
+  by_status: StatusCounts;
+  total: number;
+  stale: number;
+};
+
+export type FunnelSummary = { methods: FunnelSummaryMethod[] };
+
+export type LinkedProject = {
+  identifier: string;
+  title: string;
+  phase_label: string;
+  status: ProjectStatus;
+  relevance: string;
+  method_name: string;
+  end_state_label: string | null;
+};
+
+export type PersonOption = {
+  person_id: string;
+  name: string;
+  department: string | null;
+  user_id: string | null;
+};
+
+export type FunnelErrorBody = { detail: string | unknown[] };

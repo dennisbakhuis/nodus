@@ -32,6 +32,8 @@ import {
   type PersonReadManagement,
 } from "../manage/types";
 import type { TopicDetailNested } from "./types";
+import { LinkedProjectsList } from "../funnel/LinkedProjectsList";
+import { useFunnelAccess } from "../shared/CapabilityRoute";
 
 function AutoGrowTextarea({
   style,
@@ -162,6 +164,12 @@ export function TopicView({
   inlineEdit,
   movements,
 }: Props) {
+  const funnelAccess = useFunnelAccess();
+  const linkedProjects = detail.linked_projects ?? [];
+  const projectsNode =
+    funnelAccess.canView && linkedProjects.length > 0 ? (
+      <LinkedProjectsList projects={linkedProjects} />
+    ) : null;
   const events = movements ?? detail.recent_events;
   const heroImageId =
     (detail.technology?.["hero_image_id"] as string | null | undefined) ?? null;
@@ -199,6 +207,7 @@ export function TopicView({
   const main = (
     <>
       {factsheetNode}
+      {projectsNode}
       {initiativesNode}
       {peerRefsNode}
     </>
@@ -314,6 +323,7 @@ export function TopicView({
                 />
               )}
           <MovementTimeline events={events} />
+          {projectsNode}
           {initiativesNode}
           {peerRefsNode}
           {detail.created_by && (

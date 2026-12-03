@@ -11,7 +11,9 @@ import { listMovements } from "../manage/api";
 import { HeroImage } from "./HeroImage";
 import { TopicView } from "../topic-detail/TopicView";
 import type { TopicDetailNested } from "../topic-detail/types";
+import { Link } from "react-router-dom";
 import { useAuth } from "../shared/AuthContext";
+import { useFunnelAccess } from "../shared/CapabilityRoute";
 import { MovementIndicator } from "../shared/MovementIndicator";
 import { themeByKey } from "./segmentThemes";
 
@@ -92,6 +94,7 @@ export function DetailPanel({
   extraSection,
 }: Props) {
   const { canOpenFullTopicModal: canExpand } = useAuth();
+  const funnelAccess = useFunnelAccess();
   const panelRef = useRef<HTMLDivElement>(null);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
   const [detail, setDetail] = useState<TopicDetailNested | null>(null);
@@ -534,6 +537,26 @@ export function DetailPanel({
               {extraSection}
             </div>
           )}
+
+          {funnelAccess.canView &&
+            entry?.technology_id &&
+            (detail?.linked_projects?.length ?? 0) > 0 && (
+              <p
+                style={{
+                  margin: "0 0 var(--space-4)",
+                  fontSize: "var(--font-size-sm)",
+                }}
+              >
+                <Link
+                  to={`/funnel?view=all&technology=${encodeURIComponent(entry.technology_id)}`}
+                >
+                  {detail?.linked_projects?.length} linked{" "}
+                  {detail?.linked_projects?.length === 1
+                    ? "project"
+                    : "projects"}
+                </Link>
+              </p>
+            )}
 
           {detail && entry && (
             <TopicView

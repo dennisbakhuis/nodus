@@ -14,6 +14,8 @@ import { HelpButton } from "../help/HelpButton";
 import { HelpPanel } from "../help/HelpPanel";
 import { ProfileCompletionModal } from "./ProfileCompletionModal";
 import { useFunnelAccess } from "./CapabilityRoute";
+import { downloadProjectsCsv } from "../funnel/projectRowsCsv";
+import { useFunnelBadge } from "../funnel/useFunnelBadge";
 
 export type NavGroup = "radar" | "funnel" | "manage";
 
@@ -71,6 +73,7 @@ export function Layout({ children }: Props) {
   const reducedMotion = usePrefersReducedMotion();
   const showDemoBtn = !!demoTarget && !reducedMotion && isAuthenticated;
   const funnel = useFunnelAccess();
+  const funnelBadge = useFunnelBadge(funnel.canView);
   const navItems: NavItem[] = [
     { label: "Radar", to: "/radar", group: "radar" },
     { label: "Tree", to: "/tree", group: "radar", visible: canViewList },
@@ -80,6 +83,7 @@ export function Layout({ children }: Props) {
       to: "/funnel",
       group: "funnel",
       visible: funnel.canView,
+      count: funnelBadge > 0 ? funnelBadge : undefined,
     },
     { label: "Manage", to: "/manage", group: "manage", visible: isWriter },
     { label: "Guide", to: "/guide", group: "manage" },
@@ -315,6 +319,19 @@ export function Layout({ children }: Props) {
                 selectedEntries={exportTarget.selectedEntries}
                 variant="header"
               />
+            )}
+            {isAuthenticated && exportTarget?.mode === "projects" && (
+              <Button
+                type="button"
+                variant="header"
+                size="xs"
+                onClick={() =>
+                  downloadProjectsCsv(exportTarget.fileBase, exportTarget.rows)
+                }
+                title="Download the projects shown as CSV"
+              >
+                Export
+              </Button>
             )}
             <HelpButton />
             <AuthMenu />

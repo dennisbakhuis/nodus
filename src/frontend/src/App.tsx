@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Layout } from "./shared/Layout";
 import { AuthCallbackPage } from "./shared/AuthCallbackPage";
@@ -28,6 +29,10 @@ import { BackupPage } from "./manage/BackupPage";
 import { ImportPage } from "./manage/ImportPage";
 import { GuidePage } from "./guide/GuidePage";
 import { TreePage } from "./tree/TreePage";
+import { FunnelPage } from "./funnel/FunnelPage";
+import { LoadingState } from "./shared/LoadingState";
+
+const ProjectPage = lazy(() => import("./funnel/ProjectPage"));
 
 /**
  * Routes wrapper that resets the route-level ErrorBoundary on navigation —
@@ -71,6 +76,24 @@ function RoutedContent() {
           element={
             <CapabilityRoute capability="canViewList">
               <TreePage />
+            </CapabilityRoute>
+          }
+        />
+        <Route
+          path="/funnel"
+          element={
+            <CapabilityRoute capability="canViewFunnel">
+              <FunnelPage />
+            </CapabilityRoute>
+          }
+        />
+        <Route
+          path="/funnel/:identifier"
+          element={
+            <CapabilityRoute capability="canViewFunnel">
+              <Suspense fallback={<LoadingState block />}>
+                <ProjectPage />
+              </Suspense>
             </CapabilityRoute>
           }
         />

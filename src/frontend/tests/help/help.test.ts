@@ -22,6 +22,13 @@ describe("routeToHelp", () => {
     expect(routeToHelp("/list").slug).toBe("list");
   });
 
+  it("maps a project page to its own help page", () => {
+    expect(routeToHelp("/funnel/INN-0042")).toEqual({
+      slug: "funnel-project",
+      title: "Project page",
+    });
+  });
+
   it("falls back to default for unknown routes", () => {
     expect(routeToHelp("/totally-unknown").slug).toBe("default");
   });

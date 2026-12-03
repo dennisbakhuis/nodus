@@ -1,3 +1,4 @@
+import type { LinkedProjectBrief } from "../funnel/LinkedProjectsList";
 import type { RadarData, RadarEntry, TechnologyRelation } from "../radar/types";
 
 export type GroupBrief = {
@@ -55,6 +56,8 @@ export type TopicDetailNested = {
     };
   }>;
   hero_image_url: string | null;
+  /** Funnel projects linked to this technology; empty without funnel access. */
+  linked_projects?: LinkedProjectBrief[];
   created_by?: {
     id: string;
     username: string;

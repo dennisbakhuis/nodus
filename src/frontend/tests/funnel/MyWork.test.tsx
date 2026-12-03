@@ -1,0 +1,75 @@
+import { render, screen, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { describe, expect, it } from "vitest";
+import { MyWork } from "../../src/funnel/MyWork";
+import { action, myWork, project } from "./FunnelPageFixtures";
+
+function renderMyWork(data: ReturnType<typeof myWork> | null, error = null) {
+  return render(
+    <MemoryRouter>
+      <MyWork data={data} loading={false} error={error} />
+    </MemoryRouter>,
+  );
+}
+
+describe("MyWork", () => {
+  it("shows an empty line in every empty section", () => {
+    renderMyWork(myWork());
+    expect(screen.getByText("Nothing needs your attention.")).toBeVisible();
+    expect(screen.getByText("You have no open actions.")).toBeVisible();
+    expect(
+      screen.getByText("You do not own or edit any projects yet."),
+    ).toBeVisible();
+    expect(screen.queryByText("Projects I maintain")).toBeNull();
+  });
+
+  it("lists owned and edited projects with counts and links", () => {
+    renderMyWork(
+      myWork({
+        owned: [project({ id: "a", identifier: "INN-0001", title: "Alpha" })],
+        editing: [project({ id: "b", identifier: "INN-0002", title: "Beta" })],
+      }),
+    );
+    const section = screen.getByRole("region", {
+      name: "Projects I own or edit",
+    });
+    expect(within(section).getByText("(2)")).toBeInTheDocument();
+    expect(
+      within(section).getByRole("link", { name: "Alpha" }),
+    ).toHaveAttribute("href", "/funnel/INN-0001");
+    expect(within(section).getByText("Editor")).toBeInTheDocument();
+  });
+
+  it("shows actions with due date, overdue mark and project link", () => {
+    renderMyWork(
+      myWork({
+        actions: [
+          action({ is_overdue: true, due_date: "2026-11-01" }),
+          action({ id: "a2", text: "No date", due_date: null }),
+        ],
+      }),
+    );
+    const section = screen.getByRole("region", { name: "My open actions" });
+    expect(within(section).getByText("Due 2026-11-01")).toBeInTheDocument();
+    expect(within(section).getByText("Overdue")).toBeInTheDocument();
+    expect(
+      within(section).getAllByRole("link", { name: /INN-0001/ })[0],
+    ).toHaveAttribute("href", "/funnel/INN-0001");
+  });
+
+  it("explains why a project needs attention", () => {
+    renderMyWork(
+      myWork({
+        attention: [{ project: project(), reasons: ["stale", "on_hold"] }],
+      }),
+    );
+    expect(
+      screen.getByText("Not reviewed recently, On hold"),
+    ).toBeInTheDocument();
+  });
+
+  it("shows an error banner", () => {
+    renderMyWork(null, "boom" as never);
+    expect(screen.getByRole("alert")).toHaveTextContent("boom");
+  });
+});
