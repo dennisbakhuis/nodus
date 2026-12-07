@@ -1,33 +1,58 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
-  HowThisWorks,
   JourneyStepper,
+  gateWho,
   journeySummary,
-  phaseEndCheckpoint,
 } from "../../src/funnel/JourneyStepper";
-import { PhaseBar, deciderText } from "../../src/funnel/PhaseBar";
 import type { MethodDefinition } from "../../src/funnel/methodTypes";
-import type { ProjectPhaseInfo } from "../../src/funnel/projectTypes";
+import type {
+  CheckpointBrief,
+  ProjectPhaseInfo,
+} from "../../src/funnel/projectTypes";
 import bundled from "../fixtures/five-phase-funnel.nodus-method.json";
-import { boardCheckpoint, makeDetail, teamCheckpoint } from "./ProjectFixtures";
+
+const teamCheckpoint: CheckpointBrief = {
+  key: "pilot-review",
+  label: "Pilot review",
+  rule: "team_records",
+  deciders: [],
+  has_assessment: false,
+};
+const boardCheckpoint: CheckpointBrief = {
+  key: "board",
+  label: "Board decision",
+  rule: "authority_decides",
+  deciders: ["Decision board"],
+  has_assessment: false,
+};
 
 const definition = bundled as unknown as MethodDefinition;
-const phases: ProjectPhaseInfo[] = definition.phases.map((p, index) => ({
-  key: p.key,
-  label: p.label,
-  group: p.group ?? null,
-  index,
-}));
-const decisions = [
-  {
-    ...makeDetail().decisions[0]!,
-    phase_before: "ideation",
-    phase_after: "exploration",
-    decision_date: "2026-10-10",
-  },
-];
+const phases: ProjectPhaseInfo[] = definition.phases.map((p, index) => {
+  const closing = (p.checkpoints ?? []).find(
+    (c) => c.position === undefined || c.position === "phase_end",
+  );
+  return {
+    key: p.key,
+    label: p.label,
+    group: p.group ?? null,
+    index,
+    left_at: p.key === "ideation" ? "2026-10-10" : null,
+    end_checkpoint: closing
+      ? {
+          key: closing.key,
+          label: closing.label,
+          rule: closing.rule,
+          deciders: (closing.authorities ?? []).map(
+            (key) =>
+              definition.authorities?.find((a) => a.key === key)?.label ?? key,
+          ),
+          has_assessment: false,
+        }
+      : null,
+  };
+});
 
 function renderStepper(
   overrides: Partial<Parameters<typeof JourneyStepper>[0]> = {},
@@ -37,7 +62,6 @@ function renderStepper(
       <JourneyStepper
         phases={phases}
         currentKey="exploration"
-        decisions={decisions}
         definition={definition}
         status="active"
         steps={{ done: 0, total: 5 }}
@@ -136,95 +160,13 @@ describe("JourneyStepper", () => {
       .querySelector('[aria-current="step"]');
     expect(current).toHaveAttribute("data-status", "on_hold");
     expect(current).toHaveTextContent("On hold");
-    expect(document.querySelector("svg[data-rule]")).toBeNull();
   });
 
-  it("finds the phase-end checkpoint for the project's track", () => {
-    const tracked: MethodDefinition = {
-      ...definition,
-      phases: [
-        {
-          key: "p",
-          label: "P",
-          checkpoints: [
-            { key: "a", label: "A", rule: "team_records", tracks: ["x"] },
-            { key: "b", label: "B", rule: "authority_decides", tracks: ["y"] },
-          ],
-        },
-      ],
-    };
-    expect(phaseEndCheckpoint(tracked, "p", "y")?.key).toBe("b");
-    expect(phaseEndCheckpoint(tracked, "p", "x")?.key).toBe("a");
-  });
-});
-
-describe("PhaseBar", () => {
-  it("still renders the stepper and words who decides", () => {
-    render(
-      <MemoryRouter>
-        <PhaseBar
-          phases={phases}
-          currentKey="ideation"
-          decisions={[]}
-          nextCheckpoint={null}
-        />
-      </MemoryRouter>,
+  it("names who decides a closing checkpoint in a few words", () => {
+    expect(gateWho(teamCheckpoint)).toBe("Your team");
+    expect(gateWho(boardCheckpoint)).toBe("Decision board");
+    expect(gateWho({ ...boardCheckpoint, deciders: [] })).toBe(
+      "the decision-maker",
     );
-    expect(screen.getByRole("list", { name: "Phases" })).toBeInTheDocument();
-    expect(deciderText(teamCheckpoint)).toBe("Your team checks this itself");
-    expect(deciderText(boardCheckpoint)).toBe("Decided by Decision board");
-    expect(deciderText({ ...boardCheckpoint, authorities: [] })).toBe(
-      "Decided by the decision-maker",
-    );
-  });
-});
-
-describe("HowThisWorks", () => {
-  let store: Record<string, string>;
-
-  beforeEach(() => {
-    store = {};
-    vi.stubGlobal("localStorage", {
-      getItem: (k: string) => store[k] ?? null,
-      setItem: (k: string, v: string) => {
-        store[k] = v;
-      },
-      removeItem: (k: string) => {
-        delete store[k];
-      },
-    });
-  });
-
-  afterEach(() => vi.unstubAllGlobals());
-
-  it("explains five ideas, links to the overview and stays hidden once dismissed", () => {
-    const { unmount } = render(
-      <MemoryRouter>
-        <HowThisWorks />
-      </MemoryRouter>,
-    );
-    const strip = screen.getByRole("complementary", { name: "How this works" });
-    expect(within(strip).getAllByRole("listitem")).toHaveLength(5);
-    for (const term of [
-      "Phase",
-      "Step",
-      "Checkpoint",
-      "Self-assessment",
-      "Decision",
-    ]) {
-      expect(within(strip).getByText(term)).toBeInTheDocument();
-    }
-    expect(
-      within(strip).getByRole("link", { name: "Read how the process works" }),
-    ).toHaveAttribute("href", "/projects/method");
-    fireEvent.click(within(strip).getByRole("button", { name: "Hide" }));
-    expect(screen.queryByRole("complementary")).toBeNull();
-    unmount();
-    render(
-      <MemoryRouter>
-        <HowThisWorks />
-      </MemoryRouter>,
-    );
-    expect(screen.queryByRole("complementary")).toBeNull();
   });
 });

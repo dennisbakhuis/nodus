@@ -23,13 +23,6 @@
   padding-bottom: 0;
 }
 
-.groupHeader {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-
 .people {
   list-style: none;
   margin: 0;
@@ -52,11 +45,6 @@
 
 .personName {
   font-weight: var(--font-weight-medium);
-}
-
-.personRole {
-  color: var(--color-muted-text);
-  font-size: var(--font-size-xs);
 }
 
 .personAction {

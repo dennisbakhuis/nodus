@@ -125,7 +125,7 @@ describe("ProposalsView", () => {
     const card = within(toValidate).getByRole("article", {
       name: "Proposal Other idea",
     });
-    expect(within(card).getByText("This fits the funnel")).toBeInTheDocument();
+    expect(within(card).getByText("This fits the process")).toBeInTheDocument();
     expect(within(card).queryByRole("list")).toBeNull();
     fireEvent.click(within(card).getByRole("button", { name: "Show answers" }));
     expect(

@@ -77,7 +77,8 @@ describe("ProjectTable", () => {
     expect(
       screen.getAllByRole("img", { name: "Phase 2 of 5: Exploration" }),
     ).toHaveLength(2);
-    expect(screen.getAllByText("On hold")).toHaveLength(2);
+    expect(screen.getAllByText("On hold")).toHaveLength(1);
+    expect(screen.getByText("This project is on hold.")).toBeInTheDocument();
     expect(screen.getAllByText("Alex Business")[0]).toBeInTheDocument();
     expect(screen.getAllByText("2 Nov 2026")[0]).toBeInTheDocument();
     expect(screen.getAllByText("INN-0001")[0]).toBeInTheDocument();

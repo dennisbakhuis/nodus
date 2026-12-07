@@ -140,9 +140,11 @@ describe("BoardCard waiting mark", () => {
     checkpoint_key: "pilot-check",
     checkpoint_label: "Pilot check",
     submitted_at: "2026-12-01T09:00:00Z",
+    rule: "authority_decides" as const,
+    working_days_left: null,
   };
 
-  it("names who it awaits and the due date", () => {
+  it("names who it awaits", () => {
     card({
       ...base,
       awaiting: ["Security team"],
@@ -150,14 +152,16 @@ describe("BoardCard waiting mark", () => {
       paused: false,
     });
     expect(
-      screen.getByText(/^Waiting: Security team, \d+ days?$/),
+      screen.getByText("Waiting for Security team to decide on Pilot check."),
     ).toBeVisible();
   });
 
-  it("keeps the old text without review details", () => {
+  it("falls back to the decision-maker without review details", () => {
     card(base);
     expect(
-      screen.getByText(/^Waiting: the decision-maker, \d+ days?$/),
+      screen.getByText(
+        "Waiting for the decision-maker to decide on Pilot check.",
+      ),
     ).toBeVisible();
   });
 });

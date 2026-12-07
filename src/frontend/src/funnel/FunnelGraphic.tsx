@@ -34,7 +34,7 @@ export function FunnelGraphic({ summary }: { summary: FunnelSummaryMethod }) {
     },
   ].filter((row) => row.count > 0 || !row.key.startsWith("__"));
   return (
-    <ol className={styles.funnel} aria-label="Funnel summary">
+    <ol className={styles.funnel} aria-label="Projects per phase">
       {rows.map((row) => (
         <li key={row.key} className={styles.funnelRow}>
           <span className={styles.funnelLabel}>{row.label}</span>

@@ -50,7 +50,9 @@ function ReviewQuestionCard({
         Answer: <strong>{formatAnswer(question, question.answer)}</strong>
       </p>
       {flagged && question.safe_text && (
-        <p className={styles.previous}>Safe answer: {question.safe_text}</p>
+        <p className={styles.previous}>
+          Answer that needs no review: {question.safe_text}
+        </p>
       )}
       {question.note && (
         <p style={{ margin: 0, whiteSpace: "pre-wrap" }}>

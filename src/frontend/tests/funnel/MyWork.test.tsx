@@ -29,6 +29,13 @@ describe("MyWork", () => {
     expect(screen.queryByText("Housekeeping")).toBeNull();
   });
 
+  it("explains how the process works above the lists", () => {
+    renderMyWork(myWork({ owned: [project()] }));
+    expect(
+      screen.getByRole("complementary", { name: "How this works" }),
+    ).toBeVisible();
+  });
+
   it("always offers Propose, and Add only when given", () => {
     const onAdd = vi.fn();
     renderMyWork(myWork({ owned: [project()] }), null, onAdd);
@@ -61,7 +68,9 @@ describe("MyWork", () => {
       }),
     ).toHaveLength(2);
     expect(
-      within(section).getAllByText(/^Next: finish Exploration/),
+      within(section).getAllByText(
+        /^The project team submits Exploration gate/,
+      ),
     ).toHaveLength(2);
     expect(within(section).getByText("You can edit")).toBeInTheDocument();
   });

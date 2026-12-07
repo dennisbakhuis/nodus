@@ -62,6 +62,7 @@ describe("ProjectPage", () => {
     vi.clearAllMocks();
     funnel.searchPersonOptions.mockResolvedValue([]);
     funnel.getProject.mockResolvedValue(makeDetail());
+    funnel.listProjectEvents.mockResolvedValue({ items: [], total: 0 });
   });
 
   it("exports the page as default and named export", () => {
@@ -107,7 +108,7 @@ describe("ProjectPage", () => {
     expect(
       screen.getByText("Condition: Sign the data agreement"),
     ).toBeInTheDocument();
-    expect(screen.getByText("Show activity")).toBeInTheDocument();
+    expect(screen.getByText("All activity")).toBeInTheDocument();
     expect(
       screen.getByText("Step 'Build the demo' is still open"),
     ).toBeInTheDocument();
@@ -315,7 +316,7 @@ describe("ProjectPage", () => {
     );
   });
 
-  it("loads activity when the section is opened", async () => {
+  it("loads the activity with the page and keeps other events under All activity", async () => {
     funnel.listProjectEvents.mockResolvedValue({
       items: [
         {
@@ -326,16 +327,31 @@ describe("ProjectPage", () => {
           summary: "Marked as reviewed",
           detail: {},
         },
+        {
+          id: "e2",
+          at: "2026-11-03T10:00:00Z",
+          actor_name: "Olga Owner",
+          kind: "held",
+          summary: "Put on hold: waiting for budget",
+          detail: {},
+        },
       ],
-      total: 1,
+      total: 2,
     });
     renderPage();
-    await screen.findByText("Show activity");
-    expect(funnel.listProjectEvents).not.toHaveBeenCalled();
-    const details = screen.getByText("Show activity").closest("details")!;
-    details.open = true;
-    fireEvent(details, new Event("toggle"));
-    expect(await screen.findByText("Marked as reviewed")).toBeInTheDocument();
+    await screen.findByText("All activity");
+    const activity = await screen.findByRole("list", {
+      name: "Activity",
+      hidden: true,
+    });
+    expect(
+      within(activity).getByText("Marked as reviewed"),
+    ).toBeInTheDocument();
+    expect(within(activity).queryByText(/Put on hold/)).toBeNull();
+    const decisions = screen.getByRole("list", { name: "Decision timeline" });
+    expect(
+      within(decisions).getByText("Put on hold: waiting for budget"),
+    ).toBeInTheDocument();
   });
 
   it("puts the next step under the title and points to the steps", async () => {

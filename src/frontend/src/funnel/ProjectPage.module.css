@@ -46,16 +46,6 @@
   font-weight: var(--font-weight-bold);
 }
 
-.chip {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px var(--space-2);
-  border-radius: var(--radius-full);
-  border: 1px solid var(--color-border-strong);
-  background: var(--color-brand-near-white);
-  font-size: var(--font-size-xs);
-}
-
 .meta {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
@@ -114,24 +104,6 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-}
-
-.item {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-  align-items: flex-start;
-  padding: var(--space-2) 0;
-  border-bottom: 1px solid var(--color-border);
-}
-
-.item:last-child {
-  border-bottom: none;
-}
-
-.grow {
-  flex: 1;
-  min-width: 200px;
 }
 
 .form {
@@ -209,12 +181,6 @@
   background: var(--color-hover-bg);
 }
 
-.overdue {
-  color: var(--color-danger-text);
-  font-weight: var(--font-weight-bold);
-  font-size: var(--font-size-xs);
-}
-
 .done {
   text-decoration: line-through;
   color: var(--color-muted-text);
@@ -275,15 +241,6 @@
 
 .searchResults button:hover {
   background: var(--color-hover-bg);
-}
-
-.projectRow {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-  align-items: baseline;
-  padding: var(--space-2) 0;
-  border-bottom: 1px solid var(--color-border);
 }
 
 .headerCard {
@@ -483,4 +440,10 @@
   .cardHeader {
     flex-wrap: wrap;
   }
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
 }

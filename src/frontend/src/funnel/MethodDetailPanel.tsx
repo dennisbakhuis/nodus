@@ -291,7 +291,7 @@ export function MethodDetailPanel({
                 {(o.effect === "stop" || o.effect === "complete") && o.end_state
                   ? ` (${endLabel(o.end_state)})`
                   : ""}
-                {o.sets_path ? `; sets path ${pathLabel(o.sets_path)}` : ""}
+                {o.sets_path ? `; sets route ${pathLabel(o.sets_path)}` : ""}
                 {o.requires_rationale ? "; needs a reason" : ""}
               </li>
             ))}
@@ -335,7 +335,7 @@ export function MethodDetailPanel({
       </h3>
       {!applies && (
         <p style={{ fontSize: "var(--font-size-sm)", fontStyle: "italic" }}>
-          This does not apply to the selected track or path.
+          This does not apply to the selected track or route.
         </p>
       )}
       {body}

@@ -108,8 +108,6 @@ export const SORT_FIELDS: ProjectSortField[] = [
   "due",
 ];
 
-export const DEFAULT_SORT: ProjectSort = "-updated_at";
-
 export type FunnelFilters = {
   view: FunnelView | null;
   method: string;

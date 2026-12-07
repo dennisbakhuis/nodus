@@ -225,7 +225,7 @@ function edgeLabel(
   index: ReturnType<typeof pathIndex>,
 ): string {
   const set = outcome.sets_path
-    ? ` (path: ${index.get(outcome.sets_path)?.label ?? outcome.sets_path})`
+    ? ` (route: ${index.get(outcome.sets_path)?.label ?? outcome.sets_path})`
     : "";
   return `${outcome.label}${set}`;
 }

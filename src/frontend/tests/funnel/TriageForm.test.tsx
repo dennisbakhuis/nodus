@@ -40,7 +40,7 @@ describe("TriageForm", () => {
 
   it("explains a result that fits the funnel", () => {
     renderForm(triage({ kind: "proceed" }));
-    expect(screen.getByText("This fits the funnel")).toBeInTheDocument();
+    expect(screen.getByText("This fits the process")).toBeInTheDocument();
     expect(screen.queryByLabelText(/Why do you want/)).toBeNull();
   });
 
@@ -52,7 +52,7 @@ describe("TriageForm", () => {
         track_label: "Technical services",
       }),
     );
-    expect(screen.getByText("This fits the funnel")).toBeInTheDocument();
+    expect(screen.getByText("This fits the process")).toBeInTheDocument();
     expect(
       screen.getByText("Suggested track: Technical services"),
     ).toBeInTheDocument();

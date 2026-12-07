@@ -6,11 +6,10 @@ import { LoadingState } from "../shared/LoadingState";
 import { StatusBanner } from "../shared/StatusBanner";
 import { ExportButton } from "./ExportButton";
 import { FunnelView } from "./FunnelView";
-import { DEFAULT_PHASE_TOTAL, PhaseStepper } from "./PhaseStepper";
+import { PhaseStepper } from "./PhaseStepper";
 import { ProjectStatusChip } from "./ProjectStatusChip";
 import { filtersToQuery, type FunnelFilters } from "./funnelFilters";
 import { formatDate } from "./ProjectCommonSection";
-import type { MethodDefinition } from "./methodTypes";
 import { nextStep } from "./projectNextStep";
 import type {
   ProjectListItem,
@@ -24,8 +23,6 @@ import { projectPath } from "./paths";
 type Props = {
   filters: FunnelFilters;
   onSortChange: (sort: ProjectSort) => void;
-  definition?: MethodDefinition | null;
-  phaseTotals?: Record<string, number>;
 };
 
 type Column = {
@@ -104,12 +101,7 @@ function sortGlyph(sorted: boolean, descending: boolean): string {
 }
 
 /** Sortable table of all projects matching the funnel filters. */
-export function ProjectTable({
-  filters,
-  onSortChange,
-  definition = null,
-  phaseTotals = {},
-}: Props) {
+export function ProjectTable({ filters, onSortChange }: Props) {
   const navigate = useNavigate();
   const query = useMemo(() => filtersToQuery(filters), [filters]);
   const queryKey = JSON.stringify(query);
@@ -191,14 +183,14 @@ export function ProjectTable({
         return (
           <PhaseStepper
             index={item.phase_index}
-            total={phaseTotals[item.method_key] ?? DEFAULT_PHASE_TOTAL}
+            total={item.next_step.phase_count}
             label={item.phase_label}
           />
         );
       case "status":
         return <ProjectStatusChip status={item.status} />;
       case "next_step":
-        return nextStep(item, definition).text;
+        return nextStep(item).text;
       case "track":
         return item.track_label ?? dash;
       case "division":

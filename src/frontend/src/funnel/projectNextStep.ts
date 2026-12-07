@@ -1,6 +1,10 @@
-import type { MethodDefinition } from "./methodTypes";
-import type { ProjectListItem } from "./projectTypes";
 import type { CheckpointRule } from "./methodTypes";
+import { formatDate } from "./ProjectCommonSection";
+import {
+  pluralise,
+  type CheckpointBrief,
+  type ProjectListItem,
+} from "./projectTypes";
 
 export type NextStepKind =
   | "waiting"
@@ -13,81 +17,236 @@ export type NextStepKind =
 export type NextStep = {
   kind: NextStepKind;
   text: string;
+  clock: string | null;
   checkpointLabel: string | null;
   rule: CheckpointRule | null;
 };
 
-const DAY_MS = 86_400_000;
+const DECISION_MAKER = "the decision-maker";
 
-function daysSince(iso: string, now: Date): number {
-  const then = new Date(iso).getTime();
-  if (Number.isNaN(then)) return 0;
-  return Math.max(0, Math.floor((now.getTime() - then) / DAY_MS));
-}
-
-function plural(count: number, word: string): string {
-  return count === 1 ? `1 ${word}` : `${count} ${word}s`;
-}
-
-function nextCheckpoint(
-  item: ProjectListItem,
-  definition: MethodDefinition | null,
-) {
-  if (!definition) return null;
-  const phase = definition.phases.find((p) => p.key === item.phase_key);
-  const visible = (phase?.checkpoints ?? []).filter(
-    (c) => !item.track_key || !c.tracks || c.tracks.includes(item.track_key),
-  );
-  const checkpoint =
-    visible.find((c) => c.required !== false) ?? visible[0] ?? null;
-  if (!checkpoint) return null;
-  const labels = (checkpoint.authorities ?? []).map(
-    (key) => definition.authorities?.find((a) => a.key === key)?.label ?? key,
-  );
-  return { checkpoint, labels };
+/**
+ * Join names for a sentence: "A", "A and B", "A, B and C".
+ *
+ * @param names - The names to join.
+ */
+export function joinNames(names: string[]): string {
+  if (names.length <= 1) return names[0] ?? "";
+  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 }
 
 /**
- * Say in words what a project is waiting for, derived from the list row.
+ * Name whoever decides, or the generic decision-maker when nobody is named.
  *
- * Parameters
- * ----------
- * item
- *     The project list row.
- * definition
- *     The published process of the project, when it is loaded; it names the
- *     next checkpoint and who decides it.
- * now
- *     Reference time for the number of days a decision has waited.
+ * @param names - The display names of the deciding parties.
  */
-export function nextStep(
-  item: ProjectListItem,
-  definition: MethodDefinition | null = null,
-  now: Date = new Date(),
-): NextStep {
+export function deciderText(names: string[]): string {
+  return names.length > 0 ? joinNames(names) : DECISION_MAKER;
+}
+
+/**
+ * Say how long an objection window still runs.
+ *
+ * @param days - Working days left; negative once the window has ended.
+ */
+export function windowText(days: number): string {
+  if (days < 0) return "The objection window has ended.";
+  if (days === 0) return "Today is the last day of the objection window.";
+  return `${pluralise(days, "working day")} left in the objection window.`;
+}
+
+/**
+ * The sentence for a submission that waits for its deciders.
+ *
+ * @param label - The checkpoint label.
+ * @param mode - "window" for an objection window, otherwise a decision.
+ * @param who - Names of the parties still to act.
+ * @param dueAt - When an objection window ends, if known.
+ */
+export function waitingText(
+  label: string,
+  mode: "window" | "decide",
+  who: string[],
+  dueAt: string | null = null,
+): string {
+  const names = deciderText(who);
+  if (mode === "window") {
+    return dueAt
+      ? `${label} passes on ${formatDate(dueAt)} unless ${names} ${who.length > 1 ? "object" : "objects"}.`
+      : `${label} is in its objection window with ${names}.`;
+  }
+  return `Waiting for ${names} to decide on ${label}.`;
+}
+
+/**
+ * What the team does after its open steps, in a few words.
+ *
+ * @param next - The next checkpoint.
+ */
+function thenText(next: CheckpointBrief): string {
+  if (next.has_assessment) {
+    return `fill in the self-assessment for ${next.label}`;
+  }
+  if (next.rule === "team_records") {
+    return `record the result of ${next.label}`;
+  }
+  if (next.rule === "authority_decides") {
+    return `submit ${next.label} to ${deciderText(next.deciders)}`;
+  }
+  return `go to ${next.label}`;
+}
+
+/**
+ * The sentence for steps still to do before the next checkpoint.
+ *
+ * @param open - Number of steps not done.
+ * @param next - The next checkpoint, if any.
+ * @param following - Label of the next phase, when there is no checkpoint.
+ * @param audience - "team" speaks to the team, "other" about it.
+ */
+export function stepsText(
+  open: number,
+  next: CheckpointBrief | null,
+  following: string | null,
+  audience: "team" | "other",
+): string {
+  const count = pluralise(open, "step");
+  if (audience === "other") {
+    return `The project team has ${count} still to do${next ? ` before ${next.label}` : ""}.`;
+  }
+  const then = next
+    ? thenText(next)
+    : following
+      ? `move the project to ${following}`
+      : null;
+  return then
+    ? `Your team: finish ${count}, then ${then}.`
+    : `Your team: finish ${count}.`;
+}
+
+/**
+ * The sentence for a checkpoint the team can now work on.
+ *
+ * @param next - The checkpoint.
+ * @param audience - "team" speaks to the team, "other" about it.
+ * @param notPassed - True when an earlier attempt did not pass.
+ */
+export function readyText(
+  next: CheckpointBrief,
+  audience: "team" | "other",
+  notPassed = false,
+): string {
+  const label = next.label;
+  const who = deciderText(next.deciders);
+  if (next.has_assessment) {
+    if (audience === "other") {
+      return `The project team fills in the self-assessment for ${label}.`;
+    }
+    return notPassed
+      ? `${label} did not pass. Revise your answers and submit again.`
+      : `Fill in the self-assessment for ${label}.`;
+  }
+  if (next.rule === "team_records") {
+    return audience === "team"
+      ? `Your team checks this itself: record the result of ${label}.`
+      : `The project team records the result of ${label}.`;
+  }
+  if (next.rule === "authority_decides") {
+    if (audience === "other") {
+      return `The project team submits ${label} to ${who} next.`;
+    }
+    return notPassed
+      ? `${label} did not pass. Deal with the points raised and submit it to ${who} again.`
+      : `Ready to submit ${label} to ${who}.`;
+  }
+  return audience === "team"
+    ? `Next: ${label}.`
+    : `The project team works towards ${label}.`;
+}
+
+/**
+ * The sentence for a project that is on hold.
+ *
+ * @param reason - Why it was put on hold, if recorded.
+ */
+export function holdText(reason: string | null | undefined): string {
+  return reason ? `On hold: ${reason}` : "This project is on hold.";
+}
+
+/**
+ * The sentence for a project that has ended.
+ *
+ * @param status - "stopped" or "completed".
+ * @param endState - Label of the end state, if any.
+ * @param reason - The recorded stop reason, if any.
+ */
+export function endedText(
+  status: "stopped" | "completed",
+  endState: string | null | undefined,
+  reason: string | null | undefined = null,
+): string {
+  if (status === "completed") {
+    return endState
+      ? `This project is completed: ${endState}.`
+      : "This project is completed.";
+  }
+  const why = reason ?? endState;
+  return why ? `This project was stopped: ${why}` : "This project was stopped.";
+}
+
+/**
+ * Say in words what a project is waiting for, from the list row alone.
+ *
+ * The sentences are the ones the project page uses for a reader who cannot
+ * act, so a project reads the same on every screen.
+ *
+ * @param item - The project list row, with its next-step facts.
+ */
+export function nextStep(item: ProjectListItem): NextStep {
   const attempt = item.open_attempt;
   if (attempt) {
+    const mode = attempt.rule === "objection_window" ? "window" : "decide";
+    const known = item.next_step.checkpoint;
     const who =
       attempt.awaiting && attempt.awaiting.length > 0
-        ? attempt.awaiting.join(", ")
-        : "the decision-maker";
-    const days = daysSince(attempt.submitted_at, now);
+        ? attempt.awaiting
+        : known?.key === attempt.checkpoint_key
+          ? known.deciders
+          : [];
+    const days = attempt.working_days_left;
     return {
       kind: "waiting",
-      text: `Waiting: ${who}, ${plural(days, "day")}`,
+      text: waitingText(
+        attempt.checkpoint_label,
+        mode,
+        who,
+        mode === "window" ? (attempt.due_at ?? null) : null,
+      ),
+      clock:
+        mode === "window"
+          ? attempt.paused
+            ? "The objection window is paused until the questions are answered."
+            : days === null || days === undefined
+              ? null
+              : windowText(days)
+          : null,
       checkpointLabel: attempt.checkpoint_label,
-      rule: null,
+      rule: attempt.rule ?? null,
     };
   }
   if (item.status === "on_hold") {
-    return { kind: "hold", text: "On hold", checkpointLabel: null, rule: null };
+    return {
+      kind: "hold",
+      text: holdText(item.status_reason),
+      clock: null,
+      checkpointLabel: null,
+      rule: null,
+    };
   }
   if (item.status === "stopped" || item.status === "completed") {
     return {
       kind: item.status,
-      text:
-        item.end_state_label ??
-        (item.status === "stopped" ? "Stopped" : "Completed"),
+      text: endedText(item.status, item.end_state_label),
+      clock: null,
       checkpointLabel: null,
       rule: null,
     };
@@ -96,28 +255,34 @@ export function nextStep(
     return {
       kind: "planned",
       text: "Not started yet",
+      clock: null,
       checkpointLabel: null,
       rule: null,
     };
   }
-  const found = nextCheckpoint(item, definition);
-  if (found) {
-    const who =
-      found.checkpoint.rule === "team_records"
-        ? "your team"
-        : found.labels.length > 0
-          ? found.labels.join(", ")
-          : "the decision-maker";
+  const facts = item.next_step;
+  const next = facts.checkpoint;
+  const open = facts.steps_open_before_checkpoint;
+  const base = { kind: "next" as const, clock: null };
+  if (open > 0) {
     return {
-      kind: "next",
-      text: `Next: ${found.checkpoint.label} (${who})`,
-      checkpointLabel: found.checkpoint.label,
-      rule: found.checkpoint.rule,
+      ...base,
+      text: stepsText(open, next, null, "other"),
+      checkpointLabel: next?.label ?? null,
+      rule: next?.rule ?? null,
+    };
+  }
+  if (next) {
+    return {
+      ...base,
+      text: readyText(next, "other"),
+      checkpointLabel: next.label,
+      rule: next.rule,
     };
   }
   return {
-    kind: "next",
-    text: `Next: finish ${item.phase_label}`,
+    ...base,
+    text: "This phase has no checkpoint left.",
     checkpointLabel: null,
     rule: null,
   };

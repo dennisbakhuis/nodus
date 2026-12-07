@@ -1,3 +1,4 @@
+import { ChosenDate } from "./ChosenDate";
 import { useState, type FormEvent } from "react";
 import { Button } from "../shared/Button";
 import { Modal } from "../shared/Modal";
@@ -227,6 +228,7 @@ export function ProjectCheckpointDialog({
             onChange={(e) => setDate(e.target.value)}
           />
         </label>
+        <ChosenDate value={date} />
         <Textarea
           label={
             outcome?.requires_rationale ? "Rationale (required)" : "Rationale"
@@ -286,6 +288,7 @@ export function ProjectCheckpointDialog({
                   }
                   style={{ width: 150 }}
                 />
+                <ChosenDate value={c.due_date} />
                 <Button
                   type="button"
                   size="xs"

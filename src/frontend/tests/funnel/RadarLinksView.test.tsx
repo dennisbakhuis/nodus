@@ -44,7 +44,7 @@ describe("RadarLinksView", () => {
     api.listRadarMismatches.mockResolvedValue({ items: [], total: 0 });
     renderView();
     expect(
-      await screen.findByText("Radar and funnel agree"),
+      await screen.findByText("Radar and projects agree"),
     ).toBeInTheDocument();
   });
 

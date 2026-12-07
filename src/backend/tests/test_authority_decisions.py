@@ -501,6 +501,36 @@ def test_list_items_show_paths_open_attempt_and_can_record(dw: DW) -> None:
     assert item("board_editor")["can_record"] is True
 
 
+def test_list_items_carry_the_next_step_facts(dw: DW) -> None:
+    def item(who: str = "editor") -> dict[str, Any]:
+        return dw.call(who, "GET", "/projects").json()["items"][0]
+
+    facts = item()["next_step"]
+    assert facts["phase_position"] >= 1
+    assert facts["phase_count"] >= facts["phase_position"]
+    assert 0 <= facts["steps_done"] <= facts["steps_total"]
+    assert 0 <= facts["steps_open_before_checkpoint"] <= facts["steps_total"] - facts["steps_done"]
+    assert facts["checkpoint"]["key"]
+    assert facts["checkpoint"]["rule"]
+    assert all(isinstance(name, str) for name in facts["checkpoint"]["deciders"])
+    dw.submit()
+    brief = item("board_member")["open_attempt"]
+    assert brief["rule"]
+    assert "working_days_left" in brief
+    assert SECRET_EMAIL not in str(item("board_member"))
+
+
+def test_detail_phases_name_the_closing_checkpoint_and_when_a_phase_was_left(dw: DW) -> None:
+    phases = dw.detail()["phases"]
+    assert all({"left_at", "end_checkpoint"} <= set(p) for p in phases)
+    assert all(p["left_at"] is None for p in phases)
+    closing = [p["end_checkpoint"] for p in phases if p["end_checkpoint"]]
+    assert closing
+    assert all(isinstance(name, str) for c in closing for name in c["deciders"])
+    assert "Decision board" in [n for c in closing for n in c["deciders"]]
+    assert dw.detail()["warnings"] == []
+
+
 def test_up_for_decision_and_my_work(dw: DW) -> None:
     dw.submit()
 

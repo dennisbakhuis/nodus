@@ -68,7 +68,7 @@ describe("ConvertInitiativeDialog", () => {
     await screen.findByRole("option", { name: "Five-phase" });
     const create = screen.getByRole("button", { name: "Create project" });
     expect(create).toBeDisabled();
-    fireEvent.change(screen.getByLabelText("Method"), {
+    fireEvent.change(screen.getByLabelText("Process"), {
       target: { value: "five" },
     });
     fireEvent.change(await screen.findByLabelText("Track"), {
@@ -87,7 +87,7 @@ describe("ConvertInitiativeDialog", () => {
     radar.convertInitiative.mockRejectedValue({ detail: "already converted" });
     renderDialog();
     await screen.findByRole("option", { name: "Five-phase" });
-    fireEvent.change(screen.getByLabelText("Method"), {
+    fireEvent.change(screen.getByLabelText("Process"), {
       target: { value: "five" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Create project" }));

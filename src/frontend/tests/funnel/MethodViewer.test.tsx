@@ -81,21 +81,23 @@ describe("MethodViewer", () => {
     };
     render(<MethodViewer definition={withPaths} />);
     const picker = screen.getByLabelText("Way forward");
-    expect(within(picker).getByText("All paths")).toBeInTheDocument();
-    expect(screen.getAllByText(/Path: Build/).length).toBeGreaterThan(0);
+    expect(within(picker).getByText("All routes")).toBeInTheDocument();
+    expect(screen.getAllByText(/Route: Build/).length).toBeGreaterThan(0);
     expect(
-      screen.getByRole("button", { name: /^Step 1 of Ideation.*path Build/ }),
+      screen.getByRole("button", { name: /^Step 1 of Ideation.*route Build/ }),
     ).toHaveAttribute("opacity", "1");
     fireEvent.change(picker, { target: { value: "buy" } });
     expect(
-      screen.getByRole("button", { name: /^Step 1 of Ideation.*path Build/ }),
+      screen.getByRole("button", { name: /^Step 1 of Ideation.*route Build/ }),
     ).toHaveAttribute("opacity", "0.3");
   });
 
   it("draws path-limited steps as labelled parallel branches", () => {
     render(<MethodViewer definition={definition} compact />);
     for (const name of ["Build", "Buy", "Partner"]) {
-      expect(screen.getByRole("group", { name: `Path ${name}` })).toBeDefined();
+      expect(
+        screen.getByRole("group", { name: `Route ${name}` }),
+      ).toBeDefined();
     }
     expect(
       screen.getByRole("group", { name: "Branches by Way forward" }),
@@ -106,17 +108,17 @@ describe("MethodViewer", () => {
     render(
       <MethodViewer definition={definition} paths={{ way_forward: "buy" }} />,
     );
-    expect(screen.getByRole("group", { name: "Path Buy" })).toHaveAttribute(
+    expect(screen.getByRole("group", { name: "Route Buy" })).toHaveAttribute(
       "opacity",
       "1",
     );
-    expect(screen.getByRole("group", { name: "Path Build" })).toHaveAttribute(
+    expect(screen.getByRole("group", { name: "Route Build" })).toHaveAttribute(
       "opacity",
       "0.3",
     );
     expect(
       screen.getByRole("button", {
-        name: /^Step 2 of Demonstration.*path Build/,
+        name: /^Step 2 of Demonstration.*route Build/,
       }),
     ).toHaveAttribute("opacity", "0.3");
     expect(screen.queryByLabelText("Way forward")).toBeNull();
@@ -127,11 +129,10 @@ describe("MethodViewer", () => {
     fireEvent.change(screen.getByLabelText("Way forward"), {
       target: { value: "partner" },
     });
-    expect(screen.getByRole("group", { name: "Path Partner" })).toHaveAttribute(
-      "opacity",
-      "1",
-    );
-    expect(screen.getByRole("group", { name: "Path Buy" })).toHaveAttribute(
+    expect(
+      screen.getByRole("group", { name: "Route Partner" }),
+    ).toHaveAttribute("opacity", "1");
+    expect(screen.getByRole("group", { name: "Route Buy" })).toHaveAttribute(
       "opacity",
       "0.3",
     );

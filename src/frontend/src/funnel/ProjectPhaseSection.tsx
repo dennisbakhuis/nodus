@@ -43,8 +43,6 @@ import { assessPath, reviewPath } from "./paths";
 
 type Props = SectionProps & { definition?: MethodDefinition | null };
 
-const STEP_COUNT_WARNING = /step\(s\) of this phase are not done yet/;
-
 function DeliverableSlot({
   step,
   deliverable,
@@ -555,7 +553,7 @@ export function ProjectPhaseSection({ detail, apply, definition }: Props) {
     phase.can_advance_without_checkpoint &&
     detail.permissions.can_advance &&
     !archived;
-  const problems = detail.warnings.filter((w) => !STEP_COUNT_WARNING.test(w));
+  const problems = detail.warnings;
   const stepsDone = phase.steps.filter((s) => s.done).length;
   const fieldCount = countFields(detail, fieldKeys);
   const passed = phase.checkpoints.filter((c) => c.passed).length;

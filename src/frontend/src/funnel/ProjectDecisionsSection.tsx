@@ -6,7 +6,8 @@ import {
   type SectionProps,
 } from "./ProjectCommonSection";
 import { outcomeSignal, type OutcomeTone } from "./outcomeText";
-import type { CheckpointAttempt } from "./projectTypes";
+import type { CheckpointAttempt, ProjectEvent } from "./projectTypes";
+import { isFolded } from "./useProjectEvents";
 import lower from "./ProjectLower.module.css";
 
 const DOT_CLASS: Record<OutcomeTone | "info", string | undefined> = {
@@ -142,24 +143,67 @@ function DecisionStep({
   );
 }
 
-/** Checkpoint decisions and phase advances as a vertical timeline, newest first. */
-export function ProjectDecisionsSection({ detail }: SectionProps) {
+type Entry =
+  | { kind: "decision"; at: number; decision: CheckpointAttempt }
+  | { kind: "event"; at: number; event: ProjectEvent };
+
+function stamp(value: string | null | undefined): number {
+  const time = value ? new Date(value).getTime() : NaN;
+  return Number.isNaN(time) ? 0 : time;
+}
+
+function EventStep({ event }: { event: ProjectEvent }) {
+  const phase =
+    event.kind === "phase_advanced" || event.kind === "admin_correction";
+  return (
+    <TimelineStep
+      date={formatDate(event.at)}
+      tone={phase ? "info" : "neutral"}
+      icon={phase ? "→" : "·"}
+    >
+      <span>{event.summary}</span>
+      <p className={lower.muted}>{event.actor_name ?? "System"}</p>
+    </TimelineStep>
+  );
+}
+
+/** Checkpoint decisions with the phase and status changes between them, newest first. */
+export function ProjectDecisionsSection({
+  detail,
+  events = [],
+}: SectionProps & { events?: ProjectEvent[] }) {
   const actionsById = new Map(detail.actions.map((a) => [a.id, a.text]));
+  const entries: Entry[] = [
+    ...detail.decisions.map(
+      (decision): Entry => ({
+        kind: "decision",
+        at: stamp(decision.decided_at ?? decision.decision_date),
+        decision,
+      }),
+    ),
+    ...events
+      .filter((event) => isFolded(event, detail.decisions))
+      .map((event): Entry => ({ kind: "event", at: stamp(event.at), event })),
+  ].sort((a, b) => b.at - a.at);
   return (
     <SectionCard id="project-decisions" title="Decisions">
-      {detail.decisions.length === 0 ? (
+      {entries.length === 0 ? (
         <p className={lower.muted}>No decisions recorded yet.</p>
       ) : (
         <ol className={lower.timeline} aria-label="Decision timeline">
-          {detail.decisions.map((d) => (
-            <DecisionStep
-              key={d.id}
-              decision={d}
-              conditionTexts={d.condition_action_ids
-                .map((id) => actionsById.get(id))
-                .filter((t): t is string => Boolean(t))}
-            />
-          ))}
+          {entries.map((entry) =>
+            entry.kind === "decision" ? (
+              <DecisionStep
+                key={entry.decision.id}
+                decision={entry.decision}
+                conditionTexts={entry.decision.condition_action_ids
+                  .map((id) => actionsById.get(id))
+                  .filter((t): t is string => Boolean(t))}
+              />
+            ) : (
+              <EventStep key={entry.event.id} event={entry.event} />
+            ),
+          )}
         </ol>
       )}
     </SectionCard>

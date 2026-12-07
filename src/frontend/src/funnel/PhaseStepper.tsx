@@ -6,8 +6,6 @@ type Props = {
   label: string;
 };
 
-export const DEFAULT_PHASE_TOTAL = 5;
-
 /**
  * Row of dots, one per phase: earlier phases tinted, the current one filled.
  *

@@ -1,3 +1,4 @@
+import { ChosenDate } from "./ChosenDate";
 import { useState, type FormEvent } from "react";
 import { Button } from "../shared/Button";
 import {
@@ -102,6 +103,7 @@ function ActionForm({ detail, apply, action, onDone }: ActionFormProps) {
         value={due}
         onChange={(e) => setDue(e.target.value)}
       />
+      <ChosenDate value={due} />
       <Button type="submit" size="sm" disabled={busy || !text.trim()}>
         {action ? "Save action" : "Add action"}
       </Button>

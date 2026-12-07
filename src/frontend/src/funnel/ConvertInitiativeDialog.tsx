@@ -117,11 +117,11 @@ function ConvertForm({
         to its technology. The initiative itself stays as it is.
       </p>
       <Select
-        label="Method"
+        label="Process"
         value={methodKey}
         onChange={(e) => setMethodKey(e.target.value)}
         options={[
-          { value: "", label: "Choose a method" },
+          { value: "", label: "Choose a process" },
           ...methods.map((m) => ({ value: m.key, label: m.name })),
         ]}
       />

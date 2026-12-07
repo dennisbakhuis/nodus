@@ -1595,6 +1595,11 @@ def _remaining(attempt: CheckpointAttempt, doc: Mapping[str, Any]) -> int | None
     return working_days_between(now().date(), aware(attempt.due_at).date())
 
 
+def remaining_working_days(attempt: CheckpointAttempt) -> int | None:
+    """Return the working days left in an attempt's objection window, None without a due date."""
+    return _remaining(attempt, doc_of(attempt))
+
+
 def attempt_extras(
     session: Session,
     project: Project,

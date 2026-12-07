@@ -1,3 +1,4 @@
+import { ChosenDate } from "./ChosenDate";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { ApiError } from "../api/client";
 import { Button } from "../shared/Button";
@@ -80,6 +81,7 @@ function ItemRows({
             onChange={(e) => update(i, { due_date: e.target.value })}
             style={{ width: 150 }}
           />
+          <ChosenDate value={c.due_date} />
           <Button
             type="button"
             size="xs"
@@ -269,6 +271,7 @@ export function DecisionForm({
           onChange={(e) => setDate(e.target.value)}
         />
       </label>
+      <ChosenDate value={date} />
       <Textarea
         label={rationaleRequired ? "Rationale (required)" : "Rationale"}
         rows={3}

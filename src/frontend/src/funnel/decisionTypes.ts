@@ -198,13 +198,6 @@ export type SessionPatch = Partial<{
 
 export type SessionQuery = { team_id?: string; open?: boolean };
 
-export const CHECKPOINT_STATE_LABELS: Record<CheckpointState, string> = {
-  not_started: "Not started",
-  open: "Waiting for decision",
-  passed: "Passed",
-  not_passed: "Not passed",
-};
-
 /**
  * Names of the deciding parties of an attempt, joined for a sentence, or the
  * generic "the decision-maker" when none is named.

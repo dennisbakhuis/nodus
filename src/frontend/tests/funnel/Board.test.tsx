@@ -173,7 +173,7 @@ describe("Board", () => {
     expect(
       within(ideation).getByRole("link", { name: "Alpha" }),
     ).toHaveAttribute("href", "/projects/INN-1");
-    const record = within(ideation).getAllByText("Record result");
+    const record = within(ideation).getAllByText("Record: Exploration gate");
     expect(record).toHaveLength(1);
     expect(record[0]).toHaveAttribute("href", "/projects/INN-1#phase");
     const exploration = screen.getByRole("region", { name: "Exploration" });
@@ -310,7 +310,9 @@ describe("Board", () => {
 
   it("draws the funnel with a stopped tail", async () => {
     renderBoard();
-    const graphic = await screen.findByRole("list", { name: "Funnel summary" });
+    const graphic = await screen.findByRole("list", {
+      name: "Projects per phase",
+    });
     const rows = within(graphic).getAllByRole("listitem");
     expect(rows).toHaveLength(5);
     expect(rows[3]).toHaveTextContent("Stopped");
@@ -339,6 +341,8 @@ describe("BoardCard marks", () => {
               checkpoint_key: "board",
               checkpoint_label: "Board decision",
               submitted_at: "2026-12-01T09:00:00Z",
+              rule: "authority_decides",
+              working_days_left: null,
             },
           })}
         />
@@ -346,54 +350,53 @@ describe("BoardCard marks", () => {
     );
     expect(screen.getByText("Buy it")).toBeInTheDocument();
     expect(
-      screen.getByText(/^Waiting: the decision-maker, \d+ days?$/),
+      screen.getByText(
+        "Waiting for the decision-maker to decide on Board decision.",
+      ),
     ).toBeInTheDocument();
-    expect(screen.queryByText("Record result")).toBeNull();
+    expect(screen.queryByText("Record: Exploration gate")).toBeNull();
   });
 
-  it("shows Record result only when the server says the caller can record", () => {
+  it("shows the record link only when the server says the caller can record", () => {
     const { rerender } = render(
       <MemoryRouter>
         <BoardCard item={project({ my_level: "owner", can_record: false })} />
       </MemoryRouter>,
     );
-    expect(screen.queryByText("Record result")).toBeNull();
+    expect(screen.queryByText("Record: Exploration gate")).toBeNull();
     rerender(
       <MemoryRouter>
         <BoardCard item={project({ can_record: true })} />
       </MemoryRouter>,
     );
-    expect(screen.getByText("Record result")).toBeInTheDocument();
+    expect(screen.getByText("Record: Exploration gate")).toBeInTheDocument();
   });
 
   it("names the checkpoint on the button and in the status line", () => {
-    const withDefinition = {
-      meta: { key: "five-phase", name: "Five-phase funnel" },
-      authorities: [{ key: "board", label: "Architecture team" }],
-      phases: [
-        {
-          key: "exploration",
-          label: "Exploration",
-          checkpoints: [
-            {
-              key: "poc",
-              label: "PoC self-check",
-              rule: "team_records",
-            },
-          ],
-        },
-      ],
-    } as unknown as MethodDefinition;
+    const base = project();
     render(
       <MemoryRouter>
         <BoardCard
-          item={project({ can_record: true })}
-          definition={withDefinition}
+          item={project({
+            can_record: true,
+            next_step: {
+              ...base.next_step,
+              checkpoint: {
+                key: "poc",
+                label: "PoC self-check",
+                rule: "team_records",
+                deciders: [],
+                has_assessment: false,
+              },
+            },
+          })}
         />
       </MemoryRouter>,
     );
     expect(
-      screen.getByText("Next: PoC self-check (your team)"),
+      screen.getByText(
+        "The project team records the result of PoC self-check.",
+      ),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: "Record: PoC self-check for INN-0001" }),
@@ -406,6 +409,6 @@ describe("BoardCard marks", () => {
         <BoardCard item={project({ status: "on_hold" })} />
       </MemoryRouter>,
     );
-    expect(screen.getByText("On hold")).toBeInTheDocument();
+    expect(screen.getByText("This project is on hold.")).toBeInTheDocument();
   });
 });

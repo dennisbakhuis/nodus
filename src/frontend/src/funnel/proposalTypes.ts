@@ -149,9 +149,9 @@ export const PROPOSAL_STATUS_LABELS: Record<ProposalStatus, string> = {
 export function triageHeadline(result: TriageResult): string {
   switch (result.kind) {
     case "proceed":
-      return "This fits the funnel";
+      return "This fits the process";
     case "track":
-      return "This fits the funnel";
+      return "This fits the process";
     case "paired":
       return `This will run as two linked projects: ${result.tracks
         .map((t) => t.label)

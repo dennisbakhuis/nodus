@@ -13,6 +13,7 @@ import {
 import { ProjectReasonDialog } from "./ProjectReasonDialog";
 import { ProjectStatusChip } from "./ProjectStatusChip";
 import { ProjectStopDialog } from "./ProjectStopDialog";
+import { PersonSearch, searchMembers } from "./ProjectTeamSection";
 import {
   archiveProject,
   correctProjectPhase,
@@ -121,6 +122,7 @@ function DetailsForm({
 }: SectionProps & { onDone: () => void }) {
   const [division, setDivision] = useState(detail.division ?? "");
   const [owner, setOwner] = useState(detail.business_owner?.name ?? "");
+  const [maintainer, setMaintainer] = useState(detail.maintainer);
   const { busy, error, run } = useAction();
 
   async function save(event: FormEvent) {
@@ -131,6 +133,11 @@ function DetailsForm({
     if (owner.trim() !== (detail.business_owner?.name ?? "")) {
       body.business_owner_name = owner.trim() || null;
       body.business_owner_person_id = null;
+    }
+    if (
+      (maintainer?.user_id ?? null) !== (detail.maintainer?.user_id ?? null)
+    ) {
+      body.maintainer_user_id = maintainer?.user_id ?? null;
     }
     const ok = await run(() => apply(patchProject(detail.identifier, body)));
     if (ok) onDone();
@@ -154,6 +161,31 @@ function DetailsForm({
         maxLength={200}
         onChange={(e) => setOwner(e.target.value)}
       />
+      <div className={styles.field}>
+        <span className={styles.personRole}>Maintainer</span>
+        {maintainer ? (
+          <span className={styles.row}>
+            <span>{maintainer.name}</span>
+            <Button
+              type="button"
+              size="xs"
+              variant="ghost"
+              onClick={() => setMaintainer(null)}
+            >
+              Remove maintainer
+            </Button>
+          </span>
+        ) : (
+          <PersonSearch
+            label="Find a maintainer"
+            search={searchMembers}
+            onPick={(choice) =>
+              choice.userId &&
+              setMaintainer({ user_id: choice.userId, name: choice.label })
+            }
+          />
+        )}
+      </div>
       <div className={styles.row}>
         <Button type="submit" size="sm" disabled={busy}>
           Save details

@@ -11,9 +11,17 @@ import { Button } from "../shared/Button";
 import { workingDaysLeft } from "./assessmentTypes";
 import { stateBannerId } from "./CheckpointStateBanner";
 import type { AuthorityState } from "./decisionTypes";
-import { joinNames, plural } from "./JourneyStepper";
 import type { MethodDefinition } from "./methodTypes";
 import { assessPath, reviewPath } from "./paths";
+import {
+  endedText,
+  holdText,
+  joinNames,
+  readyText,
+  stepsText,
+  waitingText,
+  windowText,
+} from "./projectNextStep";
 import { ProjectCheckpointDialog } from "./ProjectCheckpointDialog";
 import {
   ErrorNote,
@@ -25,10 +33,12 @@ import {
 import { ProjectDecideDialog } from "./ProjectDecideDialog";
 import { ProjectReasonDialog } from "./ProjectReasonDialog";
 import { ProjectSubmitDialog } from "./ProjectSubmitDialog";
-import type {
-  CheckpointView,
-  CurrentStepView,
-  ProjectDetail,
+import {
+  pluralise,
+  type CheckpointBrief,
+  type CheckpointView,
+  type CurrentStepView,
+  type ProjectDetail,
 } from "./projectTypes";
 import styles from "./NextStepCard.module.css";
 
@@ -74,12 +84,20 @@ export function partyName(authority: AuthorityState): string {
   return authority.label;
 }
 
-function deciders(checkpoint: CheckpointView): string {
-  const names =
-    checkpoint.deciders.length > 0
-      ? checkpoint.deciders.map(partyName)
-      : checkpoint.authorities.map((a) => a.label);
-  return names.length > 0 ? joinNames(names) : "the decision-maker";
+function deciderNames(checkpoint: CheckpointView): string[] {
+  return checkpoint.deciders.length > 0
+    ? checkpoint.deciders.map(partyName)
+    : checkpoint.authorities.map((a) => a.label);
+}
+
+function briefOf(checkpoint: CheckpointView): CheckpointBrief {
+  return {
+    key: checkpoint.key,
+    label: checkpoint.label,
+    rule: checkpoint.rule,
+    deciders: deciderNames(checkpoint),
+    has_assessment: hasAssessment(checkpoint),
+  };
 }
 
 function stepsBefore(
@@ -97,19 +115,6 @@ function hasAssessment(checkpoint: CheckpointView): boolean {
   return checkpoint.form.questionnaires.length > 0;
 }
 
-function thenText(checkpoint: CheckpointView): string {
-  if (hasAssessment(checkpoint)) {
-    return `fill in the self-assessment for ${checkpoint.label}`;
-  }
-  if (checkpoint.rule === "team_records") {
-    return `record the result of ${checkpoint.label}`;
-  }
-  if (checkpoint.rule === "authority_decides") {
-    return `submit ${checkpoint.label} to ${deciders(checkpoint)}`;
-  }
-  return `go to ${checkpoint.label}`;
-}
-
 function step(
   tone: NextStepTone,
   text: string,
@@ -124,12 +129,6 @@ function step(
     action,
     idle,
   };
-}
-
-function windowText(days: number): string {
-  if (days < 0) return "The objection window has ended.";
-  if (days === 0) return "Today is the last day of the objection window.";
-  return `${plural(days, "working day")} left in the objection window.`;
 }
 
 function openStep(checkpoint: CheckpointView, now: Date): NextStep {
@@ -181,7 +180,7 @@ function openStep(checkpoint: CheckpointView, now: Date): NextStep {
     .filter((a) => a.status === "pending")
     .map(partyName);
   const awaited = attempt.awaiting?.length ? attempt.awaiting : pending;
-  const who = awaited.length > 0 ? joinNames(awaited) : deciders(checkpoint);
+  const who = awaited.length > 0 ? awaited : deciderNames(checkpoint);
   if (attempt.review_mode === "window") {
     const due = checkpoint.due_at ?? attempt.due_at ?? null;
     const paused = checkpoint.paused ?? attempt.paused ?? false;
@@ -190,24 +189,17 @@ function openStep(checkpoint: CheckpointView, now: Date): NextStep {
       : due
         ? windowText(workingDaysLeft(due, now))
         : null;
-    return step(
-      "waiting",
-      due
-        ? `${checkpoint.label} passes on ${formatDate(due)} unless ${who} ${awaited.length > 1 ? "object" : "objects"}.`
-        : `${checkpoint.label} is in its objection window with ${who}.`,
-      [submitted, clock],
-    );
-  }
-  return step(
-    "waiting",
-    `Waiting for ${who} to decide on ${checkpoint.label}.`,
-    [
+    return step("waiting", waitingText(checkpoint.label, "window", who, due), [
       submitted,
-      attempt.target_date
-        ? `Target date ${formatDate(attempt.target_date)}`
-        : null,
-    ],
-  );
+      clock,
+    ]);
+  }
+  return step("waiting", waitingText(checkpoint.label, "decide", who), [
+    submitted,
+    attempt.target_date
+      ? `Target date ${formatDate(attempt.target_date)}`
+      : null,
+  ]);
 }
 
 function readyStep(
@@ -215,26 +207,20 @@ function readyStep(
   checkpoint: CheckpointView,
 ): NextStep {
   const p = detail.permissions;
+  const brief = briefOf(checkpoint);
   const notPassed = checkpoint.state === "not_passed";
   if (hasAssessment(checkpoint)) {
     const assessment = checkpoint.assessment ?? null;
     const canEdit = assessment ? assessment.can_edit : p.can_edit;
     const draft = assessment?.status === "draft";
-    if (!canEdit) {
-      return step(
-        "waiting",
-        `The project team fills in the self-assessment for ${checkpoint.label}.`,
-      );
-    }
+    if (!canEdit) return step("waiting", readyText(brief, "other"));
     return step(
       notPassed ? "warning" : "action",
-      notPassed
-        ? `${checkpoint.label} did not pass. Revise your answers and submit again.`
-        : `Fill in the self-assessment for ${checkpoint.label}.`,
+      readyText(brief, "team", notPassed),
       [
         draft &&
           assessment &&
-          `${assessment.answered} of ${plural(assessment.total, "question")} answered`,
+          `${assessment.answered} of ${pluralise(assessment.total, "question")} answered`,
       ],
       {
         kind: "assess",
@@ -249,41 +235,30 @@ function readyStep(
   }
   if (checkpoint.rule === "team_records") {
     return p.can_record_team_checkpoints
-      ? step(
-          "action",
-          `Your team checks this itself: record the result of ${checkpoint.label}.`,
-          [],
-          { kind: "record", label: "Record the result", checkpoint },
-        )
-      : step(
-          "waiting",
-          `The project team records the result of ${checkpoint.label}.`,
-        );
+      ? step("action", readyText(brief, "team"), [], {
+          kind: "record",
+          label: "Record the result",
+          checkpoint,
+        })
+      : step("waiting", readyText(brief, "other"));
   }
   if (checkpoint.rule === "authority_decides") {
-    const who = deciders(checkpoint);
-    if (checkpoint.can_submit) {
-      return step(
-        notPassed ? "warning" : "action",
-        notPassed
-          ? `${checkpoint.label} did not pass. Deal with the points raised and submit it to ${who} again.`
-          : `Ready to submit ${checkpoint.label} to ${who}.`,
-        [],
-        { kind: "submit", label: "Prepare the submission", checkpoint },
-      );
-    }
-    return step(
-      "waiting",
-      `The project team submits ${checkpoint.label} to ${who} next.`,
-    );
+    return checkpoint.can_submit
+      ? step(
+          notPassed ? "warning" : "action",
+          readyText(brief, "team", notPassed),
+          [],
+          { kind: "submit", label: "Prepare the submission", checkpoint },
+        )
+      : step("waiting", readyText(brief, "other"));
   }
   return p.can_edit
-    ? step("action", `Next: ${checkpoint.label}.`, [], {
+    ? step("action", readyText(brief, "team"), [], {
         kind: "checkpoint",
         label: "Go to the checkpoint",
         checkpoint,
       })
-    : step("waiting", `The project team works towards ${checkpoint.label}.`);
+    : step("waiting", readyText(brief, "other"));
 }
 
 /**
@@ -315,9 +290,7 @@ export function nextStepFor(detail: ProjectDetail, now = new Date()): NextStep {
   if (detail.status === "stopped") {
     return step(
       "danger",
-      detail.stop_reason
-        ? `This project was stopped: ${detail.stop_reason}`
-        : "This project was stopped.",
+      endedText("stopped", null, detail.stop_reason),
       [detail.lesson_learned && `Lesson learned: ${detail.lesson_learned}`],
       null,
       false,
@@ -326,18 +299,14 @@ export function nextStepFor(detail: ProjectDetail, now = new Date()): NextStep {
   if (detail.status === "completed") {
     return step(
       "success",
-      detail.end_state_label
-        ? `This project is completed: ${detail.end_state_label}.`
-        : "This project is completed.",
+      endedText("completed", detail.end_state_label),
       [],
       null,
       false,
     );
   }
   if (detail.status === "on_hold") {
-    const text = detail.status_reason
-      ? `On hold: ${detail.status_reason}`
-      : "This project is on hold.";
+    const text = holdText(detail.status_reason);
     return p.can_resume
       ? step(
           "warning",
@@ -364,26 +333,16 @@ export function nextStepFor(detail: ProjectDetail, now = new Date()): NextStep {
   const todo = stepsBefore(detail, next).filter((s) => !s.done);
   const following = nextPhase(detail);
   if (todo.length > 0) {
-    const count = plural(todo.length, "step");
-    const then = next
-      ? thenText(next)
-      : following
-        ? `move the project to ${following.label}`
-        : null;
+    const brief = next ? briefOf(next) : null;
+    const text = (audience: "team" | "other") =>
+      stepsText(todo.length, brief, following?.label ?? null, audience);
     if (p.can_edit) {
-      return step(
-        "action",
-        then
-          ? `Your team: finish ${count}, then ${then}.`
-          : `Your team: finish ${count}.`,
-        [],
-        { kind: "steps", label: "Go to the steps" },
-      );
+      return step("action", text("team"), [], {
+        kind: "steps",
+        label: "Go to the steps",
+      });
     }
-    return step(
-      "waiting",
-      `The project team has ${count} still to do${next ? ` before ${next.label}` : ""}.`,
-    );
+    return step("waiting", text("other"));
   }
   if (next) return readyStep(detail, next);
 

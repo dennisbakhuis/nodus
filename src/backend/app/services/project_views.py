@@ -39,7 +39,7 @@ from app.models.user import User
 from app.schemas.method import Checkpoint, MethodDefinition
 from app.services import project_assessments as assessments
 from app.services import proposals as proposal_service
-from app.services.method_logic import PASS_EFFECTS, next_phase, steps_for
+from app.services.method_logic import PASS_EFFECTS, checkpoints_for, next_phase, steps_for
 from app.services.methods import published_of
 from app.services.project_checkpoints import (
     AUTHORITY_RULE,
@@ -60,6 +60,12 @@ from app.services.project_decisions import (
     evidence_of,
     ordered_reviews,
     reviews_by_attempt,
+)
+from app.services.project_next_step import (
+    DeciderNames,
+    checkpoint_brief,
+    decider_names,
+    next_steps,
 )
 from app.services.projects import (
     END_STATUSES,
@@ -128,6 +134,7 @@ class _Batch:
     open_attempts: dict[uuid.UUID, list[CheckpointAttempt]] = field(default_factory=dict)
     can_record: dict[uuid.UUID, bool] = field(default_factory=dict)
     awaiting: dict[uuid.UUID, list[str]] = field(default_factory=dict)
+    next_steps: dict[uuid.UUID, dict[str, Any]] = field(default_factory=dict)
 
 
 def _uuid(raw: str) -> uuid.UUID | None:
@@ -295,6 +302,7 @@ def _batch(
         [(rows[0], by_id[pid]) for pid, rows in batch.open_attempts.items() if rows],
         definitions,
     )
+    batch.next_steps = next_steps(session, projects, definitions)
     admin = is_admin(user)
     for project in projects:
         editor = admin or project.id in batch.levels
@@ -313,11 +321,17 @@ def _owner(batch: _Batch, project: Project) -> dict[str, Any] | None:
 
 
 def _open_attempt_brief(
-    attempts: Sequence[CheckpointAttempt], awaiting: Mapping[uuid.UUID, list[str]]
+    attempts: Sequence[CheckpointAttempt],
+    awaiting: Mapping[uuid.UUID, list[str]],
+    definitions: Definitions,
 ) -> dict[str, Any] | None:
     if not attempts:
         return None
     first = attempts[0]
+    found = find_checkpoint(
+        definitions.definition(first.method_version_id), first.checkpoint_key or ""
+    )
+    rule = found[1].rule if found is not None else None
     return {
         "id": first.id,
         "checkpoint_key": first.checkpoint_key,
@@ -326,6 +340,10 @@ def _open_attempt_brief(
         "due_at": aware_or_none(first.due_at),
         "paused": first.paused_at is not None,
         "awaiting": awaiting.get(first.id, []),
+        "rule": rule,
+        "working_days_left": (
+            assessments.remaining_working_days(first) if rule == assessments.WINDOW_RULE else None
+        ),
     }
 
 
@@ -381,8 +399,9 @@ def _list_item(
         "my_level": batch.levels.get(project.id),
         "paths": loads(project.paths),
         "open_attempt": _open_attempt_brief(
-            batch.open_attempts.get(project.id, []), batch.awaiting
+            batch.open_attempts.get(project.id, []), batch.awaiting, definitions
         ),
+        "next_step": batch.next_steps.get(project.id),
         "can_record": batch.can_record.get(project.id, False),
         "created_at": aware(project.created_at),
         "updated_at": aware(project.updated_at),
@@ -716,11 +735,9 @@ def _current_phase(
             ["The project's phase is not part of its method version"],
         )
     steps = []
-    open_steps = 0
     for step in steps_for(definition, phase.key, project.track_key, paths):
         entry = progress.get(step.key) or {}
         done = bool(entry.get("done"))
-        open_steps += 0 if done else 1
         steps.append(
             {
                 "key": step.key,
@@ -737,8 +754,6 @@ def _current_phase(
                 "deliverable_values": dict(entry.get("deliverables") or {}),
             }
         )
-    if open_steps:
-        warnings.append(f"{open_steps} step(s) of this phase are not done yet")
     entered = aware(project.phase_entered_at)
     live = [a for a in attempts if a.id not in replaced_by]
     views: list[dict[str, Any]] = []
@@ -768,6 +783,49 @@ def _current_phase(
     }
     upcoming = next((v for v in views if not v["passed"]), None)
     return current, upcoming, warnings
+
+
+def _phase_journey(
+    project: Project,
+    definition: MethodDefinition,
+    attempts: Sequence[CheckpointAttempt],
+    replaced_by: Mapping[uuid.UUID, uuid.UUID],
+    names: DeciderNames,
+) -> list[dict[str, Any]]:
+    paths = loads(project.paths)
+    journey = []
+    for index, phase in enumerate(definition.phases):
+        try:
+            applicable = checkpoints_for(definition, phase.key, project.track_key, paths)
+        except KeyError:
+            applicable = []
+        closing = next((c for c in applicable if c.position == "phase_end"), None)
+        left = next(
+            (
+                a
+                for a in attempts
+                if a.phase_before == phase.key
+                and a.phase_after != phase.key
+                and a.id not in replaced_by
+                and a.effect == "advance"
+            ),
+            None,
+        )
+        journey.append(
+            {
+                "key": phase.key,
+                "label": phase.label,
+                "group": phase.group,
+                "index": index,
+                "left_at": left.decision_date if left is not None else None,
+                "end_checkpoint": (
+                    checkpoint_brief(project, definition, closing, names)
+                    if closing is not None
+                    else None
+                ),
+            }
+        )
+    return journey
 
 
 def paired_identifiers(session: Session, project: Project) -> list[str]:
@@ -1169,6 +1227,7 @@ def project_detail(
     ).all()
     links = session.exec(select(ProjectLink).where(ProjectLink.project_id == project.id)).all()
     today = now_utc().date()
+    names = decider_names(session, [project])
     item.update(
         {
             "method": {
@@ -1181,10 +1240,7 @@ def project_detail(
                 "review_period_days": definition.settings.review_period_days,
                 "latest_published_version": published.version if published else None,
             },
-            "phases": [
-                {"key": p.key, "label": p.label, "group": p.group, "index": i}
-                for i, p in enumerate(definition.phases)
-            ],
+            "phases": _phase_journey(project, definition, attempts, replaced_by, names),
             "paths": paths,
             "path_labels": path_labels,
             "field_values": loads(project.field_values),

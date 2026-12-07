@@ -245,11 +245,6 @@
     flex: 1 1 100%;
     text-align: center;
   }
-
-  .reviewRow {
-    flex-direction: column;
-    align-items: flex-start;
-  }
 }
 
 .saveState {
@@ -406,11 +401,6 @@
   align-items: center;
 }
 
-.summaryList {
-  margin: 0;
-  padding-left: var(--space-5);
-}
-
 .linkButton {
   display: inline-block;
   padding: 6px 12px;
@@ -456,43 +446,6 @@
 }
 
 .chipMoreInfo {
-  background: var(--color-warning-bg);
-  color: var(--color-warning-text);
-}
-
-.reviewRow {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: 8px 12px;
-  border-bottom: 1px solid var(--color-border);
-  font-size: var(--font-size-sm);
-  flex-wrap: wrap;
-}
-
-.reviewLink {
-  color: var(--color-brand-dark-blue);
-  font-weight: var(--font-weight-medium);
-}
-
-.muted {
-  color: var(--color-muted-text);
-  font-size: 12px;
-}
-
-.mark {
-  padding: 0 6px;
-  border-radius: 999px;
-  background: var(--color-neutral-bg);
-  font-size: 11px;
-}
-
-.markOverdue {
-  background: var(--color-danger-bg);
-  color: var(--color-danger-text);
-}
-
-.markSoon {
   background: var(--color-warning-bg);
   color: var(--color-warning-text);
 }

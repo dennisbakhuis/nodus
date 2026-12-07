@@ -52,7 +52,7 @@ export function paletteItems(): PaletteItem[] {
     {
       id: "phase",
       label: "Phase",
-      hint: "A stage of the funnel. Drop it between two phases.",
+      hint: "A stage of the process. Drop it between two phases.",
       defaultName: "New phase",
     },
     {

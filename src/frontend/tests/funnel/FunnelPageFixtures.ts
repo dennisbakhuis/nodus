@@ -40,6 +40,20 @@ export function project(
     archived_at: null,
     paths: {},
     open_attempt: null,
+    next_step: {
+      phase_position: 2,
+      phase_count: 5,
+      steps_done: 0,
+      steps_total: 0,
+      steps_open_before_checkpoint: 0,
+      checkpoint: {
+        key: "gate",
+        label: "Exploration gate",
+        rule: "authority_decides",
+        deciders: ["Architecture team"],
+        has_assessment: false,
+      },
+    },
     can_record: false,
     ...overrides,
   };

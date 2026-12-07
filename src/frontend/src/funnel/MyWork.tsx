@@ -5,7 +5,8 @@ import { StatusBanner } from "../shared/StatusBanner";
 import { AttemptRow } from "./AttemptRow";
 import { Chip, type ChipTone } from "./Chip";
 import { FunnelView } from "./FunnelView";
-import { PhaseStepper, DEFAULT_PHASE_TOTAL } from "./PhaseStepper";
+import { HowThisWorks } from "./HowThisWorks";
+import { PhaseStepper } from "./PhaseStepper";
 import { ProjectStatusChip } from "./ProjectStatusChip";
 import { ReviewsList } from "./ReviewsList";
 import { nextStep } from "./projectNextStep";
@@ -23,7 +24,6 @@ type Props = {
   loading: boolean;
   error: string | null;
   onAdd?: () => void;
-  phaseTotals?: Record<string, number>;
 };
 
 const REASONS: Record<
@@ -71,11 +71,9 @@ function Section({
 function ProjectCard({
   project,
   tag,
-  total,
 }: {
   project: ProjectListItem;
   tag?: string;
-  total: number;
 }) {
   const next = nextStep(project);
   return (
@@ -89,12 +87,13 @@ function ProjectCard({
       <div className={styles.cardFoot}>
         <PhaseStepper
           index={project.phase_index}
-          total={total}
+          total={project.next_step.phase_count}
           label={project.phase_label}
         />
         <ProjectStatusChip status={project.status} />
       </div>
       <span className={styles.next}>{next.text}</span>
+      {next.clock && <span className={styles.muted}>{next.clock}</span>}
       {tag && <span className={styles.muted}>{tag}</span>}
     </li>
   );
@@ -190,13 +189,7 @@ function EmptyIllustration() {
 }
 
 /** The inbox: what waits for me, my projects, and housekeeping. */
-export function MyWork({
-  data,
-  loading,
-  error,
-  onAdd,
-  phaseTotals = {},
-}: Props) {
+export function MyWork({ data, loading, error, onAdd }: Props) {
   const header = (
     <div className={styles.headerActions}>
       <Link to={proposePath()} className={styles.primary}>
@@ -240,8 +233,6 @@ export function MyWork({
     data.maintaining.length === 0 &&
     data.actions.length === 0 &&
     data.attention.length === 0;
-  const totalFor = (project: ProjectListItem) =>
-    phaseTotals[project.method_key] ?? DEFAULT_PHASE_TOTAL;
 
   return (
     <FunnelView
@@ -249,6 +240,7 @@ export function MyWork({
       intro="What needs you first, then your projects."
       action={header}
     >
+      <HowThisWorks />
       {isEmpty ? (
         <div className={styles.empty}>
           <EmptyIllustration />
@@ -311,12 +303,7 @@ export function MyWork({
           {mine.length > 0 && (
             <Section title="Your projects" count={mine.length} cards>
               {mine.map(({ project, tag }) => (
-                <ProjectCard
-                  key={project.id}
-                  project={project}
-                  tag={tag}
-                  total={totalFor(project)}
-                />
+                <ProjectCard key={project.id} project={project} tag={tag} />
               ))}
             </Section>
           )}
@@ -328,11 +315,7 @@ export function MyWork({
               cards
             >
               {data.maintaining.map((project) => (
-                <ProjectCard
-                  key={project.id}
-                  project={project}
-                  total={totalFor(project)}
-                />
+                <ProjectCard key={project.id} project={project} />
               ))}
             </Section>
           )}

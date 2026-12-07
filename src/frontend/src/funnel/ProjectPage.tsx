@@ -7,9 +7,9 @@ import { EmptyState } from "../shared/EmptyState";
 import { LoadingState } from "../shared/LoadingState";
 import { Button } from "../shared/Button";
 import { ProjectStateBanners } from "./CheckpointStateBanner";
-import { HowThisWorks } from "./JourneyStepper";
+import { HowThisWorks } from "./HowThisWorks";
+import { JourneyStepper } from "./JourneyStepper";
 import { NextStepCard } from "./NextStepCard";
-import { PhaseBar } from "./PhaseBar";
 import { ProcessMapDialog } from "./ProcessMapDialog";
 import { ProjectActionsSection } from "./ProjectActionsSection";
 import { ProjectActivitySection } from "./ProjectActivitySection";
@@ -23,6 +23,7 @@ import { ProjectTeamSection } from "./ProjectTeamSection";
 import { WhoDecides } from "./WhoDecides";
 import type { MethodDefinition } from "./methodTypes";
 import type { ProjectDetail } from "./projectTypes";
+import { useProjectEvents } from "./useProjectEvents";
 import styles from "./ProjectPage.module.css";
 import { projectsPath } from "./paths";
 
@@ -88,6 +89,11 @@ export function ProjectPage() {
     };
   }, [methodKey, methodVersion]);
 
+  const activity = useProjectEvents(
+    state.kind === "ready" ? state.detail.identifier : null,
+    state.kind === "ready" ? state.detail.updated_at : "",
+  );
+
   const { hash } = useLocation();
   const ready = state.kind === "ready";
   useEffect(() => {
@@ -134,7 +140,6 @@ export function ProjectPage() {
 
   const { detail } = state;
   const sectionProps = { detail, apply };
-  const steps = detail.current_phase.steps;
   return (
     <div className={styles.page}>
       {breadcrumb}
@@ -154,18 +159,15 @@ export function ProjectPage() {
           </Button>
         }
       >
-        <PhaseBar
+        <JourneyStepper
           phases={detail.phases}
           currentKey={detail.phase_key}
-          decisions={detail.decisions}
-          nextCheckpoint={detail.next_checkpoint}
+          nextCheckpoint={detail.next_step.checkpoint}
           definition={definition}
           status={detail.status}
-          trackKey={detail.track_key}
-          paths={detail.paths}
           steps={{
-            done: steps.filter((s) => s.done).length,
-            total: steps.length,
+            done: detail.next_step.steps_done,
+            total: detail.next_step.steps_total,
           }}
         />
         {definition && (
@@ -188,8 +190,11 @@ export function ProjectPage() {
         <div className={styles.contextColumn}>
           <ProjectTeamSection {...sectionProps} />
           <ProjectLinksSection {...sectionProps} />
-          <ProjectDecisionsSection {...sectionProps} />
-          <ProjectActivitySection identifier={detail.identifier} />
+          <ProjectDecisionsSection {...sectionProps} events={activity.events} />
+          <ProjectActivitySection
+            activity={activity}
+            decisions={detail.decisions}
+          />
         </div>
       </div>
       <ProcessMapDialog
@@ -199,6 +204,7 @@ export function ProjectPage() {
         currentPhaseKey={detail.phase_key}
         paths={detail.paths}
         trackLabel={detail.track_label}
+        trackKey={detail.track_key}
       />
     </div>
   );

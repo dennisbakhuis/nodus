@@ -58,22 +58,7 @@ export const PROJECT_STATUS_LABELS: Record<ProjectStatus, string> = {
 export const ACTION_KIND_LABELS: Record<ActionKind, string> = {
   condition: "Condition",
   follow_up: "Follow-up",
-  barrier: "Barrier",
-};
-
-export const ACTION_STATUS_LABELS: Record<ActionStatus, string> = {
-  open: "Open",
-  done: "Done",
-  dropped: "Dropped",
-};
-
-export const ATTEMPT_STATUS_LABELS: Record<AttemptStatus, string> = {
-  decided: "Decided",
-};
-
-export const DECISION_KIND_LABELS: Record<DecisionKind, string> = {
-  checkpoint: "Checkpoint decision",
-  advance: "Advanced without checkpoint",
+  barrier: "Must resolve",
 };
 
 export const PROJECT_EFFECT_LABELS: Record<ProjectEffect, string> = {
@@ -90,12 +75,6 @@ export const RELATION_KIND_LABELS: Record<RelationKind, string> = {
   paired: "Paired with",
   depends_on: "Depends on",
   follows_from: "Follows from",
-};
-
-export const ATTENTION_REASON_LABELS: Record<AttentionReason, string> = {
-  stale: "Not reviewed recently",
-  no_owner: "No owner",
-  on_hold: "On hold",
 };
 
 export type Person = { user_id: string | null; name: string };
@@ -147,17 +126,37 @@ export type ProjectListItem = {
   archived_at: string | null;
   paths: Record<string, string>;
   open_attempt: OpenAttemptRef | null;
+  next_step: NextStepFacts;
   can_record: boolean;
+};
+
+export type CheckpointBrief = {
+  key: string;
+  label: string;
+  rule: CheckpointRule;
+  deciders: string[];
+  has_assessment: boolean;
+};
+
+export type NextStepFacts = {
+  phase_position: number;
+  phase_count: number;
+  steps_done: number;
+  steps_total: number;
+  steps_open_before_checkpoint: number;
+  checkpoint: CheckpointBrief | null;
 };
 
 export type OpenAttemptRef = {
   id: string;
   checkpoint_key: string;
   checkpoint_label: string;
-  submitted_at: string;
+  submitted_at: string | null;
   due_at?: string | null;
   paused?: boolean;
   awaiting?: string[];
+  rule: CheckpointRule | null;
+  working_days_left: number | null;
 };
 
 export type ProjectSummary = ProjectListItem;
@@ -303,6 +302,8 @@ export type ProjectPhaseInfo = {
   label: string;
   group: string | null;
   index: number;
+  left_at: string | null;
+  end_checkpoint: CheckpointBrief | null;
 };
 
 export type PathLabel = {

@@ -191,7 +191,7 @@ export function RadarLinksView() {
   } else if (items === null) {
     body = <LoadingState />;
   } else if (items.length === 0) {
-    body = <div className={styles.empty}>Radar and funnel agree</div>;
+    body = <div className={styles.empty}>Radar and projects agree</div>;
   } else if (noLinks) {
     body = (
       <div className={styles.empty}>

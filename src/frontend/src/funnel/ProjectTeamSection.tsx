@@ -20,7 +20,7 @@ import { ProjectAddReveal } from "./ProjectAddReveal";
 import styles from "./ProjectPage.module.css";
 import lower from "./ProjectLower.module.css";
 
-type Choice = {
+export type Choice = {
   key: string;
   label: string;
   hint: string | null;
@@ -36,7 +36,7 @@ type SearchProps = {
   freeTextLabel?: string;
 };
 
-function PersonSearch({
+export function PersonSearch({
   label,
   search,
   onPick,
@@ -127,7 +127,7 @@ const searchPeople = async (q: string): Promise<Choice[]> =>
     userId: p.user_id,
   }));
 
-const searchMembers = async (q: string): Promise<Choice[]> =>
+export const searchMembers = async (q: string): Promise<Choice[]> =>
   (await searchTeamMemberOptions(q)).map((m) => ({
     key: m.user_id,
     label: m.display_name,

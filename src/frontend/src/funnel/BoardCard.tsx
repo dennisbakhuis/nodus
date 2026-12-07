@@ -2,7 +2,6 @@ import { Link } from "react-router-dom";
 import { CheckpointGlyph } from "./CheckpointGlyph";
 import { ProjectStatusChip } from "./ProjectStatusChip";
 import styles from "./Board.module.css";
-import type { MethodDefinition } from "./methodTypes";
 import { nextStep } from "./projectNextStep";
 import type { ProjectListItem } from "./projectTypes";
 import { projectPath } from "./paths";
@@ -13,14 +12,8 @@ function pathText(key: string): string {
 }
 
 /** A project card in a board column, with one status line and a button naming the checkpoint. */
-export function BoardCard({
-  item,
-  definition = null,
-}: {
-  item: ProjectListItem;
-  definition?: MethodDefinition | null;
-}) {
-  const step = nextStep(item, definition);
+export function BoardCard({ item }: { item: ProjectListItem }) {
+  const step = nextStep(item);
   const recordLabel = step.checkpointLabel
     ? `Record: ${step.checkpointLabel}`
     : "Record result";
@@ -43,7 +36,10 @@ export function BoardCard({
             size={14}
           />
         )}
-        <span>{step.text}</span>
+        <span>
+          {step.text}
+          {step.clock ? ` ${step.clock}` : ""}
+        </span>
       </p>
       <div className={styles.cardMeta}>
         <span>{item.business_owner?.name ?? "No business owner"}</span>

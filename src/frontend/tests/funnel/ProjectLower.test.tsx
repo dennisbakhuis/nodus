@@ -94,27 +94,72 @@ describe("ProjectDecisionsSection timeline", () => {
 });
 
 describe("ProjectActivitySection", () => {
-  it("renders loaded events as a timeline", async () => {
-    funnel.listProjectEvents.mockResolvedValue({
-      items: [
-        {
-          id: "e1",
-          at: "2026-11-02T10:00:00Z",
-          actor_name: "Olga Owner",
-          kind: "phase_changed",
-          summary: "Moved to Demonstration",
-          detail: {},
-        },
-      ],
-      total: 1,
-    });
-    renderSection(<ProjectActivitySection identifier="INN-0042" />);
-    const details = screen.getByText("Show activity").closest("details")!;
-    details.open = true;
-    fireEvent(details, new Event("toggle"));
-    expect(await screen.findByText("Moved to Demonstration")).toBeVisible();
-    expect(screen.getByRole("list", { name: "Activity" })).toBeInTheDocument();
-    expect(screen.getByText("2 Nov 2026")).toBeInTheDocument();
+  const events = [
+    {
+      id: "e1",
+      at: "2026-11-02T10:00:00Z",
+      actor_name: "Olga Owner",
+      kind: "phase_advanced",
+      summary: "Moved to Demonstration",
+      detail: {},
+    },
+    {
+      id: "e2",
+      at: "2026-11-03T10:00:00Z",
+      actor_name: null,
+      kind: "link_added",
+      summary: "Added a link",
+      detail: {},
+    },
+  ];
+  const activity = {
+    events,
+    total: 2,
+    busy: false,
+    error: null,
+    more: vi.fn(),
+  };
+
+  it("lists the rest of the activity collapsed and folds phase changes into the decisions", () => {
+    renderSection(
+      <ProjectActivitySection activity={activity} decisions={[]} />,
+    );
+    const timeline = screen.getByRole("list", { name: "Activity" });
+    expect(within(timeline).getByText("Added a link")).toBeInTheDocument();
+    expect(within(timeline).getByText("System")).toBeInTheDocument();
+    expect(within(timeline).queryByText("Moved to Demonstration")).toBeNull();
+    expect(screen.getByText("All activity")).toBeInTheDocument();
+  });
+
+  it("puts phase and status changes into the decision timeline, newest first", () => {
+    renderSection(
+      <ProjectDecisionsSection
+        detail={makeDetail()}
+        apply={apply}
+        events={events}
+      />,
+    );
+    const timeline = screen.getByRole("list", { name: "Decision timeline" });
+    expect(
+      within(timeline).getByText("Moved to Demonstration"),
+    ).toBeInTheDocument();
+    expect(within(timeline).queryByText("Added a link")).toBeNull();
+    const items = within(timeline).getAllByRole("listitem");
+    expect(items[0]).toHaveTextContent("Moved to Demonstration");
+    expect(items[1]).toHaveTextContent("Idea gate");
+  });
+
+  it("does not repeat an advance a recorded decision already tells", () => {
+    const detail = makeDetail();
+    const decision = detail.decisions[0]!;
+    renderSection(
+      <ProjectDecisionsSection
+        detail={detail}
+        apply={apply}
+        events={[{ ...events[0]!, detail: { attempt_id: decision.id } }]}
+      />,
+    );
+    expect(screen.queryByText("Moved to Demonstration")).toBeNull();
   });
 });
 

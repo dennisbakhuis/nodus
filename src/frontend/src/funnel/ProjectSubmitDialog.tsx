@@ -1,3 +1,4 @@
+import { ChosenDate } from "./ChosenDate";
 import { useState, type FormEvent } from "react";
 import { Button } from "../shared/Button";
 import { Modal } from "../shared/Modal";
@@ -202,6 +203,7 @@ export function ProjectSubmitDialog({
             onChange={(e) => setTargetDate(e.target.value)}
           />
         </label>
+        <ChosenDate value={targetDate} />
         <ErrorNote message={error} />
         <div className={styles.row}>
           <Button type="submit" disabled={!valid || busy}>

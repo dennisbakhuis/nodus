@@ -1,3 +1,4 @@
+import { ChosenDate } from "./ChosenDate";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { createSession, listUpForDecision } from "../api/decisions";
 import { listMyTeams, listTeams, type Team } from "../api/teams";
@@ -120,6 +121,7 @@ export function NewSessionDialog({ open, isAdmin, onCreated, onClose }: Props) {
             onChange={(e) => setHeldOn(e.target.value)}
           />
         </label>
+        <ChosenDate value={heldOn} />
         <label className={styles.label}>
           Team
           <select

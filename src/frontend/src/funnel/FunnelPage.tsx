@@ -143,11 +143,6 @@ export function FunnelPage() {
       : view === "board"
         ? defaultBoardMethod
         : "");
-  const phaseTotals = useMemo(
-    () =>
-      Object.fromEntries(summary.map((m) => [m.method_key, m.phases.length])),
-    [summary],
-  );
 
   useEffect(() => {
     if (!effectiveMethod) {
@@ -206,7 +201,6 @@ export function FunnelPage() {
             loading={myWorkLoading}
             error={myWorkError}
             onAdd={isWriter ? () => setCreateOpen(true) : undefined}
-            phaseTotals={phaseTotals}
           />
         ) : view === "decisions" ? (
           <DecisionsView />
@@ -227,8 +221,6 @@ export function FunnelPage() {
         ) : (
           <ProjectTable
             filters={filters}
-            definition={definition}
-            phaseTotals={phaseTotals}
             onSortChange={(sort: ProjectSort) => update({ sort }, true)}
           />
         )}

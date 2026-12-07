@@ -299,7 +299,7 @@ export function MethodViewer({
   };
 
   const cpAria = (c: LayoutCheckpoint) =>
-    `Checkpoint ${c.label}, ${RULE_LABELS[c.rule]}${c.badge ? `, path ${c.badge}` : ""}`;
+    `Checkpoint ${c.label}, ${RULE_LABELS[c.rule]}${c.badge ? `, route ${c.badge}` : ""}`;
 
   const selectStyle = { width: "auto", minWidth: 160 } as const;
   const rail = "var(--color-brand-bright-blue)";
@@ -333,7 +333,7 @@ export function MethodViewer({
                 setPickedPaths(next);
               }}
               options={[
-                { value: "", label: "All paths" },
+                { value: "", label: "All routes" },
                 ...group.paths.map((p) => ({ value: p.key, label: p.label })),
               ]}
             />
@@ -654,7 +654,7 @@ export function MethodViewer({
                                     key={lane.pathKey}
                                     opacity={pathActive(lane.pathKey) ? 1 : 0.3}
                                     role="group"
-                                    aria-label={`Path ${lane.label}`}
+                                    aria-label={`Route ${lane.label}`}
                                   >
                                     <path
                                       d={`M ${cx} ${branch.forkY} V ${lane.y} M ${cx} ${lane.y + lane.height} V ${branch.joinY}`}
@@ -712,7 +712,7 @@ export function MethodViewer({
                               tabIndex={0}
                               data-topic-id={step.path}
                               data-path={step.path}
-                              aria-label={`Step ${k + 1} of ${phase.label}: ${step.label}${step.badge ? `, path ${step.badge}` : ""}`}
+                              aria-label={`Step ${k + 1} of ${phase.label}: ${step.label}${step.badge ? `, route ${step.badge}` : ""}`}
                               aria-pressed={stepSelected}
                               opacity={ok ? 1 : 0.3}
                               onClick={() => select(step.path)}
@@ -774,7 +774,7 @@ export function MethodViewer({
                                     fontSize={12}
                                     fill="var(--color-brand-dark-blue)"
                                   >
-                                    Path:{" "}
+                                    Route:{" "}
                                     {trunc(
                                       step.badge,
                                       fitChars(step.width, 56),
@@ -797,7 +797,7 @@ export function MethodViewer({
                         ? wrapLines(c.label, 14, 2)
                         : [];
                     const chipLine = c.badge
-                      ? `Path: ${trunc(c.badge, 12)}`
+                      ? `Route: ${trunc(c.badge, 12)}`
                       : null;
                     const allLines = chipLine ? [chipLine, ...lines] : lines;
                     return (
@@ -986,7 +986,7 @@ export function MethodViewer({
                   return (
                     <li key={step.key}>
                       Step: {step.label}
-                      {named ? ` (path: ${named})` : ""}
+                      {named ? ` (route: ${named})` : ""}
                     </li>
                   );
                 })}
@@ -1001,7 +1001,7 @@ export function MethodViewer({
                   return (
                     <li key={c.key}>
                       Checkpoint: {c.label} ({RULE_LABELS[c.rule]}, {where})
-                      {named ? ` (path: ${named})` : ""}
+                      {named ? ` (route: ${named})` : ""}
                     </li>
                   );
                 })}

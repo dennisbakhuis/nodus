@@ -302,11 +302,7 @@ export function Board({ filters, method, definition, summary }: Props) {
                       </div>
                     </header>
                     {slot?.cards.map((item) => (
-                      <BoardCard
-                        key={item.id}
-                        item={item}
-                        definition={definition}
-                      />
+                      <BoardCard key={item.id} item={item} />
                     ))}
                     <StripSection
                       id={`hold-${column.key}`}
