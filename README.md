@@ -42,12 +42,13 @@ Nodus is for teams who have outgrown a spreadsheet of "things we're watching" bu
 - **Cycles** — review-period containers; one open cycle at a time, history preserved for snapshots
 - **Strategic Innovation Fields** — optional cross-segment grouping for portfolio reporting
 
-### Innovation funnel (optional)
-- **Projects as evidence** — an admin can switch on a funnel that tracks pilots and proofs of concept through the phases of a method, with checkpoints that decide, hold, return or stop each project. Projects link to technologies and never move a ring
+### Projects (optional)
+- **Projects as evidence** — an admin can switch on Projects, which tracks pilots and proofs of concept through the phases of a method, with checkpoints that decide, hold, return or stop each project. Projects link to technologies and never move a ring
 - **Process-agnostic** — the method is a versioned file the organisation edits (outline editor and visual canvas) or imports; Nodus ships one generic five-phase example. Methods support tracks and decision paths, and a new version upgrades or migrates running projects
-- **Teams and decisions** — teams decide or review at checkpoints, individually or in decision sessions; self-assessments pass by themselves when every answer is safe and otherwise go to specialist teams, with an objection period in working days
+- **Teams and decisions** — teams decide or review at checkpoints, individually or in decision sessions; self-assessments pass by themselves when no answer needs review and otherwise go to specialist teams, with an objection window in working days
 - **Proposals** — any internal user can propose a project; a writer validates it, guided by the method's intake questions
-- **Radar links** — project evidence in the ring dialog, a "has active projects" filter, project activity in cycle reports, and converting an initiative into a project
+- **Help that shows the process** — a generated "How the process works" page at `/projects/method`, help per phase, step and checkpoint written in the method, short illustrated help pages per screen, and help pages administrators can override
+- **Radar links** — project evidence in the ring dialog, a Radar check of where radar and projects disagree, a "has active projects" filter, project activity in cycle reports, and converting an initiative into a project
 
 Off by default, and invisible to public readers. See [`docs/funnel.md`](docs/funnel.md) and [`docs/method-format.md`](docs/method-format.md).
 
@@ -230,9 +231,9 @@ The command prompts for the password via stdin; it never appears in argv, env va
 - [`deployment.md`](docs/deployment.md) — deployment checklist and operations guide
 - [`docker.md`](docs/docker.md) — Dockerfiles, docker-compose, and the bundled single-container image
 
-**Innovation funnel** (`docs/`)
+**Projects** (`docs/`)
 
-- [`funnel.md`](docs/funnel.md) — the optional funnel: enabling, methods and versions, teams, permissions, backup
+- [`funnel.md`](docs/funnel.md) — the optional Projects capability: enabling, help, methods and versions, teams, permissions, backup
 - [`method-format.md`](docs/method-format.md) — method file format, decision paths, compatible and breaking changes
 
 **Per-module setup**

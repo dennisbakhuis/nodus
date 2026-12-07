@@ -1,24 +1,24 @@
-# Innovation funnel
+# Projects
 
-The funnel is an optional part of Nodus that records how ideas become tested results. Projects move through the phases of a method, and checkpoints decide whether they continue. The radar stays the primary product: a project is evidence for a technology and never moves a ring, and Nodus never suggests one.
+Projects is an optional part of Nodus that records how ideas become tested results. Projects move through the phases of a method, and checkpoints decide whether they continue. The radar stays the primary product: a project is evidence for a technology and never moves a ring, and Nodus never suggests one.
 
-Nodus does not prescribe a process. It ships one generic five-phase example method (Ideation, Exploration, Demonstration, Evaluation, Implementation) that an organisation replaces or edits. This document is for operators and administrators. The plain-language description for all users is the Guide chapter "Innovation funnel" ([`funnel.md`](../src/frontend/src/guide/content/funnel.md)).
+Nodus does not prescribe a process. It ships one generic five-phase example method (Ideation, Exploration, Demonstration, Evaluation, Implementation) that an organisation replaces or edits. This document is for operators and administrators. The plain-language description for all users is the Guide chapter "Projects" ([`funnel.md`](../src/frontend/src/guide/content/funnel.md)). Internally the code keeps the name funnel: the `src/frontend/src/funnel/` folder, the `/api/funnel/...` endpoints, the `funnel.*` settings and the `funnel_view` capability. Users see the pages under `/projects`; the board view is still called the Funnel board.
 
-## Enabling the funnel
+## Enabling Projects
 
-A fresh deployment has the funnel off, and an upgraded deployment looks identical until an administrator switches it on. Three things control visibility:
+A fresh deployment has Projects off, and an upgraded deployment looks identical until an administrator switches it on. Three things control visibility:
 
-- **The switch.** Settings → Innovation funnel has a funnel switch (`funnel.enabled`). While it is off, the tab, the routes and the data are hidden from everyone except administrators, who keep access so that they can prepare methods and teams.
-- **The tab label.** The label of the tab (`funnel.tab_label`, at most 24 characters) defaults to "Funnel". The method's own word for its items names the projects, not the tab.
-- **The "View the funnel" capability.** Data Visibility holds a capability (`funnel_view`) per role. By default readers, writers and admins hold it.
+- **The switch.** Settings → Projects has the switch **Show the Projects tab** (`funnel.enabled`). While it is off, the tab, the routes and the data are hidden from everyone except administrators, who keep access so that they can prepare methods and teams.
+- **The tab label.** The label of the tab (`funnel.tab_label`, at most 24 characters) defaults to "Projects". The method's own word for its items names the projects, not the tab.
+- **The "View projects" capability.** Data Visibility holds a capability (`funnel_view`) per role. By default readers, writers and admins hold it.
 
-Public and anonymous callers never receive funnel data. The server denies it whatever the capability says, including the linked projects shown on a technology. See [`auth.md`](auth.md#funnel-access).
+Public and anonymous callers never receive project data. The server denies it whatever the capability says, including the linked projects shown on a technology. See [`auth.md`](auth.md#funnel-access).
 
 ## Concepts in brief
 
 A **method** is a versioned process description made of **phases**, **steps**, **deliverables**, **checkpoints**, **roles**, **fields**, **self-assessments** and **end states**. A **project** is one item moving through a method, in exactly one phase at a time. A **checkpoint** has a position (after a step or at the end of a phase), an optional form, a rule and the authorities who decide. Its **outcomes** advance, hold, return, stop or complete the project. The Guide chapter explains each term; the file structure is in [`method-format.md`](method-format.md).
 
-A checkpoint follows one of four rules: an authority decides (`authority_decides`); the team records the result of a self-check (`team_records`); a self-assessment passes when every answer is safe, and a flagged answer opens a review by the team responsible for that question (`auto_if_safe`); or notify and wait, which passes unless someone objects within a number of working days (`objection_window`).
+A checkpoint follows one of four rules: an authority decides (`authority_decides`); the team records the result of a self-check (`team_records`); a self-assessment passes when no answer is flagged, and a flagged answer opens a review by the team responsible for that question (`auto_if_safe`); or an objection window, which passes unless someone objects within a number of working days (`objection_window`). Project screens call these "Your team checks this itself", "A decision-maker decides", "Self-assessment" and "Objection window"; the editor presets are called Self-check, Decision, Self-assessment and Notify and wait.
 
 ### Decision paths
 
@@ -26,15 +26,23 @@ A track is chosen when a project starts. A **path** is chosen along the way: a c
 
 ### Self-assessments and reviews
 
-A self-assessment is a questionnaire that the project team fills in; each question has a safe range. Answers save while typing, and submitting shows what will happen. When every required answer is safe, the checkpoint passes at once, or (with an objection period) on a date unless a reviewer objects. A flagged answer goes to the team named for that question, and each reviewing team records one result: approve (or no objection), approve with conditions, reject (or object), or ask for more information. Asking for information pauses the objection clock until the team replies. Days are working days (weekends do not count). A reviewer can still raise a late objection after a pass; it does not undo the pass but opens a barrier action. At a checkpoint in the middle of a phase the team can continue at its own risk, with a reason on record. A team member who also edits the project may not review it, unless the method allows it. Reviews waiting for a team appear in the Decisions view and in My work.
+A self-assessment is a questionnaire that the project team fills in; each question says which answers need no review. Answers save while typing, and submitting shows what will happen. When no required answer is flagged, the checkpoint passes at once, or (with an objection window) on a date unless a reviewer objects. A flagged answer goes to the team named for that question, and each reviewing team records one result: approve (or no objection), approve with conditions, reject (or object), or ask for more information. Asking for information pauses the objection window until the team replies. Days are working days (weekends do not count). A reviewer can still raise a late objection after a pass; it does not undo the pass but opens an action the team must resolve. At a checkpoint in the middle of a phase the team can continue at its own risk, with a reason on record. A team member who also edits the project may not review it, unless the method allows it. Reviews waiting for a team appear in the Decisions view and in My work.
 
 ### Proposals and triage
 
-Anyone who can see the funnel may propose a project. A method may ask yes/no intake questions; the answers give a triage result: proceed, enter on a track, two paired projects, hand over to another method, or decline with advice. A proposal is a draft, submitted, accepted, declined or withdrawn. A writer or admin validates a submitted proposal: accepting creates the project (the proposer becomes the owner), declining needs a reason. A writer cannot accept their own proposal, and accepting something other than the triage result needs a reason. A declined proposal can be resubmitted as a new one.
+Anyone who can see Projects may propose a project. A method may ask yes/no intake questions; the answers give a triage result: proceed, enter on a track, two paired projects, hand over to another method, or decline with advice. A proposal is a draft, submitted, accepted, declined or withdrawn. A writer or admin validates a submitted proposal: accepting creates the project (the proposer becomes the owner), declining needs a reason. A writer cannot accept their own proposal, and accepting something other than the triage result needs a reason. A declined proposal can be resubmitted as a new one.
 
 ### Decision sessions
 
 A decision session is a meeting of one team on a date. The team's members (and admins) add the submissions to be decided, keep notes and close the session when it is over. The decisions themselves are still recorded per submission, so a closed session changes nothing about them.
+
+## Help and the process overview
+
+Project leads get help in three places, all with built-in diagrams:
+
+- **How the process works** (`/projects/method`) is drawn from the published version of a method: the journey, each phase with its steps and checkpoints, who decides, and how a project can end. It opens with the method's overview text (`meta.overview`).
+- **Help on the project page.** Phases, steps, checkpoints, self-assessments, authorities, paths and tracks can carry markdown help (`help`), shown in "About this step", "How this checkpoint works" and similar disclosures. Method authors write it in the editor under "Help for project leads", and can add a built-in figure. "Note for editors" fields (`editor_note`) are for the people who maintain the method and never appear on project pages. Help is part of the method: a change is published as a new, compatible version.
+- **The help panel.** Each Projects screen has its own short help page, with reference pages on checkpoints, roles and the vocabulary. Administrators can override any bundled help page under Manage → Help pages and reset it to the default.
 
 ## Methods and versions
 
@@ -80,11 +88,11 @@ The same people decide or review for an authority, with the exclusion described 
 
 ## Permissions
 
-The four roles are unchanged. Owner and editor apply to one project only, whatever the person's role. "Funnel viewer" means an internal account whose role holds `funnel_view`; administrators always count. The table follows the routers in `app/routers/funnel*.py`, `methods.py` and `teams.py`.
+The four roles are unchanged. Owner and editor apply to one project only, whatever the person's role. "Projects viewer" means an internal account whose role holds `funnel_view`; administrators always count. The table follows the routers in `app/routers/funnel*.py`, `methods.py` and `teams.py`.
 
 | Action | Reader | Writer | Admin | Owner | Editor | Team member |
 |---|---|---|---|---|---|---|
-| See the funnel, projects, methods and teams | Yes | Yes | Yes | Yes | Yes | Yes |
+| See projects, methods and teams | Yes | Yes | Yes | Yes | Yes | Yes |
 | Propose a project, and edit, withdraw or resubmit one's own proposal | Yes | Yes | Yes | n/a | n/a | n/a |
 | Validate a proposal (accept or decline) | No | Yes | Yes | n/a | n/a | No |
 | Create a project directly, convert an initiative | No | Yes | Yes | n/a | n/a | n/a |
@@ -100,12 +108,12 @@ The four roles are unchanged. Owner and editor apply to one project only, whatev
 | Reopen a stopped or completed project | No | Yes | Yes | No | No | No |
 | Correct a phase, unarchive a project | No | No | Yes | No | No | No |
 | Archive a project | No | No | Yes | Yes | No | No |
-| See the radar links list | No | Yes | Yes | n/a | n/a | n/a |
+| See the Radar check | No | Yes | Yes | n/a | n/a | n/a |
 | Create, edit, delete a draft, import, publish, migrate a method, bind authorities | No | No | Yes | n/a | n/a | n/a |
 | Export a method, read its versions | Yes | Yes | Yes | n/a | n/a | n/a |
 | Create, change, delete teams and set their members | No | No | Yes | n/a | n/a | n/a |
 
-A team member who is also an editor of the project may not decide on it, unless the method allows it; the exclusion does not apply to role authorities. A reader who is made an editor gains edit rights on that project and nothing else. Public readers hold no funnel access. See [`auth.md`](auth.md) for the roles and the per-record grant mechanism.
+A team member who is also an editor of the project may not decide on it, unless the method allows it; the exclusion does not apply to role authorities. A reader who is made an editor gains edit rights on that project and nothing else. Public readers hold no access to Projects. See [`auth.md`](auth.md) for the roles and the per-record grant mechanism.
 
 ## What is recorded
 
@@ -114,26 +122,26 @@ Projects are archived, never deleted.
 - **Decisions are append-only.** A decision is never edited or deleted through the API. A correction is a new decision that supersedes the latest one, and both stay visible. Its effect applies from where the project is now, and nothing is replayed.
 - **Attempts.** One open attempt per checkpoint and project. Evidence is frozen on submission, and the first recorded decision wins.
 - **Activity log.** Changes to projects, links, roles and statuses are written to a log with the actor and time.
-- **Snapshots.** Names are stored as snapshots, so history survives a removed account. Funnel payloads contain no e-mail addresses.
+- **Snapshots.** Names are stored as snapshots, so history survives a removed account. Project payloads contain no e-mail addresses.
 
 "Append-only" means that no endpoint edits history. A restore from backup overwrites rows, as it does for all data.
 
 ## Backup and restore
 
-Everything the funnel stores is in the Nodus backup: methods and all their versions, teams, projects, grants, links, attempts, reviews, decision sessions, proposals, actions and the activity log. Backups are written as format version 2 and Nodus restores versions 1 and 2. A version 1 backup (from before the funnel) restores without funnel data, and the bundled method is installed again afterwards when no method exists, so the funnel remains usable. An older Nodus accepts only version 1 and refuses a version 2 backup rather than dropping the data. Project identifiers come from a counter that is reconciled after a restore.
+Everything Projects stores is in the Nodus backup: methods and all their versions, teams, projects, grants, links, attempts, reviews, decision sessions, proposals, actions and the activity log. Backups are written as format version 2 and Nodus restores versions 1 and 2. A version 1 backup (from before Projects) restores without project data, and the bundled method is installed again afterwards when no method exists, so Projects remains usable. An older Nodus accepts only version 1 and refuses a version 2 backup rather than dropping the data. Project identifiers come from a counter that is reconciled after a restore.
 
 ## Projects and the radar
 
-The funnel informs the radar and never changes it.
+Projects informs the radar and never changes it.
 
 - **Evidence.** The ring dialog of a curator shows the projects linked to the technology as a read-only line, with their phase, status and latest decision.
-- **Filter.** The radar sidebar has a "has active projects" filter (`has_active_projects=1` in the address). It appears only for people who can see the funnel.
+- **Filter.** The radar sidebar has a "has active projects" filter (`has_active_projects=1` in the address). It appears only for people who can see Projects.
 - **Cycle activity.** The cycle delta lists the project activity in the cycle's period, and a closed cycle's snapshot keeps the linked projects of each entry. Public callers receive neither.
 - **Initiatives.** An editor links an existing initiative to a project. A writer converts an initiative into a project; the initiative stays as it is and cannot be converted twice.
 - **Nominating a technology.** An editor can nominate a technology that the radar does not have yet. It is created in the Backlog with the project's identifier on its first event, and the project is linked to it.
-- **Radar links.** Writers and admins have a "Radar links" view that lists mismatches for review: an Invest ring without an active project, a Monitor ring with a project in a late phase, a technology off the radar with active projects, or a technology whose projects are all stopped. Nothing is changed automatically.
+- **Radar check.** Writers and admins have a "Radar check" view that lists mismatches for review: an Invest ring without an active project, a Monitor ring with a project in a late phase, a technology off the radar with active projects, or a technology whose projects are all stopped. Nothing is changed automatically.
 
-## What the funnel does not do
+## What Projects does not do
 
 - It sends no e-mail or other notifications. People find their work in a personal "My work" view and the count on the tab, and can copy a request as e-mail text.
 - It handles no finance or procurement.

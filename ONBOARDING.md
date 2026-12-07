@@ -31,14 +31,14 @@ Then bring up backend and frontend. Per-module instructions are in:
 
 A typical local run uses SQLite (the default) and the seed data — no external dependencies required.
 
-### The innovation funnel, locally
+### Projects, locally
 
-The funnel is off in a fresh database. Sign in as an admin and switch it on under Settings → Innovation funnel; the tab appears at once. The bundled five-phase method is installed on first start. Where the code lives:
+Projects is off in a fresh database. Sign in as an admin and switch it on under Settings → Projects; the Projects tab appears at once and its pages live under `/projects`. The code keeps the internal name funnel (folders, `/api/funnel` endpoints, setting keys). The bundled five-phase method is installed on first start. Where the code lives:
 
 - backend: `src/backend/app/models/` (`project.py`, `method.py`, `decision.py`, `team.py`), `app/services/` (`projects.py`, `methods.py`, `project_*.py`), `app/routers/` (`funnel*.py`, `methods.py`, `teams.py`);
-- frontend: `src/frontend/src/funnel/`, `src/frontend/src/manage/process-editor/` and `process-publish/`.
+- frontend: `src/frontend/src/funnel/`, `src/frontend/src/manage/process-editor/` and `process-publish/`; help pages in `src/frontend/src/help/content/` (`projects*.md`), diagrams in `src/frontend/src/help/figures/`.
 
-To change the schema, add an Alembic revision: read [`src/backend/app/migrations/README.md`](src/backend/app/migrations/README.md) first (revisions after the baseline must be idempotent, and `tests/test_migrations.py` fails while models and revisions disagree). The funnel is additive: do not change existing tables or response shapes. Operators' view: [`docs/funnel.md`](docs/funnel.md); file format: [`docs/method-format.md`](docs/method-format.md).
+To change the schema, add an Alembic revision: read [`src/backend/app/migrations/README.md`](src/backend/app/migrations/README.md) first (revisions after the baseline must be idempotent, and `tests/test_migrations.py` fails while models and revisions disagree). Projects is additive: do not change existing tables or response shapes. Operators' view: [`docs/funnel.md`](docs/funnel.md); file format: [`docs/method-format.md`](docs/method-format.md).
 
 ## 2. Read the methodology (10 minutes)
 

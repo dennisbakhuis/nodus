@@ -1,48 +1,45 @@
 # Process editor
 
-The editor changes a method inside Nodus, with forms instead of a file. It opens from the **Process** page: **Edit** on a draft, **Edit as new draft** on a published version, or **New method**. It works on a draft only: nothing changes for running projects until you publish.
+![The four checkpoint rules the presets build](figure:checkpoint-rules)
 
-## Working in the editor
+The editor changes a method with forms instead of a file. It always works on a draft: nothing changes for running projects until you publish. Open it from the **Process** page with **Edit**, **Edit as new draft** or **New method**.
 
-- The tabs hold the parts of a method: **Flow**, **Self-assessments**, **Fields**, **Roles and RACI**, **Authorities**, **Tracks and paths**, **Intake** and **Settings**.
-- **Save draft** stores your changes. The status next to the title says whether there are unsaved changes. Leaving the page with unsaved changes asks first.
-- **Undo** and **Redo** step through your edits (Ctrl or Cmd + Z, and Shift + Z).
-- Keys are made once from the first label and never change, so you can rename anything without breaking a running project. The key is shown small next to each element.
-- Removing something that other parts refer to asks first and lists what is cleaned up.
+## The tabs
 
-## The flow
+| Tab              | What you edit                                                     |
+| ---------------- | ----------------------------------------------------------------- |
+| Overview         | The text that opens How the process works, and a note for editors |
+| Flow             | Phases, steps, checkpoints and outcomes                           |
+| Self-assessments | Questions, the answers that need no review, and who reviews       |
+| Fields           | Information a phase asks for                                      |
+| Roles and RACI   | Roles, and who does what in each phase                            |
+| Authorities      | Who decides: a team or a role                                     |
+| Tracks and paths | Variants chosen at the start, and paths chosen by an outcome      |
+| Intake           | The questions for a new proposal                                  |
+| Settings         | Name, identifier prefix, review period and other options          |
 
-Phases are cards in order. Reorder with the drag handle or the arrow buttons. Inside a phase, steps and checkpoints appear in the order a project meets them. Use **Add to this phase** to add a step or a checkpoint from a preset:
+## To build the flow
 
-- **Decision**: an authority decides (go, hold, return or stop).
-- **Self-check**: the team ticks a list of criteria.
-- **Self-assessment**: passes by itself when every answer is safe.
-- **Notify and wait**: passes unless someone objects within a number of working days.
+![The six effects an outcome can have](figure:outcome-effects)
 
-A checkpoint form has five parts: where it sits, what is filled in, the rule, who decides, and the outcomes. Each outcome has an effect (advance, hold, return, stop, complete or stay), explained next to it. An outcome can also put the project on a **path**, which later steps and checkpoints can depend on.
+On **Flow**, phases are cards in order. **Add to this phase** adds a step, or a checkpoint from a preset: **Decision**, **Self-check**, **Self-assessment** or **Notify and wait**. Each outcome has an effect (advance, stay, hold, return, stop or complete) and can put the project on a path.
 
-## The canvas
+Switch from **Outline** to **Canvas** to edit the same draft as a diagram. Drag blocks from **Add**, drag from a checkpoint's dot to connect it, and select anything to edit it in the side panel. The outline remains the fully accessible way to make every change.
 
-On the **Flow** tab, switch from **Outline** to **Canvas** to edit the same flow as a diagram. Both views change the same draft, so saving, undo, redo and the checks work the same in either, and the layout is always tidy: it is worked out from the method and never stored.
+## To write help
 
-- Phases are large boxes from left to right, steps sit inside them, checkpoints are diamonds and end states are boxes. Arrows show the outcomes: solid for advance, dashed orange for return, red for stop and green for complete, each labelled with the outcome and the path it sets.
-- Drag a block from **Add** onto the canvas: a phase between two phases, a step onto a phase, a checkpoint onto a step (it then sits after that step) or onto a phase (at its end), an end state anywhere. You can also select a phase and click a block to add it there.
-- Drag a step up or down to reorder it, or into another phase to move it. Drag a phase left or right to reorder phases.
-- Drag from the dot of a checkpoint onto a phase or an end state to connect it. An earlier phase gives a return outcome, the next phase an advance outcome, and an end state a stop or complete outcome. A connection that is not allowed is refused with a short reason.
-- Select anything to edit it in the panel on the right; it holds the same forms as the outline. Remove asks first and lists what is cleaned up, as in the outline.
-- Select an issue under **Checks** to centre and select its element. Elements with issues carry the same mark as in the outline.
-- Use the controls at the bottom left to zoom, fit the view or show a minimap. With the keyboard, the arrow keys move between elements in flow order, Enter opens the panel and Delete removes the selected element.
+Phases, steps, checkpoints, self-assessments, authorities, paths and tracks each have **Help for project leads**: markdown shown on project pages and on How the process works. **Insert figure** adds a built-in diagram. The **Overview** tab counts the steps and checkpoints that still lack help, and jumps to the first one.
 
-The canvas is a visual aid. The outline remains the fully accessible way to make every change.
+**Note for editors** is plain text for the people who maintain the method. Project pages never show it.
 
-## Checks
+Help is part of the method, so project leads see a change only after you publish a new version.
 
-The panel on the right checks the draft as you type. Errors block publishing; warnings do not. Select an issue to jump to the element. When a published version exists, the panel also says whether your changes are compatible or breaking.
+## To check and try
 
-## Try as project lead
+**Checks** lists errors and warnings as you type; select one to jump to it. Errors block publishing. Checks also says whether your changes are compatible with the published version.
 
-**Try as project lead** walks a pretend project through the draft. Pick a track if there are any, then choose an outcome at each checkpoint and see where the project ends up. Nothing is saved.
+**Try as project lead** walks a pretend project through the draft. Nothing is saved.
 
-## Publishing
+## To save and publish
 
-**Publish** saves the draft, asks for a change summary and publishes it. It is blocked while there are errors. A breaking change affects running projects, and a migration step follows.
+**Save draft** stores your work, and **Undo** and **Redo** step through your edits. **Publish** saves, asks for a change summary and publishes. A breaking change adds a migration step; see [Process](help:manage-process).

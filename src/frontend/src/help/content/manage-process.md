@@ -1,44 +1,41 @@
 # Process
 
-A **method** describes how projects move through the innovation funnel: its phases, the steps in each phase, the checkpoints where someone decides, and the possible outcomes. This page is where administrators look at methods, bring in new versions and say who decides.
+![How a new version of a method reaches running projects](figure:method-versions)
+
+A **method** describes how projects move: the phases, the steps, the checkpoints and who decides. Project leads see it as "the process", on the [How the process works](/projects/method) page. Here you look after the methods, their versions and the teams that decide.
 
 ## Versions and drafts
 
-Every method has numbered versions. At most one version is published; it is the one new projects start on. Changes arrive as a **draft**, which can be checked and viewed without affecting anyone. When you publish a draft, the previous version is retired.
+Every method has numbered versions. One is published, and new projects start on it. Changes arrive as a **draft**, which affects nobody until you publish it. A project stays on its version until it is moved.
 
-Publishing never changes running projects silently. Projects stay on the version they started on until they are moved on purpose.
+## To change a method
 
-A draft with errors can be saved but not published. The issue list shows each problem with its path in the file. Warnings do not block publishing.
+- **Edit** opens the draft in the process editor. **Edit as new draft** starts a draft from the published version.
+- **New method** starts from a small template.
+- To work on a file, **Export** a version, edit it, and choose it under **Import a method**. The preview says whether it creates a method or replaces a draft, and marks each change compatible or breaking. Files over 512 KB are refused.
 
-## Changing a method
+## Help lives in the method
 
-Select a method and choose **Edit** on its draft, or **Edit as new draft** on a published version. **New method** starts a new one from a small template. The process editor (see its own help page) shows the method as forms, checks it as you type and saves it as a draft.
+The method also holds what project leads read about it: the overview, the help on phases, steps and checkpoints, and the notes for editors. A change to the help is therefore published as a new version, like any other change. It is a compatible change, so running projects see it at once.
 
-You can also work with files:
+## To say who decides
 
-1. Choose **Export** on the version you want to start from.
-2. Edit the file in a text editor.
-3. Under **Import a method**, choose the file. Nodus checks it and shows a preview: whether it creates a new method or replaces the draft of an existing one, any issues, and, when a published version exists, a list of changes marked compatible or breaking.
-4. Choose **Import as draft**, check the result, then **Publish**.
+Under **Who decides**, bind each team authority to a team and choose **Save**. Until it is bound, only an administrator can decide for it. A role authority, such as the business owner, is filled in per project and needs no binding.
 
-Files larger than 512 KB are refused.
+## To publish
 
-## Who decides
+Choose **Publish**. Nodus first checks what the change means for running projects.
 
-Checkpoints name **authorities**. A team authority must be bound to a Nodus team here, using the list under **Who decides**; until it is, it shows as not bound and nobody can decide on its behalf. A role authority, such as the project lead, is filled per project and needs no binding.
+| The draft has           | What happens                                                                                                         |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Errors                  | Publishing is blocked                                                                                                |
+| Compatible changes only | Running projects upgrade at once                                                                                     |
+| Breaking changes        | Choose **Only new projects use this version**, or **Move running projects to this version** and map what was removed |
 
-## Reading the diagram
+Add a **Change summary (optional)** and choose **Publish** or **Publish and migrate**. A project with an open submission waits and upgrades when it closes. Stopped and completed projects never move.
 
-Phases run from left to right with their steps inside. Diamonds are checkpoints, drawn differently for each rule: an authority decides, the team records the result, a self-assessment passes by itself when every answer is safe, or a decision passes unless someone objects in time. Dashed orange arrows return to an earlier phase. Select any element to see its details.
+## Projects on earlier versions
 
-## Publishing and running projects
+**Projects by version** lists the running projects on each earlier version and why they stay. **Move to the current version…** moves them later, with the same mapping.
 
-When you choose **Publish**, Nodus first checks what the change means for projects that are already running. Running means not archived and planned, active or on hold. Stopped and completed projects are never moved; they keep their version for the record.
-
-- **Errors** block publishing. The dialog lists them.
-- **Compatible changes** upgrade running projects automatically. The dialog lists the changes and says how many projects are upgraded. A project with an open checkpoint attempt waits and is upgraded when that checkpoint closes.
-- **Breaking changes** need a choice. **Only new projects use this version** leaves running projects on the version they started on. **Move running projects to this version** asks where projects in removed or renamed phases, tracks and paths should go. Choose a new phase for each, and "No track" or "Clear path" where a project may have none. Publishing stays disabled until every required choice is made.
-
-Add a change summary if you like, then choose **Publish** or **Publish and migrate**. The dialog shows how many projects were upgraded, migrated or are waiting.
-
-Under **Projects by version**, each earlier version lists its running projects and why they are still there: you chose new projects only, or they wait for an open checkpoint. Choose **Move to the current version…** to move a whole version or a single project later, using the same mapping. The Funnel board shows a note while projects still run on an earlier version.
+See also: [Process editor](help:manage-process-editor).

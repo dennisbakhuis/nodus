@@ -1,80 +1,35 @@
 # Projects
 
-Projects follow innovation work from idea to hand-over. The tab appears
-when Projects is switched on and you have access to it.
+![Every project follows the phases of the process, with a checkpoint at the end of each](figure:project-journey)
 
-## Views
+Projects follows ideas from a first description to a tested result. A project moves through the phases of your organisation's process. At the end of each phase a checkpoint decides whether it goes on. To see your own phases, steps and decision-makers, open [How the process works](/projects/method).
 
-The sidebar switches between views. Each choice is kept in the address, so a
-copied link opens the same view and Back steps through your choices.
+This view, **My work**, is your inbox: what needs you first, then your projects. The number on the Projects tab counts everything that waits for you.
 
-- **My work** — what is waiting for you. It opens first when it holds anything.
-  - **Needs my attention** — projects you maintain, own or edit that are overdue
-    for review, on hold, or (for writers) have no owner.
-  - **My open actions** — conditions, follow-ups and barriers assigned to you,
-    with the due date and an _Overdue_ mark. A row opens the project.
-  - **Projects I own or edit** — and, when you are a maintainer, **Projects I maintain**.
-- **Board** (the funnel board) — one column per phase of the process, with a card for each active
-  or planned project. The header shows how many are in the phase, and a thin
-  band above neighbouring phases names their group. A card shows the
-  identifier, title, business owner, track, a **Needs review** mark and the
-  open actions. If you can edit a project, **Record result** takes you to its
-  current phase. Projects on hold or stopped in a phase sit in the strips
-  below the cards; completed ones are in the last column. Nothing is dragged:
-  moving a project is always a recorded decision. The same filters apply, and
-  a row of numbers above the board shows how the funnel narrows. The board
-  loads up to 500 projects.
-- **All projects** — every project in a sortable table.
-- **Proposals** — your own proposals and their status. Writers and admins also
-  see **To validate**, the submitted proposals of others, oldest first, with
-  **Accept** and **Decline**. A number shows how many wait for validation.
+## What My work shows
 
-The number on the Projects tab is what waits for you: open actions plus projects
-that need attention. It refreshes when you return to the window.
+![The four parts of My work](figure:my-work-anatomy)
 
-## Table and filters
+1. **Waiting for you**: submissions to **Decide**, self-assessments to **Review** and reviewer questions to **Answer**.
+2. **My open actions**: conditions and follow-ups you own, with overdue ones marked.
+3. **Your projects**: a card per project you own or can edit, with its phase and next step. **Projects you maintain** follows if you maintain any.
+4. **Waiting for others**: what you submitted. Nothing to do until they respond.
 
-Click a column header to sort; click again to flip the direction. The title
-opens the project page. A small **Needs review** mark shows when a project has
-not been reviewed within its process's review period.
+**Housekeeping**, folded at the bottom, lists projects with no owner, not checked recently or on hold. Its link names the fix, such as **Confirm it is up to date**.
 
-Filters in the sidebar:
+## To start a project
 
-- **Search** — identifier, title and summary.
-- **Phase** and **Track** — taken from the process's published version. With
-  more than one process, pick the process first.
-- **Status** — planned, active, on hold, stopped, completed.
-- **Division** — as written on the project.
-- **Only mine**, **Needs review** and **Show archived**.
+- Choose **Propose a project**. A writer checks the proposal before it becomes a project.
+- Writers can choose **Add a project (skip the proposal)** instead.
 
-The **↺** by the Filters heading clears them all. **Download CSV** exports the
-projects that match the current filters.
+## The other views
 
-## Adding a project
+| View         | Use it to                                 |
+| ------------ | ----------------------------------------- |
+| Funnel board | See every project by phase                |
+| All projects | Sort, filter and export a table           |
+| Decisions    | Decide, review and plan sessions          |
+| Proposals    | Follow your proposals, or validate others |
+| Radar check  | Compare projects with the radar (writers) |
 
-Writers and admins see **+ Add** in the header while on this tab. Choose the
-process (and track, if the process has them), then give a title, a one-line
-summary, and optionally a division and a business owner. Search for a person,
-or type a name when they are not listed. Saving opens the new project.
-
-## Proposing a project
-
-Readers see **Propose a project** in the header instead of **Add a project**.
-A proposal is checked by a writer before a project exists; when it is accepted
-the proposer becomes the owner. See the help on proposing for the questions and
-what the result means.
-
-## Who can do what
-
-- **Readers** can see all projects, My work and the table, and propose projects.
-- **Owners and editors** of a project change it and move it through its phases.
-- **Writers** add projects and become their owner, and validate proposals.
-- **Admins** can do everything, including when Projects is switched off.
-
-## Radar check
-
-Writers and admins also see **Radar check**, a review aid that lists places
-where the radar and the projects tell a different story, for example an Invest
-ring without an active project. Nothing is changed automatically; the rings
-remain the curators' judgement. When there is nothing to show, it says that
-radar and projects agree.
+See also: [Propose a project](help:projects-propose), [Checkpoints](help:projects-checkpoints), [Who can do what](help:projects-roles), [Glossary](help:projects-glossary).

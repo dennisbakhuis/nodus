@@ -1,50 +1,31 @@
 # Propose a project
 
-Anyone with access to Projects can propose a project. A writer or admin
-checks the proposal; when it is accepted, the project is created and you become
-its owner.
+![How a proposal becomes a project](figure:proposal-flow)
 
-## Is this an innovation?
+Anyone who can see Projects can propose one. You describe the idea, a writer checks that it fits, and then it becomes a project in the first phase with you as its owner.
 
-If the process has intake questions, you answer them first. Each question is a
-yes or no, with a short explanation. While you answer, the page shows what the
-answers add up to:
+## To propose a project
 
-- **This fits the process** — it goes on as a project. Sometimes a track is
-  suggested, and the form fills it in for you.
-- **This belongs in another process** — the answers point to a different
-  process. The name of that process is shown.
-- **This will run as two linked projects** — two tracks apply, so accepting the
-  proposal creates two projects that are linked to each other.
-- **This looks like a regular improvement** — advice explains why it may not
-  need a project.
+1. Under **Choose a process**, pick one, if your organisation runs more than one.
+2. Answer the questions under **Is this an innovation?** with yes or no. The advice shows as you answer.
+3. Under **About the project**, give a **Title** and a **One-line summary**. Add a **Track**, **Division** and **Business owner** if you know them.
+4. Choose **Submit proposal**, or **Save draft** to finish later. Only you can see a draft.
 
-The result is advice, never a block. You can always continue. After a regular
-improvement result you explain why you propose it anyway; that explanation is
-required to submit.
+## What the advice means
 
-## About the project
+| Advice                              | What happens                                             |
+| ----------------------------------- | -------------------------------------------------------- |
+| It fits                             | It goes on as one project, sometimes on a track          |
+| Two linked projects                 | Accepting creates two projects that point to each other  |
+| It belongs in another process       | The advice names the process it fits                     |
+| It looks like a regular improvement | It may not need a project. Say why you propose it anyway |
 
-Give a title and a one-line summary. Choose a track when the process has them,
-and add the division and the business owner (search for a person, or type a
-name). When you start from a technology, the technology is shown and you say in
-one line why it is relevant.
-
-## Saving and submitting
-
-- **Save draft** keeps your work. Only you can see a draft.
-- **Submit proposal** sends it for validation. A submitted proposal can no
-  longer be edited; you can **Withdraw** it while it waits.
+The advice never blocks you.
 
 ## After you submit
 
-A writer validates the proposal.
+You cannot edit a submitted proposal, but you can **Withdraw** it while it waits. Follow it under **Proposals** in the sidebar. If it is declined you see the reason, and **Revise and resubmit** starts a new draft from your answers.
 
-- **Accepted** — the project exists and you are its owner. The proposal links
-  to it.
-- **Declined** — you see the reason. **Revise and resubmit** opens a new draft
-  that starts from your answers.
-- **Withdrawn** — you took it back.
+When you start from a technology on the radar, the form shows it and asks in one line why it matters.
 
-Find all your proposals under **Proposals** in the Projects sidebar. You cannot
-validate your own proposal unless you are an admin.
+See also: [Proposals](help:projects-proposals), [How the process works](/projects/method).

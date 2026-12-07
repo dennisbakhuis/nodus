@@ -1,83 +1,41 @@
 # Project page
 
-A project page is where one innovation project is worked on. Open it from the
-Projects, from My work, or from the Projects list on a technology. The breadcrumb
-at the top returns you to Projects.
+![The parts of a project page](figure:project-page-anatomy)
 
-## Reading the page
+A project page is where your team does its work. The **Next step** card at the top always says what to do now, with one button that does it. **Where the project is** shows the phases; **Show the whole process** opens the full map, and **Who decides** names the decision-makers.
 
-- **Header** - identifier, title, status, track and chosen paths, division,
-  business owner, owner and maintainer. When a project has not been reviewed
-  within the period its process sets, a **Needs review** note appears.
-- **The ask** - a one-line summary and what the project needs now.
-- **Phases** - every phase of the process version the project was started on. The
-  current phase is highlighted, passed phases show the date of the decision, and
-  the next checkpoint shows who decides it and, when submitted, that it is waiting for a decision.
-- **Current phase** - the steps that apply, the fields this phase asks for, and
-  the checkpoints.
-- **Actions**, **Team**, **Links**, **Decisions** and **Activity** follow below.
+## To do the work of a phase
 
-Warnings, such as an open step or a missing field, are hints. They never block
-anything.
+**Current phase** walks you through three blocks:
 
-## Steps and deliverables
+1. **Do the work**: tick each step when it is done. **About this step** says what is expected. Add each deliverable with **Add link** or **Add text**.
+2. **Fill in the details**: the fields this phase asks for, then **Save fields**.
+3. **Get the decision**: the checkpoints of this phase.
 
-Tick a step when it is done. A step can have deliverable slots: paste a link or
-type a short text and choose **Save**. Fields are saved together with **Save
-fields**.
+Warnings about open steps are hints. They never block you.
 
-## Recording a checkpoint result
+## To pass a checkpoint
 
-Where the project team records the result itself, editors see **Record result**.
-Tick the criteria, choose the outcome, set the date and give a rationale where
-the outcome asks for one. Each outcome says in words what it does, for example
-"Moves to Demonstration" or "Puts the project on hold". Conditions you add
-become actions on the project.
+| The checkpoint says          | You choose                |
+| ---------------------------- | ------------------------- |
+| Your team checks this itself | **Record result**         |
+| A decision-maker is named    | **Submit for decision**   |
+| Self-assessment              | **Start self-assessment** |
 
-Where another authority decides, the checkpoint says who decides, with the
-team members or the role holders. Editors choose **Submit for decision**, with a
-recommendation, and the people who decide choose **Record decision**. A banner
-at the top of the page shows the state, with **Withdraw** and **Copy as e-mail**.
-See the Decisions help for the full flow, including the rule that editors of a
-project cannot decide it as team members. An administrator can still record a
-result **on behalf** of an authority and must say for whom. This is marked as an
-administrative record in the decisions.
-
-When no checkpoint ends the phase, editors see **Move to next phase**.
+**How this checkpoint works** shows the possible outcomes and what each does. After you submit, a banner says who it waits for, with **Withdraw** and **Copy as e-mail**.
 
 ## Actions
 
-Conditions, follow-ups and barriers are actions with an owner and a due date.
-Open actions are listed first and overdue ones are marked. Closed actions are
-collapsed.
+Conditions and follow-ups from decisions appear under **Actions**, each with an owner and a due date. Close one with **Close as done** or **Drop**.
 
-## Linking technologies
+## To pause, stop or reopen
 
-Under **Links**, search the technology registry and link a technology with a
-line on why it is relevant. The line is required, and a project links to at most
-five technologies. A technology name opens its detail; Back returns you here.
+![What can happen to a project](figure:project-status)
 
-## Hold, stop, reopen and archive
+The **Actions ▾** menu in the header holds **Put on hold**, **Resume**, **Stop project**, **Reopen** and **Archive**, as far as you may use them. Each asks for a reason; stopping also asks for a lesson learned. **Confirm it is up to date** sets **Last checked** to today.
 
-The **Actions** menu in the header offers the actions you may use.
+## Who can change what
 
-- **Put on hold** and **Resume** need a reason or note.
-- **Stop project** asks for a reason and one lesson learned. A stopped project
-  stays visible.
-- **Reopen** puts a stopped or completed project back in the same phase.
-- **Archive** makes a project read-only.
-- Administrators can **correct the phase**, with a reason.
+The owner and the editors change the project. The owner adds editors under **Team**. Everyone else can read the page.
 
-## Who can edit
-
-Readers see everything but change nothing. The owner and the editors of a
-project can edit it. The owner, or an administrator, adds and removes editors
-and can transfer ownership. Writers can reopen a project.
-
-## Linked initiatives and new technologies
-
-The links section lists the **initiatives** linked to the project; editors can
-link and unlink them. Writers can also convert an initiative into a project
-from the technology's detail page; the initiative itself stays as it is. When
-a technology is not on the radar, **Nominate a technology** sends it to the
-curators' Backlog and links it to the project right away.
+See also: [Checkpoints](help:projects-checkpoints), [Who can do what](help:projects-roles), [Glossary](help:projects-glossary).

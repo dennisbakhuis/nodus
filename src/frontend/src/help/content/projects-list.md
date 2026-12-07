@@ -1,3 +1,34 @@
 # All projects
 
-This view lists every project you can see in a sortable table, with filters in the sidebar. This page is a short placeholder and will be replaced by a fuller explanation.
+![The five statuses of a project, and the moves between them](figure:project-status)
+
+All projects lists every project you can see in one table. The line under the title says how many match. Use it to find a project, compare several, or take a list to a meeting.
+
+## To find a project
+
+- Type in **Search** in the sidebar. It looks at the identifier, title and summary.
+- Narrow with **Phase**, **Status**, **Track** and **Division**, or tick **Only mine**, **Not checked recently** or **Show archived**.
+- Select a column header to sort. Select it again to flip the order.
+- Select a row to open the project.
+
+## To choose the columns
+
+Choose **Columns** and tick what you want to see. ID and title always stay. You can add **Next step**, **Track**, **Division**, **Business owner**, **Owner**, **Updated**, **Last checked**, **Technologies** and **Open actions**. Your choice is kept for next time.
+
+## To export
+
+**Export** downloads the projects that match your filters as a CSV file.
+
+## What the status means
+
+| Status    | Meaning                            |
+| --------- | ---------------------------------- |
+| Planned   | Registered, not started yet        |
+| Active    | Work is going on                   |
+| On hold   | Paused, with a reason              |
+| Stopped   | Ended early, with a lesson learned |
+| Completed | Finished by a checkpoint outcome   |
+
+Archived projects are read-only. They only show when you tick **Show archived**.
+
+See also: [Funnel board](help:projects-board), [Project page](help:projects-project), [Glossary](help:projects-glossary).
