@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { HelpMarkdown, slugifyHeading } from "../help/HelpMarkdown";
-import source from "./content/methodology.md?raw";
+import { useHelpPage } from "../help/useHelpPage";
 import { listMethods, getPublishedVersion } from "../api/methods";
 import { useFunnelAccess } from "../shared/CapabilityRoute";
 import {
@@ -8,13 +8,6 @@ import {
   PROCESS_SECTION_TITLE,
 } from "../funnel/MethodGuideSection";
 import type { VersionDetail } from "../funnel/methodTypes";
-
-const funnelDocs = import.meta.glob("./content/funnel.md", {
-  query: "?raw",
-  import: "default",
-  eager: true,
-}) as Record<string, string>;
-const funnelSource = funnelDocs["./content/funnel.md"] ?? "";
 
 type Chapter = { id: string; title: string; level: 2 | 3 };
 
@@ -39,6 +32,8 @@ function parseChapters(md: string): Chapter[] {
 export function GuidePage() {
   const funnel = useFunnelAccess();
   const showFunnel = funnel.canView;
+  const source = useHelpPage("guide-methodology").markdown;
+  const funnelSource = useHelpPage("guide-funnel").markdown;
   const [published, setPublished] = useState<VersionDetail[]>([]);
 
   useEffect(() => {
@@ -87,7 +82,7 @@ export function GuidePage() {
           ]
         : [];
     return [...base, ...parseChapters(funnelSource), ...generated];
-  }, [showFunnel, published]);
+  }, [showFunnel, published, source, funnelSource]);
   const [activeId, setActiveId] = useState<string>(chapters[0]?.id ?? "");
   const contentRef = useRef<HTMLDivElement>(null);
   const navRef = useRef<HTMLElement>(null);
