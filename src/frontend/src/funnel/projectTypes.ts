@@ -44,7 +44,8 @@ export type ProjectSortField =
   | "created_at"
   | "updated_at"
   | "last_reviewed_at"
-  | "due";
+  | "due"
+  | "next_decision_date";
 export type ProjectSort = ProjectSortField | `-${ProjectSortField}`;
 
 export const PROJECT_STATUS_LABELS: Record<ProjectStatus, string> = {
@@ -93,6 +94,31 @@ export type TechnologyChip = {
   created_by_name: string | null;
 };
 
+export type PriorityRef = { id: string; name: string };
+
+export type StrategicPriority = {
+  id: string;
+  key: string;
+  name: string;
+  description: string;
+  sort_order: number;
+  archived: boolean;
+  project_count: number;
+};
+
+export type ProjectPriorityLink = {
+  id: string;
+  key: string;
+  name: string;
+  contribution: string;
+  archived: boolean;
+};
+
+export type PairOption = { key: string; label: string };
+
+export const NO_PRIORITY = "none";
+export const CONTRIBUTION_MAX = 500;
+
 export type ProjectListItem = {
   id: string;
   identifier: string;
@@ -128,6 +154,9 @@ export type ProjectListItem = {
   open_attempt: OpenAttemptRef | null;
   next_step: NextStepFacts;
   can_record: boolean;
+  strategic_priorities: PriorityRef[];
+  next_decision_date: string | null;
+  next_decision_overdue: boolean;
 };
 
 export type CheckpointBrief = {
@@ -416,7 +445,7 @@ export type ProjectPermissions = {
   is_admin: boolean;
 };
 
-export type ProjectDetail = ProjectListItem & {
+export type ProjectDetail = Omit<ProjectListItem, "strategic_priorities"> & {
   method: ProjectMethodInfo;
   phases: ProjectPhaseInfo[];
   paths: Record<string, string>;
@@ -439,6 +468,8 @@ export type ProjectDetail = ProjectListItem & {
   roles_available: RoleAvailable[];
   warnings: string[];
   permissions: ProjectPermissions;
+  strategic_priorities: ProjectPriorityLink[];
+  pair_options: PairOption[];
 };
 
 export type ProjectListQuery = {
@@ -448,6 +479,7 @@ export type ProjectListQuery = {
   track?: string;
   division?: string;
   technology?: string;
+  priority?: string[];
   mine?: boolean;
   owner?: string;
   maintainer?: string;
@@ -492,7 +524,10 @@ export type PatchProjectBody = Partial<{
   business_owner_name: string | null;
   maintainer_user_id: string | null;
   field_values: Record<string, unknown>;
+  next_decision_date: string | null;
 }>;
+
+export type PairProjectBody = { track_key: string; title?: string };
 
 export type AddRoleBody = {
   role_key: string;

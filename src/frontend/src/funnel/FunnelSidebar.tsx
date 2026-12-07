@@ -1,5 +1,6 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { Link } from "react-router-dom";
+import { listStrategicPriorities } from "../api/funnel";
 import { useAuth } from "../shared/AuthContext";
 import {
   ResetButton,
@@ -18,7 +19,12 @@ import {
   type ViewBadges,
 } from "./funnelFilters";
 import styles from "./FunnelSidebar.module.css";
-import { PROJECT_STATUS_LABELS, type ProjectStatus } from "./projectTypes";
+import {
+  NO_PRIORITY,
+  PROJECT_STATUS_LABELS,
+  type ProjectStatus,
+  type StrategicPriority,
+} from "./projectTypes";
 import type { MethodDefinition } from "./methodTypes";
 import { methodOverviewPath } from "./paths";
 
@@ -134,9 +140,28 @@ export function FunnelSidebar({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [search]);
 
+  const [priorities, setPriorities] = useState<StrategicPriority[]>([]);
+  const inTable = isProjectView(view);
+
+  useEffect(() => {
+    if (!inTable) return;
+    let cancelled = false;
+    async function load() {
+      try {
+        const data = await listStrategicPriorities();
+        if (!cancelled) setPriorities(data.items);
+      } catch {
+        if (!cancelled) setPriorities([]);
+      }
+    }
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [inTable]);
+
   const tracks = definition?.tracks ?? [];
   const phases = definition?.phases ?? [];
-  const inTable = isProjectView(view);
 
   return (
     <div className={styles.sidebar}>
@@ -179,6 +204,23 @@ export function FunnelSidebar({
             How the process works
           </Link>
         </Group>
+
+        {view === "overview" && methods.length > 1 && (
+          <Group label="Process">
+            <select
+              aria-label="Process"
+              value={effectiveMethod}
+              onChange={(e) => onChange({ method: e.target.value })}
+              style={controlStyle}
+            >
+              {methods.map((m) => (
+                <option key={m.key} value={m.key}>
+                  {m.name}
+                </option>
+              ))}
+            </select>
+          </Group>
+        )}
 
         {inTable && (
           <>
@@ -274,6 +316,32 @@ export function FunnelSidebar({
                     </option>
                   ))}
                 </select>
+              </Group>
+            )}
+
+            {priorities.length > 0 && (
+              <Group label="Strategic priority">
+                {priorities.map((priority) => (
+                  <CheckRow
+                    key={priority.id}
+                    label={priority.name}
+                    checked={filters.priority.includes(priority.id)}
+                    onChange={(on) =>
+                      onChange({
+                        priority: toggle(filters.priority, priority.id, on),
+                      })
+                    }
+                  />
+                ))}
+                <CheckRow
+                  label="No priority"
+                  checked={filters.priority.includes(NO_PRIORITY)}
+                  onChange={(on) =>
+                    onChange({
+                      priority: toggle(filters.priority, NO_PRIORITY, on),
+                    })
+                  }
+                />
               </Group>
             )}
 

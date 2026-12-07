@@ -23,6 +23,7 @@ import { GroupsPage } from "./manage/GroupsPage";
 import { PersonsPage } from "./manage/PersonsPage";
 import { UsersPage } from "./manage/UsersPage";
 import { TeamsPage } from "./manage/TeamsPage";
+import { StrategicPrioritiesPage } from "./manage/StrategicPrioritiesPage";
 import { VisibilityPage } from "./manage/VisibilityPage";
 import { ProcessPage } from "./manage/ProcessPage";
 import { BackupPage } from "./manage/BackupPage";
@@ -243,6 +244,14 @@ function RoutedContent() {
             element={
               <ProtectedRoute requireRole="admin" redirectTo="/manage/cycles">
                 <UsersPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="strategic-priorities"
+            element={
+              <ProtectedRoute requireRole="admin" redirectTo="/manage/cycles">
+                <StrategicPrioritiesPage />
               </ProtectedRoute>
             }
           />

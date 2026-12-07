@@ -54,6 +54,9 @@ export function project(
         has_assessment: false,
       },
     },
+    strategic_priorities: [],
+    next_decision_date: null,
+    next_decision_overdue: false,
     can_record: false,
     ...overrides,
   };

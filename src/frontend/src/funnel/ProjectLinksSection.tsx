@@ -15,6 +15,7 @@ import {
 } from "./ProjectCommonSection";
 import { ProjectInitiativesList } from "./ProjectInitiativesList";
 import { Chip } from "./Chip";
+import { PairDialog } from "./PairDialog";
 import { ProjectAddReveal } from "./ProjectAddReveal";
 import { ProjectStatusChip } from "./ProjectStatusChip";
 import { TechnologyPicker } from "./TechnologyPicker";
@@ -255,7 +256,9 @@ function Relations({
 }: SectionProps & { canEdit: boolean }) {
   const [target, setTarget] = useState("");
   const [kind, setKind] = useState<RelationKind>("related");
+  const [pairOpen, setPairOpen] = useState(false);
   const { busy, error, run } = useAction();
+  const canPair = canEdit && (detail.pair_options ?? []).length > 0;
 
   async function add(event: FormEvent): Promise<boolean> {
     event.preventDefault();
@@ -353,6 +356,23 @@ function Relations({
             </form>
           )}
         </ProjectAddReveal>
+      )}
+      {canPair && (
+        <div className={lower.addRow}>
+          <Button
+            type="button"
+            size="xs"
+            variant="secondary"
+            onClick={() => setPairOpen(true)}
+          >
+            Add the second track
+          </Button>
+          <PairDialog
+            open={pairOpen}
+            detail={detail}
+            onClose={() => setPairOpen(false)}
+          />
+        </div>
       )}
       <ErrorNote message={error} />
     </div>

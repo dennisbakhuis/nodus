@@ -206,3 +206,10 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+.decision {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}

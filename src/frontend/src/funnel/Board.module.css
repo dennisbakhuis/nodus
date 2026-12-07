@@ -295,3 +295,9 @@
     grid-template-columns: minmax(90px, 140px) 1fr 32px;
   }
 }
+
+.decisionLine {
+  margin: 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-muted-text);
+}

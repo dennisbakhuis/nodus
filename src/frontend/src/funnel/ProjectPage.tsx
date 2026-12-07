@@ -18,6 +18,7 @@ import { SectionCard, type ApplyMutation } from "./ProjectCommonSection";
 import { ProjectDecisionsSection } from "./ProjectDecisionsSection";
 import { ProjectHeaderSection } from "./ProjectHeaderSection";
 import { ProjectLinksSection } from "./ProjectLinksSection";
+import { ProjectPrioritiesSection } from "./ProjectPrioritiesSection";
 import { ProjectPhaseSection } from "./ProjectPhaseSection";
 import { ProjectTeamSection } from "./ProjectTeamSection";
 import { WhoDecides } from "./WhoDecides";
@@ -189,6 +190,7 @@ export function ProjectPage() {
         </div>
         <div className={styles.contextColumn}>
           <ProjectTeamSection {...sectionProps} />
+          <ProjectPrioritiesSection {...sectionProps} />
           <ProjectLinksSection {...sectionProps} />
           <ProjectDecisionsSection {...sectionProps} events={activity.events} />
           <ProjectActivitySection

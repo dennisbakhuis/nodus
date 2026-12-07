@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { getFunnelSummary, getMyWork } from "../api/funnel";
 import { getPublishedVersion, listMethods } from "../api/methods";
@@ -30,8 +37,11 @@ import type {
   MyWork as MyWorkData,
   ProjectSort,
 } from "./projectTypes";
+import { LoadingState } from "../shared/LoadingState";
 import styles from "./FunnelPage.module.css";
 import { projectPath, proposePath } from "./paths";
+
+const PortfolioOverview = lazy(() => import("./overview/PortfolioOverview"));
 
 /** The funnel tab: sidebar with view switch and filters, and the chosen view. */
 export function FunnelPage() {
@@ -140,7 +150,7 @@ export function FunnelPage() {
     filters.method ||
     (methods.length === 1
       ? (methods[0]?.key ?? "")
-      : view === "board"
+      : view === "board" || view === "overview"
         ? defaultBoardMethod
         : "");
 
@@ -208,6 +218,12 @@ export function FunnelPage() {
           <ProposalsView />
         ) : view === "radar" ? (
           <RadarLinksView />
+        ) : view === "overview" ? (
+          <Suspense
+            fallback={<LoadingState block>Loading overview…</LoadingState>}
+          >
+            <PortfolioOverview methodKey={effectiveMethod || null} />
+          </Suspense>
         ) : waitingForDefault ? null : view === "board" ? (
           methodsReady &&
           summaryReady && (

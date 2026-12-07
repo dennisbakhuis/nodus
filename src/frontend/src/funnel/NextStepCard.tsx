@@ -22,6 +22,7 @@ import {
   waitingText,
   windowText,
 } from "./projectNextStep";
+import { NextDecisionDate } from "./NextDecisionDate";
 import { ProjectCheckpointDialog } from "./ProjectCheckpointDialog";
 import {
   ErrorNote,
@@ -467,6 +468,7 @@ export function NextStepCard({ detail, apply, definition }: Props) {
         {next.meta.length > 0 && (
           <p className={styles.meta}>{next.meta.join(" · ")}</p>
         )}
+        <NextDecisionDate detail={detail} apply={apply} />
         {notice && (
           <p role="alert" className={styles.meta}>
             {notice}

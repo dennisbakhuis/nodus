@@ -84,6 +84,36 @@ describe("ProjectTable", () => {
     expect(screen.getAllByText("INN-0001")[0]).toBeInTheDocument();
   });
 
+  it("offers the next decision and priorities columns with an overdue chip", async () => {
+    listProjects.mockResolvedValue({
+      items: [
+        project({
+          next_decision_date: "2026-11-20",
+          next_decision_overdue: true,
+          strategic_priorities: [
+            { id: "a", name: "Net zero" },
+            { id: "b", name: "Resilience" },
+          ],
+        }),
+        project({ id: "p2", identifier: "INN-0002" }),
+      ],
+      total: 2,
+    });
+    const onSortChange = renderTable();
+    await screen.findByText("2 projects");
+    expect(
+      screen.queryByRole("columnheader", { name: /Next decision/ }),
+    ).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Columns" }));
+    fireEvent.click(screen.getByLabelText("Next decision"));
+    fireEvent.click(screen.getByLabelText("Strategic priorities"));
+    expect(screen.getByText("20 Nov 2026")).toBeInTheDocument();
+    expect(screen.getByText("Overdue")).toBeInTheDocument();
+    expect(screen.getByText("Net zero, Resilience")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Next decision/ }));
+    expect(onSortChange).toHaveBeenCalledWith("next_decision_date");
+  });
+
   it("opens a project from anywhere in its row", async () => {
     renderTable();
     const row = (await screen.findAllByText("Alex Business"))[0]!.closest(

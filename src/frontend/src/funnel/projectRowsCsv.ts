@@ -18,6 +18,8 @@ const HEADERS = [
   "stale",
   "technologies",
   "open_actions",
+  "strategic_priorities",
+  "next_decision_date",
   "created_at",
   "updated_at",
 ];
@@ -58,6 +60,10 @@ export function projectRowsToCsv(rows: Record<string, unknown>[]): string {
       text(row.is_stale),
       Array.isArray(row.technologies) ? String(row.technologies.length) : "0",
       text(row.open_action_count),
+      Array.isArray(row.strategic_priorities)
+        ? row.strategic_priorities.map(name).join("; ")
+        : "",
+      text(row.next_decision_date),
       text(row.created_at),
       text(row.updated_at),
     ]

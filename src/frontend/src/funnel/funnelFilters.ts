@@ -24,6 +24,7 @@ import type {
 export type FunnelView =
   | "my-work"
   | "board"
+  | "overview"
   | "all"
   | "decisions"
   | "proposals"
@@ -32,6 +33,7 @@ export type FunnelView =
 export const FUNNEL_VIEW_KEYS = [
   "my-work",
   "board",
+  "overview",
   "all",
   "decisions",
   "proposals",
@@ -41,6 +43,7 @@ export const FUNNEL_VIEW_KEYS = [
 export const FUNNEL_VIEWS: { key: FunnelView; label: string }[] = [
   { key: "my-work", label: "My work" },
   { key: "board", label: "Funnel board" },
+  { key: "overview", label: "Overview" },
   { key: "all", label: "All projects" },
   { key: "decisions", label: "Decisions" },
   { key: "proposals", label: "Proposals" },
@@ -106,6 +109,7 @@ export const SORT_FIELDS: ProjectSortField[] = [
   "updated_at",
   "last_reviewed_at",
   "due",
+  "next_decision_date",
 ];
 
 export type FunnelFilters = {
@@ -116,6 +120,7 @@ export type FunnelFilters = {
   track: string;
   division: string;
   technology: string;
+  priority: string[];
   q: string;
   mine: boolean;
   stale: boolean;
@@ -131,6 +136,7 @@ export const EMPTY_FILTERS: FunnelFilters = {
   track: "",
   division: "",
   technology: "",
+  priority: [],
   q: "",
   mine: false,
   stale: false,
@@ -156,6 +162,7 @@ export function filtersFromParams(params: URLSearchParams): FunnelFilters {
     track: parseString(params, "track"),
     division: parseString(params, "division"),
     technology: parseString(params, "technology"),
+    priority: parseStringList(params, "priority"),
     q: parseString(params, "q"),
     mine: parseBoolean(params, "mine") === true,
     stale: parseBoolean(params, "stale") === true,
@@ -174,6 +181,7 @@ export function filtersToParams(filters: FunnelFilters): URLSearchParams {
     track: filters.track,
     division: filters.division,
     technology: filters.technology,
+    priority: filters.priority,
     q: filters.q,
     mine: filters.mine ? true : null,
     stale: filters.stale ? true : null,
@@ -191,6 +199,7 @@ export function hasActiveFilters(filters: FunnelFilters): boolean {
     !!filters.track ||
     !!filters.division ||
     !!filters.technology ||
+    filters.priority.length > 0 ||
     !!filters.q ||
     filters.mine ||
     filters.stale ||
@@ -212,6 +221,7 @@ export function filtersToQuery(filters: FunnelFilters): ProjectListQuery {
     track: filters.track || undefined,
     division: filters.division || undefined,
     technology: filters.technology || undefined,
+    priority: filters.priority.length ? filters.priority : undefined,
     q: filters.q || undefined,
     mine: filters.mine || undefined,
     stale: filters.stale || undefined,

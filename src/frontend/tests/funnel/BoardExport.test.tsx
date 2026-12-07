@@ -61,4 +61,19 @@ describe("projects export in the header", () => {
     expect(head?.startsWith("identifier,title,summary")).toBe(true);
     expect(row).toContain('"\'=Danger, ""quoted"""');
   });
+
+  it("adds the strategic priorities and the next decision date", () => {
+    const csv = projectRowsToCsv([
+      project({
+        strategic_priorities: [
+          { id: "a", name: "Net zero" },
+          { id: "b", name: "Resilience" },
+        ],
+        next_decision_date: "2026-12-20",
+      }) as unknown as Record<string, unknown>,
+    ]);
+    const [head, row] = csv.split("\r\n");
+    expect(head).toContain("strategic_priorities,next_decision_date");
+    expect(row).toContain("Net zero; Resilience,2026-12-20");
+  });
 });

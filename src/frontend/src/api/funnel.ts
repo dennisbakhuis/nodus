@@ -15,6 +15,7 @@ import type {
   MyWork,
   PatchActionBody,
   PatchLinkBody,
+  PairProjectBody,
   PatchProjectBody,
   PersonOption,
   ProjectCsvExport,
@@ -25,6 +26,7 @@ import type {
   ProjectListResponse,
   ProjectTechnologyInput,
   RecordDecisionBody,
+  StrategicPriority,
   StepUpdateBody,
   StopProjectBody,
 } from "../funnel/projectTypes";
@@ -68,6 +70,7 @@ export function buildProjectListParams(query: ProjectListQuery): string {
   add("track", query.track?.trim());
   add("division", query.division?.trim());
   add("technology", query.technology);
+  query.priority?.forEach((priority) => add("priority", priority));
   if (query.mine) add("mine", true);
   add("owner", query.owner);
   add("maintainer", query.maintainer);
@@ -404,5 +407,75 @@ export function searchPersonOptions(q: string): Promise<PersonOption[]> {
       `${FUNNEL}/person-options`,
       new URLSearchParams({ q }).toString(),
     ),
+  );
+}
+
+export function pairProject(
+  identifier: string,
+  body: PairProjectBody,
+): Promise<ProjectDetail> {
+  return post<ProjectDetail>(`${projectPath(identifier)}/pair`, body);
+}
+
+export function setProjectPriority(
+  identifier: string,
+  priorityId: string,
+  contribution: string,
+): Promise<ProjectDetail> {
+  return send<ProjectDetail>(
+    "PUT",
+    `${projectPath(identifier)}/strategic-priorities/${encodeURIComponent(priorityId)}`,
+    { contribution },
+  );
+}
+
+export function removeProjectPriority(
+  identifier: string,
+  priorityId: string,
+): Promise<ProjectDetail> {
+  return send<ProjectDetail>(
+    "DELETE",
+    `${projectPath(identifier)}/strategic-priorities/${encodeURIComponent(priorityId)}`,
+  );
+}
+
+export function listStrategicPriorities(
+  includeArchived = false,
+): Promise<{ items: StrategicPriority[] }> {
+  return request<{ items: StrategicPriority[] }>(
+    withQuery(
+      `${FUNNEL}/strategic-priorities`,
+      includeArchived ? "include_archived=true" : "",
+    ),
+  );
+}
+
+export function createStrategicPriority(body: {
+  name: string;
+  description?: string;
+}): Promise<StrategicPriority> {
+  return post<StrategicPriority>(`${FUNNEL}/strategic-priorities`, body);
+}
+
+export function updateStrategicPriority(
+  id: string,
+  body: Partial<{
+    name: string;
+    description: string;
+    sort_order: number;
+    archived: boolean;
+  }>,
+): Promise<StrategicPriority> {
+  return send<StrategicPriority>(
+    "PATCH",
+    `${FUNNEL}/strategic-priorities/${encodeURIComponent(id)}`,
+    body,
+  );
+}
+
+export function deleteStrategicPriority(id: string): Promise<void> {
+  return send<void>(
+    "DELETE",
+    `${FUNNEL}/strategic-priorities/${encodeURIComponent(id)}`,
   );
 }

@@ -5,6 +5,7 @@ import { readPreference, writePreference } from "../shared/prefsStore";
 import { LoadingState } from "../shared/LoadingState";
 import { StatusBanner } from "../shared/StatusBanner";
 import { ExportButton } from "./ExportButton";
+import { Chip } from "./Chip";
 import { FunnelView } from "./FunnelView";
 import { PhaseStepper } from "./PhaseStepper";
 import { ProjectStatusChip } from "./ProjectStatusChip";
@@ -51,6 +52,12 @@ export const ALL_COLUMNS: Column[] = [
     header: "Last checked",
     sortField: "last_reviewed_at",
   },
+  {
+    key: "next_decision",
+    header: "Next decision",
+    sortField: "next_decision_date",
+  },
+  { key: "priorities", header: "Strategic priorities" },
   { key: "technologies", header: "Technologies", align: "right" },
   {
     key: "open_actions",
@@ -207,6 +214,19 @@ export function ProjectTable({ filters, onSortChange }: Props) {
         ) : (
           <span className={styles.muted}>Not yet</span>
         );
+      case "next_decision":
+        return item.next_decision_date ? (
+          <span className={styles.decision}>
+            {formatDate(item.next_decision_date)}
+            {item.next_decision_overdue && <Chip tone="warning">Overdue</Chip>}
+          </span>
+        ) : (
+          dash
+        );
+      case "priorities": {
+        const names = (item.strategic_priorities ?? []).map((p) => p.name);
+        return names.length > 0 ? names.join(", ") : dash;
+      }
       case "technologies":
         return item.technologies.length;
       default:

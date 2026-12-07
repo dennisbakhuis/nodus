@@ -55,7 +55,7 @@ describe("Radar links view in the funnel", () => {
       (b) => b.textContent,
     );
     expect(labels[labels.length - 1]).toBe("Radar check");
-    expect(labels).toHaveLength(6);
+    expect(labels).toHaveLength(7);
   });
 
   it("is not offered to readers and a direct link falls back to the table", async () => {

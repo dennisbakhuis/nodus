@@ -24,6 +24,7 @@ describe("funnel filters and the URL", () => {
       track: "tech",
       division: "Operations",
       technology: "t-1",
+      priority: ["p-1", "none"],
       q: "grid twin",
       mine: true,
       stale: true,
@@ -97,10 +98,11 @@ describe("default view", () => {
 });
 
 describe("funnel views", () => {
-  it("lists five views in order", () => {
+  it("lists six views in order", () => {
     expect(FUNNEL_VIEWS.map((v) => v.label)).toEqual([
       "My work",
       "Funnel board",
+      "Overview",
       "All projects",
       "Decisions",
       "Proposals",
@@ -142,5 +144,31 @@ describe("funnel views", () => {
     };
     expect(viewBadges(data)).toEqual({ decisions: 2, proposals: 4 });
     expect(viewBadges(null)).toEqual({ decisions: 0, proposals: 0 });
+  });
+});
+
+describe("strategic priority and overview filters", () => {
+  it("keeps the priority list and the none option in the query", () => {
+    const filters = {
+      ...EMPTY_FILTERS,
+      priority: ["p-1", "none"],
+      sort: "next_decision_date" as const,
+    };
+    expect(filtersToParams(filters).getAll("priority")).toEqual([
+      "p-1",
+      "none",
+    ]);
+    expect(filtersToQuery(filters)).toMatchObject({
+      priority: ["p-1", "none"],
+      sort: "next_decision_date",
+    });
+    expect(hasActiveFilters(filters)).toBe(true);
+    expect(resetFilters(filters).priority).toEqual([]);
+  });
+
+  it("opens the overview from the URL and treats it as a non-list view", () => {
+    const filters = filtersFromParams(new URLSearchParams("view=overview"));
+    expect(filters.view).toBe("overview");
+    expect(isProjectView("overview")).toBe(false);
   });
 });

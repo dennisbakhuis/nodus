@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { CheckpointGlyph } from "./CheckpointGlyph";
+import { formatDate } from "./ProjectCommonSection";
 import { ProjectStatusChip } from "./ProjectStatusChip";
 import styles from "./Board.module.css";
 import { nextStep } from "./projectNextStep";
@@ -41,6 +42,11 @@ export function BoardCard({ item }: { item: ProjectListItem }) {
           {step.clock ? ` ${step.clock}` : ""}
         </span>
       </p>
+      {item.next_decision_date && (
+        <p className={styles.decisionLine}>
+          Decision expected {formatDate(item.next_decision_date)}
+        </p>
+      )}
       <div className={styles.cardMeta}>
         <span>{item.business_owner?.name ?? "No business owner"}</span>
         {item.track_label && (

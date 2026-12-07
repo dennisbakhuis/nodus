@@ -269,6 +269,7 @@ describe("FunnelPage", () => {
     expect(labels).toEqual([
       "My work",
       "Funnel board",
+      "Overview",
       "All projects",
       "Decisions",
       "Proposals",

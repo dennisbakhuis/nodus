@@ -156,6 +156,10 @@ export function makeDetail(
       },
     },
     can_record: true,
+    strategic_priorities: [],
+    next_decision_date: null,
+    next_decision_overdue: false,
+    pair_options: [],
     method: {
       key: "innovation",
       name: "Innovation",

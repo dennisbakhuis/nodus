@@ -116,3 +116,34 @@
     width: 100%;
   }
 }
+
+.decisionDate {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  margin-top: var(--space-1);
+  font-size: var(--font-size-sm);
+  color: var(--color-dark-text);
+}
+
+.decisionText {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.decisionForm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.dateInput {
+  font-family: var(--font-family);
+  font-size: var(--font-size-sm);
+  padding: 2px 6px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}

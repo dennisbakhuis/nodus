@@ -372,6 +372,21 @@ describe("BoardCard marks", () => {
     expect(screen.getByText("Record: Exploration gate")).toBeInTheDocument();
   });
 
+  it("shows one muted decision line only when a date is set", () => {
+    const { rerender } = render(
+      <MemoryRouter>
+        <BoardCard item={project()} />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByText(/Decision expected/)).toBeNull();
+    rerender(
+      <MemoryRouter>
+        <BoardCard item={project({ next_decision_date: "2026-12-20" })} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText("Decision expected 20 Dec 2026")).toBeVisible();
+  });
+
   it("names the checkpoint on the button and in the status line", () => {
     const base = project();
     render(

@@ -49,7 +49,10 @@ describe("Manage navigation grouping", () => {
       "Help pages",
       "Settings",
     ]);
-    expect(groupLabels("Projects")).toEqual(["Process"]);
+    expect(groupLabels("Projects")).toEqual([
+      "Process",
+      "Strategic priorities",
+    ]);
   });
 
   it("omits headings that have no visible items for a writer", () => {
@@ -67,7 +70,7 @@ describe("Manage navigation grouping", () => {
   });
 
   it("assigns every item to a group and keeps routes", () => {
-    expect(MANAGE_NAV).toHaveLength(13);
+    expect(MANAGE_NAV).toHaveLength(14);
     expect(MANAGE_NAV.every((i) => i.group)).toBe(true);
     expect(MANAGE_NAV.find((i) => i.to === "/manage/groups")?.label).toBe(
       "Technology groups",
