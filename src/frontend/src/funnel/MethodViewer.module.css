@@ -55,18 +55,6 @@
   gap: var(--space-1);
 }
 
-@container (min-width: 900px) {
-  .main {
-    flex-direction: row;
-    align-items: flex-start;
-  }
-
-  .panel {
-    flex: none;
-    width: 300px;
-  }
-}
-
 .canvas {
   flex: none;
   min-width: 0;
@@ -86,6 +74,18 @@
   border-radius: var(--radius-lg);
   background: var(--color-white);
   color: var(--color-dark-text);
+}
+
+@container (min-width: 900px) {
+  .main {
+    flex-direction: row;
+    align-items: flex-start;
+  }
+
+  .panel {
+    flex: none;
+    width: 300px;
+  }
 }
 
 .node {

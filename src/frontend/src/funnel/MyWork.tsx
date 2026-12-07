@@ -231,8 +231,8 @@ export function MyWork({ data, loading, error, onAdd }: Props) {
     othersCount === 0 &&
     mine.length === 0 &&
     data.maintaining.length === 0 &&
-    data.actions.length === 0 &&
-    data.attention.length === 0;
+    data.actions.length === 0;
+  const showLists = !isEmpty || data.attention.length > 0;
 
   return (
     <FunnelView
@@ -241,7 +241,7 @@ export function MyWork({ data, loading, error, onAdd }: Props) {
       action={header}
     >
       <HowThisWorks />
-      {isEmpty ? (
+      {isEmpty && (
         <div className={styles.empty}>
           <EmptyIllustration />
           <h2 className={styles.emptyTitle}>You have no projects yet</h2>
@@ -252,7 +252,8 @@ export function MyWork({ data, loading, error, onAdd }: Props) {
             Propose a project
           </Link>
         </div>
-      ) : (
+      )}
+      {showLists && (
         <div className={styles.stack}>
           {waitingCount > 0 && (
             <Section title="Waiting for you" count={waitingCount}>
