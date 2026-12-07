@@ -14,6 +14,77 @@ import {
   treeLayoutsMeta,
   treeNodesMeta,
 } from "./TreeFigures";
+import {
+  AssessmentFlow,
+  AttemptLifecycle,
+  MethodVersions,
+  ObjectionWindow,
+  OutcomeEffects,
+  ProjectStatus,
+  ProposalFlow,
+  ReviewOutcomes,
+  SeveralAuthorities,
+  assessmentFlowMeta,
+  assessmentFlowText,
+  attemptLifecycleMeta,
+  attemptLifecycleText,
+  methodVersionsMeta,
+  methodVersionsText,
+  objectionWindowMeta,
+  objectionWindowText,
+  outcomeEffectsMeta,
+  outcomeEffectsText,
+  projectStatusMeta,
+  projectStatusText,
+  proposalFlowMeta,
+  proposalFlowText,
+  reviewOutcomesMeta,
+  reviewOutcomesText,
+  severalAuthoritiesMeta,
+  severalAuthoritiesText,
+} from "./Flows";
+import {
+  PhaseStrip,
+  ProjectJourney,
+  Routes,
+  WhoDecidesFigure,
+  phaseStripMeta,
+  phaseStripText,
+  projectJourneyMeta,
+  projectJourneyText,
+  routesMeta,
+  routesText,
+  whoDecidesMeta,
+  whoDecidesText,
+} from "./Generated";
+import {
+  BoardAnatomy,
+  DecisionSession,
+  MyWorkAnatomy,
+  ProjectPageAnatomy,
+  RadarLinks,
+  RoleLayers,
+  boardMeta,
+  boardText,
+  decisionSessionMeta,
+  decisionSessionText,
+  myWorkMeta,
+  myWorkText,
+  projectPageMeta,
+  projectPageText,
+  radarLinksMeta,
+  radarLinksText,
+  roleLayersMeta,
+  roleLayersText,
+} from "./Structure";
+import {
+  CheckpointRuleStrip,
+  CheckpointRules,
+  checkpointRuleMeta,
+  checkpointRuleText,
+  checkpointRulesMeta,
+  checkpointRulesText,
+} from "./Rules";
 import type { FigureProps } from "./common";
 
 export type { FigureProps };
@@ -71,6 +142,112 @@ export const figureRegistry: Record<string, FigureDefinition> = {
     needsMethod: true,
     textAlternative: (props) =>
       `The phases of the process in order: ${processPhaseLabels(props).join(", ")}.`,
+  },
+  "checkpoint-rules": {
+    component: CheckpointRules,
+    ...checkpointRulesMeta,
+    textAlternative: checkpointRulesText,
+  },
+  "checkpoint-rule": {
+    component: CheckpointRuleStrip,
+    ...checkpointRuleMeta,
+    textAlternative: checkpointRuleText,
+  },
+  "attempt-lifecycle": {
+    component: AttemptLifecycle,
+    ...attemptLifecycleMeta,
+    textAlternative: attemptLifecycleText,
+  },
+  "objection-window": {
+    component: ObjectionWindow,
+    ...objectionWindowMeta,
+    textAlternative: objectionWindowText,
+  },
+  "project-status": {
+    component: ProjectStatus,
+    ...projectStatusMeta,
+    textAlternative: projectStatusText,
+  },
+  "project-journey": {
+    component: ProjectJourney,
+    ...projectJourneyMeta,
+    textAlternative: projectJourneyText,
+  },
+  "phase-strip": {
+    component: PhaseStrip,
+    ...phaseStripMeta,
+    textAlternative: phaseStripText,
+  },
+  routes: {
+    component: Routes,
+    ...routesMeta,
+    textAlternative: routesText,
+  },
+  "who-decides": {
+    component: WhoDecidesFigure,
+    ...whoDecidesMeta,
+    needsMethod: true,
+    textAlternative: whoDecidesText,
+  },
+  "proposal-flow": {
+    component: ProposalFlow,
+    ...proposalFlowMeta,
+    textAlternative: proposalFlowText,
+  },
+  "outcome-effects": {
+    component: OutcomeEffects,
+    ...outcomeEffectsMeta,
+    textAlternative: outcomeEffectsText,
+  },
+  "several-authorities": {
+    component: SeveralAuthorities,
+    ...severalAuthoritiesMeta,
+    textAlternative: severalAuthoritiesText,
+  },
+  "assessment-flow": {
+    component: AssessmentFlow,
+    ...assessmentFlowMeta,
+    textAlternative: assessmentFlowText,
+  },
+  "review-outcomes": {
+    component: ReviewOutcomes,
+    ...reviewOutcomesMeta,
+    textAlternative: reviewOutcomesText,
+  },
+  "method-versions": {
+    component: MethodVersions,
+    ...methodVersionsMeta,
+    textAlternative: methodVersionsText,
+  },
+  "role-layers": {
+    component: RoleLayers,
+    ...roleLayersMeta,
+    textAlternative: roleLayersText,
+  },
+  "radar-links": {
+    component: RadarLinks,
+    ...radarLinksMeta,
+    textAlternative: radarLinksText,
+  },
+  "decision-session": {
+    component: DecisionSession,
+    ...decisionSessionMeta,
+    textAlternative: decisionSessionText,
+  },
+  "my-work-anatomy": {
+    component: MyWorkAnatomy,
+    ...myWorkMeta,
+    textAlternative: myWorkText,
+  },
+  "board-anatomy": {
+    component: BoardAnatomy,
+    ...boardMeta,
+    textAlternative: boardText,
+  },
+  "project-page-anatomy": {
+    component: ProjectPageAnatomy,
+    ...projectPageMeta,
+    textAlternative: projectPageText,
   },
 };
 

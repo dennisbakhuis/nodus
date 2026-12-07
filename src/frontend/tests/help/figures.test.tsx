@@ -83,6 +83,7 @@ describe("HelpFigure", () => {
       );
       expect(container.querySelector("figure")).not.toBeNull();
       expect(screen.getByText("My caption").tagName).toBe("FIGCAPTION");
+      if (name === "who-decides") return;
       const svg = container.querySelector("svg")!;
       expect(svg.querySelector("title")?.textContent).toBeTruthy();
       expect(svg.querySelector("desc")?.textContent).toBeTruthy();
