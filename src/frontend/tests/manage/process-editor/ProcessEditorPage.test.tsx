@@ -122,6 +122,7 @@ describe("ProcessEditorPage", () => {
       screen.getByRole("heading", { name: "Five-phase innovation funnel" }),
     ).toBeTruthy();
     for (const name of [
+      "Overview",
       "Self-assessments",
       "Fields",
       "Roles and RACI",
@@ -133,7 +134,9 @@ describe("ProcessEditorPage", () => {
       expect(screen.getByRole("tab", { name })).toBeTruthy();
     }
     expect(screen.getByRole("link", { name: /Back to Process/ })).toBeTruthy();
-    expect(screen.getByText(/Copy of version 1, no draft yet/)).toBeTruthy();
+    expect(
+      screen.getByText(/Based on version 1. No changes yet./),
+    ).toBeTruthy();
     await waitFor(() => expect(api.validateMethod).toHaveBeenCalled());
   });
 
@@ -278,5 +281,82 @@ describe("ProcessEditorPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Go to Exploration" }));
     expect(await screen.findByText(/moves to Exploration/)).toBeTruthy();
     expect(api.saveDraft).not.toHaveBeenCalled();
+  });
+
+  it("treats a help-only edit as a change and omits blank help", async () => {
+    await ready();
+    fireEvent.click(
+      screen.getByRole("button", { name: /Help for project leads/ }),
+    );
+    fireEvent.change(screen.getAllByLabelText("Help for project leads")[0]!, {
+      target: { value: "Start with a **question**." },
+    });
+    expect(screen.getByText("Unsaved changes")).toBeTruthy();
+    expect(screen.getByText("Help: 4 words")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    await waitFor(() => expect(api.saveDraft).toHaveBeenCalled());
+    const [, saved] = api.saveDraft.mock.calls[0] as [string, MethodDefinition];
+    expect(saved.phases[0]?.help).toBe("Start with a **question**.");
+
+    fireEvent.change(screen.getAllByLabelText("Help for project leads")[0]!, {
+      target: { value: "  " },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    await waitFor(() => expect(api.saveDraft).toHaveBeenCalledTimes(2));
+    const [, blank] = api.saveDraft.mock.calls[1] as [string, MethodDefinition];
+    expect("help" in (blank.phases[0] ?? {})).toBe(false);
+  });
+
+  it("edits the overview and note, and jumps to the first step without help", async () => {
+    const bare = structuredClone(definition);
+    for (const phase of bare.phases) {
+      delete phase.help;
+      for (const step of phase.steps ?? []) delete step.help;
+    }
+    api.getVersion.mockResolvedValue(version({ definition: bare }));
+    await ready();
+    fireEvent.click(screen.getByRole("tab", { name: "Overview" }));
+    fireEvent.change(screen.getByLabelText("Overview of the process"), {
+      target: { value: "How it works" },
+    });
+    fireEvent.change(
+      screen.getByLabelText("Note for editors (never shown on project pages)"),
+      { target: { value: "Internal" } },
+    );
+    expect(screen.getByText("Unsaved changes")).toBeTruthy();
+    expect(screen.getByText(/Help written for \d+ of \d+ steps/)).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Go to the first step without help" }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByRole("tab", { name: "Flow" }).getAttribute("aria-selected"),
+      ).toBe("true"),
+    );
+    expect(
+      screen.getAllByLabelText("Help for project leads").length,
+    ).toBeGreaterThan(0);
+  });
+
+  it("shows an unsupported help warning with a human location", async () => {
+    api.validateMethod.mockResolvedValue({
+      issues: [
+        {
+          severity: "warning",
+          code: "help_unsupported_content",
+          message: "This help text has raw HTML, which is not shown.",
+          path: "phases.0.help",
+        },
+      ],
+      method_exists: true,
+      comparison: null,
+    });
+    await ready();
+    const button = await screen.findByRole("button", {
+      name: /raw HTML, which is not shown/,
+    });
+    const where = within(button).getByText(/^Phase 1 /);
+    expect(where.getAttribute("title")).toBe("phases.0.help");
+    expect(where.textContent).toMatch(/help text$/);
   });
 });

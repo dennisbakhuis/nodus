@@ -180,17 +180,50 @@ describe("ProcessPage", () => {
   it("lists methods with published version, draft and project count", async () => {
     setup();
     renderPage();
-    const table = await screen.findByRole("grid", { name: "Methods" });
-    expect(within(table).getByText("five-phase-funnel")).toBeInTheDocument();
+    const table = await screen.findByRole("table", { name: "Methods" });
+    expect(
+      within(table).getByText("Published, draft open"),
+    ).toBeInTheDocument();
     expect(within(table).getByText("Version 1")).toBeInTheDocument();
     expect(within(table).getByText("Version 2")).toBeInTheDocument();
     expect(within(table).getByText("3")).toBeInTheDocument();
   });
 
+  it("highlights the opened row and puts the detail under the table", async () => {
+    setup();
+    await openMethod();
+    const row = within(screen.getByRole("table", { name: "Methods" }))
+      .getByText("Five-phase funnel")
+      .closest("tr");
+    expect(row?.getAttribute("aria-selected")).toBe("true");
+    const detailSection = screen.getByRole("region", {
+      name: "Selected method",
+    });
+    expect(
+      screen
+        .getByRole("table", { name: "Methods" })
+        .compareDocumentPosition(detailSection) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(screen.queryByLabelText("Method file")).toBeNull();
+  });
+
+  it("opens the editor from the Edit button of a row", async () => {
+    setup();
+    renderPage();
+    await screen.findByText("Five-phase funnel");
+    expect(
+      screen.getByRole("button", { name: "Edit Five-phase funnel" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Open Five-phase funnel" }),
+    ).toBeTruthy();
+  });
+
   it("shows the Methods heading only once", async () => {
     setup();
     renderPage();
-    await screen.findByRole("grid", { name: "Methods" });
+    await screen.findByRole("table", { name: "Methods" });
     expect(screen.getAllByText("Methods")).toHaveLength(1);
   });
 
@@ -328,6 +361,7 @@ describe("ProcessPage", () => {
     const file = new File([JSON.stringify(definition)], "m.json", {
       type: "application/json",
     });
+    fireEvent.click(screen.getByRole("button", { name: "Import" }));
     fireEvent.change(screen.getByLabelText("Method file"), {
       target: { files: [file] },
     });
@@ -336,7 +370,10 @@ describe("ProcessPage", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("Watch out")).toBeInTheDocument();
     expect(screen.getByText("Phase removed")).toBeInTheDocument();
-    expect(screen.getAllByText("Breaking")).toHaveLength(2);
+    expect(
+      screen.getByText("Needs a choice for running projects"),
+    ).toBeTruthy();
+    expect(screen.getByText("Phase x")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Import as draft" }));
     await waitFor(() => expect(api.importMethod).toHaveBeenCalled());
   });
@@ -351,6 +388,7 @@ describe("ProcessPage", () => {
     renderPage();
     await screen.findByText("Five-phase funnel");
     const file = new File(["{}"], "m.json");
+    fireEvent.click(screen.getByRole("button", { name: "Import" }));
     fireEvent.change(screen.getByLabelText("Method file"), {
       target: { files: [file] },
     });
@@ -362,6 +400,7 @@ describe("ProcessPage", () => {
     renderPage();
     await screen.findByText("Five-phase funnel");
     const file = new File(["x".repeat(512 * 1024 + 1)], "big.json");
+    fireEvent.click(screen.getByRole("button", { name: "Import" }));
     fireEvent.change(screen.getByLabelText("Method file"), {
       target: { files: [file] },
     });

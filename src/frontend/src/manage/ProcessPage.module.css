@@ -120,3 +120,60 @@
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-md);
 }
+
+.tableWrap {
+  overflow-x: auto;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-border);
+  background: var(--color-white);
+}
+
+.methods {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--font-size-body);
+}
+
+.methods th {
+  text-align: left;
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-brand-dark-blue);
+  color: var(--color-white);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+}
+
+.methods td {
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--color-border);
+  vertical-align: middle;
+}
+
+.row {
+  cursor: pointer;
+}
+
+.row:hover {
+  background: var(--color-hover-bg);
+}
+
+.rowSelected {
+  cursor: pointer;
+  background: var(--color-info-bg);
+  box-shadow: inset 4px 0 0 var(--color-brand-bright-blue);
+}
+
+.rowButtons {
+  display: flex;
+  gap: var(--space-2);
+  justify-content: flex-end;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

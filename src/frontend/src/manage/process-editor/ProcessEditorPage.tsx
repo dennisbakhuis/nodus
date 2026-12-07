@@ -38,6 +38,7 @@ import { requestCanvasJump } from "./canvas/jump";
 import { EditorProvider, type EditorApi } from "./context";
 import { FlowTab } from "./FlowTab";
 import { IntakeTab } from "./IntakeTab";
+import { OverviewTab } from "./OverviewTab";
 import { IssuePanel } from "./IssuePanel";
 import {
   findElement,
@@ -354,16 +355,19 @@ function ProcessEditorPage() {
       update,
       remove,
       openAfterAdd: (id) => setOpen((prev) => new Set(prev).add(id)),
+      jumpTo: (path, extraOpen = []) => {
+        const target = issueTarget(def, path);
+        setTab(target.tab);
+        setOpen((prev) => new Set([...prev, ...target.open, ...extraOpen]));
+        setJump(path);
+        requestCanvasJump(path);
+      },
     }),
     [def, marks, issues, unbound, bindings, open, apply, update, remove],
   );
 
   function onJump(issue: Issue) {
-    const target = issueTarget(def, issue.path);
-    setTab(target.tab);
-    setOpen((prev) => new Set([...prev, ...target.open]));
-    setJump(issue.path);
-    requestCanvasJump(issue.path);
+    api.jumpTo(issue.path);
   }
 
   const errorIssues = issues.filter((i) => i.severity === "error");
@@ -450,7 +454,7 @@ function ProcessEditorPage() {
     : draftVersion !== null
       ? `Draft version ${draftVersion} saved`
       : baseVersion !== null
-        ? `Copy of version ${baseVersion}, no draft yet`
+        ? `Based on version ${baseVersion}. No changes yet.`
         : "New method, not saved yet";
 
   return (
@@ -577,6 +581,7 @@ function ProcessEditorPage() {
               aria-labelledby={`tab-${tab}`}
               className={styles.tabPanel}
             >
+              {tab === "overview" && <OverviewTab />}
               {tab === "flow" && <FlowTab />}
               {tab === "assessments" && <AssessmentsTab />}
               {tab === "fields" && <FieldsTab />}
@@ -594,6 +599,7 @@ function ProcessEditorPage() {
             validating={validating}
             validationError={validationError}
             comparison={comparison}
+            def={def}
             methodExists={methodExists}
             onJump={onJump}
           />

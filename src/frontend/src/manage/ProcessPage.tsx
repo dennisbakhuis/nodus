@@ -13,7 +13,9 @@ import {
 } from "../api/methods";
 import { ApiError } from "../api/client";
 import { listTeams, type Team } from "../api/teams";
+import { Chip, type ChipTone } from "../funnel/Chip";
 import { MethodViewer } from "../funnel/MethodViewer";
+import { formatDate } from "../funnel/ProjectCommonSection";
 import type {
   Binding,
   Comparison,
@@ -33,6 +35,7 @@ import { EmptyState } from "../shared/EmptyState";
 import { LoadingState } from "../shared/LoadingState";
 import { StatusBanner } from "../shared/StatusBanner";
 import { Table } from "../shared/Table";
+import { ChangeList, Where } from "./process-publish/ChangeList";
 import { ProjectVersionsPanel } from "./process-publish/ProjectVersionsPanel";
 import { PublishDialog } from "./process-publish/PublishDialog";
 import styles from "./ProcessPage.module.css";
@@ -64,17 +67,30 @@ function schemaErrors(e: unknown): SchemaError[] | null {
   });
 }
 
-function formatDate(value: string | null): string {
-  return value ? new Date(value).toLocaleDateString("en-GB") : "";
+function statusTone(status: VersionSummary["status"]): ChipTone {
+  if (status === "published") return "success";
+  if (status === "draft") return "warning";
+  return "neutral";
 }
 
-function statusVariant(status: VersionSummary["status"]) {
-  if (status === "published") return "success" as const;
-  if (status === "draft") return "warning" as const;
-  return "neutral" as const;
+function methodStatus(m: MethodSummary): { tone: ChipTone; text: string } {
+  if (m.published_version) {
+    return {
+      tone: "success",
+      text: m.draft_version ? "Published, draft open" : "Published",
+    };
+  }
+  if (m.draft_version) return { tone: "warning", text: "Draft only" };
+  return { tone: "neutral", text: "No versions" };
 }
 
-function IssueList({ issues }: { issues: Issue[] }) {
+function IssueList({
+  issues,
+  def,
+}: {
+  issues: Issue[];
+  def: MethodDefinition | null;
+}) {
   if (issues.length === 0) {
     return <p className={styles.meta}>No issues found.</p>;
   }
@@ -85,8 +101,9 @@ function IssueList({ issues }: { issues: Issue[] }) {
           <Badge variant={issue.severity === "error" ? "danger" : "warning"}>
             {issue.severity === "error" ? "Error" : "Warning"}
           </Badge>
-          <span>{issue.message}</span>
-          {issue.path && <span className={styles.path}>{issue.path}</span>}
+          <span>
+            <Where def={def} path={issue.path} /> {issue.message}
+          </span>
         </li>
       ))}
     </ul>
@@ -106,6 +123,8 @@ export function ProcessPage() {
   const confirm = useConfirm();
   const navigate = useNavigate();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const detailRef = useRef<HTMLElement>(null);
+  const [importOpen, setImportOpen] = useState(false);
 
   const [methods, setMethods] = useState<MethodSummary[]>([]);
   const [loading, setLoading] = useState(true);
@@ -177,6 +196,15 @@ export function ProcessPage() {
     },
     [loadVersion],
   );
+
+  useEffect(() => {
+    if (detail && detail.key === selectedKey) {
+      detailRef.current?.scrollIntoView?.({
+        block: "nearest",
+        behavior: "smooth",
+      });
+    }
+  }, [detail, selectedKey]);
 
   function selectMethod(m: MethodSummary) {
     setSelectedKey(m.key);
@@ -370,7 +398,102 @@ export function ProcessPage() {
         <Button onClick={() => navigate("/manage/process/new/edit")}>
           New method
         </Button>
+        <Button
+          variant="secondary"
+          aria-expanded={importOpen}
+          onClick={() => setImportOpen((v) => !v)}
+        >
+          Import
+        </Button>
       </div>
+
+      {importOpen && (
+        <section className={styles.section}>
+          <h2 className={styles.sectionTitle}>Import a method</h2>
+          <p className={styles.sectionDesc}>
+            Choose a method file (.json, at most 512 KB). It is checked first
+            and nothing is stored until you confirm. An import always lands as a
+            draft.
+          </p>
+          <div className={styles.actions}>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".json,application/json"
+              aria-label="Method file"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) void handleFile(file);
+              }}
+            />
+            {preview && (
+              <Button variant="secondary" size="sm" onClick={clearImport}>
+                Clear
+              </Button>
+            )}
+          </div>
+          <StatusBanner variant="error" message={importError} />
+          {importErrors.length > 0 && (
+            <ul className={styles.issues} aria-label="Schema errors">
+              {importErrors.map((e, i) => (
+                <li key={`${e.path}-${i}`} className={styles.issue}>
+                  <Badge variant="danger">Error</Badge>
+                  <span>
+                    <Where def={null} path={e.path} /> {e.message}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {preview && (
+            <div aria-label="Import preview">
+              <h3 className={styles.subtitle}>Preview</h3>
+              <p className={styles.meta}>
+                <strong>{preview.definition.meta.name}</strong> (
+                {preview.definition.meta.key}).{" "}
+                {preview.methodExists
+                  ? "This replaces the draft of the existing method."
+                  : "This creates a new method."}
+              </p>
+              <IssueList issues={preview.issues} def={preview.definition} />
+              {preview.comparison && (
+                <div>
+                  <p className={styles.meta}>
+                    Compared with the published version:{" "}
+                    <Badge
+                      variant={
+                        preview.comparison.compatible ? "success" : "danger"
+                      }
+                    >
+                      {preview.comparison.compatible
+                        ? "Compatible"
+                        : "Breaking"}
+                    </Badge>
+                  </p>
+                  <ChangeList
+                    changes={preview.comparison.changes}
+                    def={preview.definition}
+                    label="Changes"
+                  />
+                </div>
+              )}
+              <MethodViewer definition={preview.definition} compact />
+              <div className={styles.actions}>
+                <Button onClick={handleImport} disabled={busy}>
+                  Import as draft
+                </Button>
+                {previewErrors > 0 && (
+                  <span className={styles.meta}>
+                    The draft has {previewErrors} error
+                    {previewErrors === 1 ? "" : "s"} and cannot be published
+                    until they are fixed.
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
+        </section>
+      )}
 
       <section className={styles.section}>
         {loading ? (
@@ -378,136 +501,97 @@ export function ProcessPage() {
         ) : loadError ? (
           <StatusBanner variant="error" message={loadError} />
         ) : methods.length === 0 ? (
-          <EmptyState>No methods yet. Import a method file below.</EmptyState>
+          <EmptyState>
+            No methods yet. Create one or import a method file.
+          </EmptyState>
         ) : (
           <>
-            <Table
-              caption="Methods"
-              rows={methods}
-              getRowKey={(m) => m.key}
-              onRowClick={selectMethod}
-              columns={[
-                { key: "name", header: "Name", render: (m) => m.name },
-                { key: "key", header: "Key", render: (m) => m.key },
-                {
-                  key: "published",
-                  header: "Published",
-                  render: (m) =>
-                    m.published_version
-                      ? `Version ${m.published_version.version}`
-                      : "None",
-                },
-                {
-                  key: "draft",
-                  header: "Draft",
-                  render: (m) =>
-                    m.draft_version ? `Version ${m.draft_version.version}` : "",
-                },
-                {
-                  key: "projects",
-                  header: "Projects",
-                  render: (m) => String(m.project_count),
-                },
-              ]}
-            />
+            <div className={styles.tableWrap}>
+              <table className={styles.methods}>
+                <caption className={styles.srOnly}>Methods</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Name</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Published</th>
+                    <th scope="col">Draft</th>
+                    <th scope="col">Projects</th>
+                    <th scope="col">
+                      <span className={styles.srOnly}>Actions</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {methods.map((m) => {
+                    const status = methodStatus(m);
+                    const selected = m.key === selectedKey;
+                    return (
+                      <tr
+                        key={m.key}
+                        className={selected ? styles.rowSelected : styles.row}
+                        aria-selected={selected}
+                        onClick={() => selectMethod(m)}
+                      >
+                        <td>{m.name}</td>
+                        <td>
+                          <Chip tone={status.tone}>{status.text}</Chip>
+                        </td>
+                        <td>
+                          {m.published_version
+                            ? `Version ${m.published_version.version}`
+                            : "None"}
+                        </td>
+                        <td>
+                          {m.draft_version
+                            ? `Version ${m.draft_version.version}`
+                            : ""}
+                        </td>
+                        <td>{String(m.project_count)}</td>
+                        <td className={styles.rowButtons}>
+                          <Button
+                            variant="secondary"
+                            size="xs"
+                            aria-label={`Open ${m.name}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              selectMethod(m);
+                            }}
+                          >
+                            Open
+                          </Button>
+                          <Button
+                            variant="secondary"
+                            size="xs"
+                            aria-label={`Edit ${m.name}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              navigate(
+                                `/manage/process/${encodeURIComponent(m.key)}/edit`,
+                              );
+                            }}
+                          >
+                            Edit
+                          </Button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
             <p className={styles.hint}>
-              Select a method to see its versions, its flow and who decides.
+              Open a method to see its versions, its flow and who decides.
             </p>
           </>
         )}
       </section>
 
-      <section className={styles.section}>
-        <h2 className={styles.sectionTitle}>Import a method</h2>
-        <p className={styles.sectionDesc}>
-          Choose a method file (.json, at most 512 KB). It is checked first and
-          nothing is stored until you confirm. An import always lands as a
-          draft.
-        </p>
-        <div className={styles.actions}>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".json,application/json"
-            aria-label="Method file"
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (file) void handleFile(file);
-            }}
-          />
-          {preview && (
-            <Button variant="secondary" size="sm" onClick={clearImport}>
-              Clear
-            </Button>
-          )}
-        </div>
-        <StatusBanner variant="error" message={importError} />
-        {importErrors.length > 0 && (
-          <ul className={styles.issues} aria-label="Schema errors">
-            {importErrors.map((e, i) => (
-              <li key={`${e.path}-${i}`} className={styles.issue}>
-                <Badge variant="danger">Error</Badge>
-                <span>{e.message}</span>
-                <span className={styles.path}>{e.path}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-        {preview && (
-          <div aria-label="Import preview">
-            <h3 className={styles.subtitle}>Preview</h3>
-            <p className={styles.meta}>
-              <strong>{preview.definition.meta.name}</strong> (
-              {preview.definition.meta.key}).{" "}
-              {preview.methodExists
-                ? "This replaces the draft of the existing method."
-                : "This creates a new method."}
-            </p>
-            <IssueList issues={preview.issues} />
-            {preview.comparison && (
-              <div>
-                <p className={styles.meta}>
-                  Compared with the published version:{" "}
-                  <Badge
-                    variant={
-                      preview.comparison.compatible ? "success" : "danger"
-                    }
-                  >
-                    {preview.comparison.compatible ? "Compatible" : "Breaking"}
-                  </Badge>
-                </p>
-                <ul className={styles.issues} aria-label="Changes">
-                  {preview.comparison.changes.map((c, i) => (
-                    <li key={`${c.path}-${i}`} className={styles.issue}>
-                      <Badge variant={c.breaking ? "danger" : "neutral"}>
-                        {c.breaking ? "Breaking" : "Compatible"}
-                      </Badge>
-                      <span>{c.message}</span>
-                      <span className={styles.path}>{c.path}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-            <MethodViewer definition={preview.definition} compact />
-            <div className={styles.actions}>
-              <Button onClick={handleImport} disabled={busy}>
-                Import as draft
-              </Button>
-              {previewErrors > 0 && (
-                <span className={styles.meta}>
-                  The draft has {previewErrors} error
-                  {previewErrors === 1 ? "" : "s"} and cannot be published until
-                  they are fixed.
-                </span>
-              )}
-            </div>
-          </div>
-        )}
-      </section>
-
       {selectedKey && detail && (
-        <section className={styles.section} aria-label="Selected method">
+        <section
+          ref={detailRef}
+          className={styles.section}
+          aria-label="Selected method"
+        >
           <h2 className={styles.sectionTitle}>{detail.name}</h2>
           {detail.description && (
             <p className={styles.sectionDesc}>{detail.description}</p>
@@ -528,7 +612,9 @@ export function ProcessPage() {
                 key: "status",
                 header: "Status",
                 render: (v) => (
-                  <Badge variant={statusVariant(v.status)}>{v.status}</Badge>
+                  <Chip tone={statusTone(v.status)}>
+                    {v.status.charAt(0).toUpperCase() + v.status.slice(1)}
+                  </Chip>
                 ),
               },
               { key: "label", header: "Label", render: (v) => v.label ?? "" },
@@ -553,10 +639,16 @@ export function ProcessPage() {
               {
                 key: "who",
                 header: "Who and when",
-                render: (v) =>
-                  v.status === "draft"
-                    ? `${v.created_by_name ?? "Unknown"}, ${formatDate(v.created_at)}`
-                    : `${v.published_by_name ?? v.created_by_name ?? "Unknown"}, ${formatDate(v.published_at ?? v.created_at)}`,
+                render: (v) => {
+                  const published = v.status !== "draft";
+                  const who = published
+                    ? (v.published_by_name ?? v.created_by_name)
+                    : v.created_by_name;
+                  const when = formatDate(
+                    published ? (v.published_at ?? v.created_at) : v.created_at,
+                  );
+                  return who ? `${who}, ${when}` : when;
+                },
               },
             ]}
           />
@@ -616,7 +708,7 @@ export function ProcessPage() {
               <h3 className={styles.subtitle}>
                 Issues in version {version.version}
               </h3>
-              <IssueList issues={version.issues} />
+              <IssueList issues={version.issues} def={version.definition} />
               <h3 className={styles.subtitle}>Flow</h3>
               <MethodViewer
                 definition={version.definition}

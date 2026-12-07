@@ -8,6 +8,7 @@ import { Select } from "../../shared/Select";
 import { Textarea } from "../../shared/Textarea";
 import { AddInline } from "./AddInline";
 import { useEditor } from "./context";
+import { EditorNote, HelpField } from "./HelpInputs";
 import { questionnaireUses } from "./describe";
 import { openId } from "./issues";
 import {
@@ -298,6 +299,18 @@ function QuestionnaireCard({
         style={{ minHeight: 56 }}
         onChange={(e) =>
           update(ref, qs.key, { intro: e.target.value }, `i:${qs.key}`)
+        }
+      />
+      <HelpField
+        itemKey={qs.key}
+        path={`questionnaires.${index}`}
+        value={qs.help}
+        onChange={(help) => update(ref, qs.key, { help }, `help:${qs.key}`)}
+      />
+      <EditorNote
+        value={qs.editor_note}
+        onChange={(editor_note) =>
+          update(ref, qs.key, { editor_note }, `note:${qs.key}`)
         }
       />
       <fieldset className={styles.part}>

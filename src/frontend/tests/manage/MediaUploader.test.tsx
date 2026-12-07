@@ -17,10 +17,9 @@ vi.mock("react-easy-crop", () => ({
 }));
 
 vi.mock("../../src/manage/api", async () => {
-  const actual =
-    await vi.importActual<typeof import("../../src/manage/api")>(
-      "../../src/manage/api",
-    );
+  const actual = await vi.importActual<typeof import("../../src/manage/api")>(
+    "../../src/manage/api",
+  );
   return {
     ...actual,
     uploadMedia: vi.fn(),

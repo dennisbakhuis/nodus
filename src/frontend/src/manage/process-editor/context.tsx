@@ -26,6 +26,7 @@ export type EditorApi = {
   ) => void;
   remove: (ref: ListRef, key: string, name: string) => Promise<boolean>;
   openAfterAdd: (id: string) => void;
+  jumpTo: (path: string, open?: string[]) => void;
 };
 
 const EditorContext = createContext<EditorApi | null>(null);

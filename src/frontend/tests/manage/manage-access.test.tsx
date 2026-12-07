@@ -33,7 +33,9 @@ describe("Manage route access (anonymous)", () => {
       });
 
       // The manage layout's sidebar must never mount for an unauthenticated user.
-      expect(screen.queryByRole("navigation", { name: "Manage navigation" })).toBeNull();
+      expect(
+        screen.queryByRole("navigation", { name: "Manage navigation" }),
+      ).toBeNull();
     });
   }
 });

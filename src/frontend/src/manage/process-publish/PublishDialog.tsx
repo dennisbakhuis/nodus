@@ -15,12 +15,12 @@ import type {
   PublishInput,
   PublishResult,
 } from "../../funnel/methodTypes";
-import { Badge } from "../../shared/Badge";
 import { Button } from "../../shared/Button";
 import { LoadingState } from "../../shared/LoadingState";
 import { Modal } from "../../shared/Modal";
 import { StatusBanner } from "../../shared/StatusBanner";
 import { Textarea } from "../../shared/Textarea";
+import { ChangeList, Where } from "./ChangeList";
 import { MigrationMappingForm } from "./MigrationMappingForm";
 import { countNeeds, missingNeeds, plural } from "./mapping";
 import { ProjectLinks } from "./ProjectLinks";
@@ -244,10 +244,7 @@ export function PublishDialog({
                   <ul className={styles.list} aria-label="Issues">
                     {errorIssues.map((i, n) => (
                       <li key={`${i.code}-${n}`}>
-                        {i.message}
-                        {i.path && (
-                          <span className={styles.meta}> {i.path}</span>
-                        )}
+                        <Where def={target} path={i.path} /> {i.message}
                       </li>
                     ))}
                   </ul>
@@ -255,16 +252,11 @@ export function PublishDialog({
               ) : (
                 <>
                   {preview.changes.length > 0 && (
-                    <ul className={styles.list} aria-label="Changes to publish">
-                      {preview.changes.map((c, i) => (
-                        <li key={`${c.path}-${i}`}>
-                          <Badge variant={c.breaking ? "danger" : "neutral"}>
-                            {c.breaking ? "Breaking" : "Compatible"}
-                          </Badge>{" "}
-                          {c.message}
-                        </li>
-                      ))}
-                    </ul>
+                    <ChangeList
+                      changes={preview.changes}
+                      def={target}
+                      label="Changes to publish"
+                    />
                   )}
                   <StatusBanner variant="info" message={notice} />
                   {!breaking || preview.candidates === 0 ? (

@@ -4,6 +4,7 @@ import { Textarea } from "../../shared/Textarea";
 import { AddInline } from "./AddInline";
 import { FilterFields } from "./CheckpointForm";
 import { useEditor } from "./context";
+import { EditorNote, HelpField, blankToAbsent } from "./HelpInputs";
 import { REFS, addItem, moveItem, renameItem } from "./operations";
 import { EmptyHint, KeyNote, LabelInput, MultiPick, RowActions } from "./ui";
 import styles from "./ProcessEditor.module.css";
@@ -19,6 +20,7 @@ export function StepForm({
   const { def, apply, update, remove } = useEditor();
   const ref = REFS.steps(phase.key);
   const delRef = REFS.deliverables(phase.key, step.key);
+  const stepPath = `phases.${def.phases.indexOf(phase)}.steps.${(phase.steps ?? []).indexOf(step)}`;
   return (
     <>
       <div className={styles.formGrid}>
@@ -44,6 +46,18 @@ export function StepForm({
           )
         }
       />
+      <HelpField
+        itemKey={step.key}
+        path={stepPath}
+        value={step.help}
+        onChange={(help) => update(ref, step.key, { help }, `help:${step.key}`)}
+      />
+      <EditorNote
+        value={step.editor_note}
+        onChange={(editor_note) =>
+          update(ref, step.key, { editor_note }, `note:${step.key}`)
+        }
+      />
       <div>
         <span className={styles.subLabel}>Deliverable slots</span>
         {(step.deliverables ?? []).length === 0 && (
@@ -58,6 +72,18 @@ export function StepForm({
               value={dl.label}
               onChange={(v) =>
                 apply((d) => renameItem(d, delRef, dl.key, v), `dl:${dl.key}`)
+              }
+            />
+            <LabelInput
+              label="Deliverable description"
+              value={dl.description ?? ""}
+              onChange={(v) =>
+                update(
+                  delRef,
+                  dl.key,
+                  { description: blankToAbsent(v) },
+                  `dd:${dl.key}`,
+                )
               }
             />
             <Select
@@ -109,6 +135,7 @@ export function PhaseForm({ phase }: { phase: MethodPhase }) {
     ...new Set(def.phases.map((p) => p.group).filter((g): g is string => !!g)),
   ];
   const listId = `groups-${phase.key}`;
+  const phasePath = `phases.${def.phases.indexOf(phase)}`;
   return (
     <>
       <div className={styles.formGrid}>
@@ -150,6 +177,20 @@ export function PhaseForm({ phase }: { phase: MethodPhase }) {
             { description: e.target.value },
             `d:${phase.key}`,
           )
+        }
+      />
+      <HelpField
+        itemKey={phase.key}
+        path={phasePath}
+        value={phase.help}
+        onChange={(help) =>
+          update(ref, phase.key, { help }, `help:${phase.key}`)
+        }
+      />
+      <EditorNote
+        value={phase.editor_note}
+        onChange={(editor_note) =>
+          update(ref, phase.key, { editor_note }, `note:${phase.key}`)
         }
       />
     </>

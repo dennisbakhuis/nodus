@@ -74,8 +74,9 @@ describe("ApiPage", () => {
 
   it("renders documentation sections and the existing key row", async () => {
     renderPage();
-    expect(screen.getByRole("heading", { level: 1, name: "API" }))
-      .toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 1, name: "API" }),
+    ).toBeInTheDocument();
     expect(screen.getByText("Quick start")).toBeInTheDocument();
     expect(screen.getByText("Authentication")).toBeInTheDocument();
     expect(screen.getByText("Endpoint reference")).toBeInTheDocument();
@@ -114,8 +115,9 @@ describe("ApiPage", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Done$/ }));
 
     await waitFor(() => {
-      expect(screen.queryByText("ntr_PLAINTEXT_SECRET_VALUE")).not
-        .toBeInTheDocument();
+      expect(
+        screen.queryByText("ntr_PLAINTEXT_SECRET_VALUE"),
+      ).not.toBeInTheDocument();
     });
   });
 

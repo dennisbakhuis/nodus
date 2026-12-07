@@ -8,11 +8,12 @@ function sortByDisplayOrder(
 }
 
 describe("PeerReference URL ordering", () => {
-  const baseUrl: Omit<PeerReferenceUrlRead, "display_order" | "id" | "label"> = {
-    peer_reference_id: "ref-1",
-    url: "https://example.com",
-    created_at: "2026-01-01T00:00:00Z",
-  };
+  const baseUrl: Omit<PeerReferenceUrlRead, "display_order" | "id" | "label"> =
+    {
+      peer_reference_id: "ref-1",
+      url: "https://example.com",
+      created_at: "2026-01-01T00:00:00Z",
+    };
 
   it("sorts URLs by display_order ascending", () => {
     const urls: PeerReferenceUrlRead[] = [

@@ -8,6 +8,7 @@ import { Select } from "../../shared/Select";
 import { Textarea } from "../../shared/Textarea";
 import { AddInline } from "./AddInline";
 import { useEditor } from "./context";
+import { HelpField, blankToAbsent } from "./HelpInputs";
 import { pathUses } from "./describe";
 import { openId } from "./issues";
 import {
@@ -188,11 +189,7 @@ export function RolesTab() {
           <EmptyHint>No roles yet. Add the first role.</EmptyHint>
         )}
         {roles.map((r, i) => (
-          <div
-            key={r.key}
-            className={styles.inlineRow}
-            data-path={`roles.${i}`}
-          >
+          <div key={r.key} className={styles.gridRow} data-path={`roles.${i}`}>
             <Mark path={`roles.${i}`} />
             <LabelInput
               label={`Role ${i + 1}`}
@@ -205,10 +202,14 @@ export function RolesTab() {
               label="Description"
               value={r.description ?? ""}
               onChange={(v) =>
-                update(ref, r.key, { description: v }, `d:${r.key}`)
+                update(
+                  ref,
+                  r.key,
+                  { description: blankToAbsent(v) },
+                  `d:${r.key}`,
+                )
               }
             />
-            <KeyNote value={r.key} />
             <RowActions
               what={`role ${r.label}`}
               onUp={() => apply((d) => moveItem(d, ref, r.key, -1))}
@@ -217,6 +218,7 @@ export function RolesTab() {
               downDisabled={i === roles.length - 1}
               onRemove={() => void remove(ref, r.key, r.label)}
             />
+            <KeyNote value={r.key} />
           </div>
         ))}
         <Row>
@@ -306,7 +308,7 @@ function AuthorityRow({ a, index }: { a: MethodAuthority; index: number }) {
   );
   return (
     <div className={styles.authorityRow} data-path={`authorities.${index}`}>
-      <div className={styles.inlineRow}>
+      <div className={styles.gridRow}>
         <Mark path={`authorities.${index}`} />
         <LabelInput
           label={`Authority ${index + 1}`}
@@ -315,6 +317,24 @@ function AuthorityRow({ a, index }: { a: MethodAuthority; index: number }) {
             apply((d) => renameItem(d, ref, a.key, v), `l:${a.key}`)
           }
         />
+        <LabelInput
+          label="Description"
+          value={a.description ?? ""}
+          onChange={(v) =>
+            update(ref, a.key, { description: blankToAbsent(v) }, `d:${a.key}`)
+          }
+        />
+        <RowActions
+          what={`authority ${a.label}`}
+          onUp={() => apply((d) => moveItem(d, ref, a.key, -1))}
+          onDown={() => apply((d) => moveItem(d, ref, a.key, 1))}
+          upDisabled={index === 0}
+          downDisabled={index === (def.authorities ?? []).length - 1}
+          onRemove={() => void remove(ref, a.key, a.label)}
+        />
+        <KeyNote value={a.key} />
+      </div>
+      <div className={styles.formGrid}>
         <Select
           label="Kind"
           style={{ height: 32 }}
@@ -350,16 +370,13 @@ function AuthorityRow({ a, index }: { a: MethodAuthority; index: number }) {
             ]}
           />
         )}
-        <KeyNote value={a.key} />
-        <RowActions
-          what={`authority ${a.label}`}
-          onUp={() => apply((d) => moveItem(d, ref, a.key, -1))}
-          onDown={() => apply((d) => moveItem(d, ref, a.key, 1))}
-          upDisabled={index === 0}
-          downDisabled={index === (def.authorities ?? []).length - 1}
-          onRemove={() => void remove(ref, a.key, a.label)}
-        />
       </div>
+      <HelpField
+        itemKey={a.key}
+        path={`authorities.${index}`}
+        value={a.help}
+        onChange={(help) => update(ref, a.key, { help }, `help:${a.key}`)}
+      />
       <p className={styles.usedLine}>
         {a.kind === "team"
           ? bound?.team_name
@@ -426,34 +443,48 @@ export function TracksTab() {
           <EmptyHint>No tracks. The method has one flow.</EmptyHint>
         )}
         {tracks.map((t, i) => (
-          <div
-            key={t.key}
-            className={styles.inlineRow}
-            data-path={`tracks.${i}`}
-          >
-            <Mark path={`tracks.${i}`} />
-            <LabelInput
-              label={`Track ${i + 1}`}
-              value={t.label}
-              onChange={(v) =>
-                apply((d) => renameItem(d, REFS.tracks, t.key, v), `l:${t.key}`)
+          <div key={t.key} className={styles.pathRow} data-path={`tracks.${i}`}>
+            <div className={styles.gridRow}>
+              <Mark path={`tracks.${i}`} />
+              <LabelInput
+                label={`Track ${i + 1}`}
+                value={t.label}
+                onChange={(v) =>
+                  apply(
+                    (d) => renameItem(d, REFS.tracks, t.key, v),
+                    `l:${t.key}`,
+                  )
+                }
+              />
+              <LabelInput
+                label="Description"
+                value={t.description ?? ""}
+                onChange={(v) =>
+                  update(
+                    REFS.tracks,
+                    t.key,
+                    { description: blankToAbsent(v) },
+                    `d:${t.key}`,
+                  )
+                }
+              />
+              <RowActions
+                what={`track ${t.label}`}
+                onUp={() => apply((d) => moveItem(d, REFS.tracks, t.key, -1))}
+                onDown={() => apply((d) => moveItem(d, REFS.tracks, t.key, 1))}
+                upDisabled={i === 0}
+                downDisabled={i === tracks.length - 1}
+                onRemove={() => void remove(REFS.tracks, t.key, t.label)}
+              />
+              <KeyNote value={t.key} />
+            </div>
+            <HelpField
+              itemKey={t.key}
+              path={`tracks.${i}`}
+              value={t.help}
+              onChange={(help) =>
+                update(REFS.tracks, t.key, { help }, `help:${t.key}`)
               }
-            />
-            <LabelInput
-              label="Description"
-              value={t.description ?? ""}
-              onChange={(v) =>
-                update(REFS.tracks, t.key, { description: v }, `d:${t.key}`)
-              }
-            />
-            <KeyNote value={t.key} />
-            <RowActions
-              what={`track ${t.label}`}
-              onUp={() => apply((d) => moveItem(d, REFS.tracks, t.key, -1))}
-              onDown={() => apply((d) => moveItem(d, REFS.tracks, t.key, 1))}
-              upDisabled={i === 0}
-              downDisabled={i === tracks.length - 1}
-              onRemove={() => void remove(REFS.tracks, t.key, t.label)}
             />
           </div>
         ))}
@@ -540,7 +571,7 @@ export function TracksTab() {
                   className={styles.pathRow}
                   data-path={`path_groups.${gi}.paths.${pi}`}
                 >
-                  <div className={styles.inlineRow}>
+                  <div className={styles.gridRow}>
                     <Mark path={`path_groups.${gi}.paths.${pi}`} />
                     <LabelInput
                       label={`Path ${pi + 1}`}
@@ -552,7 +583,18 @@ export function TracksTab() {
                         )
                       }
                     />
-                    <KeyNote value={p.key} />
+                    <LabelInput
+                      label="Description"
+                      value={p.description ?? ""}
+                      onChange={(v) =>
+                        update(
+                          pref,
+                          p.key,
+                          { description: blankToAbsent(v) },
+                          `d:${p.key}`,
+                        )
+                      }
+                    />
                     <RowActions
                       what={`path ${p.label}`}
                       onUp={() => apply((d) => moveItem(d, pref, p.key, -1))}
@@ -561,7 +603,16 @@ export function TracksTab() {
                       downDisabled={pi === g.paths.length - 1}
                       onRemove={() => void remove(pref, p.key, p.label)}
                     />
+                    <KeyNote value={p.key} />
                   </div>
+                  <HelpField
+                    itemKey={p.key}
+                    path={`path_groups.${gi}.paths.${pi}`}
+                    value={p.help}
+                    onChange={(help) =>
+                      update(pref, p.key, { help }, `help:${p.key}`)
+                    }
+                  />
                   <p className={styles.usedLine}>
                     Set by:{" "}
                     {uses.setBy.length > 0

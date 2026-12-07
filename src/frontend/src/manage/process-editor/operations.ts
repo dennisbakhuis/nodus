@@ -292,7 +292,14 @@ export function updateItem(
   const { key: _ignored, ...safe } = patch;
   void _ignored;
   return edit(def, ref, (list) =>
-    list.map((item) => (item.key === key ? { ...item, ...safe } : item)),
+    list.map((item) => {
+      if (item.key !== key) return item;
+      const merged: Obj = { ...item, ...safe };
+      for (const name of Object.keys(safe)) {
+        if (merged[name] === undefined) delete merged[name];
+      }
+      return merged;
+    }),
   );
 }
 

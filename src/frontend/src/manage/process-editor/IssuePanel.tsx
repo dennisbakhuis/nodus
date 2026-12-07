@@ -1,5 +1,11 @@
-import type { Comparison, Issue } from "../../funnel/methodTypes";
+import type {
+  Comparison,
+  Issue,
+  MethodDefinition,
+} from "../../funnel/methodTypes";
 import { Badge } from "../../shared/Badge";
+import { ChangeList } from "../process-publish/ChangeList";
+import { describeLocation } from "./issues";
 import styles from "./ProcessEditor.module.css";
 
 type Props = {
@@ -7,6 +13,7 @@ type Props = {
   validating: boolean;
   validationError: string | null;
   comparison: Comparison | null;
+  def: MethodDefinition;
   methodExists: boolean;
   onJump: (issue: Issue) => void;
 };
@@ -17,6 +24,7 @@ export function IssuePanel({
   validating,
   validationError,
   comparison,
+  def,
   methodExists,
   onJump,
 }: Props) {
@@ -56,7 +64,9 @@ export function IssuePanel({
               </Badge>
               <span>{issue.message}</span>
               {issue.path && (
-                <span className={styles.issuePath}>{issue.path}</span>
+                <span className={styles.issuePath} title={issue.path}>
+                  {describeLocation(def, issue.path)}
+                </span>
               )}
             </button>
           </li>
@@ -73,16 +83,7 @@ export function IssuePanel({
               ? "No changes."
               : `${comparison.changes.length} change${comparison.changes.length === 1 ? "" : "s"}.`}
           </p>
-          <ul className={styles.changeList}>
-            {comparison.changes.map((c, i) => (
-              <li key={`${c.path}-${i}`}>
-                <Badge variant={c.breaking ? "danger" : "neutral"}>
-                  {c.breaking ? "Breaking" : "Compatible"}
-                </Badge>{" "}
-                {c.message}
-              </li>
-            ))}
-          </ul>
+          <ChangeList changes={comparison.changes} def={def} label="Changes" />
         </div>
       ) : (
         <p className={styles.usedLine}>

@@ -19,6 +19,7 @@ import {
   outcomeSummary,
 } from "./describe";
 import { PhaseForm, StepForm } from "./FlowForms";
+import { blankToAbsent } from "./HelpInputs";
 import { openId } from "./issues";
 import {
   REFS,
@@ -328,7 +329,7 @@ function EndStates() {
       {states.map((s, i) => (
         <div
           key={s.key}
-          className={styles.inlineRow}
+          className={`${styles.gridRow} ${styles.gridRowKind}`}
           data-path={`end_states.${i}`}
         >
           <LabelInput
@@ -348,7 +349,18 @@ function EndStates() {
               { value: "completed", label: "Completed" },
             ]}
           />
-          <KeyNote value={s.key} />
+          <LabelInput
+            label="Description"
+            value={s.description ?? ""}
+            onChange={(v) =>
+              update(
+                ref,
+                s.key,
+                { description: blankToAbsent(v) },
+                `d:${s.key}`,
+              )
+            }
+          />
           <RowActions
             what={`end state ${s.label}`}
             onUp={() => apply((d) => moveItem(d, ref, s.key, -1))}
@@ -357,6 +369,7 @@ function EndStates() {
             downDisabled={i === states.length - 1}
             onRemove={() => void remove(ref, s.key, s.label)}
           />
+          <KeyNote value={s.key} />
         </div>
       ))}
       <Palette

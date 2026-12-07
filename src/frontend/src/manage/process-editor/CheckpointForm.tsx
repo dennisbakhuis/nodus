@@ -8,6 +8,7 @@ import type {
 import { Select } from "../../shared/Select";
 import { AddInline } from "./AddInline";
 import { useEditor } from "./context";
+import { EditorNote, HelpField, blankToAbsent } from "./HelpInputs";
 import {
   EFFECT_EXPLAIN,
   EFFECT_NAMES,
@@ -178,6 +179,18 @@ export function OutcomeRow({
           onRemove={() => void remove(ref, outcome.key, outcome.label)}
         />
       </div>
+      <LabelInput
+        label="Outcome description"
+        value={outcome.description ?? ""}
+        onChange={(v) =>
+          update(
+            ref,
+            outcome.key,
+            { description: blankToAbsent(v) },
+            `od:${outcome.key}`,
+          )
+        }
+      />
       <p className={styles.explain}>{EFFECT_EXPLAIN[outcome.effect]}</p>
       <div className={styles.outcomeOptions}>
         <Check
@@ -232,6 +245,7 @@ export function CheckpointForm({
     ),
   );
   const criteriaRef = REFS.criteria(phase.key, cp.key);
+  const cpPath = `phases.${def.phases.indexOf(phase)}.checkpoints.${(phase.checkpoints ?? []).indexOf(cp)}`;
 
   function setForm(patch: Record<string, unknown>) {
     update(ref, cp.key, { form: { ...form, ...patch } });
@@ -254,6 +268,18 @@ export function CheckpointForm({
         value={cp.description ?? ""}
         onChange={(v) =>
           update(ref, cp.key, { description: v }, `cpd:${cp.key}`)
+        }
+      />
+      <HelpField
+        itemKey={cp.key}
+        path={cpPath}
+        value={cp.help}
+        onChange={(help) => update(ref, cp.key, { help }, `help:${cp.key}`)}
+      />
+      <EditorNote
+        value={cp.editor_note}
+        onChange={(editor_note) =>
+          update(ref, cp.key, { editor_note }, `note:${cp.key}`)
         }
       />
 
@@ -334,6 +360,19 @@ export function CheckpointForm({
                   apply(
                     (d) => renameItem(d, criteriaRef, c.key, v),
                     `crit:${c.key}`,
+                  )
+                }
+              />
+              <LabelInput
+                label="Criterion description"
+                value={c.description ?? ""}
+                onChange={(v) =>
+                  apply(
+                    (d) =>
+                      updateItem(d, criteriaRef, c.key, {
+                        description: blankToAbsent(v),
+                      }),
+                    `critd:${c.key}`,
                   )
                 }
               />

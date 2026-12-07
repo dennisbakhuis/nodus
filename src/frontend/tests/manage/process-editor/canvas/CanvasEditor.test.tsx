@@ -45,6 +45,7 @@ function api(apply: EditorApi["apply"]): EditorApi {
     update: () => undefined,
     remove: () => Promise.resolve(true),
     openAfterAdd: () => undefined,
+    jumpTo: () => undefined,
   };
 }
 

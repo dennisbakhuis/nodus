@@ -30,7 +30,7 @@ function renderComponent() {
       <ConfirmProvider>
         <CyclesPage />
       </ConfirmProvider>
-    </MemoryRouter>
+    </MemoryRouter>,
   );
 }
 
@@ -119,18 +119,16 @@ describe("CyclesPage", () => {
 
     await waitFor(() => {
       expect(createSpy).toHaveBeenCalledWith(
-        expect.objectContaining({ name: "2026-Q2" })
+        expect.objectContaining({ name: "2026-Q2" }),
       );
     });
   });
 
   it("calls closeCycle when Close Cycle clicked", async () => {
-    const closeSpy = vi
-      .spyOn(api, "closeCycle")
-      .mockResolvedValue({
-        ...openCycle,
-        end_date: "2026-04-28",
-      });
+    const closeSpy = vi.spyOn(api, "closeCycle").mockResolvedValue({
+      ...openCycle,
+      end_date: "2026-04-28",
+    });
 
     renderComponent();
     await waitFor(() => screen.getByText(/Close cycle/i));
@@ -144,7 +142,7 @@ describe("CyclesPage", () => {
     await waitFor(() => {
       expect(closeSpy).toHaveBeenCalledWith(
         "cycle-1",
-        expect.objectContaining({ end_date: expect.any(String) })
+        expect.objectContaining({ end_date: expect.any(String) }),
       );
     });
   });
@@ -162,7 +160,9 @@ describe("CyclesPage", () => {
     await waitFor(() => screen.getByText("New Cycle"));
     fireEvent.click(screen.getByText("New Cycle"));
     await waitFor(() => screen.getByText("Create New Cycle"));
-    expect(screen.getByRole("radiogroup", { name: /cycle color/i })).toBeInTheDocument();
+    expect(
+      screen.getByRole("radiogroup", { name: /cycle color/i }),
+    ).toBeInTheDocument();
   });
 
   it("passes color in createCycle payload", async () => {
@@ -182,7 +182,7 @@ describe("CyclesPage", () => {
 
     await waitFor(() => {
       expect(createSpy).toHaveBeenCalledWith(
-        expect.objectContaining({ name: "2026-Q2", color: expect.any(String) })
+        expect.objectContaining({ name: "2026-Q2", color: expect.any(String) }),
       );
     });
   });
@@ -205,7 +205,7 @@ describe("CyclesPage", () => {
     await waitFor(() => {
       expect(updateSpy).toHaveBeenCalledWith(
         "cycle-1",
-        expect.objectContaining({ name: "2026-Q1 renamed" })
+        expect.objectContaining({ name: "2026-Q1 renamed" }),
       );
     });
   });

@@ -330,7 +330,7 @@ export function IntakeTab() {
             className={styles.pathRow}
             data-path={`intake.questions.${i}`}
           >
-            <div className={styles.inlineRow}>
+            <div className={styles.gridRow}>
               <Mark path={`intake.questions.${i}`} />
               <LabelInput
                 label={`Question ${i + 1}`}
@@ -344,7 +344,6 @@ export function IntakeTab() {
                 value={q.help ?? ""}
                 onChange={(v) => update(qref, q.key, { help: v }, `h:${q.key}`)}
               />
-              <KeyNote value={q.key} />
               <RowActions
                 what={`question ${q.text}`}
                 onUp={() => apply((d) => moveItem(d, qref, q.key, -1))}
@@ -353,6 +352,7 @@ export function IntakeTab() {
                 downDisabled={i === questions.length - 1}
                 onRemove={() => void remove(qref, q.key, q.text)}
               />
+              <KeyNote value={q.key} />
             </div>
           </div>
         ))}

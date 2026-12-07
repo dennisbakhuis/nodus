@@ -3,6 +3,7 @@
 import type { Issue, MethodDefinition } from "../../funnel/methodTypes";
 
 export type EditorTab =
+  | "overview"
   | "flow"
   | "assessments"
   | "fields"
@@ -13,6 +14,7 @@ export type EditorTab =
   | "settings";
 
 export const TABS: { id: EditorTab; label: string }[] = [
+  { id: "overview", label: "Overview" },
   { id: "flow", label: "Flow" },
   { id: "assessments", label: "Self-assessments" },
   { id: "fields", label: "Fields" },
@@ -32,8 +34,12 @@ export type IssueTarget = {
 type Obj = Record<string, unknown>;
 
 function tabFor(segments: string[]): EditorTab {
-  const [first, , third] = segments;
+  const [first, second, third] = segments;
   switch (first) {
+    case "meta":
+      return second === "overview" || second === "editor_note"
+        ? "overview"
+        : "settings";
     case "phases":
       return third === "raci" ? "roles" : "flow";
     case "end_states":
@@ -68,6 +74,11 @@ export const openId = {
   group: (key: string) => `group:${key}`,
 };
 
+/** Identifier of the collapsed help input of the element with this key. */
+export function helpId(key: string): string {
+  return `help:${key}`;
+}
+
 function openIds(def: MethodDefinition, segments: string[]): string[] {
   const ids: string[] = [];
   let node: unknown = def;
@@ -95,6 +106,10 @@ function openIds(def: MethodDefinition, segments: string[]): string[] {
       node = item;
       i += 1;
     } else {
+      if (segment === "help" && node && typeof node === "object") {
+        const owner = (node as Obj).key;
+        if (typeof owner === "string") ids.push(helpId(owner));
+      }
       node = next;
     }
   }
@@ -141,4 +156,130 @@ export function findElement(
     segments.pop();
   }
   return null;
+}
+
+const NOUNS: Record<string, string> = {
+  phases: "phase",
+  steps: "step",
+  checkpoints: "checkpoint",
+  outcomes: "outcome",
+  questionnaires: "self-assessment",
+  questions: "question",
+  sections: "section",
+  authorities: "authority",
+  tracks: "track",
+  path_groups: "decision",
+  paths: "path",
+  roles: "role",
+  fields: "field",
+  end_states: "end state",
+  deliverables: "deliverable",
+  criteria: "criterion",
+  options: "option",
+  rules: "rule",
+  results: "result",
+};
+
+const LEAVES: Record<string, string> = {
+  help: "help text",
+  editor_note: "note for editors",
+  overview: "overview",
+  description: "description",
+};
+
+const MAX_LABEL = 48;
+
+function shorten(text: string): string {
+  return text.length > MAX_LABEL ? `${text.slice(0, MAX_LABEL - 1)}…` : text;
+}
+
+function itemName(item: Obj): string {
+  const name = item.label ?? item.text ?? item.key;
+  return typeof name === "string" ? shorten(name) : "";
+}
+
+function pickItem(
+  list: unknown[],
+  segment: string,
+): { item: Obj; index: number } | null {
+  const byKey = list.findIndex(
+    (x) => typeof x === "object" && x !== null && (x as Obj).key === segment,
+  );
+  const index =
+    byKey >= 0 ? byKey : /^\d+$/.test(segment) ? Number(segment) : -1;
+  const item = list[index];
+  return item && typeof item === "object" ? { item: item as Obj, index } : null;
+}
+
+/**
+ * A path into the definition in words, such as
+ * "Phase 2 Exploration › checkpoint Way forward decision".
+ *
+ * Segments may be list positions (validation issues) or element keys
+ * (comparison changes). Elements that no longer exist are shown by key.
+ */
+export function describeLocation(def: MethodDefinition, path: string): string {
+  if (path === "") return "The method";
+  const segments = path.split(".");
+  const parts: string[] = [];
+  let node: unknown = def;
+  for (let i = 0; i < segments.length; i += 1) {
+    const segment = segments[i] as string;
+    if (segment === "meta") {
+      parts.push("Method settings");
+      node = def.meta;
+      continue;
+    }
+    if (segment === "intake" && node === def) {
+      parts.push("Intake");
+      node = def.intake;
+      continue;
+    }
+    if (segment === "settings" && node === def) {
+      parts.push("Settings");
+      node = def.settings;
+      continue;
+    }
+    const next = (node as Obj | undefined)?.[segment];
+    if (Array.isArray(next)) {
+      const noun = NOUNS[segment] ?? segment;
+      const owner = segments[i + 1];
+      const found = owner === undefined ? null : pickItem(next, owner);
+      if (found) {
+        const name = itemName(found.item);
+        parts.push(
+          segment === "phases"
+            ? `phase ${found.index + 1} ${name}`
+            : `${noun} ${name}`,
+        );
+        node = found.item;
+      } else if (owner !== undefined) {
+        parts.push(`${noun} ${shorten(owner)}`);
+        node = undefined;
+      }
+      i += 1;
+      continue;
+    }
+    if (segment in LEAVES && i === segments.length - 1) {
+      parts.push(LEAVES[segment] as string);
+    }
+    node = next;
+  }
+  const text = parts.join(" › ");
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/** The message of a comparison change, with the raw path replaced by words. */
+export function describeChange(change: {
+  path: string;
+  message: string;
+  kind: string;
+}): string {
+  const leaf = change.path.split(".").pop();
+  if (change.kind === "text_changed") {
+    if (leaf === "help") return "Help text changed.";
+    if (leaf === "editor_note") return "Note for editors changed.";
+    if (leaf === "overview") return "The overview of the method changed.";
+  }
+  return change.message;
 }

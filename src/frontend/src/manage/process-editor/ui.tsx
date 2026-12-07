@@ -20,12 +20,13 @@ export function Mark({ path }: { path: string }) {
 
 export function KeyNote({ value }: { value: string }) {
   return (
-    <span
+    <details
       className={styles.keyNote}
       title="The key is generated once and never changes, so a rename never breaks a project."
     >
+      <summary>Advanced</summary>
       Key <code>{value}</code> (fixed)
-    </span>
+    </details>
   );
 }
 

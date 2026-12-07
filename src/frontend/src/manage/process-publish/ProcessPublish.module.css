@@ -115,3 +115,22 @@
   flex-wrap: wrap;
   font-size: var(--font-size-sm);
 }
+
+.where {
+  font-weight: var(--font-weight-medium);
+}
+
+.where::after {
+  content: ":";
+}
+
+.changes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.changeTitle {
+  margin: 0 0 var(--space-1);
+  font-size: var(--font-size-sm);
+}

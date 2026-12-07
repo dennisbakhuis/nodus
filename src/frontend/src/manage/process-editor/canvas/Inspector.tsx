@@ -3,6 +3,7 @@ import { Select } from "../../../shared/Select";
 import { CheckpointForm, OutcomeRow } from "../CheckpointForm";
 import { useEditor } from "../context";
 import { PhaseForm, StepForm } from "../FlowForms";
+import { blankToAbsent } from "../HelpInputs";
 import { REFS, renameItem } from "../operations";
 import { KeyNote, LabelInput } from "../ui";
 import { parseNodeId, removalFor } from "./model";
@@ -28,6 +29,18 @@ function EndStateForm({ endKey }: { endKey: string }) {
         />
         <KeyNote value={end.key} />
       </div>
+      <LabelInput
+        label="Description"
+        value={end.description ?? ""}
+        onChange={(v) =>
+          update(
+            ref,
+            end.key,
+            { description: blankToAbsent(v) },
+            `d:${end.key}`,
+          )
+        }
+      />
       <Select
         label="Kind"
         style={{ height: 32 }}
