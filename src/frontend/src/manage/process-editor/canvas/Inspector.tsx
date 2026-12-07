@@ -1,12 +1,16 @@
+import type { MethodCheckpoint } from "../../../funnel/methodTypes";
 import { Button } from "../../../shared/Button";
 import { Select } from "../../../shared/Select";
 import { CheckpointForm, OutcomeRow } from "../CheckpointForm";
 import { useEditor } from "../context";
+import { authorityLabel } from "../describe";
 import { PhaseForm, StepForm } from "../FlowForms";
 import { blankToAbsent } from "../HelpInputs";
 import { REFS, renameItem } from "../operations";
 import { KeyNote, LabelInput } from "../ui";
+import { canDuplicate } from "./edits";
 import { parseNodeId, removalFor } from "./model";
+import type { SectionTab } from "./SidePanel";
 import canvasStyles from "./Canvas.module.css";
 import styles from "../ProcessEditor.module.css";
 
@@ -85,7 +89,8 @@ function EdgeForm({ id }: { id: string }) {
   return null;
 }
 
-function describe(
+/** The kind and name of the selected node or edge, or null when it is gone. */
+export function selectionTitle(
   def: ReturnType<typeof useEditor>["def"],
   selection: Selection,
 ): { kind: string; title: string } | null {
@@ -105,30 +110,83 @@ function describe(
   return { kind: kinds[parsed.kind], title: removal.name };
 }
 
+function LinkedItems({
+  cp,
+  onOpenSection,
+}: {
+  cp: MethodCheckpoint;
+  onOpenSection: (tab: SectionTab, path: string) => void;
+}) {
+  const { def } = useEditor();
+  const assessments = (cp.form?.questionnaires ?? [])
+    .map((key) => ({
+      key,
+      index: (def.questionnaires ?? []).findIndex((q) => q.key === key),
+    }))
+    .filter((q) => q.index >= 0);
+  const authorities = (cp.authorities ?? [])
+    .map((key) => ({
+      key,
+      index: (def.authorities ?? []).findIndex((a) => a.key === key),
+    }))
+    .filter((a) => a.index >= 0);
+  if (assessments.length + authorities.length === 0) return null;
+  return (
+    <div className={canvasStyles.linked} role="group" aria-label="Linked items">
+      {assessments.map((q) => (
+        <Button
+          key={`q-${q.key}`}
+          variant="secondary"
+          size="xs"
+          onClick={() =>
+            onOpenSection("assessments", `questionnaires.${q.index}`)
+          }
+        >
+          Edit this self-assessment:{" "}
+          {def.questionnaires?.[q.index]?.label ?? q.key}
+        </Button>
+      ))}
+      {authorities.map((a) => (
+        <Button
+          key={`a-${a.key}`}
+          variant="secondary"
+          size="xs"
+          onClick={() => onOpenSection("authorities", `authorities.${a.index}`)}
+        >
+          Edit this decision-maker: {authorityLabel(def, a.key)}
+        </Button>
+      ))}
+    </div>
+  );
+}
+
 /** The form for the selected canvas element, the same forms as the outline. */
 export function Inspector({
   selection,
   onRemoved,
-  onClose,
+  onDuplicate,
+  onOpenSection,
 }: {
   selection: Selection | null;
   onRemoved: () => void;
-  onClose: () => void;
+  onDuplicate: (id: string) => void;
+  onOpenSection: (tab: SectionTab, path: string) => void;
 }) {
   const { def, remove } = useEditor();
-  const info = selection ? describe(def, selection) : null;
+  const info = selection ? selectionTitle(def, selection) : null;
 
   if (!selection || !info) {
     return (
       <div className={canvasStyles.inspectorEmpty}>
         <p>
-          <strong>Nothing selected.</strong>
+          Select a phase, step, checkpoint, end state or arrow to edit it here.
+          Double-click a name to rename it in place.
         </p>
         <p>
-          Select a phase, step, checkpoint, end state or arrow to edit it here.
-          Drag blocks from the palette onto the canvas to add them, drag a step
-          to reorder or move it, and drag from a checkpoint&apos;s dot onto a
-          phase or end state to connect it.
+          Drag blocks from Add onto the diagram, drag a step to reorder or move
+          it, and drag from a checkpoint&apos;s dot onto a phase or end state to
+          connect it. Method settings opens the lists that are not part of the
+          flow.
         </p>
       </div>
     );
@@ -144,21 +202,16 @@ export function Inspector({
             : p.checkpoints?.some((c) => c.key === parsed.key),
         )
       : undefined;
+  const checkpoint =
+    parsed?.kind === "checkpoint"
+      ? phase?.checkpoints?.find((c) => c.key === parsed.key)
+      : undefined;
 
   return (
     <div className={canvasStyles.inspectorBody}>
-      <h3 className={canvasStyles.inspectorTitle}>
-        <span className={canvasStyles.inspectorKind}>{info.kind}</span>
-        {info.title}
-        <Button
-          variant="secondary"
-          size="xs"
-          style={{ marginLeft: "auto" }}
-          onClick={onClose}
-        >
-          Close
-        </Button>
-      </h3>
+      {checkpoint && (
+        <LinkedItems cp={checkpoint} onOpenSection={onOpenSection} />
+      )}
       {parsed?.kind === "phase" &&
         def.phases
           .filter((p) => p.key === parsed.key)
@@ -167,14 +220,22 @@ export function Inspector({
         phase?.steps
           ?.filter((s) => s.key === parsed.key)
           .map((s) => <StepForm key={s.key} phase={phase} step={s} />)}
-      {parsed?.kind === "checkpoint" &&
-        phase?.checkpoints
-          ?.filter((c) => c.key === parsed.key)
-          .map((c) => <CheckpointForm key={c.key} phase={phase} cp={c} />)}
+      {phase && checkpoint && (
+        <CheckpointForm key={checkpoint.key} phase={phase} cp={checkpoint} />
+      )}
       {parsed?.kind === "end" && <EndStateForm endKey={parsed.key} />}
       {selection.type === "edge" && <EdgeForm id={selection.id} />}
       {removal && (
         <div className={canvasStyles.inspectorActions}>
+          {canDuplicate(selection.id) && selection.type === "node" && (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => onDuplicate(selection.id)}
+            >
+              Duplicate {info.kind.toLowerCase()}
+            </Button>
+          )}
           <Button
             variant="secondary"
             size="sm"

@@ -1,4 +1,6 @@
 import {
+  Suspense,
+  lazy,
   useCallback,
   useEffect,
   useMemo,
@@ -45,6 +47,7 @@ import {
   issueTarget,
   markIndex,
   TABS,
+  tabMarks as tabMarksFor,
   type EditorTab,
 } from "./issues";
 import { uniqueKey } from "./keys";
@@ -70,7 +73,15 @@ import styles from "./ProcessEditor.module.css";
 
 export const VALIDATION_DELAY_MS = 400;
 
+const CanvasEditor = lazy(() => import("./canvas/CanvasEditor"));
+
 type Phase = "loading" | "ready" | "error";
+type View = "diagram" | "outline";
+
+const VIEWS: { id: View; label: string }[] = [
+  { id: "diagram", label: "Diagram" },
+  { id: "outline", label: "Outline" },
+];
 
 function errorText(e: unknown, fallback: string): string {
   return e instanceof Error ? e.message : fallback;
@@ -98,7 +109,10 @@ function schemaIssues(e: unknown): Issue[] {
   });
 }
 
-/** The full-width outline editor for one method. */
+/**
+ * The full-screen editor for one method: the diagram workspace by default,
+ * and the outline with tabs as the fully accessible alternative.
+ */
 function ProcessEditorPage() {
   const { key: routeKey = "" } = useParams();
   const [searchParams] = useSearchParams();
@@ -124,6 +138,7 @@ function ProcessEditorPage() {
   const [bindings, setBindings] = useState<Binding[]>([]);
   const loadedFor = useRef<string | null>(null);
 
+  const [view, setView] = useState<View>("diagram");
   const [tab, setTab] = useState<EditorTab>("flow");
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [jump, setJump] = useState<string | null>(null);
@@ -255,7 +270,11 @@ function ProcessEditorPage() {
 
   useEffect(() => {
     if (!jump) return;
-    const el = findElement(document, jump);
+    const root =
+      view === "diagram"
+        ? document.querySelector("[data-editor-panel]")
+        : document;
+    const el = root ? findElement(root, jump) : null;
     setJump(null);
     if (!el) return;
     el.scrollIntoView?.({ block: "center", behavior: "smooth" });
@@ -265,19 +284,10 @@ function ProcessEditorPage() {
       2200,
     );
     return () => clearTimeout(timer);
-  }, [jump, tab, open]);
+  }, [jump, tab, open, view]);
 
   const marks = useMemo(() => markIndex(issues), [issues]);
-  const tabMarks = useMemo(() => {
-    const map = new Map<EditorTab, "error" | "warning">();
-    for (const issue of issues) {
-      const tabId = issueTarget(def, issue.path).tab;
-      if (issue.severity === "error" || !map.has(tabId)) {
-        map.set(tabId, issue.severity);
-      }
-    }
-    return map;
-  }, [issues, def]);
+  const tabMarks = useMemo(() => tabMarksFor(def, issues), [def, issues]);
   const unbound = useMemo(
     () =>
       new Set(
@@ -360,10 +370,15 @@ function ProcessEditorPage() {
         setTab(target.tab);
         setOpen((prev) => new Set([...prev, ...target.open, ...extraOpen]));
         setJump(path);
-        requestCanvasJump(path);
+        if (view === "diagram") requestCanvasJump(path);
+      },
+      reveal: (path, extraOpen = []) => {
+        const target = issueTarget(def, path);
+        setOpen((prev) => new Set([...prev, ...target.open, ...extraOpen]));
+        setJump(path);
       },
     }),
-    [def, marks, issues, unbound, bindings, open, apply, update, remove],
+    [def, marks, issues, unbound, bindings, open, apply, update, remove, view],
   );
 
   function onJump(issue: Issue) {
@@ -441,7 +456,7 @@ function ProcessEditorPage() {
     return (
       <div className={styles.page}>
         <Link className={styles.back} to="/manage/process">
-          ← Back to Process
+          ← Back to Manage
         </Link>
         <StatusBanner variant="error" message={loadError} />
       </div>
@@ -459,19 +474,42 @@ function ProcessEditorPage() {
 
   return (
     <EditorProvider value={api}>
-      <div className={styles.page}>
+      <div className={styles.workspacePage}>
         <header className={styles.topbar}>
           <Link className={styles.back} to="/manage/process">
-            ← Back to Process
+            ← Back to Manage
           </Link>
-          <h1 className={styles.title}>{def.meta.name || "Untitled method"}</h1>
-          <span
-            className={dirty ? styles.statusDirty : styles.status}
-            role="status"
-            aria-live="polite"
+          <div className={styles.titleBlock}>
+            <h1 className={styles.title}>
+              {def.meta.name || "Untitled method"}
+            </h1>
+            <span
+              className={dirty ? styles.statusDirty : styles.status}
+              role="status"
+              aria-live="polite"
+            >
+              {status}
+            </span>
+          </div>
+          <div
+            className={styles.viewSwitch}
+            role="group"
+            aria-label="Edit the method as"
           >
-            {status}
-          </span>
+            {VIEWS.map((v) => (
+              <button
+                key={v.id}
+                type="button"
+                className={
+                  view === v.id ? styles.viewActive : styles.viewButton
+                }
+                aria-pressed={view === v.id}
+                onClick={() => setView(v.id)}
+              >
+                {v.label}
+              </button>
+            ))}
+          </div>
           <span className={styles.topActions}>
             <Button
               variant="secondary"
@@ -516,94 +554,115 @@ function ProcessEditorPage() {
             </Button>
           </span>
         </header>
-        {errorIssues.length > 0 && (
-          <p id="publish-note" className={styles.publishNote}>
-            Publishing is blocked: fix the {errorIssues.length} error
-            {errorIssues.length === 1 ? "" : "s"} listed under Checks. A draft
-            with errors can still be saved.
-          </p>
-        )}
-        <StatusBanner variant="success" message={success} />
-        <StatusBanner variant="error" message={error} />
-        {breaking && (
-          <StatusBanner
-            variant="warning"
-            message="This draft has breaking changes compared with the published version. Running projects are affected and a migration step follows when you publish."
-          />
-        )}
-        {draftVersion === null && fromParam && (
-          <StatusBanner
-            variant="info"
-            message={`This starts from version ${fromParam}. Saving replaces any existing draft.`}
-          />
-        )}
+        <div className={styles.banners}>
+          {errorIssues.length > 0 && (
+            <p id="publish-note" className={styles.publishNote}>
+              Publishing is blocked: fix the {errorIssues.length} error
+              {errorIssues.length === 1 ? "" : "s"} listed under Checks. A draft
+              with errors can still be saved.
+            </p>
+          )}
+          <StatusBanner variant="success" message={success} />
+          <StatusBanner variant="error" message={error} />
+          {breaking && (
+            <StatusBanner
+              variant="warning"
+              message="This draft has breaking changes compared with the published version. Running projects are affected and a migration step follows when you publish."
+            />
+          )}
+          {draftVersion === null && fromParam && (
+            <StatusBanner
+              variant="info"
+              message={`This starts from version ${fromParam}. Saving replaces any existing draft.`}
+            />
+          )}
+        </div>
 
-        <div className={styles.layout}>
-          <div className={styles.main}>
-            <div
-              role="tablist"
-              aria-label="Method sections"
-              className={styles.tabs}
+        {view === "diagram" ? (
+          <div className={styles.body}>
+            <Suspense
+              fallback={<LoadingState block>Loading the diagram…</LoadingState>}
             >
-              {TABS.map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  role="tab"
-                  id={`tab-${t.id}`}
-                  aria-selected={tab === t.id}
-                  aria-controls="editor-panel"
-                  className={tab === t.id ? styles.tabActive : styles.tab}
-                  onClick={() => setTab(t.id)}
+              <CanvasEditor
+                issues={issues}
+                validating={validating}
+                validationError={validationError}
+                comparison={comparison}
+                methodExists={methodExists}
+                keyEditable={methodKey === null}
+              />
+            </Suspense>
+          </div>
+        ) : (
+          <div className={styles.outlineBody}>
+            <div className={styles.layout}>
+              <div className={styles.main}>
+                <div
+                  role="tablist"
+                  aria-label="Method sections"
+                  className={styles.tabs}
                 >
-                  {t.label}
-                  {tabMarks.get(t.id) && (
-                    <span
-                      className={
-                        tabMarks.get(t.id) === "error"
-                          ? styles.markError
-                          : styles.markWarning
-                      }
-                      role="img"
-                      aria-label={
-                        tabMarks.get(t.id) === "error"
-                          ? "Has errors"
-                          : "Has warnings"
-                      }
-                    />
+                  {TABS.map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      role="tab"
+                      id={`tab-${t.id}`}
+                      aria-selected={tab === t.id}
+                      aria-controls="editor-panel"
+                      className={tab === t.id ? styles.tabActive : styles.tab}
+                      onClick={() => setTab(t.id)}
+                    >
+                      {t.label}
+                      {tabMarks.get(t.id) && (
+                        <span
+                          className={
+                            tabMarks.get(t.id) === "error"
+                              ? styles.markError
+                              : styles.markWarning
+                          }
+                          role="img"
+                          aria-label={
+                            tabMarks.get(t.id) === "error"
+                              ? "Has errors"
+                              : "Has warnings"
+                          }
+                        />
+                      )}
+                    </button>
+                  ))}
+                </div>
+                <div
+                  id="editor-panel"
+                  role="tabpanel"
+                  aria-labelledby={`tab-${tab}`}
+                  className={styles.tabPanel}
+                >
+                  {tab === "overview" && <OverviewTab />}
+                  {tab === "flow" && <FlowTab />}
+                  {tab === "assessments" && <AssessmentsTab />}
+                  {tab === "fields" && <FieldsTab />}
+                  {tab === "roles" && <RolesTab />}
+                  {tab === "authorities" && <AuthoritiesTab />}
+                  {tab === "tracks" && <TracksTab />}
+                  {tab === "intake" && <IntakeTab />}
+                  {tab === "settings" && (
+                    <SettingsTab keyEditable={methodKey === null} />
                   )}
-                </button>
-              ))}
-            </div>
-            <div
-              id="editor-panel"
-              role="tabpanel"
-              aria-labelledby={`tab-${tab}`}
-              className={styles.tabPanel}
-            >
-              {tab === "overview" && <OverviewTab />}
-              {tab === "flow" && <FlowTab />}
-              {tab === "assessments" && <AssessmentsTab />}
-              {tab === "fields" && <FieldsTab />}
-              {tab === "roles" && <RolesTab />}
-              {tab === "authorities" && <AuthoritiesTab />}
-              {tab === "tracks" && <TracksTab />}
-              {tab === "intake" && <IntakeTab />}
-              {tab === "settings" && (
-                <SettingsTab keyEditable={methodKey === null} />
-              )}
+                </div>
+              </div>
+              <IssuePanel
+                issues={issues}
+                validating={validating}
+                validationError={validationError}
+                comparison={comparison}
+                def={def}
+                methodExists={methodExists}
+                onJump={onJump}
+              />
             </div>
           </div>
-          <IssuePanel
-            issues={issues}
-            validating={validating}
-            validationError={validationError}
-            comparison={comparison}
-            def={def}
-            methodExists={methodExists}
-            onJump={onJump}
-          />
-        </div>
+        )}
 
         <TryModal open={tryOpen} onClose={() => setTryOpen(false)} def={def} />
 

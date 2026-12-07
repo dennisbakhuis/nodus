@@ -1,11 +1,10 @@
-import { Suspense, lazy, useDeferredValue, useState } from "react";
+import { useDeferredValue, useState } from "react";
 import type {
   MethodCheckpoint,
   MethodPhase,
   MethodStep,
 } from "../../funnel/methodTypes";
 import { MethodViewer } from "../../funnel/MethodViewer";
-import { LoadingState } from "../../shared/LoadingState";
 import { Button } from "../../shared/Button";
 import { Chip } from "../../shared/Chip";
 import { Select } from "../../shared/Select";
@@ -401,21 +400,6 @@ function EndStates() {
   );
 }
 
-const CanvasEditor = lazy(() => import("./canvas/CanvasEditor"));
-
-type FlowView = "outline" | "canvas";
-const VIEW_STORAGE_KEY = "nodus.processEditor.flowView";
-
-function storedView(): FlowView {
-  try {
-    return sessionStorage.getItem(VIEW_STORAGE_KEY) === "canvas"
-      ? "canvas"
-      : "outline";
-  } catch {
-    return "outline";
-  }
-}
-
 function OutlineFlow() {
   const { def, apply, openAfterAdd } = useEditor();
   const [showPreview, setShowPreview] = useState(true);
@@ -510,46 +494,7 @@ function OutlineFlow() {
   );
 }
 
+/** The flow as an outline of phases, steps and checkpoints. */
 export function FlowTab() {
-  const [view, setView] = useState<FlowView>(storedView);
-
-  function choose(next: FlowView) {
-    setView(next);
-    try {
-      sessionStorage.setItem(VIEW_STORAGE_KEY, next);
-    } catch {
-      // storage unavailable: the choice only lasts for this visit
-    }
-  }
-
-  return (
-    <div>
-      <div
-        className={styles.viewSwitch}
-        role="group"
-        aria-label="Edit the flow as"
-      >
-        {(["outline", "canvas"] as const).map((v) => (
-          <button
-            key={v}
-            type="button"
-            className={view === v ? styles.viewActive : styles.viewButton}
-            aria-pressed={view === v}
-            onClick={() => choose(v)}
-          >
-            {v === "outline" ? "Outline" : "Canvas"}
-          </button>
-        ))}
-      </div>
-      {view === "canvas" ? (
-        <Suspense
-          fallback={<LoadingState block>Loading the canvas…</LoadingState>}
-        >
-          <CanvasEditor />
-        </Suspense>
-      ) : (
-        <OutlineFlow />
-      )}
-    </div>
-  );
+  return <OutlineFlow />;
 }

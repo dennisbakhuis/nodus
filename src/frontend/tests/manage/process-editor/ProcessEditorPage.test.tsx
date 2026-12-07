@@ -6,7 +6,7 @@ import {
   within,
 } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type {
   MethodDefinition,
   VersionDetail,
@@ -30,6 +30,20 @@ const api = vi.hoisted(() => ({
 }));
 
 vi.mock("../../../src/api/methods", () => api);
+
+beforeAll(() => {
+  class ResizeObserverStub {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
+  vi.stubGlobal("ResizeObserver", ResizeObserverStub);
+  class DOMMatrixStub {
+    m22 = 1;
+    constructor() {}
+  }
+  vi.stubGlobal("DOMMatrixReadOnly", DOMMatrixStub);
+});
 
 function version(over: Partial<VersionDetail> = {}): VersionDetail {
   return {
@@ -112,12 +126,68 @@ beforeEach(() => {
 
 async function ready() {
   renderEditor();
+  await screen.findByRole("heading", {
+    level: 1,
+    name: "Five-phase innovation funnel",
+  });
+}
+
+async function outline() {
+  await ready();
+  fireEvent.click(screen.getByRole("button", { name: "Outline" }));
   await screen.findByRole("tab", { name: /Flow/ });
 }
 
 describe("ProcessEditorPage", () => {
-  it("renders the bundled method and its tabs", async () => {
+  it("opens in the diagram view with the palette and the checks", async () => {
     await ready();
+    expect(screen.getByRole("button", { name: "Diagram" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(
+      await screen.findByRole("group", { name: "Palette" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("group", { name: "Method settings" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Checks" })).toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: /Flow/ })).toBeNull();
+  });
+
+  it("selects the element of an issue from the checks strip", async () => {
+    api.validateMethod.mockResolvedValue({
+      issues: [
+        {
+          severity: "error",
+          code: "checkpoint_no_authority",
+          message: "Checkpoint needs an authority",
+          path: "phases.0.checkpoints.0",
+        },
+      ],
+      method_exists: true,
+      comparison: null,
+    });
+    await ready();
+    const strip = await screen.findByRole("region", { name: "Checks" });
+    fireEvent.click(within(strip).getByRole("button", { name: /Checks/ }));
+    fireEvent.click(
+      await within(strip).findByRole("button", {
+        name: /Checkpoint needs an authority/,
+      }),
+    );
+    const side = document.querySelector("[data-editor-panel]") as HTMLElement;
+    await waitFor(() =>
+      expect(
+        (within(side).getByLabelText("Checkpoint label") as HTMLInputElement)
+          .value,
+      ).toBe("Ideation decision"),
+    );
+    expect(screen.getByRole("img", { name: "1 error" })).toBeInTheDocument();
+  });
+
+  it("renders the bundled method and its tabs", async () => {
+    await outline();
     expect(
       screen.getByRole("heading", { name: "Five-phase innovation funnel" }),
     ).toBeTruthy();
@@ -133,7 +203,7 @@ describe("ProcessEditorPage", () => {
     ]) {
       expect(screen.getByRole("tab", { name })).toBeTruthy();
     }
-    expect(screen.getByRole("link", { name: /Back to Process/ })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Back to Manage/ })).toBeTruthy();
     expect(
       screen.getByText(/Based on version 1. No changes yet./),
     ).toBeTruthy();
@@ -141,7 +211,7 @@ describe("ProcessEditorPage", () => {
   });
 
   it("marks an edit as unsaved and saves the draft", async () => {
-    await ready();
+    await outline();
     fireEvent.click(screen.getByRole("tab", { name: "Settings" }));
     fireEvent.change(screen.getByLabelText("Name"), {
       target: { value: "Renamed funnel" },
@@ -160,7 +230,7 @@ describe("ProcessEditorPage", () => {
   });
 
   it("undoes an edit", async () => {
-    await ready();
+    await outline();
     fireEvent.click(screen.getByRole("tab", { name: "Settings" }));
     fireEvent.change(screen.getByLabelText("Name"), {
       target: { value: "Other" },
@@ -184,7 +254,7 @@ describe("ProcessEditorPage", () => {
       method_exists: true,
       comparison: null,
     });
-    await ready();
+    await outline();
     const button = await screen.findByRole("button", {
       name: /Checkpoint needs an authority/,
     });
@@ -253,7 +323,7 @@ describe("ProcessEditorPage", () => {
   });
 
   it("confirms before removing and cleans up", async () => {
-    await ready();
+    await outline();
     fireEvent.click(
       screen.getByRole("button", { name: /Remove phase Exploration/ }),
     );
@@ -284,7 +354,7 @@ describe("ProcessEditorPage", () => {
   });
 
   it("treats a help-only edit as a change and omits blank help", async () => {
-    await ready();
+    await outline();
     fireEvent.click(
       screen.getByRole("button", { name: /Help for project leads/ }),
     );
@@ -314,7 +384,7 @@ describe("ProcessEditorPage", () => {
       for (const step of phase.steps ?? []) delete step.help;
     }
     api.getVersion.mockResolvedValue(version({ definition: bare }));
-    await ready();
+    await outline();
     fireEvent.click(screen.getByRole("tab", { name: "Overview" }));
     fireEvent.change(screen.getByLabelText("Overview of the process"), {
       target: { value: "How it works" },
@@ -351,7 +421,7 @@ describe("ProcessEditorPage", () => {
       method_exists: true,
       comparison: null,
     });
-    await ready();
+    await outline();
     const button = await screen.findByRole("button", {
       name: /raw HTML, which is not shown/,
     });

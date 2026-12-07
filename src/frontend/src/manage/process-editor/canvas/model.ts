@@ -1,16 +1,12 @@
 /**
  * Pure mapping of a method definition to canvas nodes and edges.
  *
- * Positions come from the read-only viewer's layout, so the canvas is always
+ * Positions come from the editor's automatic layout, so the canvas is always
  * "tidy": nothing about the arrangement is stored in the method.
  */
 
 import { MarkerType, type Edge, type Node } from "@xyflow/react";
-import {
-  layoutMethod,
-  pathIndex,
-  type MethodLayout,
-} from "../../../funnel/methodLayout";
+import { pathIndex } from "../../../funnel/methodLayout";
 import type {
   CheckpointRule,
   EndStateKind,
@@ -18,7 +14,9 @@ import type {
   MethodDefinition,
   MethodOutcome,
 } from "../../../funnel/methodTypes";
-import { checkpointNumbers } from "../describe";
+import { RULE_NAMES, authorityLabel, checkpointNumbers } from "../describe";
+import type { ChangeMark, IssueCount } from "./annotate";
+import { FAN_STEP, editorLayout, type EditorLayout } from "./layout";
 import { REFS, phaseSequence, type ListRef } from "../operations";
 
 export type NodeKind =
@@ -41,6 +39,13 @@ export type CanvasNodeData = {
   required?: boolean;
   endKind?: EndStateKind;
   index?: number;
+  deciders?: string;
+  assessments?: string[];
+  deliverables?: number;
+  restricted?: string | null;
+  exits?: { effect: string; label: string }[];
+  issues?: IssueCount;
+  change?: ChangeMark;
 };
 
 export type CanvasNode = Node<CanvasNodeData>;
@@ -95,10 +100,23 @@ export function parseNodeId(id: string): ParsedId | null {
   return null;
 }
 
+export const FAN_OFFSETS = [-3, -2, -1, 0, 1, 2, 3].map((n) => n * FAN_STEP);
+
+/** The handle of the n-th of `count` forward arrows, spread around the middle. */
+export function fanHandle(n: number, count: number): string {
+  const raw = Math.round((n - (count - 1) / 2) * 2) * FAN_STEP;
+  const offset = Math.max(-3 * FAN_STEP, Math.min(3 * FAN_STEP, raw));
+  return `f${offset}`;
+}
+
 function outcomeLabel(
   outcome: MethodOutcome,
   paths: ReturnType<typeof pathIndex>,
+  forward: boolean,
 ): string {
+  if (forward && outcome.sets_path) {
+    return paths.get(outcome.sets_path)?.label ?? outcome.label;
+  }
   const set = outcome.sets_path
     ? ` (path: ${paths.get(outcome.sets_path)?.label ?? outcome.sets_path})`
     : "";
@@ -122,9 +140,10 @@ function outcomeEdge(
     target: target.id,
     targetHandle: target.handle,
     type: "default",
-    label: outcomeLabel(outcome, paths),
-    labelBgPadding: [4, 2],
-    labelBgBorderRadius: 3,
+    label: outcomeLabel(outcome, paths, target.kind === "advance"),
+    labelBgPadding: [6, 3],
+    labelBgBorderRadius: 4,
+    labelBgStyle: { fill: "var(--color-white)", fillOpacity: 0.95 },
     markerEnd: { type: MarkerType.ArrowClosed, color: colour },
     style: {
       stroke: colour,
@@ -142,17 +161,43 @@ function outcomeEdge(
   };
 }
 
+/** Who decides at a checkpoint, in a few words. */
+export function deciders(def: MethodDefinition, cp: MethodCheckpoint): string {
+  const names = (cp.authorities ?? []).map((a) => authorityLabel(def, a));
+  if (cp.rule === "team_records") return "The team records it";
+  if (names.length > 0) return names.join(", ");
+  return cp.rule === "auto_if_safe" ? "Passes if safe" : "Nobody named yet";
+}
+
+/** The tracks and routes a step or checkpoint is limited to, or null. */
+export function restriction(
+  def: MethodDefinition,
+  element: { tracks?: string[] | null; paths?: string[] | null },
+): string | null {
+  const paths = pathIndex(def);
+  const parts = [
+    ...(element.tracks ?? []).map(
+      (k) => `track ${def.tracks?.find((t) => t.key === k)?.label ?? k}`,
+    ),
+    ...(element.paths ?? []).map((k) => `route ${paths.get(k)?.label ?? k}`),
+  ];
+  return parts.length > 0 ? `Only for ${parts.join(", ")}` : null;
+}
+
 /** Every node and edge of the canvas for a definition. */
 export function buildCanvas(def: MethodDefinition): {
-  layout: MethodLayout;
+  layout: EditorLayout;
   nodes: CanvasNode[];
   edges: CanvasEdge[];
 } {
-  const layout = layoutMethod(def);
+  const layout = editorLayout(def);
   const paths = pathIndex(def);
   const numbers = checkpointNumbers(def);
   const nodes: CanvasNode[] = [];
   const edges: CanvasEdge[] = [];
+  const stepIndex = new Map(
+    def.phases.flatMap((ph) => (ph.steps ?? []).map((st) => [st.key, st])),
+  );
 
   layout.groups.forEach((g, i) => {
     nodes.push({
@@ -210,13 +255,14 @@ export function buildCanvas(def: MethodDefinition): {
       }),
     );
     p.steps.forEach((s) => {
+      const step = stepIndex.get(s.key);
       nodes.push({
         id: nodeId.step(s.key),
         type: "step",
         parentId: nodeId.phase(p.key),
         position: { x: s.x - p.x, y: s.y - p.y },
         width: s.width,
-        height: Math.min(s.height, 40),
+        height: s.height,
         zIndex: 2,
         data: {
           kind: "step",
@@ -225,6 +271,8 @@ export function buildCanvas(def: MethodDefinition): {
           path: s.path,
           phaseKey: p.key,
           badge: s.lane ? null : s.badge,
+          deliverables: step?.deliverables?.length ?? 0,
+          restricted: step ? restriction(def, step) : null,
         },
       });
     });
@@ -237,9 +285,9 @@ export function buildCanvas(def: MethodDefinition): {
     nodes.push({
       id: nodeId.checkpoint(c.key),
       type: "checkpoint",
-      position: { x: c.x - c.size / 2, y: c.y - c.size / 2 },
-      width: c.size,
-      height: c.size,
+      position: { x: c.box.x, y: c.box.y },
+      width: c.box.width,
+      height: c.box.height,
       draggable: false,
       zIndex: 3,
       data: {
@@ -252,30 +300,24 @@ export function buildCanvas(def: MethodDefinition): {
         rule: c.rule,
         required: c.required,
         badge: cp ? c.badge : null,
+        deciders: cp ? deciders(def, cp) : "",
+        assessments: (cp?.form?.questionnaires ?? []).map(
+          (k) => def.questionnaires?.find((q) => q.key === k)?.label ?? k,
+        ),
+        restricted: cp ? restriction(def, cp) : null,
+        exits: (cp?.outcomes ?? [])
+          .filter((o) => o.effect !== "advance" && o.effect !== "complete")
+          .map((o) => ({ effect: o.effect, label: o.label })),
       },
     });
   });
 
-  const stoppedEnds = layout.endStates.filter((e) => e.kind === "stopped");
-  const phasesBottom = Math.max(0, ...layout.phases.map((p) => p.y + p.height));
-  const stoppedWidth = 150;
-  const stoppedStart =
-    (layout.width - stoppedEnds.length * (stoppedWidth + 16)) / 2;
   layout.endStates.forEach((e) => {
-    const stoppedAt = stoppedEnds.indexOf(e);
-    const spot =
-      e.kind === "stopped"
-        ? {
-            x: stoppedStart + stoppedAt * (stoppedWidth + 16),
-            y: phasesBottom + 110,
-            width: stoppedWidth,
-          }
-        : { x: e.x, y: e.y, width: e.width };
     nodes.push({
       id: nodeId.end(e.key),
       type: "end",
-      position: { x: spot.x, y: spot.y },
-      width: spot.width,
+      position: { x: e.x, y: e.y },
+      width: e.width,
       height: e.height,
       draggable: false,
       zIndex: 2,
@@ -305,14 +347,18 @@ export function buildCanvas(def: MethodDefinition): {
       const cpPath = `phases.${i}.checkpoints.${j}`;
       const position = cp.position ?? "phase_end";
       const afterStep = typeof position === "object";
+      const inColumn =
+        afterStep &&
+        (phase.steps ?? []).some((s) => s.key === position.after_step);
       edges.push({
         id: `link:${cp.key}`,
-        source: afterStep
+        source: inColumn
           ? nodeId.step(position.after_step)
           : nodeId.phase(phase.key),
-        sourceHandle: "out",
+        sourceHandle: inColumn ? "below" : "out",
         target: nodeId.checkpoint(cp.key),
-        targetHandle: "in",
+        targetHandle: inColumn ? "top" : "in",
+        type: inColumn ? "straight" : "default",
         selectable: false,
         focusable: false,
         style: { stroke: EDGE_COLOURS.link },
@@ -324,9 +370,13 @@ export function buildCanvas(def: MethodDefinition): {
           path: cpPath,
         },
       });
+      const forward = (cp.outcomes ?? []).filter(
+        (o) => o.effect === "advance" && !afterStep && next,
+      );
       (cp.outcomes ?? []).forEach((outcome, k) => {
         const path = `${cpPath}.outcomes.${k}`;
         if (outcome.effect === "advance" && !afterStep && next) {
+          const handle = fanHandle(forward.indexOf(outcome), forward.length);
           edges.push(
             outcomeEdge(
               cp,
@@ -334,8 +384,8 @@ export function buildCanvas(def: MethodDefinition): {
               outcome,
               path,
               paths,
-              { id: nodeId.phase(next.key), handle: "in", kind: "advance" },
-              "out",
+              { id: nodeId.phase(next.key), handle, kind: "advance" },
+              handle,
             ),
           );
         } else if (
@@ -503,4 +553,43 @@ export function removalFor(
     }
   }
   return null;
+}
+
+/** A node in words, for its accessible name. */
+export function describeNode(data: CanvasNodeData): string {
+  const parts: string[] = [];
+  if (data.kind === "phase") {
+    parts.push(`Phase ${(data.index ?? 0) + 1}: ${data.label}`);
+  } else if (data.kind === "step") {
+    parts.push(`Step: ${data.label}`);
+    const n = data.deliverables ?? 0;
+    if (n > 0) parts.push(`${n} deliverable${n === 1 ? "" : "s"}`);
+  } else if (data.kind === "checkpoint") {
+    parts.push(`Checkpoint C${data.number ?? ""}: ${data.label}`);
+    if (data.rule) parts.push(RULE_NAMES[data.rule]);
+    if (data.deciders) parts.push(`Decided by: ${data.deciders}`);
+    if ((data.assessments ?? []).length > 0) {
+      parts.push(`Self-assessment: ${(data.assessments ?? []).join(", ")}`);
+    }
+    if (data.required === false) parts.push("Optional");
+  } else if (data.kind === "end") {
+    parts.push(
+      `${data.endKind === "completed" ? "Completed" : "Stopped"} end state: ${data.label}`,
+    );
+  } else {
+    return data.label;
+  }
+  if (data.restricted) parts.push(data.restricted);
+  if (data.issues) {
+    const { errors, warnings } = data.issues;
+    if (errors > 0) parts.push(`${errors} error${errors === 1 ? "" : "s"}`);
+    if (warnings > 0) {
+      parts.push(`${warnings} warning${warnings === 1 ? "" : "s"}`);
+    }
+  }
+  if (data.change === "new") parts.push("New since the published version");
+  if (data.change === "changed") {
+    parts.push("Changed since the published version");
+  }
+  return parts.join(". ");
 }

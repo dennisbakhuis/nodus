@@ -3,6 +3,7 @@ import {
   ControlButton,
   Controls,
   MiniMap,
+  Panel,
   ReactFlow,
   ReactFlowProvider,
   useReactFlow,
@@ -20,7 +21,24 @@ import {
   type KeyboardEvent,
 } from "react";
 import type { Point } from "../../../funnel/methodLayout";
+import type { Comparison, Issue } from "../../../funnel/methodTypes";
 import { useEditor } from "../context";
+import { issueTarget, tabMarks } from "../issues";
+import { CanvasActionsContext, type CanvasActions } from "./actions";
+import {
+  changeMarks,
+  dimmedNodes,
+  highlightOptions,
+  issueCounts,
+  parseHighlight,
+} from "./annotate";
+import {
+  canDuplicate,
+  duplicateNode,
+  insertAt,
+  renameNode,
+  type InsertBlock,
+} from "./edits";
 import {
   addAtSelection,
   connectCheckpoint,
@@ -33,11 +51,15 @@ import {
   type DropTarget,
   type GestureResult,
 } from "./gestures";
-import { Inspector, type Selection } from "./Inspector";
+import type { Selection } from "./Inspector";
 import { CANVAS_JUMP_EVENT, takePendingJump } from "./jump";
+import { BLOCK_MIME, LeftColumn } from "./LeftColumn";
+import { IssueStrip } from "./IssueStrip";
 import {
   buildCanvas,
+  describeNode,
   flowOrder,
+  nodeId,
   parseNodeId,
   removalFor,
   selectionForPath,
@@ -45,10 +67,25 @@ import {
   type CanvasNode,
 } from "./model";
 import { nodeTypes } from "./nodes";
+import { SidePanel, type SectionTab } from "./SidePanel";
 import styles from "./Canvas.module.css";
 
-const BLOCK_MIME = "application/x-nodus-block";
 const HINT_ID = "canvas-hint";
+const FIRST_FIELD = ["input", "select", "textarea", "button"]
+  .map((tag) => `[data-side-body] ${tag}`)
+  .join(", ");
+const START_MARGIN = 32;
+const START_ZOOM = 1;
+const NO_CHANGES = new Map<string, "new" | "changed">();
+
+export type WorkspaceProps = {
+  issues: Issue[];
+  validating: boolean;
+  validationError: string | null;
+  comparison: Comparison | null;
+  methodExists: boolean;
+  keyEditable: boolean;
+};
 
 function pointer(event: MouseEvent | TouchEvent): Point | null {
   if ("changedTouches" in event) {
@@ -65,55 +102,113 @@ function targetOfNode(id: string): DropTarget {
   return null;
 }
 
-function CanvasInner() {
-  const { def, apply, remove } = useEditor();
+function Workspace({
+  issues,
+  validating,
+  validationError,
+  comparison,
+  methodExists,
+  keyEditable,
+}: WorkspaceProps) {
+  const { def, apply, remove, jumpTo, reveal } = useEditor();
   const flow = useReactFlow();
   const built = useMemo(() => buildCanvas(def), [def]);
   const [selection, setSelection] = useState<Selection | null>(null);
+  const [sections, setSections] = useState<SectionTab[]>([]);
+  const [collapsed, setCollapsed] = useState(true);
+  const [stripOpen, setStripOpen] = useState(false);
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [highlight, setHighlight] = useState("");
+  const [showChanges, setShowChanges] = useState(true);
+  const [showExits, setShowExits] = useState(false);
   const [dragged, setDragged] = useState<Record<string, Point>>({});
   const [notice, setNotice] = useState<string | null>(null);
   const [refused, setRefused] = useState(false);
   const [showMap, setShowMap] = useState(false);
   const [dropActive, setDropActive] = useState(false);
+  const [focusPanel, setFocusPanel] = useState(0);
   const canvasRef = useRef<HTMLDivElement>(null);
-  const inspectorRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLElement>(null);
+  const returnFocus = useRef<HTMLElement | null>(null);
   const items = useMemo(() => paletteItems(), []);
+
+  const shownEdges = useMemo(
+    () =>
+      showExits
+        ? built.edges
+        : built.edges.filter(
+            (e) => e.data?.kind !== "return" && e.data?.kind !== "stop",
+          ),
+    [built.edges, showExits],
+  );
 
   const active = useMemo<Selection | null>(() => {
     if (!selection) return null;
     const list: { id: string }[] =
-      selection.type === "node" ? built.nodes : built.edges;
+      selection.type === "node" ? built.nodes : shownEdges;
     return list.some((e) => e.id === selection.id) ? selection : null;
-  }, [selection, built]);
+  }, [selection, built.nodes, shownEdges]);
+
+  const counts = useMemo(() => issueCounts(def, issues), [def, issues]);
+  const changes = useMemo(
+    () =>
+      comparison && showChanges ? changeMarks(comparison.changes) : NO_CHANGES,
+    [comparison, showChanges],
+  );
+  const filters = useMemo(() => highlightOptions(def), [def]);
+  const chosen = filters.some((f) => f.value === highlight) ? highlight : "";
+  const dimmed = useMemo(
+    () => dimmedNodes(def, parseHighlight(chosen)),
+    [def, chosen],
+  );
+  const marks = useMemo(() => tabMarks(def, issues), [def, issues]);
 
   const nodes = useMemo<CanvasNode[]>(
     () =>
-      built.nodes.map((n) => ({
-        ...n,
-        position: dragged[n.id] ?? n.position,
-        selected: active?.type === "node" && active.id === n.id,
-      })),
-    [built.nodes, dragged, active],
+      built.nodes.map((n) => {
+        const data = {
+          ...n.data,
+          issues: counts.get(n.id),
+          change: changes.get(n.id),
+        };
+        return {
+          ...n,
+          data,
+          ariaLabel: n.focusable === false ? undefined : describeNode(data),
+          className: dimmed.has(n.id) ? styles.dimmed : undefined,
+          position: dragged[n.id] ?? n.position,
+          selected: active?.type === "node" && active.id === n.id,
+        };
+      }),
+    [built.nodes, counts, changes, dimmed, dragged, active],
   );
 
   const edges = useMemo<CanvasEdge[]>(
     () =>
-      built.edges.map((e) =>
-        active?.type === "edge" && active.id === e.id
+      shownEdges.map((e) => {
+        const faded = dimmed.has(e.source) || dimmed.has(e.target);
+        const style = faded ? { ...e.style, opacity: 0.2 } : e.style;
+        return active?.type === "edge" && active.id === e.id
           ? {
               ...e,
               selected: true,
-              style: { ...e.style, strokeWidth: 3 },
+              style: { ...style, strokeWidth: 3 },
               zIndex: 10,
             }
-          : e,
-      ),
-    [built.edges, active],
+          : { ...e, style };
+      }),
+    [shownEdges, active, dimmed],
   );
 
   const tell = useCallback((text: string | null, bad = false) => {
     setNotice(text);
     setRefused(bad);
+  }, []);
+
+  const select = useCallback((next: Selection | null) => {
+    setSelection(next);
+    setSections([]);
+    if (next) setCollapsed(false);
   }, []);
 
   const commit = useCallback(
@@ -126,10 +221,96 @@ function CanvasInner() {
         apply(() => result.definition);
         tell(null);
       }
-      if (result.select) setSelection({ type: "node", id: result.select });
+      if (result.select) select({ type: "node", id: result.select });
       return result.definition !== def;
     },
-    [apply, def, tell],
+    [apply, def, tell, select],
+  );
+
+  const focusNode = useCallback((id: string) => {
+    const el = canvasRef.current?.querySelector<HTMLElement>(
+      `.react-flow__node[data-id="${id}"]`,
+    );
+    el?.focus();
+  }, []);
+
+  useEffect(() => {
+    if (focusPanel === 0) return;
+    panelRef.current?.querySelector<HTMLElement>("h2")?.focus();
+  }, [focusPanel]);
+
+  const openSection = useCallback(
+    (tab: SectionTab, push = false) => {
+      if (!push || sections.length === 0) {
+        returnFocus.current = document.activeElement as HTMLElement | null;
+      }
+      setSections((prev) => (push ? [...prev, tab] : [tab]));
+      setCollapsed(false);
+      setFocusPanel((n) => n + 1);
+    },
+    [sections.length],
+  );
+
+  const openLinked = useCallback(
+    (tab: SectionTab, path: string) => {
+      openSection(tab, true);
+      reveal(path);
+    },
+    [openSection, reveal],
+  );
+
+  const back = useCallback(() => {
+    setSections((prev) => prev.slice(0, -1));
+    setFocusPanel((n) => n + 1);
+  }, []);
+
+  const closePanel = useCallback(() => {
+    const target = returnFocus.current;
+    const fallback = active?.type === "node" ? active.id : null;
+    setSections([]);
+    setSelection(null);
+    returnFocus.current = null;
+    window.setTimeout(() => {
+      if (target && target.isConnected && target !== document.body) {
+        target.focus();
+      } else if (fallback) {
+        focusNode(fallback);
+      }
+    }, 0);
+  }, [active, focusNode]);
+
+  const duplicate = useCallback(
+    (id: string) => {
+      commit(duplicateNode(def, id));
+    },
+    [commit, def],
+  );
+
+  const actions = useMemo<CanvasActions>(
+    () => ({
+      renaming,
+      showExits,
+      startRename: (id) => setRenaming(id),
+      finishRename: (id, label, refocus) => {
+        setRenaming(null);
+        if (label !== null) {
+          const next = renameNode(def, id, label);
+          if (next !== def) apply(() => next);
+        }
+        if (refocus) window.setTimeout(() => focusNode(id), 0);
+      },
+      insert: (
+        phaseKey: string,
+        afterStep: string | null,
+        block: InsertBlock,
+      ) => {
+        const result = insertAt(def, phaseKey, afterStep, block);
+        if (commit(result) && result.ok && result.select) {
+          setRenaming(result.select);
+        }
+      },
+    }),
+    [renaming, showExits, def, apply, commit, focusNode],
   );
 
   const onNodesChange = useCallback((changes: NodeChangeset<CanvasNode>) => {
@@ -203,18 +384,12 @@ function CanvasInner() {
     setDropActive(true);
   }
 
-  const focusNode = useCallback((id: string) => {
-    const el = canvasRef.current?.querySelector<HTMLElement>(
-      `.react-flow__node[data-id="${id}"]`,
-    );
-    el?.focus();
-  }, []);
-
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     const el = event.target as HTMLElement;
     if (el.closest("input, textarea, select")) return;
     const order = flowOrder(def);
     const current = active?.type === "node" ? order.indexOf(active.id) : -1;
+    const mod = event.ctrlKey || event.metaKey;
     if (
       ["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp"].includes(event.key)
     ) {
@@ -223,22 +398,30 @@ function CanvasInner() {
         event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : -1;
       const next = order[Math.max(0, current + step)] ?? order[0];
       if (next) {
-        setSelection({ type: "node", id: next });
+        select({ type: "node", id: next });
         focusNode(next);
       }
     } else if (event.key === "Enter") {
       const id = el.closest<HTMLElement>(".react-flow__node")?.dataset["id"];
       if (id && id !== active?.id && order.includes(id)) {
-        setSelection({ type: "node", id });
+        select({ type: "node", id });
       }
       event.preventDefault();
       window.setTimeout(
         () =>
-          inspectorRef.current
-            ?.querySelector<HTMLElement>("input, select, textarea, button")
-            ?.focus(),
+          panelRef.current?.querySelector<HTMLElement>(FIRST_FIELD)?.focus(),
         0,
       );
+    } else if (event.key === "F2") {
+      if (active?.type === "node" && removalFor(def, active)) {
+        event.preventDefault();
+        setRenaming(active.id);
+      }
+    } else if (mod && event.key.toLowerCase() === "d") {
+      if (active?.type === "node" && canDuplicate(active.id)) {
+        event.preventDefault();
+        duplicate(active.id);
+      }
     } else if (event.key === "Delete" || event.key === "Backspace") {
       const removal = removalFor(def, active);
       if (!removal) return;
@@ -251,13 +434,26 @@ function CanvasInner() {
     }
   }
 
-  const jumpTo = useCallback(
+  const jumpToPath = useCallback(
     (path: string) => {
+      const tab = issueTarget(def, path).tab;
+      if (tab !== "flow") {
+        setSections([tab]);
+        setCollapsed(false);
+        return;
+      }
       const found = selectionForPath(def, path);
       if (!found) return;
-      setSelection(found);
+      const drawn =
+        found.type === "node" || shownEdges.some((e) => e.id === found.id);
+      const target: Selection = drawn
+        ? found
+        : { type: "node", id: nodeId.checkpoint(found.id.split(":")[1] ?? "") };
+      select(target);
       const nodeIdToShow =
-        found.type === "node" ? found.id : `cp:${found.id.split(":")[1] ?? ""}`;
+        target.type === "node"
+          ? target.id
+          : nodeId.checkpoint(target.id.split(":")[1] ?? "");
       window.setTimeout(() => {
         void flow.fitView({
           nodes: [{ id: nodeIdToShow }],
@@ -265,16 +461,15 @@ function CanvasInner() {
           maxZoom: 1.2,
           padding: 1.2,
         });
-        focusNode(nodeIdToShow);
       }, 60);
     },
-    [def, flow, focusNode],
+    [def, flow, shownEdges, select],
   );
 
-  const jumpRef = useRef(jumpTo);
+  const jumpRef = useRef(jumpToPath);
   useEffect(() => {
-    jumpRef.current = jumpTo;
-  }, [jumpTo]);
+    jumpRef.current = jumpToPath;
+  }, [jumpToPath]);
 
   useEffect(() => {
     const pending = takePendingJump();
@@ -286,45 +481,27 @@ function CanvasInner() {
     return () => window.removeEventListener(CANVAS_JUMP_EVENT, onJump);
   }, []);
 
+  const section = sections[sections.length - 1] ?? null;
+
   return (
-    <div className={styles.shell}>
-      <div className={styles.toolbar} role="group" aria-label="Palette">
-        <span className={styles.toolbarTitle}>Add</span>
-        {items.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            className={styles.block}
-            draggable
-            title={item.hint}
-            onDragStart={(event) => {
-              event.dataTransfer.setData(BLOCK_MIME, item.id);
-              event.dataTransfer.effectAllowed = "copy";
-            }}
-            onClick={() =>
-              commit(
-                addAtSelection(
-                  def,
-                  built.layout,
-                  item.id as BlockId,
-                  active?.type === "node" ? active.id : null,
-                ),
-              )
-            }
-          >
-            + {item.label}
-          </button>
-        ))}
-        <p
-          className={`${styles.status} ${refused ? styles.refusal : ""}`}
-          role="status"
-          aria-live="polite"
-        >
-          {notice ??
-            "Drag a block onto the canvas, or select a phase and click a block to add it there. Select anything to edit it. Drag from a checkpoint's dot onto a phase or end state to connect."}
-        </p>
-      </div>
-      <div className={styles.stage}>
+    <CanvasActionsContext.Provider value={actions}>
+      <div className={styles.workspace}>
+        <LeftColumn
+          items={items}
+          active={section}
+          marks={marks}
+          onOpenSection={(tab) => openSection(tab)}
+          onAdd={(id) =>
+            commit(
+              addAtSelection(
+                def,
+                built.layout,
+                id as BlockId,
+                active?.type === "node" ? active.id : null,
+              ),
+            )
+          }
+        />
         <div
           ref={canvasRef}
           className={`${styles.canvas} ${dropActive ? styles.dropActive : ""}`}
@@ -335,30 +512,31 @@ function CanvasInner() {
           aria-describedby={HINT_ID}
         >
           <p id={HINT_ID} className={styles.visuallyHidden}>
-            This canvas is a visual way to edit the flow. The Outline view edits
-            the same method and is the fully accessible alternative. Use the
-            arrow keys to move between elements in flow order, Enter to open the
-            inspector and Delete to remove the selected element.
+            This diagram is a visual way to edit the flow. The Outline view
+            edits the same method and is the fully accessible alternative. Use
+            the arrow keys to move between elements in flow order, Enter to open
+            the form, F2 to rename, Control or Command with D to duplicate and
+            Delete to remove the selected element.
           </p>
           <ReactFlow
             className={styles.flow}
-            aria-label="Flow canvas"
+            aria-label="Flow diagram"
             nodes={nodes}
             edges={edges}
             nodeTypes={nodeTypes}
             onNodesChange={onNodesChange}
             onNodeClick={(_e, node) => {
-              setSelection({ type: "node", id: node.id });
+              select({ type: "node", id: node.id });
               tell(null);
             }}
             onEdgeClick={(_e, edge) => {
               if (edge.data?.kind === "link") return;
-              setSelection({ type: "edge", id: edge.id });
+              select({ type: "edge", id: edge.id });
               tell(null);
             }}
             onPaneClick={() => setSelection(null)}
             onNodeDragStart={(_e, node) =>
-              setSelection({ type: "node", id: node.id })
+              select({ type: "node", id: node.id })
             }
             onNodeDragStop={onNodeDragStop}
             onConnectEnd={onConnectEnd}
@@ -366,15 +544,76 @@ function CanvasInner() {
             disableKeyboardA11y
             multiSelectionKeyCode={null}
             selectionKeyCode={null}
+            zoomOnDoubleClick={false}
             edgesFocusable={false}
             connectionRadius={20}
             minZoom={0.2}
             maxZoom={1.6}
-            fitView
-            fitViewOptions={{ padding: 0.08 }}
+            defaultViewport={{
+              x: START_MARGIN - (built.layout.phases[0]?.x ?? 0),
+              y: START_MARGIN - built.layout.top,
+              zoom: START_ZOOM,
+            }}
+            fitViewOptions={{ padding: 0.04, minZoom: 0.55 }}
           >
             <Background gap={24} />
-            <Controls showInteractive={false} position="bottom-left">
+            <Panel position="top-center">
+              <p
+                className={`${styles.notice} ${notice ? styles.noticeShown : ""} ${refused ? styles.refusal : ""}`}
+                role="status"
+                aria-live="polite"
+              >
+                {notice}
+              </p>
+            </Panel>
+            <Panel position="top-right">
+              <div
+                className={styles.viewOptions}
+                role="group"
+                aria-label="Diagram options"
+              >
+                {filters.length > 0 && (
+                  <label className={styles.viewOption}>
+                    <span>Highlight</span>
+                    <select
+                      value={chosen}
+                      onChange={(e) => setHighlight(e.target.value)}
+                    >
+                      <option value="">All tracks and routes</option>
+                      {filters.map((f) => (
+                        <option key={f.value} value={f.value}>
+                          {f.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                {comparison && (
+                  <label className={styles.viewOption}>
+                    <input
+                      type="checkbox"
+                      checked={showChanges}
+                      onChange={(e) => setShowChanges(e.target.checked)}
+                    />
+                    <span>Mark changes since the published version</span>
+                  </label>
+                )}
+                <label className={styles.viewOption}>
+                  <input
+                    type="checkbox"
+                    checked={showExits}
+                    onChange={(e) => setShowExits(e.target.checked)}
+                  />
+                  <span>Show stops, holds and returns</span>
+                </label>
+              </div>
+            </Panel>
+            <Controls
+              className={styles.controls}
+              showInteractive={false}
+              position="bottom-left"
+              fitViewOptions={{ padding: 0.04 }}
+            >
               <ControlButton
                 onClick={() => setShowMap((v) => !v)}
                 title={showMap ? "Hide the minimap" : "Show the minimap"}
@@ -387,29 +626,40 @@ function CanvasInner() {
             {showMap && <MiniMap pannable zoomable />}
           </ReactFlow>
         </div>
-        {active && (
-          <aside
-            ref={inspectorRef}
-            className={styles.inspector}
-            aria-label="Inspector"
-          >
-            <Inspector
-              selection={active}
-              onRemoved={() => setSelection(null)}
-              onClose={() => setSelection(null)}
-            />
-          </aside>
-        )}
+        <SidePanel
+          ref={panelRef}
+          selection={active}
+          sections={sections}
+          collapsed={collapsed}
+          keyEditable={keyEditable}
+          onToggleCollapsed={() => setCollapsed((v) => !v)}
+          onBack={back}
+          onClose={closePanel}
+          onRemoved={() => setSelection(null)}
+          onDuplicate={duplicate}
+          onOpenSection={openLinked}
+        />
+        <IssueStrip
+          open={stripOpen}
+          onToggle={() => setStripOpen((v) => !v)}
+          issues={issues}
+          validating={validating}
+          validationError={validationError}
+          comparison={comparison}
+          def={def}
+          methodExists={methodExists}
+          onJump={(issue) => jumpTo(issue.path)}
+        />
       </div>
-    </div>
+    </CanvasActionsContext.Provider>
   );
 }
 
-/** The visual editor for the flow: the same draft as the outline. */
-export default function CanvasEditor() {
+/** The diagram workspace: palette, diagram, side panel and checks. */
+export default function CanvasEditor(props: WorkspaceProps) {
   return (
     <ReactFlowProvider>
-      <CanvasInner />
+      <Workspace {...props} />
     </ReactFlowProvider>
   );
 }

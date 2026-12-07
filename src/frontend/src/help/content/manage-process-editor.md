@@ -2,44 +2,32 @@
 
 ![The four checkpoint rules the presets build](figure:checkpoint-rules)
 
-The editor changes a method with forms instead of a file. It always works on a draft: nothing changes for running projects until you publish. Open it from the **Process** page with **Edit**, **Edit as new draft** or **New method**.
+The editor changes a method in a full-screen workspace. It always works on a draft: nothing changes for running projects until you publish. Open it from **Process** with **Edit**, **Edit as new draft** or **New method**.
 
-## The tabs
+## The diagram
 
-| Tab              | What you edit                                                     |
-| ---------------- | ----------------------------------------------------------------- |
-| Overview         | The text that opens How the process works, and a note for editors |
-| Flow             | Phases, steps, checkpoints and outcomes                           |
-| Self-assessments | Questions, the answers that need no review, and who reviews       |
-| Fields           | Information a phase asks for                                      |
-| Roles and RACI   | Roles, and who does what in each phase                            |
-| Authorities      | Who decides: a team or a role                                     |
-| Tracks and paths | Variants chosen at the start, and paths chosen by an outcome      |
-| Intake           | The questions for a new proposal                                  |
-| Settings         | Name, identifier prefix, review period and other options          |
+The editor opens on **Diagram**, with phases as columns.
 
-## To build the flow
+- **Add** on the left: drag a block onto the diagram, or select a phase or step and click a block.
+- Select anything to edit it in the panel on the right. Double-click a name to rename it in place, or press F2.
+- The **+** under a step or at the bottom of a phase adds a step or checkpoint there.
+- Delete removes the selected element after you confirm. **Duplicate** copies a step or checkpoint.
+- Drag steps and phases to move them; drag from a checkpoint's dot onto a phase or end state to connect it.
 
-![The six effects an outcome can have](figure:outcome-effects)
+A checkpoint shows its rule, who decides, any self-assessment, and chips for its stops, holds and returns; **Show stops, holds and returns** draws those as arrows. A number counts errors or warnings. **Highlight** dims what is not on one track or route, and **New** and **Changed** mark differences from the published version.
 
-On **Flow**, phases are cards in order. **Add to this phase** adds a step, or a checkpoint from a preset: **Decision**, **Self-check**, **Self-assessment** or **Notify and wait**. Each outcome has an effect (advance, stay, hold, return, stop or complete) and can put the project on a path.
+**Method settings** opens the lists that are not part of the flow: overview, self-assessments, fields, roles and RACI, authorities, tracks and paths, intake and settings. A checkpoint's form links to its self-assessment and decision-maker; **Back** returns. Escape goes back or closes the panel.
 
-Switch from **Outline** to **Canvas** to edit the same draft as a diagram. Drag blocks from **Add**, drag from a checkpoint's dot to connect it, and select anything to edit it in the side panel. The outline remains the fully accessible way to make every change.
+## The outline
 
-## To write help
+**Outline** shows the same draft as tabs and forms. It is the fully accessible way to make every change.
 
-Phases, steps, checkpoints, self-assessments, authorities, paths and tracks each have **Help for project leads**: markdown shown on project pages and on How the process works. **Insert figure** adds a built-in diagram. The **Overview** tab counts the steps and checkpoints that still lack help, and jumps to the first one.
+## Help and notes
 
-**Note for editors** is plain text for the people who maintain the method. Project pages never show it.
+Most elements have **Help for project leads**, shown on project pages. **Note for editors** is plain text that project pages never show. Help changes reach project leads after you publish.
 
-Help is part of the method, so project leads see a change only after you publish a new version.
+## Check, try and publish
 
-## To check and try
+**Checks** along the bottom lists errors and warnings; select one to go to it. Errors block publishing.
 
-**Checks** lists errors and warnings as you type; select one to jump to it. Errors block publishing. Checks also says whether your changes are compatible with the published version.
-
-**Try as project lead** walks a pretend project through the draft. Nothing is saved.
-
-## To save and publish
-
-**Save draft** stores your work, and **Undo** and **Redo** step through your edits. **Publish** saves, asks for a change summary and publishes. A breaking change adds a migration step; see [Process](help:manage-process).
+**Try as project lead** runs a pretend project without saving. **Save draft** stores your work, **Undo** and **Redo** step through edits, and **Publish** asks for a change summary. See [Process](help:manage-process).

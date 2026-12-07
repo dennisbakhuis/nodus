@@ -62,6 +62,21 @@ function tabFor(segments: string[]): EditorTab {
   }
 }
 
+/** The worst severity of the issues on each tab. */
+export function tabMarks(
+  def: MethodDefinition,
+  issues: Issue[],
+): Map<EditorTab, "error" | "warning"> {
+  const map = new Map<EditorTab, "error" | "warning">();
+  for (const issue of issues) {
+    const tabId = tabFor(issue.path === "" ? [] : issue.path.split("."));
+    if (issue.severity === "error" || !map.has(tabId)) {
+      map.set(tabId, issue.severity);
+    }
+  }
+  return map;
+}
+
 /** Identifier of a collapsible element of the editor. */
 export const openId = {
   phase: (key: string) => `phase:${key}`,

@@ -75,9 +75,26 @@ describe("buildCanvas", () => {
     }
   });
 
-  it("names the path an outcome sets in its label", () => {
-    const labelled = edges.filter((e) => String(e.label).includes("(path:"));
-    expect(labelled.length).toBeGreaterThan(0);
+  it("labels a forward arrow that sets a route with the route", () => {
+    const fan = edges.filter(
+      (e) =>
+        e.source === "cp:exploration-decision" && e.data?.kind === "advance",
+    );
+    expect(fan.map((e) => e.label)).toEqual([
+      "Go to Demonstration",
+      "Build",
+      "Buy",
+      "Partner",
+    ]);
+    expect(new Set(fan.map((e) => e.targetHandle)).size).toBe(4);
+    expect(fan.map((e) => e.sourceHandle)).toEqual(
+      fan.map((e) => e.targetHandle),
+    );
+  });
+
+  it("lists the outcomes that leave the forward flow on the checkpoint", () => {
+    const data = nodes.find((n) => n.id === "cp:ideation-decision")?.data;
+    expect(data?.exits?.map((e) => e.effect)).toEqual(["hold", "stop"]);
   });
 
   it("sends stop and complete outcomes to end states", () => {
