@@ -26,6 +26,7 @@ import { getPublishedVersion } from "../api/methods";
 import { Select } from "../shared/Select";
 import { StatusBanner } from "../shared/StatusBanner";
 import { ProposalCard } from "./ProposalCard";
+import { SimilarItems } from "./SimilarItems";
 import type {
   IntakeAnswers,
   IntakeMethod,
@@ -420,6 +421,7 @@ function ProposeForm({
           error={errors.summary}
           required
         />
+        <SimilarItems title={title} summary={summary} />
         {method && method.tracks.length > 0 && (
           <Select
             label="Track"

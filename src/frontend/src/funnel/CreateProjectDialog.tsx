@@ -8,6 +8,7 @@ import { Select } from "../shared/Select";
 import { StatusBanner } from "../shared/StatusBanner";
 import type { MethodTrack } from "./methodTypes";
 import type { MethodOption } from "./FunnelSidebar";
+import { SimilarItems } from "./SimilarItems";
 import type { CreateProjectBody, PersonOption } from "./projectTypes";
 
 type Props = {
@@ -174,6 +175,7 @@ function CreateForm({
         error={errors.summary}
         required
       />
+      <SimilarItems title={title} summary={summary} />
       <Input
         label="Division"
         value={division}
