@@ -1,0 +1,27 @@
+.stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  vertical-align: middle;
+}
+
+.dot {
+  box-sizing: border-box;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--color-neutral-border-strong);
+  border-radius: var(--radius-full);
+  background: var(--color-white);
+}
+
+.done {
+  border-color: var(--color-funnel-phase-2);
+  background: var(--color-funnel-phase-2);
+}
+
+.current {
+  width: 12px;
+  height: 12px;
+  border-color: var(--color-brand-dark-blue);
+  background: var(--color-brand-dark-blue);
+}

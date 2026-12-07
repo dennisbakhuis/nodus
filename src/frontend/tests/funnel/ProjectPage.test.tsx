@@ -78,13 +78,15 @@ describe("ProjectPage", () => {
     ).toHaveTextContent("Projects›INN-0042");
     expect(screen.getByText("Track: Technical Services")).toBeInTheDocument();
     expect(screen.getByText("Way forward: Buy")).toBeInTheDocument();
-    expect(screen.getByText("Needs review")).toBeInTheDocument();
+    expect(screen.getByText("Not checked recently")).toBeInTheDocument();
     expect(screen.getByText("Need a pilot site")).toBeInTheDocument();
     const phases = screen.getByRole("list", { name: "Phases" });
     expect(within(phases).getAllByRole("listitem")).toHaveLength(3);
-    expect(within(phases).getByText(/Decided 10 Oct 2026/)).toBeInTheDocument();
+    expect(within(phases).getByText("Done 10 Oct 2026")).toBeInTheDocument();
     expect(
-      screen.getByText("Next checkpoint: Pilot review"),
+      screen.getByText(
+        "Phase 2 of 3 · 0 of 1 step done · next: Pilot review (your team)",
+      ),
     ).toBeInTheDocument();
     expect(screen.getByText("Build the demo")).toBeInTheDocument();
     expect(screen.getByText("Sign the data agreement")).toBeInTheDocument();
@@ -96,7 +98,9 @@ describe("ProjectPage", () => {
     expect(screen.getByText("Core enabler")).toBeInTheDocument();
     expect(screen.getByText("Confluence page")).toBeInTheDocument();
     expect(screen.getByText(/INN-0007 Sister project/)).toBeInTheDocument();
-    expect(screen.getByText("Administrative record")).toBeInTheDocument();
+    expect(
+      screen.getByText("Recorded by an administrator"),
+    ).toBeInTheDocument();
     expect(
       screen.getByText("Supersedes an earlier record"),
     ).toBeInTheDocument();
@@ -126,7 +130,13 @@ describe("ProjectPage", () => {
     renderPage();
     await screen.findByRole("heading", { name: "Grid digital twin" });
     expect(screen.queryByText("Edit title")).not.toBeInTheDocument();
-    expect(screen.queryByText("Mark as reviewed")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("Confirm it is up to date"),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText("+ Add details")).not.toBeInTheDocument();
+    expect(
+      screen.getByText("Nothing for you to do right now"),
+    ).toBeInTheDocument();
     expect(screen.queryByText("Actions ▾")).not.toBeInTheDocument();
     expect(screen.queryByText("Record result")).not.toBeInTheDocument();
     expect(screen.queryByText("Add action")).not.toBeInTheDocument();
@@ -173,6 +183,9 @@ describe("ProjectPage", () => {
   it("saves a deliverable slot", async () => {
     funnel.updateProjectStep.mockResolvedValue(makeDetail());
     renderPage();
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Add Demo report" }),
+    );
     fireEvent.change(await screen.findByLabelText(/Demo report/), {
       target: { value: "https://example.org/report" },
     });
@@ -196,7 +209,7 @@ describe("ProjectPage", () => {
     expect(submit).toBeDisabled();
     fireEvent.click(screen.getByLabelText(/Go/));
     expect(
-      screen.getByText("Moves to Scale and sets the path to Buy"),
+      screen.getByText("Moves to Scale and sets the route to Buy"),
     ).toBeInTheDocument();
     expect(submit).toBeDisabled();
     fireEvent.change(screen.getByLabelText("Rationale (required)"), {
@@ -235,12 +248,12 @@ describe("ProjectPage", () => {
     });
     const { unmount } = renderPage();
     expect(
-      await screen.findByText("Decided by Decision board"),
+      await screen.findByText("Decides: Decision board"),
     ).toBeInTheDocument();
+    expect(screen.queryByText(/its authority/)).not.toBeInTheDocument();
     expect(
-      screen.getByText("The decision is recorded by that authority."),
-    ).toBeInTheDocument();
-    expect(screen.queryByText("Record on behalf…")).not.toBeInTheDocument();
+      screen.queryByRole("button", { name: "More" }),
+    ).not.toBeInTheDocument();
     unmount();
 
     funnel.getProject.mockResolvedValue({
@@ -253,11 +266,16 @@ describe("ProjectPage", () => {
     });
     funnel.recordCheckpointDecision.mockResolvedValue(base);
     renderPage();
-    fireEvent.click(await screen.findByText("Record on behalf…"));
+    fireEvent.click(await screen.findByRole("button", { name: "More" }));
+    fireEvent.click(
+      screen.getByRole("menuitem", {
+        name: "Record a decision taken elsewhere",
+      }),
+    );
     fireEvent.click(screen.getByLabelText(/Pause/));
-    const submit = screen.getByRole("button", { name: "Record on behalf" });
+    const submit = screen.getByRole("button", { name: "Record the decision" });
     expect(submit).toBeDisabled();
-    fireEvent.change(screen.getByLabelText(/Recorded on behalf of/), {
+    fireEvent.change(screen.getByLabelText(/Who took the decision/), {
       target: { value: "Decision board, 4 Dec" },
     });
     fireEvent.click(submit);
@@ -318,5 +336,113 @@ describe("ProjectPage", () => {
     details.open = true;
     fireEvent(details, new Event("toggle"));
     expect(await screen.findByText("Marked as reviewed")).toBeInTheDocument();
+  });
+
+  it("puts the next step under the title and points to the steps", async () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    renderPage();
+    const card = await screen.findByRole("region", { name: "Next step" });
+    expect(card).toHaveTextContent(
+      "Your team: finish 1 step, then record the result of Pilot review.",
+    );
+    const header = screen.getByRole("region", { name: "Project header" });
+    expect(
+      header.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    fireEvent.click(
+      within(card).getByRole("button", { name: "Go to the steps" }),
+    );
+    expect(scroll).toHaveBeenCalled();
+  });
+
+  it("shows the header with phase position, people and check state", async () => {
+    renderPage();
+    const header = await screen.findByRole("region", {
+      name: "Project header",
+    });
+    expect(within(header).getByText("Phase 2 of 3")).toBeInTheDocument();
+    expect(within(header).getByText("2 · Demonstration")).toBeInTheDocument();
+    const people = within(header).getByRole("list", { name: "People" });
+    expect(within(people).getByText("Olga Owner")).toBeInTheDocument();
+    expect(within(people).getByText("Bo Owner")).toBeInTheDocument();
+    expect(within(people).getByText("BO")).toBeInTheDocument();
+    expect(
+      within(header).getByText(/Last checked:/).parentElement,
+    ).toHaveTextContent("Last checked: 1 Nov 2026");
+    expect(within(header).getByText("Edit details")).toBeInTheDocument();
+  });
+
+  it("hides empty details behind Add details and saves them", async () => {
+    funnel.getProject.mockResolvedValue(
+      makeDetail({
+        division: null,
+        business_owner: null,
+        last_reviewed_at: null,
+      }),
+    );
+    funnel.patchProject.mockResolvedValue(makeDetail());
+    renderPage();
+    const header = await screen.findByRole("region", {
+      name: "Project header",
+    });
+    expect(within(header).queryByText("Division")).not.toBeInTheDocument();
+    expect(within(header).queryByText("Not set")).not.toBeInTheDocument();
+    expect(
+      within(header).getByText(/Last checked:/).parentElement,
+    ).toHaveTextContent("Last checked: not yet");
+    fireEvent.click(within(header).getByText("+ Add details"));
+    fireEvent.change(within(header).getByLabelText("Division"), {
+      target: { value: "Grid" },
+    });
+    fireEvent.change(within(header).getByLabelText("Business owner"), {
+      target: { value: "Ada Owner" },
+    });
+    fireEvent.click(within(header).getByText("Save details"));
+    await waitFor(() =>
+      expect(funnel.patchProject).toHaveBeenCalledWith("INN-0042", {
+        division: "Grid",
+        business_owner_name: "Ada Owner",
+        business_owner_person_id: null,
+      }),
+    );
+  });
+
+  it("names the request section in plain words", async () => {
+    funnel.getProject.mockResolvedValue(makeDetail({ ask: "" }));
+    renderPage();
+    expect(
+      await screen.findByRole("heading", { name: "What we need" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("No open request.")).toBeInTheDocument();
+  });
+
+  it("opens the whole process with the project's phase", async () => {
+    renderPage();
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Show the whole process" }),
+    );
+    const dialog = await screen.findByRole("dialog");
+    expect(
+      within(dialog).getByText(/Your project is in Demonstration/),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole("link", { name: "How the process works" }),
+    ).toHaveAttribute("href", "/projects/method");
+    expect(
+      within(dialog).getByRole("button", { name: /^Phase 2: Demonstration/ }),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole("table", { name: "Who decides in each phase" }),
+    ).toBeInTheDocument();
+  });
+
+  it("offers who decides behind a disclosure under the stepper", async () => {
+    renderPage();
+    const summary = await screen.findByText("Who decides");
+    expect(summary.tagName).toBe("SUMMARY");
+    expect(
+      screen.getByRole("table", { name: "Who decides in each phase" }),
+    ).toBeInTheDocument();
   });
 });

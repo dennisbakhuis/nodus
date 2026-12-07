@@ -1,22 +1,31 @@
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { exportProjectsCsv, listProjects } from "../api/funnel";
-import { useExportTarget } from "../shared/ExportContext";
+import { readPreference, writePreference } from "../shared/prefsStore";
 import { LoadingState } from "../shared/LoadingState";
 import { StatusBanner } from "../shared/StatusBanner";
-import { PhaseChip } from "./PhaseChip";
+import { ExportButton } from "./ExportButton";
+import { FunnelView } from "./FunnelView";
+import { DEFAULT_PHASE_TOTAL, PhaseStepper } from "./PhaseStepper";
 import { ProjectStatusChip } from "./ProjectStatusChip";
 import { filtersToQuery, type FunnelFilters } from "./funnelFilters";
+import { formatDate } from "./ProjectCommonSection";
+import type { MethodDefinition } from "./methodTypes";
+import { nextStep } from "./projectNextStep";
 import type {
   ProjectListItem,
   ProjectSort,
   ProjectSortField,
 } from "./projectTypes";
+import landing from "./Landing.module.css";
+import styles from "./ProjectTable.module.css";
 import { projectPath } from "./paths";
 
 type Props = {
   filters: FunnelFilters;
   onSortChange: (sort: ProjectSort) => void;
+  definition?: MethodDefinition | null;
+  phaseTotals?: Record<string, number>;
 };
 
 type Column = {
@@ -24,35 +33,54 @@ type Column = {
   header: string;
   sortField?: ProjectSortField;
   align?: "right";
+  locked?: boolean;
 };
 
-const MUTED: CSSProperties = { color: "var(--color-muted-text)" };
+export const TABLE_COLUMNS_KEY = "funnel.table.columns";
 
-const thStyle: CSSProperties = {
-  padding: "10px 12px",
-  textAlign: "left",
-  fontSize: 11,
-  fontWeight: "var(--font-weight-bold)",
-  color: "var(--color-muted-text)",
-  textTransform: "uppercase",
-  letterSpacing: "0.05em",
-  background: "var(--color-white)",
-  borderBottom: "1px solid var(--color-border)",
-  whiteSpace: "nowrap",
-  position: "sticky",
-  top: 0,
-};
+export const ALL_COLUMNS: Column[] = [
+  { key: "identifier", header: "ID", sortField: "identifier", locked: true },
+  { key: "title", header: "Title", sortField: "title", locked: true },
+  { key: "phase", header: "Phase", sortField: "phase" },
+  { key: "status", header: "Status", sortField: "status" },
+  { key: "next_step", header: "Next step" },
+  { key: "track", header: "Track" },
+  { key: "division", header: "Division" },
+  { key: "business_owner", header: "Business owner" },
+  { key: "owner", header: "Owner" },
+  { key: "updated", header: "Updated", sortField: "updated_at" },
+  {
+    key: "last_checked",
+    header: "Last checked",
+    sortField: "last_reviewed_at",
+  },
+  { key: "technologies", header: "Technologies", align: "right" },
+  {
+    key: "open_actions",
+    header: "Open actions",
+    sortField: "due",
+    align: "right",
+  },
+];
 
-const tdStyle: CSSProperties = {
-  padding: "8px 12px",
-  fontSize: "var(--font-size-sm)",
-  color: "var(--color-dark-text)",
-  borderBottom: "1px solid var(--color-border)",
-  verticalAlign: "middle",
-};
+export const DEFAULT_COLUMN_KEYS = [
+  "identifier",
+  "title",
+  "phase",
+  "status",
+  "next_step",
+  "business_owner",
+  "updated",
+];
 
-function day(iso: string | null): string {
-  return iso ? iso.slice(0, 10) : "";
+function readColumnKeys(): string[] {
+  const stored = readPreference<unknown>(TABLE_COLUMNS_KEY, null);
+  if (!Array.isArray(stored)) return DEFAULT_COLUMN_KEYS;
+  const known = new Set(ALL_COLUMNS.map((c) => c.key));
+  const keys = stored.filter(
+    (k): k is string => typeof k === "string" && known.has(k),
+  );
+  return keys.length > 0 ? keys : DEFAULT_COLUMN_KEYS;
 }
 
 function downloadBlob(blob: Blob, filename: string): void {
@@ -70,8 +98,19 @@ function describeError(error: unknown): string {
   return error instanceof Error ? error.message : "Failed to load projects";
 }
 
+function sortGlyph(sorted: boolean, descending: boolean): string {
+  if (!sorted) return "";
+  return descending ? "↓" : "↑";
+}
+
 /** Sortable table of all projects matching the funnel filters. */
-export function ProjectTable({ filters, onSortChange }: Props) {
+export function ProjectTable({
+  filters,
+  onSortChange,
+  definition = null,
+  phaseTotals = {},
+}: Props) {
+  const navigate = useNavigate();
   const query = useMemo(() => filtersToQuery(filters), [filters]);
   const queryKey = JSON.stringify(query);
   const [items, setItems] = useState<ProjectListItem[]>([]);
@@ -79,7 +118,8 @@ export function ProjectTable({ filters, onSortChange }: Props) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
-  const { setTarget: setExportTarget } = useExportTarget();
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [columnKeys, setColumnKeys] = useState<string[]>(readColumnKeys);
 
   useEffect(() => {
     let cancelled = false;
@@ -102,39 +142,17 @@ export function ProjectTable({ filters, onSortChange }: Props) {
     };
   }, [queryKey]);
 
-  useEffect(() => {
-    setExportTarget({
-      mode: "projects",
-      fileBase: "projects",
-      rows: items as unknown as Record<string, unknown>[],
-    });
-    return () => setExportTarget(null);
-  }, [items, setExportTarget]);
+  function toggleColumn(key: string, on: boolean) {
+    const next = ALL_COLUMNS.map((c) => c.key).filter((k) =>
+      k === key ? on : columnKeys.includes(k),
+    );
+    setColumnKeys(next);
+    writePreference(TABLE_COLUMNS_KEY, next);
+  }
 
-  const showTrack = items.some((item) => item.track_key !== null);
-  const columns: Column[] = [
-    { key: "identifier", header: "ID", sortField: "identifier" },
-    { key: "title", header: "Title", sortField: "title" },
-    { key: "phase", header: "Phase", sortField: "phase" },
-    { key: "status", header: "Status", sortField: "status" },
-    ...(showTrack ? [{ key: "track", header: "Track" }] : []),
-    { key: "division", header: "Division" },
-    { key: "business_owner", header: "Business owner" },
-    { key: "owner", header: "Owner" },
-    {
-      key: "last_reviewed",
-      header: "Last reviewed",
-      sortField: "last_reviewed_at",
-    },
-    { key: "technologies", header: "Technologies", align: "right" },
-    {
-      key: "open_actions",
-      header: "Open actions",
-      sortField: "due",
-      align: "right",
-    },
-  ];
-
+  const columns = ALL_COLUMNS.filter(
+    (c) => c.locked || columnKeys.includes(c.key),
+  );
   const activeSort = filters.sort ?? "-updated_at";
   const activeField = activeSort.replace(/^-/, "");
   const descending = activeSort.startsWith("-");
@@ -157,55 +175,45 @@ export function ProjectTable({ filters, onSortChange }: Props) {
     }
   }
 
-  function cell(item: ProjectListItem, key: string) {
+  const dash = <span className={styles.muted}>—</span>;
+
+  function cell(item: ProjectListItem, key: string): ReactNode {
     switch (key) {
       case "identifier":
         return item.identifier;
       case "title":
         return (
-          <Link
-            to={projectPath(item.identifier)}
-            style={{
-              color: "var(--color-brand-dark-blue)",
-              fontWeight: "var(--font-weight-medium)",
-            }}
-          >
+          <Link to={projectPath(item.identifier)} className={styles.title}>
             {item.title}
           </Link>
         );
       case "phase":
-        return <PhaseChip index={item.phase_index} label={item.phase_label} />;
+        return (
+          <PhaseStepper
+            index={item.phase_index}
+            total={phaseTotals[item.method_key] ?? DEFAULT_PHASE_TOTAL}
+            label={item.phase_label}
+          />
+        );
       case "status":
         return <ProjectStatusChip status={item.status} />;
+      case "next_step":
+        return nextStep(item, definition).text;
       case "track":
-        return item.track_label ?? <span style={MUTED}>—</span>;
+        return item.track_label ?? dash;
       case "division":
-        return item.division ?? <span style={MUTED}>—</span>;
+        return item.division ?? dash;
       case "business_owner":
-        return item.business_owner?.name ?? <span style={MUTED}>—</span>;
+        return item.business_owner?.name ?? dash;
       case "owner":
-        return item.owner?.name ?? <span style={MUTED}>—</span>;
-      case "last_reviewed":
-        return (
-          <span>
-            {day(item.last_reviewed_at) || <span style={MUTED}>Never</span>}
-            {item.is_stale && (
-              <span
-                title="Not reviewed within the review period"
-                style={{
-                  marginLeft: 6,
-                  padding: "0 6px",
-                  borderRadius: 999,
-                  background: "#fdf1d6",
-                  color: "#7a5200",
-                  fontSize: 11,
-                  whiteSpace: "nowrap",
-                }}
-              >
-                Needs review
-              </span>
-            )}
-          </span>
+        return item.owner?.name ?? dash;
+      case "updated":
+        return formatDate(item.updated_at) || dash;
+      case "last_checked":
+        return item.last_reviewed_at ? (
+          formatDate(item.last_reviewed_at)
+        ) : (
+          <span className={styles.muted}>Not yet</span>
         );
       case "technologies":
         return item.technologies.length;
@@ -214,88 +222,59 @@ export function ProjectTable({ filters, onSortChange }: Props) {
     }
   }
 
+  const count = total === 1 ? "1 project" : `${total} projects`;
+
   return (
-    <div
-      style={{
-        width: "100%",
-        padding: "var(--space-4) var(--space-6)",
-        fontFamily: "var(--font-family)",
-        boxSizing: "border-box",
-      }}
-    >
-      <div
-        style={{
-          display: "flex",
-          alignItems: "baseline",
-          justifyContent: "space-between",
-          marginBottom: "var(--space-3)",
-        }}
-      >
-        <h1
-          style={{
-            margin: 0,
-            fontSize: "1.25rem",
-            fontWeight: "var(--font-weight-bold)",
-            color: "var(--color-brand-dark-blue)",
-          }}
-        >
-          All projects
-        </h1>
-        <div style={{ display: "flex", alignItems: "baseline", gap: 12 }}>
-          {!loading && !error && (
-            <span style={{ fontSize: 12, ...MUTED }}>
-              {total === 1 ? "1 project" : `${total} projects`}
-              {items.length < total && ` (showing ${items.length})`}
-            </span>
-          )}
+    <FunnelView
+      title="All projects"
+      intro={
+        loading || error
+          ? undefined
+          : `${count}${items.length < total ? ` (showing ${items.length})` : ""}`
+      }
+      action={
+        <div className={styles.tools}>
           <button
             type="button"
-            onClick={handleDownload}
-            style={{
-              background: "var(--color-white)",
-              color: "var(--color-brand-dark-blue)",
-              border: "1px solid var(--color-brand-dark-blue)",
-              borderRadius: "var(--radius-sm)",
-              cursor: "pointer",
-              fontSize: 12,
-              padding: "3px 10px",
-              fontFamily: "var(--font-family)",
-            }}
+            className={landing.secondary}
+            aria-expanded={pickerOpen}
+            aria-controls="project-columns"
+            onClick={() => setPickerOpen((open) => !open)}
           >
-            Download CSV
+            Columns
           </button>
+          <ExportButton onClick={handleDownload} />
+          {pickerOpen && (
+            <fieldset id="project-columns" className={styles.picker}>
+              <legend className={styles.srOnly}>Columns shown</legend>
+              {ALL_COLUMNS.map((col) => (
+                <label key={col.key} className={styles.pickerRow}>
+                  <input
+                    type="checkbox"
+                    checked={col.locked || columnKeys.includes(col.key)}
+                    disabled={col.locked}
+                    onChange={(e) => toggleColumn(col.key, e.target.checked)}
+                  />
+                  {col.header}
+                </label>
+              ))}
+            </fieldset>
+          )}
         </div>
-      </div>
-
+      }
+    >
       <StatusBanner variant="error" message={error ?? exportError} />
 
       {loading && <LoadingState block>Loading projects…</LoadingState>}
 
       {!loading && !error && (
-        <div
-          style={{
-            background: "var(--color-white)",
-            border: "1px solid var(--color-border)",
-            borderRadius: "var(--radius-lg)",
-            overflowX: "auto",
-            boxShadow: "var(--shadow-sm)",
-          }}
-        >
+        <div className={styles.wrap}>
           {items.length === 0 ? (
-            <div
-              style={{
-                padding: "var(--space-8)",
-                textAlign: "center",
-                color: "var(--color-muted-text)",
-              }}
-            >
+            <div className={styles.empty}>
               No projects match the current filters.
             </div>
           ) : (
-            <table
-              style={{ width: "100%", borderCollapse: "collapse" }}
-              aria-label="Projects"
-            >
+            <table className={styles.table} aria-label="Projects">
               <thead>
                 <tr>
                   {columns.map((col) => {
@@ -304,6 +283,7 @@ export function ProjectTable({ filters, onSortChange }: Props) {
                       <th
                         key={col.key}
                         scope="col"
+                        className={`${styles.th} ${col.align ? styles.right : ""}`}
                         aria-sort={
                           col.sortField
                             ? sorted
@@ -313,30 +293,19 @@ export function ProjectTable({ filters, onSortChange }: Props) {
                               : "none"
                             : undefined
                         }
-                        style={{
-                          ...thStyle,
-                          textAlign: col.align ?? "left",
-                          cursor: col.sortField ? "pointer" : "default",
-                        }}
                       >
                         {col.sortField ? (
                           <button
                             type="button"
+                            className={styles.sortButton}
                             onClick={() => toggleSort(col.sortField!)}
-                            style={{
-                              background: "none",
-                              border: "none",
-                              padding: 0,
-                              font: "inherit",
-                              color: "inherit",
-                              textTransform: "inherit",
-                              letterSpacing: "inherit",
-                              cursor: "pointer",
-                            }}
                           >
                             {col.header}{" "}
-                            <span aria-hidden="true" style={{ opacity: 0.6 }}>
-                              {sorted ? (descending ? "↓" : "↑") : ""}
+                            <span
+                              aria-hidden="true"
+                              className={styles.sortGlyph}
+                            >
+                              {sortGlyph(sorted, descending)}
                             </span>
                           </button>
                         ) : (
@@ -349,11 +318,31 @@ export function ProjectTable({ filters, onSortChange }: Props) {
               </thead>
               <tbody>
                 {items.map((item) => (
-                  <tr key={item.id}>
+                  <tr
+                    key={item.id}
+                    className={styles.row}
+                    tabIndex={0}
+                    onClick={(e) => {
+                      if ((e.target as HTMLElement).closest("a")) return;
+                      navigate(projectPath(item.identifier));
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.target !== e.currentTarget) return;
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        navigate(projectPath(item.identifier));
+                      }
+                    }}
+                  >
                     {columns.map((col) => (
                       <td
                         key={col.key}
-                        style={{ ...tdStyle, textAlign: col.align ?? "left" }}
+                        data-label={col.header}
+                        className={`${styles.td} ${
+                          col.key === "identifier" ? styles.id : ""
+                        } ${col.key === "next_step" ? styles.nextStep : ""} ${
+                          col.align ? styles.right : ""
+                        }`}
                       >
                         {cell(item, col.key)}
                       </td>
@@ -365,6 +354,6 @@ export function ProjectTable({ filters, onSortChange }: Props) {
           )}
         </div>
       )}
-    </div>
+    </FunnelView>
   );
 }

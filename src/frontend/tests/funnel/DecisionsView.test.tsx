@@ -140,7 +140,7 @@ describe("DecisionsView", () => {
     });
     expect(
       within(reviews)
-        .getAllByRole("link")
+        .getAllByRole("link", { name: /^(Sooner|Later)$/ })
         .map((l) => l.textContent),
     ).toEqual(["Sooner", "Later"]);
     const sections = screen
@@ -207,6 +207,28 @@ describe("DecisionsView", () => {
       ),
     );
     expect(await screen.findByText("Session page")).toBeVisible();
+  });
+
+  it("explains sessions in one sentence", async () => {
+    renderView();
+    expect(
+      await screen.findByText(
+        "A session is a meeting in which a board decides several projects in one go.",
+      ),
+    ).toBeVisible();
+  });
+
+  it("shows one empty state and hides the empty sections", async () => {
+    decisions.listUpForDecision.mockResolvedValue({ items: [], total: 0 });
+    funnel.getMyWork.mockResolvedValue(myWork());
+    renderView();
+    expect(
+      await screen.findByText("Nothing is waiting for a decision."),
+    ).toBeVisible();
+    expect(screen.queryByRole("region", { name: "My submissions" })).toBeNull();
+    expect(
+      screen.queryByRole("region", { name: "Waiting for my decision" }),
+    ).toBeNull();
   });
 
   it("hides New session for people without a team", async () => {

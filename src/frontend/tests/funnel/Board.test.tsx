@@ -11,26 +11,21 @@ import { BoardCard } from "../../src/funnel/BoardCard";
 import { Board } from "../../src/funnel/Board";
 import { EMPTY_FILTERS } from "../../src/funnel/funnelFilters";
 import type { MethodDefinition } from "../../src/funnel/methodTypes";
+import type { FunnelSummaryMethod } from "../../src/funnel/projectTypes";
 import { project } from "./FunnelPageFixtures";
 
 const listProjects = vi.fn();
-const getFunnelSummary = vi.fn();
-const setExportTarget = vi.fn();
 const listMethods = vi.fn();
 const auth = { isAdmin: false };
 
 vi.mock("../../src/api/funnel", () => ({
   listProjects: (q: unknown) => listProjects(q),
-  getFunnelSummary: () => getFunnelSummary(),
 }));
 vi.mock("../../src/shared/AuthContext", () => ({
   useAuth: () => auth,
 }));
 vi.mock("../../src/api/methods", () => ({
   listMethods: () => listMethods(),
-}));
-vi.mock("../../src/shared/ExportContext", () => ({
-  useExportTarget: () => ({ target: null, setTarget: setExportTarget }),
 }));
 
 const definition = {
@@ -48,8 +43,7 @@ function renderBoard(props: Partial<React.ComponentProps<typeof Board>> = {}) {
         filters={EMPTY_FILTERS}
         method="five-phase"
         definition={definition}
-        isWriter
-        needsMethod={false}
+        summary={summary}
         {...props}
       />
     </MemoryRouter>,
@@ -107,50 +101,51 @@ const items = [
   }),
 ];
 
+const none = { planned: 0, active: 0, on_hold: 0, stopped: 0, completed: 0 };
+
+const summary: FunnelSummaryMethod[] = [
+  {
+    method_key: "five-phase",
+    method_name: "Five-phase funnel",
+    item_word: "project",
+    total: 6,
+    stale: 1,
+    by_status: { planned: 0, active: 4, on_hold: 1, stopped: 1, completed: 1 },
+    phases: [
+      {
+        key: "ideation",
+        label: "Ideation",
+        group: "Discover",
+        total: 2,
+        by_status: none,
+      },
+      {
+        key: "exploration",
+        label: "Exploration",
+        group: "Discover",
+        total: 1,
+        by_status: none,
+      },
+      {
+        key: "pilot",
+        label: "Pilot",
+        group: "Prove",
+        total: 0,
+        by_status: none,
+      },
+    ],
+  },
+];
+
 describe("Board", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     auth.isAdmin = false;
     listMethods.mockResolvedValue([]);
     listProjects.mockResolvedValue({ items, total: items.length });
-    getFunnelSummary.mockResolvedValue({
-      methods: [
-        {
-          method_key: "five-phase",
-          method_name: "Five-phase funnel",
-          item_word: "project",
-          total: 6,
-          stale: 1,
-          by_status: {},
-          phases: [
-            {
-              key: "ideation",
-              label: "Ideation",
-              group: "Discover",
-              total: 2,
-              by_status: {},
-            },
-            {
-              key: "exploration",
-              label: "Exploration",
-              group: "Discover",
-              total: 1,
-              by_status: {},
-            },
-            {
-              key: "pilot",
-              label: "Pilot",
-              group: "Prove",
-              total: 0,
-              by_status: {},
-            },
-          ],
-        },
-      ],
-    });
   });
 
-  it("shows phase columns in method order with active counts", async () => {
+  it("shows phase columns in method order with counts in the headers", async () => {
     renderBoard();
     await screen.findByText("Alpha");
     const headings = screen.getAllByRole("heading", { level: 3 });
@@ -158,18 +153,20 @@ describe("Board", () => {
       "1 · Ideation",
       "2 · Exploration",
       "3 · Pilot",
-      "Completed (1)",
     ]);
     expect(headings[0]?.parentElement).toHaveTextContent("2");
     expect(headings[1]?.parentElement).toHaveTextContent("1");
     expect(screen.getAllByText("Discover")).toHaveLength(1);
     expect(screen.getByText("Prove")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Funnel board" }),
+    ).toBeInTheDocument();
   });
 
   it("puts cards in their column with marks and the record link", async () => {
     renderBoard();
     await screen.findByText("Alpha");
-    const ideation = screen.getByRole("group", { name: "Ideation" });
+    const ideation = screen.getByRole("region", { name: "Ideation" });
     expect(within(ideation).getByText("Alpha")).toBeInTheDocument();
     expect(within(ideation).getByText("Beta")).toBeInTheDocument();
     expect(within(ideation).queryByText("Gamma")).toBeNull();
@@ -179,15 +176,17 @@ describe("Board", () => {
     const record = within(ideation).getAllByText("Record result");
     expect(record).toHaveLength(1);
     expect(record[0]).toHaveAttribute("href", "/projects/INN-1#phase");
-    const exploration = screen.getByRole("group", { name: "Exploration" });
-    expect(within(exploration).getByText("Needs review")).toBeInTheDocument();
+    const exploration = screen.getByRole("region", { name: "Exploration" });
+    expect(
+      within(exploration).getByText("Not checked recently"),
+    ).toBeInTheDocument();
     expect(within(exploration).getByText("Technical")).toBeInTheDocument();
   });
 
-  it("collapses on-hold and stopped projects into strips", async () => {
+  it("collapses on-hold projects into a strip", async () => {
     renderBoard();
     await screen.findByText("Alpha");
-    const exploration = screen.getByRole("group", { name: "Exploration" });
+    const exploration = screen.getByRole("region", { name: "Exploration" });
     expect(within(exploration).queryByText("Delta")).toBeNull();
     fireEvent.click(
       within(exploration).getByRole("button", { name: "On hold (1)" }),
@@ -196,20 +195,17 @@ describe("Board", () => {
     expect(
       within(exploration).getByText("Waiting for budget"),
     ).toBeInTheDocument();
-    const pilot = screen.getByRole("group", { name: "Pilot" });
-    fireEvent.click(
-      within(pilot).getByRole("button", { name: "Stopped here (1)" }),
-    );
-    expect(within(pilot).getByText("No sponsor")).toBeInTheDocument();
   });
 
-  it("keeps completed projects in a collapsed final column", async () => {
+  it("keeps stopped and completed projects in one collapsed lane", async () => {
     renderBoard();
     await screen.findByText("Alpha");
-    const completed = screen.getByRole("group", { name: "Completed" });
-    expect(within(completed).queryByText("Zeta")).toBeNull();
-    fireEvent.click(within(completed).getByRole("button"));
-    expect(within(completed).getByText("Zeta")).toBeInTheDocument();
+    expect(screen.queryByText("Zeta")).toBeNull();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Stopped / Completed (2)" }),
+    );
+    expect(screen.getByText("Zeta")).toBeInTheDocument();
+    expect(screen.getByText("No sponsor")).toBeInTheDocument();
   });
 
   it("applies the filters to the list request and pages through it", async () => {
@@ -245,18 +241,10 @@ describe("Board", () => {
     expect(screen.getByRole("note")).toHaveTextContent("first 500 of 800");
   });
 
-  it("shows the empty state with the writer hint", async () => {
+  it("shows the empty state", async () => {
     listProjects.mockResolvedValue({ items: [], total: 0 });
     renderBoard();
-    await screen.findByText("No projects yet");
-    expect(screen.getByText(/to add the first project/)).toBeInTheDocument();
-  });
-
-  it("hides the writer hint for readers", async () => {
-    listProjects.mockResolvedValue({ items: [], total: 0 });
-    renderBoard({ isWriter: false });
-    await screen.findByText("No projects yet");
-    expect(screen.queryByText(/to add the first project/)).toBeNull();
+    expect(await screen.findByText("No projects yet")).toBeInTheDocument();
   });
 
   it("tells readers that projects run on an earlier version", async () => {
@@ -320,10 +308,22 @@ describe("Board", () => {
     await waitFor(() => expect(screen.getByText("boom")).toBeInTheDocument());
   });
 
-  it("renders the funnel summary", async () => {
+  it("draws the funnel with a stopped tail", async () => {
     renderBoard();
-    const summary = await screen.findByRole("list", { name: "Funnel summary" });
-    expect(within(summary).getAllByRole("listitem")).toHaveLength(3);
+    const graphic = await screen.findByRole("list", { name: "Funnel summary" });
+    const rows = within(graphic).getAllByRole("listitem");
+    expect(rows).toHaveLength(5);
+    expect(rows[3]).toHaveTextContent("Stopped");
+    expect(rows[3]).toHaveTextContent("1");
+  });
+
+  it("downloads the CSV from the view header", async () => {
+    const createObjectURL = vi.fn(() => "blob:x");
+    Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn() });
+    renderBoard();
+    await screen.findByText("Alpha");
+    fireEvent.click(screen.getByRole("button", { name: "Export" }));
+    expect(createObjectURL).toHaveBeenCalled();
   });
 });
 
@@ -346,8 +346,9 @@ describe("BoardCard marks", () => {
     );
     expect(screen.getByText("Buy it")).toBeInTheDocument();
     expect(
-      screen.getByText("Waiting for decision: Board decision"),
+      screen.getByText(/^Waiting: the decision-maker, \d+ days?$/),
     ).toBeInTheDocument();
+    expect(screen.queryByText("Record result")).toBeNull();
   });
 
   it("shows Record result only when the server says the caller can record", () => {
@@ -363,5 +364,48 @@ describe("BoardCard marks", () => {
       </MemoryRouter>,
     );
     expect(screen.getByText("Record result")).toBeInTheDocument();
+  });
+
+  it("names the checkpoint on the button and in the status line", () => {
+    const withDefinition = {
+      meta: { key: "five-phase", name: "Five-phase funnel" },
+      authorities: [{ key: "board", label: "Architecture team" }],
+      phases: [
+        {
+          key: "exploration",
+          label: "Exploration",
+          checkpoints: [
+            {
+              key: "poc",
+              label: "PoC self-check",
+              rule: "team_records",
+            },
+          ],
+        },
+      ],
+    } as unknown as MethodDefinition;
+    render(
+      <MemoryRouter>
+        <BoardCard
+          item={project({ can_record: true })}
+          definition={withDefinition}
+        />
+      </MemoryRouter>,
+    );
+    expect(
+      screen.getByText("Next: PoC self-check (your team)"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Record: PoC self-check for INN-0001" }),
+    ).toBeInTheDocument();
+  });
+
+  it("says when a project is on hold", () => {
+    render(
+      <MemoryRouter>
+        <BoardCard item={project({ status: "on_hold" })} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText("On hold")).toBeInTheDocument();
   });
 });

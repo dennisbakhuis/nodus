@@ -57,9 +57,7 @@ describe("ReviewsList", () => {
       "href",
       "/projects/INN-a/review/a",
     );
-    expect(
-      within(rows[0]!).getByText("Overdue", { selector: "span[class*=mark]" }),
-    ).toBeVisible();
+    expect(within(rows[0]!).getAllByText("Overdue")[0]).toBeVisible();
     expect(within(rows[1]!).getByText("Due soon")).toBeVisible();
     expect(within(rows[2]!).queryByText("Due soon")).toBeNull();
   });
@@ -94,7 +92,7 @@ describe("ReviewsList", () => {
 
   it("describes what a submitter waits for", () => {
     renderList([item("a", "2026-12-09")], "submitter");
-    expect(screen.getByText("Awaiting Security team")).toBeVisible();
+    expect(screen.getByText("Waiting for Security team")).toBeVisible();
     expect(screen.getByRole("link")).toHaveAttribute(
       "href",
       "/projects/INN-a#checkpoint-pilot-check",

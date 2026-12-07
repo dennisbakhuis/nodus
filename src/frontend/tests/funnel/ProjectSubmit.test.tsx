@@ -24,11 +24,14 @@ describe("ProjectSubmitDialog", () => {
   it("shows what is frozen with gentle warnings that never block", () => {
     renderDialog();
     expect(screen.getByText(/Build the demo/)).toBeInTheDocument();
-    expect(screen.getByText(/1 of 1 steps are not done yet/)).toBeVisible();
     expect(
-      screen.getByText(/Deliverables not provided: Demo report/),
+      screen.getByText(
+        "0 of 1 step done, 1 deliverable missing, 1 field still empty. You can still submit.",
+      ),
     ).toBeVisible();
-    expect(screen.getByText(/Fields still empty: Notes/)).toBeVisible();
+    expect(
+      screen.getByText("What do you ask them to decide, and why?"),
+    ).toBeVisible();
   });
 
   it("requires a recommendation", () => {

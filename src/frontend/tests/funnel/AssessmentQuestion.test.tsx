@@ -69,15 +69,13 @@ describe("AssessmentQuestion", () => {
 
   it("shows a quiet tick for a safe answer", () => {
     renderQuestion(question({ answer: false, evaluation: "safe" }));
-    expect(screen.getByText("In the safe range")).toBeVisible();
+    expect(screen.getByText("No review needed")).toBeVisible();
   });
 
   it("tells the submitter who reviews a flagged answer", () => {
     renderQuestion(question({ answer: true, evaluation: "flagged" }));
-    expect(
-      screen.getByText(/This answer will be reviewed by Security team/),
-    ).toBeVisible();
-    expect(screen.getByText(/Safe answer: No/)).toBeVisible();
+    expect(screen.getByText(/Will be reviewed by Security team/)).toBeVisible();
+    expect(screen.getByText(/Answer that needs no review: No/)).toBeVisible();
   });
 
   it("marks an answer that changed since last time", () => {

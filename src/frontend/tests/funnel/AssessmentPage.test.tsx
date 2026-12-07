@@ -104,13 +104,16 @@ describe("AssessmentPage", () => {
       within(crumbs).getByRole("link", { name: "INN-0042" }),
     ).toBeVisible();
     expect(within(crumbs).getByText("Self-assessment")).toBeVisible();
+    expect(screen.getByText("2 of 2 answered")).toBeVisible();
+    expect(screen.getByText("1 needs review")).toBeVisible();
     expect(
-      screen.getByText("2 of 2 answered · 1 answer needs a review"),
-    ).toBeVisible();
+      screen.getByRole("progressbar", { name: "Answered questions" }),
+    ).toHaveAttribute("aria-valuenow", "2");
+    expect(screen.getByText(/Will be reviewed by Security team/)).toBeVisible();
+    expect(screen.getByText("No review needed")).toBeVisible();
     expect(
-      screen.getByText(/This answer will be reviewed by Security team/),
+      screen.getByRole("heading", { level: 1, name: "Pilot check" }),
     ).toBeVisible();
-    expect(screen.getByText("In the safe range")).toBeVisible();
   });
 
   it("saves after a pause in typing and shows Saved", async () => {
@@ -208,7 +211,7 @@ describe("AssessmentPage", () => {
     );
     expect(
       await screen.findByText(
-        "All answers are in the safe range: this checkpoint passes right away.",
+        "No answers need a review: this checkpoint passes right away.",
       ),
     ).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Confirm and submit" }));
@@ -324,5 +327,50 @@ describe("AssessmentPage", () => {
     expect(
       screen.queryByRole("button", { name: "Submit self-assessment" }),
     ).toBeNull();
+  });
+
+  it("shows a section rail with counts and a flag, and the questionnaire help", async () => {
+    api.getAssessment.mockResolvedValue(
+      assessmentView({
+        attempt_no: 2,
+        flagged: 1,
+        questionnaires: [
+          questionnaire(
+            [
+              question({
+                section: "data",
+                answer: true,
+                evaluation: "flagged",
+              }),
+              question({ key: "q2", section: "ops", answer: null }),
+            ],
+            {
+              help: "Read the **guide** first.",
+              sections: [
+                { key: "data", label: "Data", description: "" },
+                { key: "ops", label: "Operations", description: "" },
+              ],
+            },
+          ),
+        ],
+      }),
+    );
+    renderPage();
+    const rail = await screen.findByRole("navigation", { name: "Sections" });
+    expect(within(rail).getByText("Data")).toBeVisible();
+    expect(within(rail).getByText("1/1")).toBeVisible();
+    expect(within(rail).getByText("0/1")).toBeVisible();
+    expect(
+      within(rail).getByRole("img", { name: "Has answers that need review" }),
+    ).toBeVisible();
+    expect(screen.getByText("guide")).toBeVisible();
+    expect(screen.getByText(/This is your second submission/)).toBeVisible();
+  });
+
+  it("says nothing about the submission number for the first one", async () => {
+    api.getAssessment.mockResolvedValue({ ...twelve(), attempt_no: 1 });
+    renderPage();
+    await screen.findByText("Answer for the pilot environment.");
+    expect(screen.queryByText(/submission\./)).toBeNull();
   });
 });

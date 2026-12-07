@@ -40,14 +40,36 @@ export const FUNNEL_VIEW_KEYS = [
 
 export const FUNNEL_VIEWS: { key: FunnelView; label: string }[] = [
   { key: "my-work", label: "My work" },
-  { key: "board", label: "Board" },
+  { key: "board", label: "Funnel board" },
   { key: "all", label: "All projects" },
   { key: "decisions", label: "Decisions" },
   { key: "proposals", label: "Proposals" },
 ];
 
 /** The writer-only view that lists radar and funnel mismatches. */
-export const RADAR_LINKS_VIEW = { key: "radar", label: "Radar links" } as const;
+export const RADAR_LINKS_VIEW = { key: "radar", label: "Radar check" } as const;
+
+/**
+ * The process a board opens on when none is chosen: the one with most projects.
+ *
+ * @param summary - Per-process project totals.
+ * @param available - Keys of the processes the user may pick, in display order.
+ */
+export function pickDefaultMethod(
+  summary: { method_key: string; total: number }[],
+  available: string[],
+): string {
+  let best = "";
+  let bestTotal = -1;
+  for (const key of available) {
+    const total = summary.find((m) => m.method_key === key)?.total ?? 0;
+    if (total > bestTotal) {
+      best = key;
+      bestTotal = total;
+    }
+  }
+  return best;
+}
 
 /** True for the views that list projects and use the sidebar filters. */
 export function isProjectView(view: FunnelView): boolean {

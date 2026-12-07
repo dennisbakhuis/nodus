@@ -1,14 +1,18 @@
 import { Link } from "react-router-dom";
 import { ObjectionClock } from "./ObjectionClock";
 import { questionCount, workingDaysLeft } from "./assessmentTypes";
-import { authorityNames, type AttemptView } from "./decisionTypes";
-import styles from "./Assessment.module.css";
+import type { AttemptView } from "./decisionTypes";
+import { Chip, type ChipTone } from "./Chip";
+import { waitingParty } from "./AttemptRow";
+import styles from "./Landing.module.css";
 import { projectPath, reviewPath } from "./paths";
 
 type Props = {
   items: AttemptView[];
   audience?: "reviewer" | "submitter";
   now?: Date;
+  reason?: { label: string; tone: ChipTone };
+  verb?: string;
 };
 
 const DUE_SOON_DAYS = 2;
@@ -45,14 +49,20 @@ function dueMark(attempt: AttemptView, now: Date) {
   if (attempt.paused) return null;
   if (!attempt.due_at) return null;
   const days = workingDaysLeft(attempt.due_at, now);
-  if (days < 0) return { text: "Overdue", style: styles.markOverdue };
+  if (days < 0) return { text: "Overdue", tone: "danger" as const };
   if (days <= DUE_SOON_DAYS)
-    return { text: "Due soon", style: styles.markSoon };
+    return { text: "Due soon", tone: "warning" as const };
   return null;
 }
 
 /** Rows of review attempts, as list items for a section: reviews to do, or reviews of my own submissions. */
-export function ReviewsList({ items, audience = "reviewer", now }: Props) {
+export function ReviewsList({
+  items,
+  audience = "reviewer",
+  now,
+  reason,
+  verb,
+}: Props) {
   const today = now ?? new Date();
   return (
     <>
@@ -67,44 +77,52 @@ export function ReviewsList({ items, audience = "reviewer", now }: Props) {
                 hash: `#checkpoint-${attempt.checkpoint_key}`,
               };
         return (
-          <li key={attempt.id} className={styles.reviewRow}>
-            <span className={styles.muted}>{attempt.project.identifier}</span>
-            <Link to={to} className={styles.reviewLink}>
-              {attempt.project.title}
-            </Link>
-            <span>{attempt.checkpoint_label}</span>
-            {audience === "reviewer" && count > 0 && (
-              <span className={styles.muted}>
-                {questionCount(count)} for your team
-              </span>
-            )}
-            {audience === "submitter" && (
-              <span className={styles.muted}>
-                {attempt.authorities.some((a) => a.status === "more_info")
-                  ? `More information asked by ${attempt.authorities
-                      .filter((a) => a.status === "more_info")
-                      .map((a) => a.team?.name ?? a.label)
-                      .join(", ")}`
-                  : `Awaiting ${
-                      attempt.awaiting && attempt.awaiting.length > 0
-                        ? attempt.awaiting.join(", ")
-                        : authorityNames(attempt)
-                    }`}
-              </span>
-            )}
-            {attempt.paused || attempt.due_at ? (
-              <ObjectionClock
-                dueAt={attempt.due_at}
-                remainingDays={attempt.remaining_days}
-                paused={attempt.paused}
-                audience={audience}
-                now={today}
-              />
-            ) : null}
-            {mark && (
-              <span className={`${styles.mark} ${mark.style}`}>
-                {mark.text}
-              </span>
+          <li key={attempt.id} className={styles.row}>
+            <span className={styles.rowMain}>
+              <span className={styles.id}>{attempt.project.identifier}</span>
+              <Link to={to} className={styles.link}>
+                {attempt.project.title}
+              </Link>
+            </span>
+            {reason && <Chip tone={reason.tone}>{reason.label}</Chip>}
+            <span className={styles.rowDetail}>
+              <span>{attempt.checkpoint_label}</span>
+              {audience === "reviewer" && count > 0 && (
+                <span>{questionCount(count)} for your team</span>
+              )}
+              {audience === "submitter" && (
+                <span>
+                  {attempt.authorities.some((a) => a.status === "more_info")
+                    ? `More information asked by ${attempt.authorities
+                        .filter((a) => a.status === "more_info")
+                        .map((a) => a.team?.name ?? a.label)
+                        .join(", ")}`
+                    : `Waiting for ${
+                        attempt.awaiting && attempt.awaiting.length > 0
+                          ? attempt.awaiting.join(", ")
+                          : waitingParty(attempt)
+                      }`}
+                </span>
+              )}
+              {attempt.paused || attempt.due_at ? (
+                <ObjectionClock
+                  dueAt={attempt.due_at}
+                  remainingDays={attempt.remaining_days}
+                  paused={attempt.paused}
+                  audience={audience}
+                  now={today}
+                />
+              ) : null}
+              {mark && <Chip tone={mark.tone}>{mark.text}</Chip>}
+            </span>
+            {verb && (
+              <Link
+                to={to}
+                className={styles.verb}
+                aria-label={`${verb}: ${attempt.project.identifier} ${attempt.project.title}`}
+              >
+                {verb}
+              </Link>
             )}
           </li>
         );

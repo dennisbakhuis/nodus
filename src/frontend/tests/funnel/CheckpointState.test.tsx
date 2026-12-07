@@ -172,6 +172,54 @@ describe("ProjectStateBanners", () => {
     ).toBeVisible();
   });
 
+  it("lets the reader dismiss a past result and remembers it", () => {
+    const store: Record<string, string> = {};
+    vi.stubGlobal("localStorage", {
+      getItem: (k: string) => store[k] ?? null,
+      setItem: (k: string, v: string) => {
+        store[k] = v;
+      },
+    });
+    const detail = makeDetail({ decisions: [decision({})] });
+    const { unmount } = render(
+      <MemoryRouter>
+        <ProjectStateBanners detail={detail} apply={apply} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText(/Board decision passed/)).toBeVisible();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Dismiss notification" }),
+    );
+    expect(screen.queryByText(/Board decision passed/)).toBeNull();
+    unmount();
+    render(
+      <MemoryRouter>
+        <ProjectStateBanners detail={detail} apply={apply} />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByText(/Board decision passed/)).toBeNull();
+    vi.unstubAllGlobals();
+  });
+
+  it("gives an open submission an anchor for the next step card", () => {
+    const base = makeDetail();
+    render(
+      <MemoryRouter>
+        <ProjectStateBanners
+          detail={{
+            ...base,
+            current_phase: {
+              ...base.current_phase,
+              checkpoints: [openCheckpoint()],
+            },
+          }}
+          apply={apply}
+        />
+      </MemoryRouter>,
+    );
+    expect(document.getElementById("checkpoint-state-board")).not.toBeNull();
+  });
+
   it("shows nothing for a direct record without a submission", () => {
     const { container } = render(
       <MemoryRouter>
@@ -234,9 +282,7 @@ describe("DeciderList", () => {
       />,
     );
     expect(
-      screen.getByText(
-        "No team is bound to this authority yet; ask an administrator.",
-      ),
+      screen.getByText("No team is linked yet; ask an administrator."),
     ).toBeVisible();
   });
 });

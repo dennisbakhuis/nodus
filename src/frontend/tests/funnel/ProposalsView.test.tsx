@@ -125,10 +125,12 @@ describe("ProposalsView", () => {
     const card = within(toValidate).getByRole("article", {
       name: "Proposal Other idea",
     });
+    expect(within(card).getByText("This fits the funnel")).toBeInTheDocument();
+    expect(within(card).queryByRole("list")).toBeNull();
+    fireEvent.click(within(card).getByRole("button", { name: "Show answers" }));
     expect(
       within(card).getByText(/Is the approach new to the organisation\?/),
     ).toBeInTheDocument();
-    expect(within(card).getByText("This fits the funnel")).toBeInTheDocument();
   });
 
   it("declines only with a reason", async () => {
@@ -247,5 +249,42 @@ describe("ProposalsView", () => {
       await screen.findByText("Give a reason for changing the result"),
     ).toBeInTheDocument();
     expect(acceptProposal).not.toHaveBeenCalled();
+  });
+
+  it("puts the result first with a link to the project and a track label", async () => {
+    listProposals.mockImplementation((q: { mine?: boolean }) =>
+      Promise.resolve({
+        items: q.mine
+          ? [
+              proposal({
+                id: "a1",
+                title: "Accepted idea",
+                status: "accepted",
+                project_identifier: "INN-0004",
+                final_result: {
+                  kind: "track",
+                  method_key: "five-phase",
+                  track_key: "biz",
+                  tracks: [],
+                  overridden: false,
+                },
+              }),
+            ]
+          : [],
+        total: 1,
+      }),
+    );
+    renderView();
+    const card = await screen.findByRole("article", {
+      name: "Proposal Accepted idea",
+    });
+    expect(
+      within(card).getByRole("link", { name: "INN-0004" }),
+    ).toHaveAttribute("href", "/projects/INN-0004");
+    expect(within(card).getByText("Accepted · became")).toBeInTheDocument();
+    expect(
+      within(card).getByText("Project on track Business services"),
+    ).toBeInTheDocument();
+    expect(within(card).queryByText(/biz/)).toBeNull();
   });
 });

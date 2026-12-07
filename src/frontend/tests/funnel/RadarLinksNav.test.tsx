@@ -54,7 +54,7 @@ describe("Radar links view in the funnel", () => {
     const labels = Array.from(views.querySelectorAll("button")).map(
       (b) => b.textContent,
     );
-    expect(labels[labels.length - 1]).toBe("Radar links");
+    expect(labels[labels.length - 1]).toBe("Radar check");
     expect(labels).toHaveLength(6);
   });
 
@@ -65,6 +65,6 @@ describe("Radar links view in the funnel", () => {
       expect(screen.getByRole("group", { name: "View" })).toBeInTheDocument(),
     );
     expect(screen.queryByText("Radar links view")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Radar links" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Radar check" })).toBeNull();
   });
 });

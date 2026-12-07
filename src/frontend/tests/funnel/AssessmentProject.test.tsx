@@ -150,12 +150,14 @@ describe("BoardCard waiting mark", () => {
       paused: false,
     });
     expect(
-      screen.getByText("Awaiting Security team, due 10 Dec 2026"),
+      screen.getByText(/^Waiting: Security team, \d+ days?$/),
     ).toBeVisible();
   });
 
   it("keeps the old text without review details", () => {
     card(base);
-    expect(screen.getByText("Waiting for decision: Pilot check")).toBeVisible();
+    expect(
+      screen.getByText(/^Waiting: the decision-maker, \d+ days?$/),
+    ).toBeVisible();
   });
 });

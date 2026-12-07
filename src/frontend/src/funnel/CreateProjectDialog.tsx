@@ -93,7 +93,7 @@ function CreateForm({
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     const next: Errors = {};
-    if (!methodKey) next.method = "Choose a method";
+    if (!methodKey) next.method = "Choose a process";
     if (!title.trim()) next.title = "Title is required";
     if (!summary.trim()) next.summary = "Summary is required";
     setErrors(next);
@@ -137,12 +137,12 @@ function CreateForm({
       <StatusBanner variant="error" message={submitError} />
       {methods.length > 1 && (
         <Select
-          label="Method"
+          label="Process"
           value={methodKey}
           onChange={(e) => setMethodKey(e.target.value)}
           error={errors.method}
           options={[
-            { value: "", label: "Choose a method" },
+            { value: "", label: "Choose a process" },
             ...methods.map((m) => ({ value: m.key, label: m.name })),
           ]}
         />

@@ -1,23 +1,9 @@
-import type { CSSProperties } from "react";
 import { Link } from "react-router-dom";
+import { Chip, type ChipTone } from "./Chip";
 import { formatDate } from "./ProjectCommonSection";
-import { authorityNames, type AttemptView } from "./decisionTypes";
+import type { AttemptView } from "./decisionTypes";
+import styles from "./Landing.module.css";
 import { projectPath } from "./paths";
-
-const rowStyle: CSSProperties = {
-  display: "flex",
-  alignItems: "center",
-  gap: "var(--space-3)",
-  padding: "8px 12px",
-  borderBottom: "1px solid var(--color-border)",
-  fontSize: "var(--font-size-sm)",
-  flexWrap: "wrap",
-};
-
-const mutedStyle: CSSProperties = {
-  color: "var(--color-muted-text)",
-  fontSize: 12,
-};
 
 /**
  * Path to a project page at the checkpoint of an attempt.
@@ -31,60 +17,74 @@ export function attemptLink(attempt: AttemptView) {
   };
 }
 
-/** One open attempt as a row: project, checkpoint, who submitted when, target date. */
+/**
+ * Name of the party an attempt waits for.
+ *
+ * @param attempt - The attempt to describe.
+ */
+export function waitingParty(attempt: {
+  authorities: { label: string }[];
+}): string {
+  const names = attempt.authorities.map((a) => a.label);
+  return names.length > 0 ? names.join(", ") : "the decision-maker";
+}
+
+type Props = {
+  attempt: AttemptView;
+  showState?: boolean;
+  reason?: { label: string; tone: ChipTone };
+  verb?: string;
+};
+
+/** One open attempt as a row: project, checkpoint, who submitted when, target date, with an optional reason chip and verb button. */
 export function AttemptRow({
   attempt,
   showState = false,
-}: {
-  attempt: AttemptView;
-  showState?: boolean;
-}) {
+  reason,
+  verb,
+}: Props) {
   const recorded = attempt.authorities.filter((a) => a.status !== "pending");
   return (
-    <li style={rowStyle}>
-      <span style={{ color: "var(--color-muted-text)" }}>
-        {attempt.project.identifier}
+    <li className={styles.row}>
+      <span className={styles.rowMain}>
+        <span className={styles.id}>{attempt.project.identifier}</span>
+        <Link to={attemptLink(attempt)} className={styles.link}>
+          {attempt.project.title}
+        </Link>
       </span>
-      <Link
-        to={attemptLink(attempt)}
-        style={{
-          color: "var(--color-brand-dark-blue)",
-          fontWeight: "var(--font-weight-medium)",
-        }}
-      >
-        {attempt.project.title}
-      </Link>
-      <span>{attempt.checkpoint_label}</span>
-      <span style={mutedStyle}>
-        Submitted {formatDate(attempt.submitted_at)}
-        {attempt.submitted_by_name ? ` by ${attempt.submitted_by_name}` : ""}
+      {reason && <Chip tone={reason.tone}>{reason.label}</Chip>}
+      <span className={styles.rowDetail}>
+        <span>{attempt.checkpoint_label}</span>
+        <span>
+          Submitted {formatDate(attempt.submitted_at)}
+          {attempt.submitted_by_name ? ` by ${attempt.submitted_by_name}` : ""}
+        </span>
+        {attempt.target_date && (
+          <span>Target {formatDate(attempt.target_date)}</span>
+        )}
+        {showState && (
+          <span>
+            Waiting for {waitingParty(attempt)}
+            {recorded.length > 0 &&
+              ` (${recorded
+                .map((a) => `${a.label}: ${a.outcome_label ?? "recorded"}`)
+                .join(", ")})`}
+          </span>
+        )}
+        {attempt.excluded_reason && !attempt.can_decide && (
+          <Chip tone="warning" title={attempt.excluded_reason}>
+            Excluded: {attempt.excluded_reason}
+          </Chip>
+        )}
       </span>
-      {attempt.target_date && (
-        <span style={{ fontSize: 12 }}>
-          Target {formatDate(attempt.target_date)}
-        </span>
-      )}
-      {showState && (
-        <span style={{ fontSize: 12 }}>
-          Waiting for {authorityNames(attempt)}
-          {recorded.length > 0 &&
-            ` (${recorded
-              .map((a) => `${a.label}: ${a.outcome_label ?? "recorded"}`)
-              .join(", ")})`}
-        </span>
-      )}
-      {attempt.excluded_reason && !attempt.can_decide && (
-        <span
-          style={{
-            padding: "0 6px",
-            borderRadius: 999,
-            background: "#fff8e6",
-            fontSize: 11,
-          }}
-          title={attempt.excluded_reason}
+      {verb && (
+        <Link
+          to={attemptLink(attempt)}
+          className={styles.verb}
+          aria-label={`${verb}: ${attempt.project.identifier} ${attempt.project.title}`}
         >
-          Excluded: {attempt.excluded_reason}
-        </span>
+          {verb}
+        </Link>
       )}
     </li>
   );

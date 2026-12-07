@@ -54,7 +54,7 @@ describe("CreateProjectDialog", () => {
 
   it("preselects the only method and offers its tracks", async () => {
     renderDialog();
-    expect(screen.queryByLabelText("Method")).toBeNull();
+    expect(screen.queryByLabelText("Process")).toBeNull();
     expect(await screen.findByLabelText("Track")).toBeInTheDocument();
     expect(getPublishedVersion).toHaveBeenCalledWith("five-phase");
   });
@@ -69,7 +69,7 @@ describe("CreateProjectDialog", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Create project" }));
     await waitFor(() =>
-      expect(screen.getByLabelText("Method")).toHaveAttribute(
+      expect(screen.getByLabelText("Process")).toHaveAttribute(
         "aria-invalid",
         "true",
       ),

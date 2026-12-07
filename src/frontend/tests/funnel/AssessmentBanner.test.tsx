@@ -243,7 +243,7 @@ describe("results of self-assessments", () => {
     );
     expect(banner?.variant).toBe("success");
     expect(banner?.text).toContain(
-      "Passed automatically: all answers were in the safe range",
+      "Passed automatically: no answer needed review",
     );
   });
 

@@ -100,7 +100,7 @@ describe("funnel views", () => {
   it("lists five views in order", () => {
     expect(FUNNEL_VIEWS.map((v) => v.label)).toEqual([
       "My work",
-      "Board",
+      "Funnel board",
       "All projects",
       "Decisions",
       "Proposals",

@@ -13,35 +13,31 @@ import { ReviewsList } from "./ReviewsList";
 import { NewSessionDialog } from "./NewSessionDialog";
 import { formatDate } from "./ProjectCommonSection";
 import type { DecisionSession } from "./decisionTypes";
+import { FunnelView } from "./FunnelView";
+import landing from "./Landing.module.css";
 import styles from "./Decisions.module.css";
 import { sessionPath } from "./paths";
 
 function Section({
   title,
   count,
-  emptyText,
   actions,
   children,
 }: {
   title: string;
   count: number;
-  emptyText: string;
   actions?: ReactNode;
   children: ReactNode;
 }) {
   return (
-    <section aria-label={title} className={styles.section}>
-      <div className={styles.sectionHeader}>
-        <h2 className={styles.sectionTitle}>
-          {title} <span className={styles.count}>({count})</span>
+    <section aria-label={title} className={landing.section}>
+      <div className={landing.sectionHeader}>
+        <h2 className={landing.sectionTitle}>
+          {title} <span className={landing.count}>({count})</span>
         </h2>
         {actions}
       </div>
-      {count === 0 ? (
-        <p className={styles.empty}>{emptyText}</p>
-      ) : (
-        <ul className={styles.list}>{children}</ul>
-      )}
+      {children}
     </section>
   );
 }
@@ -84,9 +80,9 @@ export function DecisionsView() {
   }
   if (error && !mine.data) {
     return (
-      <div className={styles.root}>
+      <FunnelView title="Decisions">
         <StatusBanner variant="error" message={error} />
-      </div>
+      </FunnelView>
     );
   }
 
@@ -95,79 +91,91 @@ export function DecisionsView() {
   const reviews = work.data?.reviews_waiting ?? [];
   const openAll = all.data?.items ?? [];
   const sessionRows = orderSessions(sessions.data ?? []);
+  const nothingWaits =
+    waiting.length + submissions.length + reviews.length + openAll.length === 0;
+  const showSessions = sessionRows.length > 0 || canCreate;
 
   return (
-    <div className={styles.root}>
-      <h1 className={styles.heading}>Decisions</h1>
+    <FunnelView title="Decisions">
+      <div className={styles.stack}>
+        {nothingWaits && (
+          <p className={styles.allClear}>Nothing is waiting for a decision.</p>
+        )}
 
-      <Section
-        title="Reviews waiting for me"
-        count={reviews.length}
-        emptyText="No reviews are waiting for you."
-      >
-        <ReviewsList items={reviews} />
-      </Section>
+        {reviews.length > 0 && (
+          <Section title="Reviews waiting for me" count={reviews.length}>
+            <ul className={landing.list}>
+              <ReviewsList items={reviews} verb="Review" />
+            </ul>
+          </Section>
+        )}
 
-      <Section
-        title="Waiting for my decision"
-        count={waiting.length}
-        emptyText="Nothing is waiting for your decision."
-      >
-        {waiting.map((attempt) => (
-          <AttemptRow key={attempt.id} attempt={attempt} />
-        ))}
-      </Section>
+        {waiting.length > 0 && (
+          <Section title="Waiting for my decision" count={waiting.length}>
+            <ul className={landing.list}>
+              {waiting.map((attempt) => (
+                <AttemptRow key={attempt.id} attempt={attempt} verb="Decide" />
+              ))}
+            </ul>
+          </Section>
+        )}
 
-      <Section
-        title="My submissions"
-        count={submissions.length}
-        emptyText="You have no submissions waiting for a decision."
-      >
-        {submissions.map((attempt) => (
-          <AttemptRow key={attempt.id} attempt={attempt} showState />
-        ))}
-      </Section>
+        {submissions.length > 0 && (
+          <Section title="My submissions" count={submissions.length}>
+            <ul className={landing.list}>
+              {submissions.map((attempt) => (
+                <AttemptRow key={attempt.id} attempt={attempt} showState />
+              ))}
+            </ul>
+          </Section>
+        )}
 
-      {isAdmin && (
-        <Section
-          title="All open decisions"
-          count={openAll.length}
-          emptyText="No decisions are open."
-        >
-          {openAll.map((attempt) => (
-            <AttemptRow key={attempt.id} attempt={attempt} showState />
-          ))}
-        </Section>
-      )}
+        {isAdmin && openAll.length > 0 && (
+          <Section title="All open decisions" count={openAll.length}>
+            <ul className={landing.list}>
+              {openAll.map((attempt) => (
+                <AttemptRow key={attempt.id} attempt={attempt} showState />
+              ))}
+            </ul>
+          </Section>
+        )}
 
-      <Section
-        title="Sessions"
-        count={sessionRows.length}
-        emptyText="No decision sessions yet."
-        actions={
-          canCreate && (
-            <Button size="sm" onClick={() => setCreating(true)}>
-              New session
-            </Button>
-          )
-        }
-      >
-        {sessionRows.map((s) => (
-          <li key={s.id} className={styles.sessionRow}>
-            <Link to={sessionPath(s.id)} className={styles.sessionLink}>
-              {s.title}
-            </Link>
-            <span>{formatDate(s.held_on)}</span>
-            <span className={styles.muted}>{s.team.name}</span>
-            <span className={styles.muted}>
-              {s.decided_count} of {s.item_count} decided
-            </span>
-            <span className={styles.muted}>
-              {s.closed_at ? "Closed" : "Open"}
-            </span>
-          </li>
-        ))}
-      </Section>
+        {showSessions && (
+          <Section
+            title="Sessions"
+            count={sessionRows.length}
+            actions={
+              canCreate && (
+                <Button size="sm" onClick={() => setCreating(true)}>
+                  New session
+                </Button>
+              )
+            }
+          >
+            <p className={styles.explain}>
+              A session is a meeting in which a board decides several projects
+              in one go.
+            </p>
+            <ul className={landing.list}>
+              {sessionRows.map((s) => (
+                <li key={s.id} className={styles.sessionRow}>
+                  <Link to={sessionPath(s.id)} className={styles.sessionLink}>
+                    {s.title}
+                  </Link>
+                  <span>{formatDate(s.held_on)}</span>
+                  <span className={styles.muted}>{s.team.name}</span>
+                  <span className={styles.muted}>
+                    {s.decided_count} of {s.item_count} decided
+                  </span>
+                  <span className={styles.muted}>
+                    {s.closed_at ? "Closed" : "Open"}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </Section>
+        )}
+      </div>
 
       {creating && (
         <NewSessionDialog
@@ -180,6 +188,6 @@ export function DecisionsView() {
           }}
         />
       )}
-    </div>
+    </FunnelView>
   );
 }

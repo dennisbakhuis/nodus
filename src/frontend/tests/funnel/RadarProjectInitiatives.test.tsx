@@ -63,6 +63,9 @@ describe("ProjectInitiativesList", () => {
         canEdit
       />,
     );
+    fireEvent.click(
+      await screen.findByRole("button", { name: "+ Link initiative" }),
+    );
     const select = await screen.findByLabelText("Initiative to link");
     expect(screen.queryByRole("option", { name: /Twin pilot \(/ })).toBeNull();
     fireEvent.change(select, { target: { value: "i2" } });

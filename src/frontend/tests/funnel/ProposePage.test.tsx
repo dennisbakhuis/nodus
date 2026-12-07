@@ -24,6 +24,10 @@ vi.mock("../../src/api/proposals", () => ({
   withdrawProposal: (id: string) => withdrawProposal(id),
   resubmitProposal: (id: string, b: unknown) => resubmitProposal(id, b),
 }));
+const getPublishedVersion = vi.fn();
+vi.mock("../../src/api/methods", () => ({
+  getPublishedVersion: (k: string) => getPublishedVersion(k),
+}));
 vi.mock("../../src/api/funnel", () => ({
   searchPersonOptions: (q: string) => searchPersonOptions(q),
 }));
@@ -73,6 +77,7 @@ describe("ProposePage", () => {
     vi.clearAllMocks();
     getIntake.mockResolvedValue({ methods: INTAKE_METHODS });
     searchPersonOptions.mockResolvedValue([]);
+    getPublishedVersion.mockRejectedValue(new Error("offline"));
     createProposal.mockResolvedValue(draft({ id: "new1" }));
     patchProposal.mockResolvedValue(draft());
     submitProposal.mockResolvedValue(proposal());
@@ -196,7 +201,12 @@ describe("ProposePage", () => {
       ],
     });
     renderAt("/projects/propose");
-    expect(await screen.findByLabelText("Method")).toBeInTheDocument();
+    expect(
+      await screen.findByRole("radio", { name: /Five-phase funnel/ }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("radio", { name: /Quick wins/ }),
+    ).toBeInTheDocument();
     expect(screen.queryByText("Is this an innovation?")).toBeNull();
   });
 
@@ -327,5 +337,50 @@ describe("ProposePage status banners", () => {
     expect(
       await screen.findByText(/does not exist or is not visible/),
     ).toBeInTheDocument();
+  });
+
+  it("shows processes as cards and what happens next once one is chosen", async () => {
+    getIntake.mockResolvedValue({
+      methods: [
+        INTAKE_METHODS[0]!,
+        {
+          ...INTAKE_METHODS[0]!,
+          key: "quick",
+          name: "Quick wins",
+          intake: null,
+        },
+      ],
+    });
+    getPublishedVersion.mockImplementation((key: string) =>
+      Promise.resolve({
+        definition: {
+          meta: { key, name: key, description: `About ${key}` },
+          phases: [
+            { key: "a", label: "Explore" },
+            { key: "b", label: "Pilot" },
+          ],
+        },
+      }),
+    );
+    renderAt("/projects/propose");
+    expect(await screen.findByText("About quick")).toBeInTheDocument();
+    expect(screen.getAllByText("2 phases")).toHaveLength(2);
+    expect(screen.queryByText("What happens next")).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: /Quick wins/ }));
+    expect(screen.getByText("What happens next")).toBeInTheDocument();
+    expect(
+      screen.getByRole("list", { name: "Phases of the process" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("You describe the idea.")).toBeInTheDocument();
+    expect(
+      screen.getByRole("navigation", { name: "Breadcrumb" }),
+    ).toHaveTextContent("Projects›New proposal");
+  });
+
+  it("skips the process choice when only one is published", async () => {
+    renderAt("/projects/propose");
+    await screen.findByLabelText("Title");
+    expect(screen.queryByText("Choose a process")).toBeNull();
+    expect(screen.getByText("What happens next")).toBeInTheDocument();
   });
 });

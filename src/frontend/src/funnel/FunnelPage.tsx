@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { getMyWork } from "../api/funnel";
+import { getFunnelSummary, getMyWork } from "../api/funnel";
 import { getPublishedVersion, listMethods } from "../api/methods";
 import { useAddAction } from "../shared/AddActionContext";
 import { useAuth } from "../shared/AuthContext";
@@ -13,6 +13,7 @@ import {
   filtersFromParams,
   filtersToParams,
   hasActiveFilters,
+  pickDefaultMethod,
   resetFilters,
   resolveView,
   viewBadges,
@@ -24,7 +25,12 @@ import { MyWork } from "./MyWork";
 import { ProjectTable } from "./ProjectTable";
 import { ProposalsView } from "./ProposalsView";
 import { RadarLinksView } from "./RadarLinksView";
-import type { MyWork as MyWorkData, ProjectSort } from "./projectTypes";
+import type {
+  FunnelSummaryMethod,
+  MyWork as MyWorkData,
+  ProjectSort,
+} from "./projectTypes";
+import styles from "./FunnelPage.module.css";
 import { projectPath, proposePath } from "./paths";
 
 /** The funnel tab: sidebar with view switch and filters, and the chosen view. */
@@ -44,6 +50,9 @@ export function FunnelPage() {
   const [myWork, setMyWork] = useState<MyWorkData | null>(null);
   const [myWorkLoading, setMyWorkLoading] = useState(true);
   const [myWorkError, setMyWorkError] = useState<string | null>(null);
+  const [summary, setSummary] = useState<FunnelSummaryMethod[]>([]);
+  const [methodsReady, setMethodsReady] = useState(false);
+  const [summaryReady, setSummaryReady] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
 
   useEffect(() => {
@@ -62,7 +71,25 @@ export function FunnelPage() {
             .map((m) => ({ key: m.key, name: m.name })),
         );
       })
-      .catch(() => undefined);
+      .catch(() => undefined)
+      .finally(() => {
+        if (!cancelled) setMethodsReady(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    getFunnelSummary()
+      .then((data) => {
+        if (!cancelled) setSummary(data.methods);
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (!cancelled) setSummaryReady(true);
+      });
     return () => {
       cancelled = true;
     };
@@ -96,8 +123,31 @@ export function FunnelPage() {
     };
   }, []);
 
+  const resolved = resolveView(filters, myWorkLoading ? null : myWork);
+  const view: FunnelView = resolved === "radar" && !isWriter ? "all" : resolved;
+  const waitingForDefault =
+    !filters.view && !hasActiveFilters(filters) && myWorkLoading;
+
+  const defaultBoardMethod = useMemo(
+    () =>
+      pickDefaultMethod(
+        summary,
+        methods.map((m) => m.key),
+      ),
+    [summary, methods],
+  );
   const effectiveMethod =
-    filters.method || (methods.length === 1 ? methods[0]?.key : "");
+    filters.method ||
+    (methods.length === 1
+      ? (methods[0]?.key ?? "")
+      : view === "board"
+        ? defaultBoardMethod
+        : "");
+  const phaseTotals = useMemo(
+    () =>
+      Object.fromEntries(summary.map((m) => [m.method_key, m.phases.length])),
+    [summary],
+  );
 
   useEffect(() => {
     if (!effectiveMethod) {
@@ -136,42 +186,28 @@ export function FunnelPage() {
     [filters, setSearchParams],
   );
 
-  const resolved = resolveView(filters, myWorkLoading ? null : myWork);
-  const view: FunnelView = resolved === "radar" && !isWriter ? "all" : resolved;
-  const waitingForDefault =
-    !filters.view && !hasActiveFilters(filters) && myWorkLoading;
-
   return (
-    <div
-      style={{
-        display: "flex",
-        flex: 1,
-        minHeight: 0,
-        height: "100%",
-        overflow: "hidden",
-        background: "var(--color-page-background)",
-        fontFamily: "var(--font-family)",
-      }}
-    >
+    <div className={styles.page}>
       <FunnelSidebar
         filters={filters}
         view={view}
         methods={methods}
+        effectiveMethod={effectiveMethod}
         definition={definition}
         badges={viewBadges(myWork)}
         onViewChange={(next) => update({ view: next })}
         onChange={update}
         onReset={() => update(resetFilters(filters))}
       />
-      <div
-        style={{
-          flex: 1,
-          minWidth: 0,
-          overflow: view === "board" ? "hidden" : "auto",
-        }}
-      >
+      <div className={styles.content}>
         {view === "my-work" ? (
-          <MyWork data={myWork} loading={myWorkLoading} error={myWorkError} />
+          <MyWork
+            data={myWork}
+            loading={myWorkLoading}
+            error={myWorkError}
+            onAdd={isWriter ? () => setCreateOpen(true) : undefined}
+            phaseTotals={phaseTotals}
+          />
         ) : view === "decisions" ? (
           <DecisionsView />
         ) : view === "proposals" ? (
@@ -179,16 +215,20 @@ export function FunnelPage() {
         ) : view === "radar" ? (
           <RadarLinksView />
         ) : waitingForDefault ? null : view === "board" ? (
-          <Board
-            filters={filters}
-            method={effectiveMethod ?? ""}
-            definition={definition}
-            isWriter={isWriter}
-            needsMethod={methods.length > 1 && !filters.method}
-          />
+          methodsReady &&
+          summaryReady && (
+            <Board
+              filters={filters}
+              method={effectiveMethod}
+              definition={definition}
+              summary={summary}
+            />
+          )
         ) : (
           <ProjectTable
             filters={filters}
+            definition={definition}
+            phaseTotals={phaseTotals}
             onSortChange={(sort: ProjectSort) => update({ sort }, true)}
           />
         )}

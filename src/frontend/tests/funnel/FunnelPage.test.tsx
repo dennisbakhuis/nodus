@@ -8,13 +8,14 @@ const listProjects = vi.fn();
 const getMyWork = vi.fn();
 const listMethods = vi.fn();
 const getPublishedVersion = vi.fn();
+const getFunnelSummary = vi.fn();
 const setAddTarget = vi.fn();
 let isWriter = true;
 
 vi.mock("../../src/api/funnel", () => ({
   listProjects: (q: unknown) => listProjects(q),
   getMyWork: () => getMyWork(),
-  getFunnelSummary: () => Promise.resolve({ methods: [] }),
+  getFunnelSummary: () => getFunnelSummary(),
   exportProjectsCsv: vi.fn(),
   createProject: vi.fn(),
   searchPersonOptions: vi.fn().mockResolvedValue([]),
@@ -64,6 +65,7 @@ describe("FunnelPage", () => {
     isWriter = true;
     listProjects.mockResolvedValue({ items: [project()], total: 1 });
     getMyWork.mockResolvedValue(myWork());
+    getFunnelSummary.mockResolvedValue({ methods: [] });
     listMethods.mockResolvedValue([
       {
         key: "five-phase",
@@ -112,12 +114,12 @@ describe("FunnelPage", () => {
     getMyWork.mockResolvedValue(myWork({ actions: [action()] }));
     renderPage();
     await screen.findByRole("heading", { name: "My work" });
-    fireEvent.click(screen.getByRole("button", { name: "Board" }));
+    fireEvent.click(screen.getByRole("button", { name: "Funnel board" }));
     expect(await screen.findByText("Grid digital twin")).toBeInTheDocument();
     expect(search()).toBe("?view=board");
     expect(
       screen
-        .getByRole("button", { name: "Board" })
+        .getByRole("button", { name: "Funnel board" })
         .getAttribute("aria-pressed"),
     ).toBe("true");
     expect(listProjects).toHaveBeenCalledWith(
@@ -145,14 +147,17 @@ describe("FunnelPage", () => {
       q: "grid",
     });
     expect(screen.getByLabelText("Only mine")).toBeChecked();
-    expect(screen.getByLabelText("Active")).toBeChecked();
+    expect(screen.getByRole("button", { name: "Active" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
     expect(screen.getByLabelText("Search projects")).toHaveValue("grid");
   });
 
   it("writes a toggled filter to the URL and refetches", async () => {
     renderPage("/projects?view=all");
     await screen.findByText("1 project");
-    fireEvent.click(screen.getByLabelText("On hold"));
+    fireEvent.click(screen.getByRole("button", { name: "On hold" }));
     await waitFor(() => expect(search()).toContain("status=on_hold"));
     await waitFor(() =>
       expect(listProjects).toHaveBeenLastCalledWith({ status: ["on_hold"] }),
@@ -165,7 +170,7 @@ describe("FunnelPage", () => {
     fireEvent.click(screen.getByLabelText("2 · Exploration"));
     await waitFor(() => expect(search()).toContain("phase=exploration"));
     expect(screen.getByLabelText("Track")).toBeInTheDocument();
-    expect(screen.queryByLabelText("Method")).toBeNull();
+    expect(screen.queryByLabelText("Process")).toBeNull();
   });
 
   it("debounces the search into the URL", async () => {
@@ -182,6 +187,49 @@ describe("FunnelPage", () => {
     await screen.findByText("1 project");
     fireEvent.click(screen.getByRole("button", { name: "Reset all filters" }));
     await waitFor(() => expect(search()).toBe("?view=all"));
+  });
+
+  it("opens the board on the process with the most projects", async () => {
+    getFunnelSummary.mockResolvedValue({
+      methods: [
+        {
+          method_key: "a",
+          method_name: "A",
+          total: 1,
+          phases: [],
+          by_status: {},
+        },
+        {
+          method_key: "b",
+          method_name: "B",
+          total: 9,
+          phases: [],
+          by_status: {},
+        },
+      ],
+    });
+    listMethods.mockResolvedValue([
+      { key: "a", name: "Method A", published_version: { version: 1 } },
+      { key: "b", name: "Method B", published_version: { version: 1 } },
+    ]);
+    renderPage("/projects?view=board");
+    await waitFor(() =>
+      expect(listProjects).toHaveBeenCalledWith(
+        expect.objectContaining({ method: "b" }),
+      ),
+    );
+    expect(screen.getByLabelText("Process")).toHaveValue("b");
+    expect(screen.queryByRole("option", { name: "All processes" })).toBeNull();
+  });
+
+  it("shows the process picker only for the board and the table", async () => {
+    listMethods.mockResolvedValue([
+      { key: "a", name: "Method A", published_version: { version: 1 } },
+      { key: "b", name: "Method B", published_version: { version: 1 } },
+    ]);
+    renderPage("/projects?view=decisions");
+    await screen.findByText("Decisions view");
+    expect(screen.queryByLabelText("Process")).toBeNull();
   });
 
   it("offers the add action to a writer", async () => {
@@ -220,11 +268,11 @@ describe("FunnelPage", () => {
     );
     expect(labels).toEqual([
       "My work",
-      "Board",
+      "Funnel board",
       "All projects",
       "Decisions",
       "Proposals",
-      "Radar links",
+      "Radar check",
     ]);
     expect(
       screen.getByRole("button", { name: /Decisions/ }).textContent,
@@ -241,7 +289,7 @@ describe("FunnelPage", () => {
     expect(screen.queryByLabelText("Search projects")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Proposals" }));
     expect(
-      await screen.findByRole("heading", { name: "Proposals", level: 2 }),
+      await screen.findByRole("heading", { name: "Proposals" }),
     ).toBeInTheDocument();
     expect(search()).toBe("?view=proposals");
     expect(screen.queryByLabelText("Search projects")).toBeNull();
@@ -254,7 +302,7 @@ describe("FunnelPage", () => {
       { key: "c", name: "Draft only", published_version: null },
     ]);
     renderPage("/projects?view=all");
-    const picker = await screen.findByLabelText("Method");
+    const picker = await screen.findByLabelText("Process");
     expect(picker.querySelectorAll("option")).toHaveLength(3);
   });
 });

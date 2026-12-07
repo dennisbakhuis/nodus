@@ -1,35 +1,50 @@
 import { Link } from "react-router-dom";
-import { formatDate } from "./ProjectCommonSection";
+import { CheckpointGlyph } from "./CheckpointGlyph";
+import { ProjectStatusChip } from "./ProjectStatusChip";
 import styles from "./Board.module.css";
+import type { MethodDefinition } from "./methodTypes";
+import { nextStep } from "./projectNextStep";
 import type { ProjectListItem } from "./projectTypes";
 import { projectPath } from "./paths";
-
-function waitingText(attempt: NonNullable<ProjectListItem["open_attempt"]>) {
-  const awaiting = attempt.awaiting ?? [];
-  if (awaiting.length === 0 && !attempt.due_at) {
-    return `Waiting for decision: ${attempt.checkpoint_label}`;
-  }
-  const who =
-    awaiting.length > 0
-      ? `Awaiting ${awaiting.join(", ")}`
-      : `Waiting for decision: ${attempt.checkpoint_label}`;
-  const due = attempt.due_at ? `, due ${formatDate(attempt.due_at)}` : "";
-  return `${who}${due}${attempt.paused ? " (paused)" : ""}`;
-}
 
 function pathText(key: string): string {
   const text = key.replace(/[_-]+/g, " ");
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-/** A project card in a board column. */
-export function BoardCard({ item }: { item: ProjectListItem }) {
+/** A project card in a board column, with one status line and a button naming the checkpoint. */
+export function BoardCard({
+  item,
+  definition = null,
+}: {
+  item: ProjectListItem;
+  definition?: MethodDefinition | null;
+}) {
+  const step = nextStep(item, definition);
+  const recordLabel = step.checkpointLabel
+    ? `Record: ${step.checkpointLabel}`
+    : "Record result";
   return (
     <article className={styles.card} data-identifier={item.identifier}>
       <span className={styles.cardId}>{item.identifier}</span>
       <Link to={projectPath(item.identifier)} className={styles.cardTitle}>
         {item.title}
       </Link>
+      <p className={`${styles.statusLine} ${styles[step.kind]}`}>
+        {step.kind === "hold" ? (
+          <span aria-hidden="true">❚❚</span>
+        ) : (
+          <CheckpointGlyph
+            rule={
+              step.kind === "waiting"
+                ? "authority_decides"
+                : (step.rule ?? "team_records")
+            }
+            size={14}
+          />
+        )}
+        <span>{step.text}</span>
+      </p>
       <div className={styles.cardMeta}>
         <span>{item.business_owner?.name ?? "No business owner"}</span>
         {item.track_label && (
@@ -43,12 +58,9 @@ export function BoardCard({ item }: { item: ProjectListItem }) {
             {pathText(path)}
           </span>
         ))}
-        {item.open_attempt && (
-          <span className={styles.chipWarn}>
-            {waitingText(item.open_attempt)}
-          </span>
+        {item.is_stale && (
+          <span className={styles.chipWarn}>Not checked recently</span>
         )}
-        {item.is_stale && <span className={styles.chipWarn}>Needs review</span>}
         {item.open_action_count > 0 && (
           <span>
             {item.open_action_count === 1
@@ -64,9 +76,9 @@ export function BoardCard({ item }: { item: ProjectListItem }) {
             hash: "#phase",
           }}
           className={styles.recordButton}
-          aria-label={`Record result for ${item.identifier}`}
+          aria-label={`${recordLabel} for ${item.identifier}`}
         >
-          Record result
+          {recordLabel}
         </Link>
       )}
     </article>
@@ -78,11 +90,14 @@ export function BoardCompactRow({ item }: { item: ProjectListItem }) {
   const reason = item.status_reason ?? item.end_state_label;
   return (
     <div className={styles.compactRow}>
-      <span>
-        <span className={styles.cardId}>{item.identifier}</span>{" "}
-        <Link to={projectPath(item.identifier)} className={styles.cardTitle}>
-          {item.title}
-        </Link>
+      <span className={styles.compactMain}>
+        <span>
+          <span className={styles.cardId}>{item.identifier}</span>{" "}
+          <Link to={projectPath(item.identifier)} className={styles.cardTitle}>
+            {item.title}
+          </Link>
+        </span>
+        <ProjectStatusChip status={item.status} />
       </span>
       {reason && <span className={styles.compactReason}>{reason}</span>}
     </div>

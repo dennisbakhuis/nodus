@@ -86,7 +86,8 @@ describe("ProjectDecideDialog", () => {
       "href",
       "https://example.org/case",
     );
-    expect(screen.getByText("Done: Build the demo")).toBeVisible();
+    expect(screen.getByText(/Build the demo/)).toBeVisible();
+    expect(screen.getByText("Done:")).toBeInTheDocument();
   });
 
   it("explains each outcome in words", () => {
@@ -184,7 +185,7 @@ describe("ProjectDecideDialog", () => {
         decide_as: [{ authority_key: "board", mode: "admin_override" }],
       }),
     );
-    expect(screen.getByText(/administrative override/)).toBeVisible();
+    expect(screen.getByText(/override by an administrator/)).toBeVisible();
     fireEvent.click(screen.getByLabelText(/Go/));
     const submit = screen.getByRole("button", { name: "Record decision" });
     expect(submit).toBeDisabled();
@@ -292,7 +293,7 @@ describe("Project page decisions", () => {
     ).toBeVisible();
   });
 
-  it("keeps admin override as Record on behalf without an open submission", async () => {
+  it("keeps admin override as a decision taken elsewhere without an open submission", async () => {
     funnel.getProject.mockResolvedValue({
       ...detailWith(
         openCheckpoint({
@@ -308,9 +309,14 @@ describe("Project page decisions", () => {
       },
     });
     renderPage();
-    fireEvent.click(await screen.findByText("Record on behalf…"));
+    fireEvent.click(await screen.findByRole("button", { name: "More" }));
+    fireEvent.click(
+      screen.getByRole("menuitem", {
+        name: "Record a decision taken elsewhere",
+      }),
+    );
     expect(
-      await screen.findByText(/administrative record on behalf/),
+      await screen.findByText(/recorded by an administrator for a decision/),
     ).toBeVisible();
   });
 });

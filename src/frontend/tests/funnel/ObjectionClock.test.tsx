@@ -62,4 +62,21 @@ describe("ObjectionClock", () => {
     const { container } = render(<ObjectionClock dueAt={null} />);
     expect(container).toBeEmptyDOMElement();
   });
+
+  it("draws elapsed and remaining working days when it knows the start", () => {
+    const { container } = render(
+      <ObjectionClock
+        startAt="2026-12-01"
+        dueAt="2026-12-08"
+        now={new Date(2026, 11, 3)}
+      />,
+    );
+    const timeline = screen.getByRole("img", {
+      name: "2 of 5 working days of the objection window have passed",
+    });
+    expect(timeline.children).toHaveLength(5);
+    expect(container.querySelectorAll("[class*=segmentElapsed]")).toHaveLength(
+      2,
+    );
+  });
 });

@@ -77,9 +77,7 @@ describe("ReviewPage", () => {
     );
     renderPage();
     expect(
-      await screen.findByRole("heading", {
-        name: "INN-0001 Grid digital twin",
-      }),
+      await screen.findByRole("heading", { name: "Review: Pilot check" }),
     ).toBeVisible();
     expect(screen.getByText("Security team: review Pilot check")).toBeVisible();
     expect(screen.getByRole("timer")).toBeVisible();
@@ -128,7 +126,7 @@ describe("ReviewPage", () => {
     );
     renderPage();
     expect(
-      await screen.findByText("Changed since the previous attempt (1)"),
+      await screen.findByText("Changed since the previous submission (1)"),
     ).toBeVisible();
     expect(screen.getByText("Changed")).toBeVisible();
     expect(screen.getByText("Previously: No")).toBeVisible();
@@ -310,5 +308,62 @@ describe("ReviewPage", () => {
       await screen.findByText("Already decided by Mira on 1 Dec"),
     ).toBeVisible();
     await waitFor(() => expect(decisions.getAttempt).toHaveBeenCalledTimes(2));
+  });
+
+  it("words a late objection without the regular description", async () => {
+    decisions.getAttempt.mockResolvedValue(
+      attemptWithQuestions({
+        status: "decided",
+        can_review: false,
+        can_decide: false,
+        can_object_late: true,
+        attempt_no: 2,
+        submitted_by_name: "Sam Submitter",
+        submitted_at: "2026-12-03T09:00:00Z",
+      }),
+    );
+    renderPage();
+    expect(
+      await screen.findByText(
+        "This checkpoint has already passed. You can still object: the project keeps going, and the team gets an action to resolve your point.",
+      ),
+    ).toBeVisible();
+    expect(
+      screen.queryByText("The checkpoint does not pass and the team revises."),
+    ).toBeNull();
+    expect(screen.getByRole("radio", { name: "Object" })).toBeChecked();
+    expect(
+      screen.getByText(
+        /Second submission\. Submitted by Sam Submitter on 3 Dec 2026/,
+      ),
+    ).toBeVisible();
+  });
+
+  it("names the owning team on each flagged card and hides the number of a first submission", async () => {
+    decisions.getAttempt.mockResolvedValue(
+      attemptWithQuestions({ attempt_no: 1 }),
+    );
+    renderPage();
+    const others = await screen.findByRole("region", {
+      name: "Flagged for other teams",
+    });
+    expect(within(others).getByText("Legal team")).toBeVisible();
+    expect(screen.queryByText(/submission/i)).toBeNull();
+  });
+
+  it("draws the objection window as elapsed and remaining days", async () => {
+    decisions.getAttempt.mockResolvedValue(
+      attemptWithQuestions({
+        review_mode: "window",
+        submitted_at: "2026-12-01T09:00:00Z",
+        due_at: "2099-12-07",
+      }),
+    );
+    renderPage();
+    expect(
+      await screen.findByRole("img", {
+        name: /working days of the objection window/,
+      }),
+    ).toBeInTheDocument();
   });
 });
