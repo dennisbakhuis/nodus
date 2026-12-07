@@ -27,6 +27,7 @@ This view, **My work**, is your inbox: what needs you first, then your projects.
 | View         | Use it to                                 |
 | ------------ | ----------------------------------------- |
 | Funnel board | See every project by phase                |
+| Overview     | See where projects are and how they move  |
 | All projects | Sort, filter and export a table           |
 | Decisions    | Decide, review and plan sessions          |
 | Proposals    | Follow your proposals, or validate others |

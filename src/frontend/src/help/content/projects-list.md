@@ -7,17 +7,17 @@ All projects lists every project you can see in one table. The line under the ti
 ## To find a project
 
 - Type in **Search** in the sidebar. It looks at the identifier, title and summary.
-- Narrow with **Phase**, **Status**, **Track** and **Division**, or tick **Only mine**, **Not checked recently** or **Show archived**.
-- Select a column header to sort. Select it again to flip the order.
+- Narrow with **Phase**, **Status**, **Track**, **Division** and **Strategic priority** (including **None**), or tick **Only mine**, **Not checked recently** or **Show archived**.
+- Select a column header to sort, for example **Next decision expected**, which puts projects without a date last. Select it again to flip the order.
 - Select a row to open the project.
 
 ## To choose the columns
 
-Choose **Columns** and tick what you want to see. ID and title always stay. You can add **Next step**, **Track**, **Division**, **Business owner**, **Owner**, **Updated**, **Last checked**, **Technologies** and **Open actions**. Your choice is kept for next time.
+Choose **Columns** and tick what you want to see. ID and title always stay. You can add **Next step**, **Strategic priorities**, **Next decision expected**, **Track**, **Division**, **Business owner**, **Owner**, **Updated**, **Last checked**, **Technologies** and **Open actions**. Your choice is kept for next time.
 
 ## To export
 
-**Export** downloads the projects that match your filters as a CSV file.
+**Export** downloads the projects that match your filters as a CSV file, with the same two columns.
 
 ## What the status means
 

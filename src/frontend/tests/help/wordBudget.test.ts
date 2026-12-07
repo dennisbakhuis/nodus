@@ -19,6 +19,7 @@ export const BUDGETED_SLUGS: string[] = [
   "projects-review",
   "projects-propose",
   "projects-session",
+  "projects-overview",
 ];
 
 /** Reference and administrator pages: longer, but still illustrated. */

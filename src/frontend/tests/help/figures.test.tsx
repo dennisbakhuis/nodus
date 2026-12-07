@@ -56,6 +56,10 @@ describe("figure registry", () => {
     );
   });
 
+  it("registers the portfolio overview figure", () => {
+    expect(figureNames()).toContain("portfolio-overview");
+  });
+
   it("gives every figure a title and a description", () => {
     for (const [name, definition] of Object.entries(figureRegistry)) {
       expect(definition.title, name).toBeTruthy();

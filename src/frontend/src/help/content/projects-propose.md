@@ -8,7 +8,7 @@ Anyone who can see Projects can propose one. You describe the idea, a writer che
 
 1. Under **Choose a process**, pick one, if your organisation runs more than one.
 2. Answer the questions under **Is this an innovation?** with yes or no. The advice shows as you answer.
-3. Under **About the project**, give a **Title** and a **One-line summary**. Add a **Track**, **Division** and **Business owner** if you know them.
+3. Under **About the project**, give a **Title** and a **One-line summary**. Add a **Track**, **Division** and **Business owner** if you know them. While you type, **This looks similar to** may list projects and proposals that resemble yours, including stopped and completed ones. Check whether you can join one first. It never blocks you.
 4. Choose **Submit proposal**, or **Save draft** to finish later. Only you can see a draft.
 
 ## What the advice means

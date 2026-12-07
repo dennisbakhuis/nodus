@@ -11,6 +11,7 @@ describe("routeToHelp on the projects pages", () => {
     ["/projects", "", "projects"],
     ["/projects", "?view=my-work", "projects"],
     ["/projects", "?view=board", "projects-board"],
+    ["/projects", "?view=overview", "projects-overview"],
     ["/projects", "?view=all", "projects-list"],
     ["/projects", "?view=table", "projects-list"],
     ["/projects", "?view=decisions", "projects-decisions"],
@@ -57,6 +58,8 @@ describe("routed slugs", () => {
       expect.arrayContaining([
         "projects",
         "projects-board",
+        "projects-overview",
+        "manage-strategic-priorities",
         "projects-list",
         "projects-decisions",
         "projects-proposals",
@@ -69,5 +72,14 @@ describe("routed slugs", () => {
         "projects-session",
       ]),
     );
+  });
+});
+
+describe("strategic priorities help", () => {
+  it("maps the manage page to its own help page", () => {
+    expect(routeToHelp("/manage/strategic-priorities")).toEqual({
+      slug: "manage-strategic-priorities",
+      title: "Strategic priorities",
+    });
   });
 });

@@ -5,6 +5,11 @@ import {
   processPhaseLabels,
   processPhasesMeta,
 } from "./ProcessPhases";
+import {
+  PortfolioOverviewAnatomy,
+  overviewMeta,
+  overviewText,
+} from "./Overview";
 import { RadarAnatomy, radarAnatomyMeta } from "./RadarAnatomy";
 import { Roles, rolesMeta } from "./Roles";
 import { ScoutingCycle, scoutingCycleMeta } from "./ScoutingCycle";
@@ -243,6 +248,11 @@ export const figureRegistry: Record<string, FigureDefinition> = {
     component: BoardAnatomy,
     ...boardMeta,
     textAlternative: boardText,
+  },
+  "portfolio-overview": {
+    component: PortfolioOverviewAnatomy,
+    ...overviewMeta,
+    textAlternative: overviewText,
   },
   "project-page-anatomy": {
     component: ProjectPageAnatomy,

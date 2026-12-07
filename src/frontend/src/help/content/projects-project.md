@@ -2,7 +2,7 @@
 
 ![The parts of a project page](figure:project-page-anatomy)
 
-A project page is where your team does its work. The **Next step** card at the top always says what to do now, with one button that does it. **Where the project is** shows the phases; **Show the whole process** opens the full map, and **Who decides** names the decision-makers.
+The **Next step** card at the top always says what to do now, with one button that does it. **Where the project is** shows the phases; **Show the whole process** opens the full map, and **Who decides** names the decision-makers.
 
 ## To do the work of a phase
 
@@ -12,7 +12,7 @@ A project page is where your team does its work. The **Next step** card at the t
 2. **Fill in the details**: the fields this phase asks for, then **Save fields**.
 3. **Get the decision**: the checkpoints of this phase.
 
-Warnings about open steps are hints. They never block you.
+Warnings about open steps never block you.
 
 ## To pass a checkpoint
 
@@ -23,6 +23,12 @@ Warnings about open steps are hints. They never block you.
 | Self-assessment              | **Start self-assessment** |
 
 **How this checkpoint works** shows the possible outcomes and what each does. After you submit, a banner says who it waits for, with **Withdraw** and **Copy as e-mail**.
+
+## Strategic priorities and the next decision
+
+Under **Strategic priorities**, add each priority the project contributes to, with a line on how. Set **Next decision expected** so the overview shows what is due. It clears when the project moves on, stops or completes.
+
+**Add the second track** under **Related projects** starts a paired project on another track.
 
 ## Actions
 
@@ -36,6 +42,6 @@ The **Actions ▾** menu in the header holds **Put on hold**, **Resume**, **Stop
 
 ## Who can change what
 
-The owner and the editors change the project. The owner adds editors under **Team**. Everyone else can read the page.
+The owner and the editors change the project. The owner adds editors under **Team**.
 
 See also: [Checkpoints](help:projects-checkpoints), [Who can do what](help:projects-roles), [Glossary](help:projects-glossary).

@@ -24,6 +24,7 @@ const PROJECTS = "^\\/(?:projects|funnel)";
 const PROJECT_VIEWS: Record<string, HelpPage> = {
   "my-work": { slug: "projects", title: "Projects" },
   board: { slug: "projects-board", title: "Funnel board" },
+  overview: { slug: "projects-overview", title: "Overview" },
   all: { slug: "projects-list", title: "All projects" },
   table: { slug: "projects-list", title: "All projects" },
   decisions: { slug: "projects-decisions", title: "Decisions" },
@@ -67,6 +68,11 @@ const routes: Route[] = [
   { match: /^\/tree(\/|$)/, slug: "tree", title: "Tree view" },
   { match: /^\/manage\/cycles/, slug: "manage-cycles", title: "Cycles" },
   { match: /^\/manage\/settings/, slug: "manage-settings", title: "Settings" },
+  {
+    match: /^\/manage\/strategic-priorities/,
+    slug: "manage-strategic-priorities",
+    title: "Strategic priorities",
+  },
   { match: /^\/manage\/segments/, slug: "manage-segments", title: "Segments" },
   { match: /^\/manage\/groups/, slug: "manage-groups", title: "Groups" },
   { match: /^\/manage\/persons/, slug: "manage-persons", title: "People" },
