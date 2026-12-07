@@ -8,11 +8,13 @@ import {
 } from "./ProjectCommonSection";
 import type { ProjectEvent } from "./projectTypes";
 import { listProjectEvents } from "../api/funnel";
+import { TimelineStep } from "./ProjectDecisionsSection";
 import styles from "./ProjectPage.module.css";
+import lower from "./ProjectLower.module.css";
 
 const PAGE_SIZE = 25;
 
-/** Paged activity log, fetched the first time the section is opened. */
+/** Paged activity log shown as a timeline, fetched the first time the section is opened. */
 export function ProjectActivitySection({ identifier }: { identifier: string }) {
   const [events, setEvents] = useState<ProjectEvent[]>([]);
   const [total, setTotal] = useState(0);
@@ -52,16 +54,19 @@ export function ProjectActivitySection({ identifier }: { identifier: string }) {
         {loaded && events.length === 0 && (
           <p className={styles.note}>No activity yet.</p>
         )}
-        <ul className={styles.list} aria-label="Activity">
+        <ol className={lower.timeline} aria-label="Activity">
           {events.map((ev) => (
-            <li key={ev.id} className={styles.item}>
-              <div className={styles.grow}>{ev.summary}</div>
-              <span className={styles.note}>
-                {ev.actor_name ?? "System"} · {formatDate(ev.at)}
-              </span>
-            </li>
+            <TimelineStep
+              key={ev.id}
+              date={formatDate(ev.at)}
+              tone={ev.kind.includes("phase") ? "info" : "neutral"}
+              icon={ev.kind.includes("phase") ? "→" : "·"}
+            >
+              <span>{ev.summary}</span>
+              <p className={lower.muted}>{ev.actor_name ?? "System"}</p>
+            </TimelineStep>
           ))}
-        </ul>
+        </ol>
         {events.length < total && (
           <Button
             size="sm"

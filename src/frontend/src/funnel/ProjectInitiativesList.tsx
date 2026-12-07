@@ -9,7 +9,10 @@ import { Button } from "../shared/Button";
 import { ErrorNote, useAction } from "./ProjectCommonSection";
 import type { TechnologyChip } from "./projectTypes";
 import type { ProjectInitiative } from "./radarTypes";
+import { Chip } from "./Chip";
+import { ProjectAddReveal } from "./ProjectAddReveal";
 import styles from "./ProjectPage.module.css";
+import lower from "./ProjectLower.module.css";
 
 type Candidate = { id: string; title: string; technologyName: string };
 
@@ -83,30 +86,34 @@ export function ProjectInitiativesList({
   const linkedIds = new Set(items.map((i) => i.initiative_id));
   const available = candidates.filter((c) => !linkedIds.has(c.id));
 
-  async function link() {
-    if (!choice) return;
+  async function link(): Promise<boolean> {
+    if (!choice) return false;
     setError(null);
     const ok = await run(() =>
       apply(linkProjectInitiative(identifier, choice)),
     );
     if (ok) setChoice("");
+    return ok;
   }
 
   return (
-    <>
-      <h3 style={{ margin: 0, fontSize: "var(--font-size-body)" }}>
-        Linked initiatives
-      </h3>
+    <div className={lower.group}>
+      <h3 className={lower.subhead}>Linked initiatives</h3>
+      <p className={lower.help}>
+        Initiatives on the linked technologies that this project contributes to.
+      </p>
       {items.length === 0 ? (
-        <p className={styles.note}>No initiatives linked.</p>
+        <p className={lower.help}>No initiatives linked.</p>
       ) : (
-        <ul className={styles.list} aria-label="Linked initiatives">
+        <ul className={lower.entries} aria-label="Linked initiatives">
           {items.map((i) => (
-            <li key={i.initiative_id} className={styles.item}>
-              <div className={styles.grow}>
-                <strong>{i.title}</strong>{" "}
-                <span className={styles.chip}>{i.status}</span>
-                <p className={styles.note}>
+            <li key={i.initiative_id} className={lower.entry}>
+              <div className={lower.entryMain}>
+                <div className={lower.entryTitle}>
+                  <strong>{i.title}</strong>
+                  <Chip tone="neutral">{i.status}</Chip>
+                </div>
+                <p className={lower.muted}>
                   {i.technology_name}
                   {i.description ? ` · ${i.description}` : ""}
                 </p>
@@ -133,31 +140,35 @@ export function ProjectInitiativesList({
         </ul>
       )}
       {canEdit && available.length > 0 && (
-        <div className={styles.row}>
-          <select
-            aria-label="Initiative to link"
-            className={styles.input}
-            style={{ flex: 1 }}
-            value={choice}
-            onChange={(e) => setChoice(e.target.value)}
-          >
-            <option value="">Choose an initiative…</option>
-            {available.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.title} ({c.technologyName})
-              </option>
-            ))}
-          </select>
-          <Button
-            size="sm"
-            disabled={busy || !choice}
-            onClick={() => void link()}
-          >
-            Link initiative
-          </Button>
-        </div>
+        <ProjectAddReveal label="Link initiative">
+          {(close) => (
+            <div className={styles.row}>
+              <select
+                aria-label="Initiative to link"
+                className={styles.input}
+                style={{ flex: 1 }}
+                value={choice}
+                onChange={(e) => setChoice(e.target.value)}
+              >
+                <option value="">Choose an initiative…</option>
+                {available.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.title} ({c.technologyName})
+                  </option>
+                ))}
+              </select>
+              <Button
+                size="sm"
+                disabled={busy || !choice}
+                onClick={() => void link().then((ok) => ok && close())}
+              >
+                Link initiative
+              </Button>
+            </div>
+          )}
+        </ProjectAddReveal>
       )}
       <ErrorNote message={error} />
-    </>
+    </div>
   );
 }

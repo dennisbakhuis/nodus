@@ -1,5 +1,5 @@
 /**
- * Types of the authority decisions API (`/api/funnel`): submissions, reviews,
+ * Types of the decisions API (`/api/funnel`): submissions, reviews,
  * the up-for-decision list and decision sessions, with the wording helpers
  * the interface shares.
  */
@@ -206,7 +206,8 @@ export const CHECKPOINT_STATE_LABELS: Record<CheckpointState, string> = {
 };
 
 /**
- * Names of the authorities of an attempt, joined for a sentence.
+ * Names of the deciding parties of an attempt, joined for a sentence, or the
+ * generic "the decision-maker" when none is named.
  *
  * @param attempt - The attempt whose authorities are named.
  */
@@ -214,5 +215,5 @@ export function authorityNames(attempt: {
   authorities: { label: string }[];
 }): string {
   const names = attempt.authorities.map((a) => a.label);
-  return names.length > 0 ? names.join(", ") : "its authority";
+  return names.length > 0 ? names.join(", ") : "the decision-maker";
 }

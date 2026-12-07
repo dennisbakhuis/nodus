@@ -10,10 +10,10 @@ export type OutcomeContext = {
 };
 
 /**
- * Resolve a path key to its label in the method definition.
+ * Resolve a route key to its label in the method definition.
  *
  * @param definition - The pinned method definition, when loaded.
- * @param key - The path key.
+ * @param key - The route key.
  */
 export function pathLabel(
   definition: MethodDefinition | null | undefined,
@@ -30,7 +30,7 @@ export function pathLabel(
  * Explain in words what recording an outcome does to the project.
  *
  * @param outcome - The outcome as the server resolved it.
- * @param context - Phase and path wording of the project.
+ * @param context - Phase and route wording of the project.
  */
 export function describeOutcomeEffect(
   outcome: ProjectOutcome,
@@ -74,9 +74,35 @@ export function describeOutcomeEffect(
     outcome.effect !== "complete"
   ) {
     parts.push(
-      `sets the path to ${pathLabel(context.definition, outcome.sets_path)}`,
+      `sets the route to ${pathLabel(context.definition, outcome.sets_path)}`,
     );
   }
   const text = parts.join(" and ");
   return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+export type OutcomeTone = "success" | "warning" | "danger" | "neutral";
+
+/**
+ * Colour family and icon that signal what an outcome did to the project.
+ *
+ * @param effect - The effect of the recorded outcome, if any.
+ * @returns A tone plus a glyph, so colour is never the only signal.
+ */
+export function outcomeSignal(
+  effect: ProjectOutcome["effect"] | null | undefined,
+): { tone: OutcomeTone; icon: string } {
+  switch (effect) {
+    case "advance":
+    case "complete":
+      return { tone: "success", icon: "✓" };
+    case "hold":
+      return { tone: "warning", icon: "❚❚" };
+    case "return":
+      return { tone: "warning", icon: "↩" };
+    case "stop":
+      return { tone: "danger", icon: "■" };
+    default:
+      return { tone: "neutral", icon: "○" };
+  }
 }

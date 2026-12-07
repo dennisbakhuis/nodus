@@ -1,12 +1,56 @@
+import type { ReactNode } from "react";
+import { Chip } from "./Chip";
 import {
   SectionCard,
   formatDate,
   type SectionProps,
 } from "./ProjectCommonSection";
+import { outcomeSignal, type OutcomeTone } from "./outcomeText";
 import type { CheckpointAttempt } from "./projectTypes";
-import styles from "./ProjectPage.module.css";
+import lower from "./ProjectLower.module.css";
 
-function DecisionRow({
+const DOT_CLASS: Record<OutcomeTone | "info", string | undefined> = {
+  success: lower.dotSuccess,
+  warning: lower.dotWarning,
+  danger: lower.dotDanger,
+  info: lower.dotInfo,
+  neutral: lower.dotNeutral,
+};
+
+type StepProps = {
+  date: string;
+  tone: OutcomeTone | "info";
+  icon: string;
+  children: ReactNode;
+};
+
+/** One entry of a vertical timeline: date, a dot with an icon, and content. */
+export function TimelineStep({ date, tone, icon, children }: StepProps) {
+  return (
+    <li className={lower.step}>
+      <span className={lower.stepDate}>{date}</span>
+      <span className={lower.rail}>
+        <span className={`${lower.dot} ${DOT_CLASS[tone]}`} aria-hidden="true">
+          {icon}
+        </span>
+      </span>
+      <div className={lower.stepBody}>{children}</div>
+    </li>
+  );
+}
+
+function recordedLine(decision: CheckpointAttempt): string | null {
+  const party = decision.authority_label ?? decision.on_behalf;
+  if (decision.decided_by_name && party) {
+    return `Recorded by ${decision.decided_by_name} for ${party}`;
+  }
+  if (decision.decided_by_name) {
+    return `Recorded by ${decision.decided_by_name}`;
+  }
+  return party ? `Recorded for ${party}` : null;
+}
+
+function DecisionStep({
   decision,
   conditionTexts,
 }: {
@@ -17,92 +61,98 @@ function DecisionRow({
     decision.kind === "advance"
       ? "Advanced without a checkpoint"
       : (decision.checkpoint_label ?? decision.checkpoint_key ?? "Checkpoint");
+  const signal = outcomeSignal(decision.effect);
+  const recorded = recordedLine(decision);
+  const phaseChanged =
+    decision.phase_before_label &&
+    decision.phase_after_label &&
+    decision.phase_before !== decision.phase_after;
   return (
-    <li className={styles.item}>
-      <div className={styles.grow}>
-        <strong>{title}</strong>
-        {decision.outcome_label && <span>: {decision.outcome_label}</span>}{" "}
+    <TimelineStep
+      date={formatDate(decision.decision_date)}
+      tone={signal.tone}
+      icon={signal.icon}
+    >
+      <div className={lower.stepHead}>
+        <span className={lower.stepTitle}>{title}</span>
+        {decision.outcome_label && (
+          <Chip tone={signal.tone} icon={signal.icon}>
+            {decision.outcome_label}
+          </Chip>
+        )}
         {decision.admin_override && (
-          <span className={styles.chip}>Administrative record</span>
-        )}{" "}
+          <Chip tone="neutral">Recorded by an administrator</Chip>
+        )}
         {decision.supersedes_id && (
-          <span className={styles.chip}>Supersedes an earlier record</span>
-        )}{" "}
-        {decision.superseded_by_id && (
-          <span className={styles.chip}>Superseded</span>
+          <Chip tone="neutral">Supersedes an earlier record</Chip>
         )}
-        <div className={styles.note}>
-          {formatDate(decision.decision_date)}
-          {decision.decided_by_name && ` · ${decision.decided_by_name}`}
-          {decision.authority_label && ` · ${decision.authority_label}`}
-          {decision.on_behalf && ` · on behalf of ${decision.on_behalf}`}
-          {decision.phase_before_label &&
-            decision.phase_after_label &&
-            decision.phase_before !== decision.phase_after &&
-            ` · ${decision.phase_before_label} to ${decision.phase_after_label}`}
-        </div>
-        {decision.submitted_at && (
-          <div className={styles.note}>
-            Submitted
-            {decision.submitted_by_name &&
-              ` by ${decision.submitted_by_name}`}{" "}
-            on {formatDate(decision.submitted_at)}
-            {decision.session_id && " · decided in a session"}
-          </div>
-        )}
-        {(decision.vote_for !== null || decision.vote_against !== null) && (
-          <div className={styles.note}>
-            Votes: {decision.vote_for ?? 0} for, {decision.vote_against ?? 0}{" "}
-            against
-          </div>
-        )}
-        {decision.veto && <span className={styles.chip}>Veto used</span>}
-        {decision.reviews.length > 1 && (
-          <ul className={styles.list} aria-label="Reviews per authority">
-            {decision.reviews.map((r) => (
-              <li key={r.key} className={styles.note}>
-                {r.label}: {r.outcome_label ?? "not recorded"}
-                {r.decided_by_name && ` by ${r.decided_by_name}`}
-                {r.on_behalf && ` on behalf of ${r.on_behalf}`}
-                {r.admin_override && " (administrative record)"}
-                {r.veto && " · veto used"}
-              </li>
-            ))}
-          </ul>
-        )}
-        {decision.recommendation && (
-          <p className={styles.note}>
-            Recommendation: {decision.recommendation}
-          </p>
-        )}
-        {decision.rationale && (
-          <p style={{ margin: "4px 0 0" }}>{decision.rationale}</p>
-        )}
-        {conditionTexts.length > 0 && (
-          <ul className={styles.list} aria-label="Conditions">
-            {conditionTexts.map((t, i) => (
-              <li key={i} className={styles.note}>
-                Condition: {t}
-              </li>
-            ))}
-          </ul>
-        )}
+        {decision.superseded_by_id && <Chip tone="neutral">Superseded</Chip>}
+        {decision.veto && <Chip tone="warning">Veto used</Chip>}
       </div>
-    </li>
+      {recorded && <p className={lower.muted}>{recorded}</p>}
+      {phaseChanged && (
+        <p className={lower.muted}>
+          Phase: {decision.phase_before_label} to {decision.phase_after_label}
+        </p>
+      )}
+      {decision.submitted_at && (
+        <p className={lower.muted}>
+          Submitted
+          {decision.submitted_by_name &&
+            ` by ${decision.submitted_by_name}`} on{" "}
+          {formatDate(decision.submitted_at)}
+          {decision.session_id && " · decided in a session"}
+        </p>
+      )}
+      {(decision.vote_for !== null || decision.vote_against !== null) && (
+        <p className={lower.muted}>
+          Votes: {decision.vote_for ?? 0} for, {decision.vote_against ?? 0}{" "}
+          against
+        </p>
+      )}
+      {decision.reviews.length > 1 && (
+        <ul
+          className={lower.conditions}
+          aria-label="Reviews per deciding party"
+        >
+          {decision.reviews.map((r) => (
+            <li key={r.key} className={lower.muted}>
+              {r.label}: {r.outcome_label ?? "not recorded"}
+              {r.decided_by_name && ` by ${r.decided_by_name}`}
+              {r.on_behalf && ` on behalf of ${r.on_behalf}`}
+              {r.veto && " · veto used"}
+            </li>
+          ))}
+        </ul>
+      )}
+      {decision.recommendation && (
+        <p className={lower.muted}>Recommendation: {decision.recommendation}</p>
+      )}
+      {decision.rationale && <p className={lower.text}>{decision.rationale}</p>}
+      {conditionTexts.length > 0 && (
+        <ul className={lower.conditions} aria-label="Conditions">
+          {conditionTexts.map((t, i) => (
+            <li key={i} className={lower.muted}>
+              Condition: {t}
+            </li>
+          ))}
+        </ul>
+      )}
+    </TimelineStep>
   );
 }
 
-/** Checkpoint decisions and phase advances, newest first. */
+/** Checkpoint decisions and phase advances as a vertical timeline, newest first. */
 export function ProjectDecisionsSection({ detail }: SectionProps) {
   const actionsById = new Map(detail.actions.map((a) => [a.id, a.text]));
   return (
     <SectionCard id="project-decisions" title="Decisions">
       {detail.decisions.length === 0 ? (
-        <p className={styles.note}>No decisions recorded yet.</p>
+        <p className={lower.muted}>No decisions recorded yet.</p>
       ) : (
-        <ul className={styles.list}>
+        <ol className={lower.timeline} aria-label="Decision timeline">
           {detail.decisions.map((d) => (
-            <DecisionRow
+            <DecisionStep
               key={d.id}
               decision={d}
               conditionTexts={d.condition_action_ids
@@ -110,7 +160,7 @@ export function ProjectDecisionsSection({ detail }: SectionProps) {
                 .filter((t): t is string => Boolean(t))}
             />
           ))}
-        </ul>
+        </ol>
       )}
     </SectionCard>
   );

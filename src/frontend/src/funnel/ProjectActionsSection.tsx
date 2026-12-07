@@ -7,17 +7,30 @@ import {
   useAction,
   type SectionProps,
 } from "./ProjectCommonSection";
-import {
-  ACTION_KIND_LABELS,
-  type ActionKind,
-  type ProjectAction,
-} from "./projectTypes";
+import { Chip, type ChipTone } from "./Chip";
+import type { ActionKind, ActionStatus, ProjectAction } from "./projectTypes";
 import {
   addProjectAction,
   closeProjectAction,
   updateProjectAction,
 } from "../api/funnel";
 import styles from "./ProjectPage.module.css";
+import lower from "./ProjectLower.module.css";
+
+const KIND_LABELS: Record<ActionKind, string> = {
+  condition: "Condition",
+  follow_up: "Follow-up",
+  barrier: "Must resolve",
+};
+
+const STATUS_CHIPS: Record<
+  ActionStatus,
+  { tone: ChipTone; icon: string; label: string }
+> = {
+  open: { tone: "info", icon: "●", label: "Open" },
+  done: { tone: "success", icon: "✓", label: "Done" },
+  dropped: { tone: "neutral", icon: "–", label: "Dropped" },
+};
 
 type ActionFormProps = SectionProps & {
   action?: ProjectAction;
@@ -59,9 +72,9 @@ function ActionForm({ detail, apply, action, onDone }: ActionFormProps) {
         value={kind}
         onChange={(e) => setKind(e.target.value as ActionKind)}
       >
-        {(Object.keys(ACTION_KIND_LABELS) as ActionKind[]).map((k) => (
+        {(Object.keys(KIND_LABELS) as ActionKind[]).map((k) => (
           <option key={k} value={k}>
-            {ACTION_KIND_LABELS[k]}
+            {KIND_LABELS[k]}
           </option>
         ))}
       </select>
@@ -109,10 +122,11 @@ function ActionRow({
   const [editing, setEditing] = useState(false);
   const { busy, error, run } = useAction();
   const isOpen = action.status === "open";
+  const status = STATUS_CHIPS[action.status];
 
   if (editing) {
     return (
-      <li className={styles.item}>
+      <li className={lower.actionRow}>
         <ActionForm
           detail={detail}
           apply={apply}
@@ -123,18 +137,32 @@ function ActionRow({
     );
   }
   return (
-    <li className={styles.item}>
-      <div className={styles.grow}>
-        <span className={styles.chip}>{ACTION_KIND_LABELS[action.kind]}</span>{" "}
-        <span className={isOpen ? undefined : styles.done}>{action.text}</span>
-        <div className={styles.note}>
-          {action.owner_name ?? "No owner"}
-          {action.due_date && ` · due ${formatDate(action.due_date)}`}
+    <li className={lower.actionRow}>
+      <div className={lower.actionMain}>
+        <span className={isOpen ? undefined : lower.done}>{action.text}</span>
+        <div className={lower.actionMeta}>
+          <Chip tone={status.tone} icon={status.icon}>
+            {status.label}
+          </Chip>
           {isOpen && action.is_overdue && (
-            <span className={styles.overdue}> Overdue</span>
+            <Chip tone="warning" icon="!">
+              Overdue
+            </Chip>
           )}
-          {!isOpen &&
-            ` · ${action.status}${action.closed_by_name ? ` by ${action.closed_by_name}` : ""}`}
+          <Chip tone="neutral">{KIND_LABELS[action.kind]}</Chip>
+          <span>{action.owner_name ?? "No owner"}</span>
+          {action.due_date && (
+            <span
+              className={
+                isOpen && action.is_overdue ? lower.overdueDate : undefined
+              }
+            >
+              Due {formatDate(action.due_date)}
+            </span>
+          )}
+          {!isOpen && action.closed_by_name && (
+            <span>by {action.closed_by_name}</span>
+          )}
         </div>
         <ErrorNote message={error} />
       </div>

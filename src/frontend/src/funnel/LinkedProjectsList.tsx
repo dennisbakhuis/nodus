@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { Chip } from "./Chip";
 import { ProjectStatusChip } from "./ProjectStatusChip";
 import type { LinkedProject } from "./projectTypes";
 import { projectPath } from "./paths";
@@ -10,7 +11,7 @@ export type LinkedProjectBrief = Pick<
 
 type Props = { projects: LinkedProjectBrief[] };
 
-/** Read-only list of the funnel projects that build on a technology. */
+/** Read-only list of the projects that build on a technology. */
 export function LinkedProjectsList({ projects }: Props) {
   if (projects.length === 0) return null;
   return (
@@ -56,18 +57,7 @@ export function LinkedProjectsList({ projects }: Props) {
             >
               {p.identifier} {p.title}
             </Link>
-            <span
-              style={{
-                padding: "1px 8px",
-                borderRadius: 999,
-                border: "1px solid #9fb3cf",
-                background: "#f4f7fb",
-                color: "#26405f",
-                fontSize: "var(--font-size-xs)",
-              }}
-            >
-              {p.phase_label}
-            </span>
+            <Chip tone="info">{p.phase_label}</Chip>
             <ProjectStatusChip status={p.status} />
             {p.relevance && (
               <span
