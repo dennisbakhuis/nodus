@@ -91,6 +91,11 @@ _CODE = re.compile(r"```.*?(?:```|$)|~~~.*?(?:~~~|$)|`[^`\n]*`", re.DOTALL)
 _IMAGE = re.compile(r"!\[[^\]]*\]\(\s*<?([^)\s>]*)")
 _REFERENCE_IMAGE = re.compile(r"!\[[^\]]*\]\[")
 _HTML = re.compile(r"<!--|</?[A-Za-z][A-Za-z0-9-]*(?:\s[^<>]*)?/?>")
+_HELP_WARNINGS = {
+    "image": "This help text has an image that is not a built-in figure; only "
+    "images written as ![Caption](figure:name) are shown.",
+    "html": "This help text has raw HTML, which is not shown; use markdown instead.",
+}
 
 Choice = frozenset[tuple[str, str]]
 State = tuple[int, Choice]
@@ -118,6 +123,44 @@ class Issue:
     code: str
     message: str
     path: str
+
+
+@dataclass(frozen=True, slots=True)
+class HelpContentProblem:
+    """A construct in help markdown that the reader will not show.
+
+    Attributes
+    ----------
+    kind
+        ``image`` for an image that is not a built-in figure, ``html`` for raw HTML.
+    construct
+        The offending text as written: the image target, or the HTML tag.
+    """
+
+    kind: Literal["image", "html"]
+    construct: str
+
+
+def unsupported_help_content(text: str) -> list[HelpContentProblem]:
+    """Find the first unsupported image and the first raw HTML in help markdown.
+
+    Code spans and fenced code are ignored. Only images written as
+    ``![Caption](figure:name)`` are supported.
+    """
+    prose = _CODE.sub("", text)
+    problems: list[HelpContentProblem] = []
+    image = next(
+        (m for m in _IMAGE.finditer(prose) if not m.group(1).startswith(FIGURE_SCHEME)), None
+    )
+    reference = _REFERENCE_IMAGE.search(prose)
+    if image is not None:
+        problems.append(HelpContentProblem("image", image.group(1) or image.group(0)))
+    elif reference is not None:
+        problems.append(HelpContentProblem("image", reference.group(0)))
+    html = _HTML.search(prose)
+    if html is not None:
+        problems.append(HelpContentProblem("html", html.group(0)))
+    return problems
 
 
 def has_errors(issues: Iterable[Issue]) -> bool:
@@ -319,23 +362,8 @@ class _Validator:
         for path, text in self.help_texts():
             if not text:
                 continue
-            prose = _CODE.sub("", text)
-            images = [m.group(1) for m in _IMAGE.finditer(prose)]
-            if _REFERENCE_IMAGE.search(prose) or any(
-                not url.startswith(FIGURE_SCHEME) for url in images
-            ):
-                self.warn(
-                    "help_unsupported_content",
-                    path,
-                    "This help text has an image that is not a built-in figure; only "
-                    "images written as ![Caption](figure:name) are shown.",
-                )
-            if _HTML.search(prose):
-                self.warn(
-                    "help_unsupported_content",
-                    path,
-                    "This help text has raw HTML, which is not shown; use markdown instead.",
-                )
+            for problem in unsupported_help_content(text):
+                self.warn("help_unsupported_content", path, _HELP_WARNINGS[problem.kind])
 
     def check_authorities(self) -> None:
         self.unique_in(self.d.authorities, "authorities", "authority")

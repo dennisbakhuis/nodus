@@ -135,6 +135,7 @@ Alembic revisions, in order:
 | `0004_projects` | projects and everything that hangs off them |
 | `0005_proposals_and_decisions` | proposals, decision sessions, per-authority reviews |
 | `0006_project_initiative` | the link between projects and initiatives |
+| `0007_help_page` | admin overrides of the bundled help pages and their revisions |
 
 ### Frontend modules
 
@@ -152,6 +153,7 @@ Alembic revisions, in order:
 | Projects | `project`, `project_counter`, `project_role_assignment`, `project_technology`, `project_initiative`, `project_link`, `project_relation`, `project_action`, `project_event` |
 | Decisions | `checkpoint_attempt`, `checkpoint_review`, `decision_session` |
 | Intake | `project_proposal` |
+| Help | `help_page`, `help_page_revision` (overrides of bundled help pages, newest 20 revisions per page; API under `/api/help`) |
 
 ### The funnel is additive
 

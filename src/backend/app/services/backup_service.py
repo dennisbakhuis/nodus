@@ -39,6 +39,8 @@ from app.models import (
     Cycle,
     DecisionSession,
     Factsheet,
+    HelpPage,
+    HelpPageRevision,
     Initiative,
     MediaAsset,
     Method,
@@ -126,6 +128,8 @@ _TABLE_ORDER: list[tuple[str, type[SQLModel]]] = [
     ("project_action", ProjectAction),
     ("project_event", ProjectEvent),
     ("project_proposal", ProjectProposal),
+    ("help_page", HelpPage),
+    ("help_page_revision", HelpPageRevision),
 ]
 
 # Tables whose data is intentionally excluded from backups (ephemeral auth
@@ -154,6 +158,7 @@ _NATURAL_KEYS: dict[str, str | tuple[str, ...]] = {
     "authority_binding": ("method_id", "authority_key"),
     "project_counter": "prefix",
     "project": "identifier",
+    "help_page": "slug",
 }
 
 # Tables whose foreign keys are rewritten to the local row when the parent was
@@ -183,7 +188,7 @@ _PROJECT_CHILD_TABLES = frozenset(
 _REMAPPED_TABLES = (
     _METHOD_CHILD_TABLES
     | _PROJECT_CHILD_TABLES
-    | {"project", "project_proposal", "decision_session"}
+    | {"project", "project_proposal", "decision_session", "help_page", "help_page_revision"}
 )
 
 _IdMap = dict[str, dict[str, str]]

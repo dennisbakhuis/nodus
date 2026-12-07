@@ -19,6 +19,7 @@ from app.models.decision import (
     ReviewStatus,
 )
 from app.models.factsheet import Factsheet, TaxCreditCandidate
+from app.models.help_page import HelpPage, HelpPageAction, HelpPageRevision
 from app.models.initiative import Initiative, InitiativeStatus
 from app.models.media_asset import MediaAsset
 from app.models.method import AuthorityBinding, Method, MethodVersion, MethodVersionStatus
@@ -75,6 +76,9 @@ __all__ = [
     "EventType",
     "Factsheet",
     "GrantLevel",
+    "HelpPage",
+    "HelpPageAction",
+    "HelpPageRevision",
     "ImpactPotential",
     "ImplementationFeasibility",
     "Initiative",

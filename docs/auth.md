@@ -157,6 +157,25 @@ The tab label is the setting `funnel.tab_label` (seeded as `Funnel`). Both
 settings are read through `GET /api/settings/{key}` like other settings and
 written through `PUT /api/settings/{key}`, which requires Admin.
 
+### Help page overrides
+
+Admins can override the help pages and Guide chapters bundled with the
+frontend (table `help_page`, service `app/services/help_pages.py`). Endpoints,
+under `/api/help`:
+
+| Endpoint | Who | Notes |
+|---|---|---|
+| `GET /help/pages/{slug}` | `OptionalUserDep` | Always 200 for a well-formed slug; `markdown` is `null` without an override or when the caller may not read the page |
+| `GET /help/pages` | `AdminDep` | Every override, without its text |
+| `PUT /help/pages/{slug}` | `AdminDep` | 409 when `expected_updated_at` is stale, 422 for empty, oversized or unsupported markdown |
+| `DELETE /help/pages/{slug}` | `AdminDep` | Reset to the bundled default |
+| `GET /help/pages/{slug}/revisions`, `POST .../revisions/{id}/restore` | `AdminDep` | The newest 20 saves and resets |
+
+Who may read a page follows its slug: `projects*`, `funnel*`,
+`manage-process*`, `guide-funnel*` and `guide-projects*` need funnel access
+(admins always), other `manage*` pages an internal account, every other page
+anyone who may read the app.
+
 ## What anonymous visitors can do (canonical contract)
 
 - Browse the radar (`/radar`) and list view (`/list`).
