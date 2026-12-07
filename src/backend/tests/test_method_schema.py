@@ -9,15 +9,25 @@ from pydantic import ValidationError
 
 from app.schemas.method import (
     MAX_DOCUMENT_BYTES,
+    MAX_EDITOR_NOTE_LENGTH,
+    MAX_HELP_LENGTH,
+    MAX_OVERVIEW_LENGTH,
     MAX_PATH_GROUPS,
     MAX_PATHS,
     MAX_PHASES,
     AfterStep,
+    Checkpoint,
     MethodDefinition,
     MethodDocumentTooLarge,
+    MethodMeta,
+    MethodModel,
     NumberRange,
+    Phase,
+    Questionnaire,
+    Step,
     dump_definition,
     parse_definition,
+    strip_editor_notes,
 )
 
 BUNDLED = (
@@ -312,3 +322,122 @@ def test_path_keys_and_shapes_are_checked(raw, mutate):
     mutate(raw)
     with pytest.raises(ValidationError):
         MethodDefinition.model_validate(raw)
+
+
+FRONTEND_FIXTURE = (
+    Path(__file__).resolve().parents[2]
+    / "frontend"
+    / "tests"
+    / "fixtures"
+    / "five-phase-funnel.nodus-method.json"
+)
+
+
+def test_frontend_fixture_is_a_copy_of_the_bundled_method():
+    if not FRONTEND_FIXTURE.exists():
+        pytest.skip("frontend sources are not present")
+    assert FRONTEND_FIXTURE.read_bytes() == BUNDLED.read_bytes()
+
+
+def _help_holders(raw: dict) -> list[dict]:
+    holders = [*raw["authorities"], *raw["questionnaires"], *raw["tracks"]]
+    holders.extend(path for group in raw["path_groups"] for path in group["paths"])
+    for phase in raw["phases"]:
+        holders.extend([phase, *phase["steps"], *phase["checkpoints"]])
+    return holders
+
+
+def test_bundled_method_has_overview_and_help(raw):
+    definition = parse_definition(raw)
+    assert definition.meta.overview
+    texts = [definition.meta.overview]
+    for phase in definition.phases:
+        texts += [phase.help, *(s.help for s in phase.steps), *(c.help for c in phase.checkpoints)]
+    texts += [q.help for q in definition.questionnaires]
+    texts += [a.help for a in definition.authorities]
+    assert all(texts)
+
+
+def test_definition_without_help_dumps_without_new_keys(raw):
+    raw["meta"].pop("overview")
+    for holder in _help_holders(raw):
+        holder.pop("help", None)
+
+    dumped = json.loads(dump_definition(parse_definition(raw)))
+
+    assert not {"overview", "editor_note"} & set(dumped["meta"])
+    assert not any("help" in holder or "editor_note" in holder for holder in _help_holders(dumped))
+
+
+def test_blank_help_and_notes_are_stored_as_absent(raw):
+    raw["meta"]["overview"] = "   "
+    raw["phases"][0]["help"] = ""
+    raw["phases"][0]["editor_note"] = "  "
+
+    definition = parse_definition(raw)
+
+    assert (definition.meta.overview, definition.phases[0].help) == (None, None)
+    dumped = json.loads(dump_definition(definition))
+    assert "overview" not in dumped["meta"]
+    assert not {"help", "editor_note"} & set(dumped["phases"][0])
+
+
+@pytest.mark.parametrize(
+    ("place", "field", "cap"),
+    [
+        (lambda d: d["meta"], "overview", MAX_OVERVIEW_LENGTH),
+        (lambda d: d["meta"], "editor_note", MAX_EDITOR_NOTE_LENGTH),
+        (lambda d: d["phases"][0], "help", MAX_HELP_LENGTH),
+        (lambda d: d["phases"][0]["steps"][0], "editor_note", MAX_EDITOR_NOTE_LENGTH),
+        (lambda d: d["phases"][1]["checkpoints"][0], "help", MAX_HELP_LENGTH),
+        (lambda d: d["questionnaires"][0], "help", MAX_HELP_LENGTH),
+        (lambda d: d["authorities"][0], "help", MAX_HELP_LENGTH),
+        (lambda d: d["path_groups"][0]["paths"][0], "help", MAX_HELP_LENGTH),
+    ],
+)
+def test_help_caps(raw, place, field, cap):
+    place(raw)[field] = "x" * cap
+    assert parse_definition(raw)
+    place(raw)[field] = "x" * (cap + 1)
+    with pytest.raises(ValidationError):
+        MethodDefinition.model_validate(raw)
+
+
+@pytest.mark.parametrize(
+    "mutate",
+    [
+        lambda d: d["phases"][0]["steps"][0]["deliverables"][0].update(help="x"),
+        lambda d: d["authorities"][0].update(editor_note="x"),
+        lambda d: d["roles"][0].update(help="x"),
+        lambda d: d["end_states"][0].update(help="x"),
+    ],
+)
+def test_help_and_notes_only_where_the_format_allows(raw, mutate):
+    mutate(raw)
+    with pytest.raises(ValidationError):
+        MethodDefinition.model_validate(raw)
+
+
+def _all_models(base: type) -> set[type]:
+    found = set()
+    for sub in base.__subclasses__():
+        found |= {sub, *_all_models(sub)}
+    return found
+
+
+def test_strip_editor_notes_covers_every_model_with_a_note(raw):
+    with_notes = {m for m in _all_models(MethodModel) if "editor_note" in m.model_fields}
+    assert with_notes == {MethodMeta, Phase, Step, Checkpoint, Questionnaire}
+
+    raw["meta"]["editor_note"] = "m"
+    raw["questionnaires"][0]["editor_note"] = "q"
+    for phase in raw["phases"]:
+        phase["editor_note"] = "p"
+        for item in phase["steps"] + phase["checkpoints"]:
+            item["editor_note"] = "s"
+
+    stripped = strip_editor_notes(raw)
+
+    assert "editor_note" not in json.dumps(stripped)
+    assert raw["meta"]["editor_note"] == "m"
+    assert parse_definition(stripped).meta.overview == parse_definition(raw).meta.overview

@@ -2,7 +2,8 @@
 
 Reading needs an internal account that may view the funnel; admins may always
 read, so they can set a method up while the funnel is off. Every change needs
-an admin.
+an admin. Draft versions and the notes for editors in a definition are for
+admins only: other readers get 404 for a draft and definitions without notes.
 """
 
 import uuid
@@ -16,7 +17,7 @@ from sqlmodel import select
 
 from app.auth import AdminDep, ReaderDep
 from app.db import SessionDep
-from app.models.method import Method, MethodVersion
+from app.models.method import Method, MethodVersion, MethodVersionStatus
 from app.models.project import Project
 from app.models.user import User, UserRole
 from app.schemas.method import MethodDefinition
@@ -46,9 +47,13 @@ from app.services.visibility import can_view_funnel
 router = APIRouter(prefix="/methods", tags=["methods"])
 
 
+def _is_admin(user: User) -> bool:
+    return user.role == UserRole.Admin.value
+
+
 def require_method_reader(session: SessionDep, user: ReaderDep) -> User:
     """Allow internal accounts that may view the funnel, and admins always; else 403."""
-    if user.role == UserRole.Admin.value or can_view_funnel(session, user):
+    if _is_admin(user) or can_view_funnel(session, user):
         return user
     raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Funnel access required")
 
@@ -332,14 +337,16 @@ def _method_summary(session: SessionDep, method: Method) -> MethodSummary:
     )
 
 
-def _detail(session: SessionDep, method: Method, version: MethodVersion) -> VersionDetail:
+def _detail(
+    session: SessionDep, method: Method, version: MethodVersion, *, editor_notes: bool = True
+) -> VersionDetail:
     summary = _summary(version)
     assert summary is not None
     return VersionDetail(
         **summary.model_dump(),
         method_key=method.key,
         method_name=method.name,
-        definition=method_service.definition_json(version),
+        definition=method_service.definition_json(version, editor_notes=editor_notes),
         issues=_issues(method_service.version_issues(session, method, version)),
     )
 
@@ -488,6 +495,19 @@ def _version_or_404(session: SessionDep, method: Method, number: int) -> MethodV
         raise _not_found(exc) from exc
 
 
+def _readable_version_or_404(
+    session: SessionDep, method: Method, number: int, user: User
+) -> MethodVersion:
+    """Return a version the caller may read; a draft is hidden from everyone but admins."""
+    version = _version_or_404(session, method, number)
+    if version.status == MethodVersionStatus.Draft.value and not _is_admin(user):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Version {number} of method '{method.key}' not found",
+        )
+    return version
+
+
 @router.get("", response_model=list[MethodSummary])
 def list_methods(session: SessionDep, _user: MethodReaderDep) -> list[MethodSummary]:
     """Return every method that is not archived, ordered by name."""
@@ -547,7 +567,7 @@ def get_method(key: str, session: SessionDep, _user: MethodReaderDep) -> MethodD
 
 
 @router.get("/{key}/published", response_model=VersionDetail)
-def get_published(key: str, session: SessionDep, _user: MethodReaderDep) -> VersionDetail:
+def get_published(key: str, session: SessionDep, user: MethodReaderDep) -> VersionDetail:
     """Return the published version; 404 when the method has none."""
     method = _method_or_404(session, key)
     version = method_service.published_of(session, method)
@@ -556,28 +576,29 @@ def get_published(key: str, session: SessionDep, _user: MethodReaderDep) -> Vers
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Method '{key}' has no published version",
         )
-    return _detail(session, method, version)
+    return _detail(session, method, version, editor_notes=_is_admin(user))
 
 
 @router.get("/{key}/versions/{version}", response_model=VersionDetail)
 def get_version(
-    key: str, version: int, session: SessionDep, _user: MethodReaderDep
+    key: str, version: int, session: SessionDep, user: MethodReaderDep
 ) -> VersionDetail:
-    """Return one version with its definition and issues."""
+    """Return one version with its definition and issues; drafts only for admins."""
     method = _method_or_404(session, key)
-    return _detail(session, method, _version_or_404(session, method, version))
+    row = _readable_version_or_404(session, method, version, user)
+    return _detail(session, method, row, editor_notes=_is_admin(user))
 
 
 @router.get("/{key}/versions/{version}/export")
-def export_version(key: str, version: int, session: SessionDep, _user: MethodReaderDep) -> Response:
-    """Download one version as a method file."""
+def export_version(key: str, version: int, session: SessionDep, user: MethodReaderDep) -> Response:
+    """Download one version as a method file; drafts and notes for editors only for admins."""
     from app.main import APP_VERSION
 
     method = _method_or_404(session, key)
-    row = _version_or_404(session, method, version)
+    row = _readable_version_or_404(session, method, version, user)
     filename = method_service.export_filename(method, row)
     return Response(
-        content=method_service.export_document(row, APP_VERSION),
+        content=method_service.export_document(row, APP_VERSION, editor_notes=_is_admin(user)),
         media_type="application/json",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )

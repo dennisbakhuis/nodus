@@ -2,6 +2,9 @@
  * Types of the method definition document and of the methods API.
  *
  * The definition mirrors `app/schemas/method.py` and `docs/method-format.md`.
+ * `help` and `meta.overview` are markdown (no raw HTML; images only as
+ * `![Caption](figure:name)`). `editor_note` is plain text that the API sends
+ * to admins only.
  */
 
 export type AuthorityKind = "team" | "role";
@@ -39,6 +42,10 @@ export type MethodMeta = {
   authors?: string[];
   notes?: string;
   url?: string | null;
+  /** Markdown overview of the method, at most 40,000 characters. */
+  overview?: string | null;
+  /** Plain-text note for editors, at most 4,000 characters; sent to admins only. */
+  editor_note?: string | null;
 };
 
 export type MethodSettings = {
@@ -52,6 +59,8 @@ export type MethodTrack = {
   key: string;
   label: string;
   description?: string;
+  /** Markdown help for readers, at most 8,000 characters; absent when empty. */
+  help?: string | null;
 };
 
 export type MethodRole = {
@@ -64,6 +73,8 @@ export type MethodAuthority = {
   key: string;
   label: string;
   description?: string;
+  /** Markdown help for readers, at most 8,000 characters; absent when empty. */
+  help?: string | null;
   kind: AuthorityKind;
   role_key?: string | null;
 };
@@ -98,6 +109,10 @@ export type MethodQuestionnaire = {
   key: string;
   label: string;
   intro?: string;
+  /** Markdown help for readers, at most 8,000 characters; absent when empty. */
+  help?: string | null;
+  /** Plain-text note for editors, at most 4,000 characters; sent to admins only. */
+  editor_note?: string | null;
   sections?: { key: string; label: string; description?: string }[];
   questions?: MethodQuestion[];
   authority?: string | null;
@@ -114,7 +129,13 @@ export type MethodDeliverable = {
   description?: string;
 };
 
-export type MethodPath = { key: string; label: string; description?: string };
+export type MethodPath = {
+  key: string;
+  label: string;
+  description?: string;
+  /** Markdown help for readers, at most 8,000 characters; absent when empty. */
+  help?: string | null;
+};
 
 export type MethodPathGroup = {
   key: string;
@@ -127,6 +148,10 @@ export type MethodStep = {
   key: string;
   label: string;
   description?: string;
+  /** Markdown help for readers, at most 8,000 characters; absent when empty. */
+  help?: string | null;
+  /** Plain-text note for editors, at most 4,000 characters; sent to admins only. */
+  editor_note?: string | null;
   deliverables?: MethodDeliverable[];
   fields?: string[];
   tracks?: string[] | null;
@@ -164,6 +189,10 @@ export type MethodCheckpoint = {
   key: string;
   label: string;
   description?: string;
+  /** Markdown help for readers, at most 8,000 characters; absent when empty. */
+  help?: string | null;
+  /** Plain-text note for editors, at most 4,000 characters; sent to admins only. */
+  editor_note?: string | null;
   position?: CheckpointPosition;
   form?: CheckpointForm;
   rule: CheckpointRule;
@@ -179,6 +208,10 @@ export type MethodPhase = {
   key: string;
   label: string;
   description?: string;
+  /** Markdown help for readers, at most 8,000 characters; absent when empty. */
+  help?: string | null;
+  /** Plain-text note for editors, at most 4,000 characters; sent to admins only. */
+  editor_note?: string | null;
   group?: string | null;
   raci?: Record<string, RaciLetter>;
   steps?: MethodStep[];

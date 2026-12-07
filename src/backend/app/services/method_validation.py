@@ -7,6 +7,7 @@ numeric segments are list indexes, so an editor can jump to the element.
 """
 
 import math
+import re
 from collections import deque
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
@@ -80,10 +81,16 @@ WARNING_CODES = (
     "path_set_ignored",
     "path_filter_before_choice",
     "path_group_single",
+    "help_unsupported_content",
 )
 CHOICE_FIELD_TYPES = ("select", "multi_select")
 END_STATE_KIND_FOR_EFFECT = {"stop": "stopped", "complete": "completed"}
 FLOW_STATE_LIMIT = 5000
+FIGURE_SCHEME = "figure:"
+_CODE = re.compile(r"```.*?(?:```|$)|~~~.*?(?:~~~|$)|`[^`\n]*`", re.DOTALL)
+_IMAGE = re.compile(r"!\[[^\]]*\]\(\s*<?([^)\s>]*)")
+_REFERENCE_IMAGE = re.compile(r"!\[[^\]]*\]\[")
+_HTML = re.compile(r"<!--|</?[A-Za-z][A-Za-z0-9-]*(?:\s[^<>]*)?/?>")
 
 Choice = frozenset[tuple[str, str]]
 State = tuple[int, Choice]
@@ -284,7 +291,51 @@ class _Validator:
         self.check_usage()
         if d.intake is not None:
             self.check_intake(d.intake)
+        self.check_help()
         return self.issues
+
+    def help_texts(self) -> Iterable[tuple[str, str | None]]:
+        """Yield (path, text) for every markdown help text in the definition."""
+        d = self.d
+        yield "meta.overview", d.meta.overview
+        for i, track in enumerate(d.tracks):
+            yield f"tracks.{i}.help", track.help
+        for i, group in enumerate(d.path_groups):
+            for j, path in enumerate(group.paths):
+                yield f"path_groups.{i}.paths.{j}.help", path.help
+        for i, authority in enumerate(d.authorities):
+            yield f"authorities.{i}.help", authority.help
+        for i, questionnaire in enumerate(d.questionnaires):
+            yield f"questionnaires.{i}.help", questionnaire.help
+        for i, phase in enumerate(d.phases):
+            yield f"phases.{i}.help", phase.help
+            for j, step in enumerate(phase.steps):
+                yield f"phases.{i}.steps.{j}.help", step.help
+            for j, checkpoint in enumerate(phase.checkpoints):
+                yield f"phases.{i}.checkpoints.{j}.help", checkpoint.help
+
+    def check_help(self) -> None:
+        """Warn about help markdown that the reader will not show: raw HTML and other images."""
+        for path, text in self.help_texts():
+            if not text:
+                continue
+            prose = _CODE.sub("", text)
+            images = [m.group(1) for m in _IMAGE.finditer(prose)]
+            if _REFERENCE_IMAGE.search(prose) or any(
+                not url.startswith(FIGURE_SCHEME) for url in images
+            ):
+                self.warn(
+                    "help_unsupported_content",
+                    path,
+                    "This help text has an image that is not a built-in figure; only "
+                    "images written as ![Caption](figure:name) are shown.",
+                )
+            if _HTML.search(prose):
+                self.warn(
+                    "help_unsupported_content",
+                    path,
+                    "This help text has raw HTML, which is not shown; use markdown instead.",
+                )
 
     def check_authorities(self) -> None:
         self.unique_in(self.d.authorities, "authorities", "authority")

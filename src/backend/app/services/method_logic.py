@@ -44,8 +44,15 @@ TEXT_ATTRIBUTES = frozenset(
         "authors",
         "version_label",
         "url",
+        "overview",
+        "editor_note",
     }
 )
+TEXT_CHANGE_MESSAGES = {
+    "help": "Help text of {owner} changed.",
+    "overview": "The overview of the method changed.",
+    "editor_note": "Note for editors on {owner} changed.",
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -524,7 +531,9 @@ class _Comparer:
                 self.attributes(before, after, where)
             elif _dump(before) != _dump(after):
                 if name in TEXT_ATTRIBUTES:
-                    self.add("text_changed", where, False, f"Text of {where} changed.")
+                    template = TEXT_CHANGE_MESSAGES.get(name, "Text of {where} changed.")
+                    message = template.format(where=where, owner=path or "the method")
+                    self.add("text_changed", where, False, message)
                 else:
                     self.add("setting_changed", where, False, f"Setting {where} changed.")
 

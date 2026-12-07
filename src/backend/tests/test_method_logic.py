@@ -643,6 +643,62 @@ class TestCompareDefinitions:
         assert result.changes == []
 
     @pytest.mark.parametrize(
+        ("mutate", "path", "message"),
+        [
+            (
+                lambda d: d["meta"].update(overview="New overview"),
+                "meta.overview",
+                "The overview of the method changed.",
+            ),
+            (
+                lambda d: d["meta"].update(editor_note="Ask the board first"),
+                "meta.editor_note",
+                "Note for editors on meta changed.",
+            ),
+            (
+                lambda d: d["phases"][0].update(help="New help"),
+                "phases.ideation.help",
+                "Help text of phases.ideation changed.",
+            ),
+            (
+                lambda d: d["phases"][0]["steps"][0].pop("help"),
+                "phases.ideation.steps.define-problem.help",
+                "Help text of phases.ideation.steps.define-problem changed.",
+            ),
+            (
+                lambda d: d["phases"][0]["checkpoints"][0].update(editor_note="Draft"),
+                "phases.ideation.checkpoints.ideation-decision.editor_note",
+                "Note for editors on phases.ideation.checkpoints.ideation-decision changed.",
+            ),
+            (
+                lambda d: d["questionnaires"][0].update(help="Other"),
+                "questionnaires.architecture-security.help",
+                "Help text of questionnaires.architecture-security changed.",
+            ),
+            (
+                lambda d: d["authorities"][1].update(help="Other"),
+                "authorities.decision-board.help",
+                "Help text of authorities.decision-board changed.",
+            ),
+            (
+                lambda d: d["path_groups"][0]["paths"][0].update(help="Other"),
+                "path_groups.way_forward.paths.build.help",
+                "Help text of path_groups.way_forward.paths.build changed.",
+            ),
+        ],
+    )
+    def test_help_and_notes_are_compatible_text_changes(self, mutate, path, message):
+        result = compare(mutate)
+        assert result.compatible
+        assert [(c.kind, c.path, c.breaking, c.message) for c in result.changes] == [
+            ("text_changed", path, False, message)
+        ]
+
+    def test_track_help_is_a_text_change(self):
+        result = compare(lambda d: d["tracks"][0].update(help="Alpha help"), _with_tracks())
+        assert kinds(result) == {("text_changed", "tracks.alpha.help", False)}
+
+    @pytest.mark.parametrize(
         ("mutate", "expected"),
         [
             (

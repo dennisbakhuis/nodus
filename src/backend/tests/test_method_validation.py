@@ -511,6 +511,21 @@ WARNING_CASES: list[tuple[str, str, Callable[[dict], None]]] = [
             {"key": "late", "label": "Late", "result": "regular-improvement"}
         ),
     ),
+    (
+        "help_unsupported_content",
+        "phases.0.steps.1.help",
+        lambda d: phase(d, "ideation")["steps"][1].update(help="See ![x](https://x.test/a.png)"),
+    ),
+    (
+        "help_unsupported_content",
+        "meta.overview",
+        lambda d: d["meta"].update(overview="Read <b>this</b> first."),
+    ),
+    (
+        "help_unsupported_content",
+        "path_groups.0.paths.1.help",
+        lambda d: d["path_groups"][0]["paths"][1].update(help="<!-- hidden -->"),
+    ),
 ]
 
 
@@ -531,6 +546,37 @@ def test_every_warning_code_has_a_case():
 
 def test_codes_do_not_overlap():
     assert not set(ERROR_CODES) & set(WARNING_CODES)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Plain **markdown** with a [link](https://example.org) and <https://example.org>.",
+        "![How a checkpoint decides](figure:checkpoint-rules)",
+        "![Window](figure:objection-window?days=5)",
+        "Use `<div>` in code, or a block:\n\n```\n<script>x</script>\n```",
+        "When a < b and c > d, nothing is HTML.",
+    ],
+)
+def test_supported_help_has_no_issue(text):
+    issues = issues_for(lambda d: checkpoint(d, "ideation-decision").update(help=text))
+    assert "help_unsupported_content" not in codes(issues)
+
+
+@pytest.mark.parametrize(
+    ("text", "count"),
+    [
+        ("![x](data:image/png;base64,AAAA)", 1),
+        ("![x][remote]\n\n[remote]: https://x.test/a.png", 1),
+        ('<img src="x" onerror="alert(1)">', 1),
+        ("<script>alert(1)</script> and ![x](/api/media/a.png)", 2),
+    ],
+)
+def test_unsupported_help_warns(text, count):
+    issues = issues_for(lambda d: d["questionnaires"][0].update(help=text))
+    found = [i for i in issues if i.code == "help_unsupported_content"]
+    assert [i.path for i in found] == ["questionnaires.0.help"] * count
+    assert all(i.severity == "warning" for i in found)
 
 
 def test_track_filters_are_checked_per_track():

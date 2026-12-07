@@ -5,6 +5,7 @@
     "key": "five-phase-funnel",
     "name": "Five-phase innovation funnel",
     "description": "A generic stage-gate process for innovation projects: an idea is defined, explored with a proof of concept, demonstrated in a pilot, evaluated, and handed over for implementation. Each phase ends with a checkpoint where the project goes on, waits, returns or stops.",
+    "overview": "This process takes an idea from a first description to a solution that is in use. It has five phases. Each phase has a few steps and ends with a checkpoint, where someone looks at the work and decides what happens next.\n\n- **Ideation**: turn an idea into a clearly defined problem and a first estimate of what solving it is worth.\n- **Exploration**: look at possible solutions and try the most promising one in a small proof of concept.\n- **Demonstration**: show in a pilot, under realistic conditions, that the solution delivers its value.\n- **Evaluation**: weigh the pilot results and decide whether to scale up.\n- **Implementation**: put the solution to work and hand it over to the people who will run it.\n\nA checkpoint is a moment where the project is looked at before it goes on. Most checkpoints are decided by a named party, such as the business owner or the decision board. At some, your team checks a short list of conditions itself. One passes by itself when no answer in a self-assessment needs review and nobody objects within the objection window.\n\n![How a checkpoint is decided](figure:checkpoint-rules)\n\nA decision can let the project go on, put it on hold, send it back to an earlier phase or stop it. When a submission comes back with questions, you improve it and submit again.\n\nThe business owner owns the problem and the business case. The decision board decides on proofs of concept, pilots and scale-up, and holds the innovation budget. The portfolio board admits projects to the delivery portfolio. The architecture and security teams review answers in a self-assessment that need their attention.\n\nA self-assessment is a short list of questions your team answers before a checkpoint. Answers that need no review let the project move on quickly; any other answer goes to the team that owns the question.\n\nMost ideas do not reach implementation, and that is fine. Stopping early, with the reasons and lessons written down, is a good result: it saves time and money for the ideas that deserve it. A stopped project stays visible, so others can learn from it.\n\n![Where a project can end up](figure:project-status)",
     "version_label": "1.0",
     "authors": ["Nodus"],
     "notes": "Bundled with Nodus as a starting point. Copy it and adapt phases, checkpoints, roles and fields to your own process."
@@ -55,6 +56,7 @@
       "key": "business-owner",
       "label": "Business owner",
       "description": "The business owner named on the project.",
+      "help": "The business owner named on the project decides at the ideation decision and at project closure. They own the problem and the business case and are accountable for the project throughout. Keep them involved from the start: a decision is easier when they have seen the work develop. Your project page shows who the business owner is.",
       "kind": "role",
       "role_key": "business-owner"
     },
@@ -62,24 +64,28 @@
       "key": "decision-board",
       "label": "Decision board",
       "description": "Decides on proofs of concept, pilots and scale-up, and allocates the innovation budget.",
+      "help": "The decision board decides on proofs of concept, pilots and scale-up, and allocates the innovation budget. It looks at the evidence you submit at a checkpoint and can let the project go on, put it on hold, send it back or stop it, with a reason. Ask when the board next meets and what it expects to see, so your submission is ready in time.",
       "kind": "team"
     },
     {
       "key": "portfolio-board",
       "label": "Portfolio board",
       "description": "Admits projects to the delivery portfolio.",
+      "help": "The portfolio board admits projects to the delivery portfolio, so they get people and budget for implementation. It looks at the project charter and at how the project fits with other work already planned. Ask the change team how the portfolio board works and when it meets, so your charter is ready in time.",
       "kind": "team"
     },
     {
       "key": "architecture-team",
       "label": "Architecture team",
       "description": "Reviews fit with the target architecture.",
+      "help": "The architecture team reviews how a solution fits with the target architecture and the systems already in use. It sees the architecture questions of the self-assessment and decides when an answer needs review. Contact the team early if your solution brings in a new technology or needs several integrations: a short conversation often saves a long review.",
       "kind": "team"
     },
     {
       "key": "security-team",
       "label": "Security team",
       "description": "Reviews information security and data protection.",
+      "help": "The security team reviews information security and data protection. It sees the security questions of the self-assessment and decides when an answer needs review, for example when personal data or live systems are involved. Use synthetic or anonymised data where you can, and contact the team early if you are unsure how your set-up will be judged.",
       "kind": "team"
     }
   ],
@@ -132,6 +138,7 @@
       "key": "architecture-security",
       "label": "Architecture and security self-assessment",
       "intro": "Answer these questions before the proof of concept starts. When every answer is safe, the architecture and security teams are notified and the checkpoint passes after five working days without objection. An answer outside the safe range is sent to the team that owns the question for a decision.",
+      "help": "This self-assessment helps the architecture and security teams spot risks before a proof of concept starts. Answer each question for the proof of concept as you plan it, not for a later rollout. Answers that need no review let the project move on after the objection window; any other answer goes to the team that owns the question. If you are unsure about a question, ask the team named on it.",
       "sections": [
         { "key": "architecture", "label": "Architecture" },
         { "key": "security", "label": "Security" }
@@ -205,6 +212,7 @@
       "key": "ideation",
       "label": "Ideation",
       "description": "Turn an idea into a clearly defined problem with a first estimate of its value.",
+      "help": "Use this phase to turn an idea into a problem worth solving. You describe the problem and who has it, link it to the strategy, estimate what solving it is worth and write a lean business case of one or two pages. The phase is done when the business owner has enough to decide whether to explore solutions. Keep it light: a few days of work is usually enough.",
       "group": "Innovation",
       "raci": {
         "business-owner": "A",
@@ -216,6 +224,7 @@
           "key": "define-problem",
           "label": "Identify and define the problem",
           "description": "Describe the problem, who has it and why it matters now.",
+          "help": "Write down the problem in plain words: what is wrong, who has it, how often and why it matters now. Avoid describing a solution yet; a good problem statement leaves room for several. Done means a short problem statement that someone outside your team understands without explanation. Ask the people who have the problem to read it and correct it.",
           "deliverables": [
             { "key": "problem-statement", "label": "Problem statement", "kind": "text" }
           ]
@@ -224,18 +233,21 @@
           "key": "strategic-relevance",
           "label": "Assess strategic relevance",
           "description": "Relate the problem to the organisation's strategy and goals.",
+          "help": "Show how the problem relates to the organisation's strategy and goals. Choose the division it belongs to and the strategic theme it supports. Done means a reader can see in one or two sentences why the organisation should care. If you cannot find a link, say so: that is useful to know before anyone spends more time. The business owner can help.",
           "fields": ["division", "strategic-theme"]
         },
         {
           "key": "value-potential",
           "label": "Estimate the value potential",
           "description": "Estimate what solving the problem is worth.",
+          "help": "Estimate what solving the problem is worth: money saved or earned, time, risk reduced, quality or safety. A rough range with the assumptions behind it is better than a precise number nobody can check. Done means the expected value is filled in and the assumptions are written down. Ask a finance or business colleague to look at the numbers.",
           "fields": ["expected-value"]
         },
         {
           "key": "lean-business-case",
           "label": "Write a lean business case",
           "description": "Summarise problem, value, risks and the next step on one or two pages.",
+          "help": "Bring the problem, the value, the main risks and the proposed next step together on one or two pages. This is the document the business owner uses to decide, so write it for them. Done means the lean business case is linked here and the business owner has read it. Keep it short; detail can follow in later phases if the idea goes on.",
           "deliverables": [
             { "key": "lean-business-case-document", "label": "Lean business case", "kind": "link" }
           ]
@@ -246,6 +258,7 @@
           "key": "ideation-decision",
           "label": "Ideation decision",
           "description": "The business owner decides whether the problem is worth exploring.",
+          "help": "At this checkpoint the business owner decides whether the problem is worth exploring. You submit the division, the expected value and the lean business case. The business owner can let the project go on to exploration, put it on hold or stop it, and gives a reason for a hold or a stop. Before you submit, check that the business case answers the questions the business owner is likely to ask.",
           "position": "phase_end",
           "form": {
             "fields": ["division", "expected-value"],
@@ -265,6 +278,7 @@
       "key": "exploration",
       "label": "Exploration",
       "description": "Explore possible solutions and test the most promising one in a small proof of concept.",
+      "help": "In this phase you look for ways to solve the problem and test the most promising one in a small proof of concept. Before the proof of concept starts, your team checks that it stays light-weight and fills in the architecture and security self-assessment. The phase is done when the results are in and you can propose a way forward. The decision board then decides whether a pilot is worth it.",
       "group": "Innovation",
       "raci": {
         "business-owner": "A",
@@ -276,12 +290,14 @@
         {
           "key": "explore-landscape",
           "label": "Explore the landscape",
-          "description": "Look at what exists: suppliers, research, peers and technologies on the radar."
+          "description": "Look at what exists: suppliers, research, peers and technologies on the radar.",
+          "help": "Find out what already exists before you choose a direction. Look at suppliers, research, other organisations with the same problem and the technologies on the radar. Done means you have a short list of possible solutions and know who else has tried something similar. Colleagues who follow the radar or the market can save you a lot of searching."
         },
         {
           "key": "assess-solutions",
           "label": "Assess possible solutions",
           "description": "Compare the options and choose one to try.",
+          "help": "Compare the possible solutions on value, cost, risk and fit with what the organisation already uses. Choose one to try in a proof of concept and note why the others were set aside. Done means a solution assessment is linked here with a clear choice. Ask the architecture team early if the options differ a lot in technology.",
           "deliverables": [
             { "key": "solution-assessment", "label": "Solution assessment", "kind": "link" }
           ]
@@ -290,6 +306,7 @@
           "key": "poc-proposal",
           "label": "Propose a proof of concept",
           "description": "Describe scope, success criteria, duration, cost and set-up of the proof of concept.",
+          "help": "Describe the proof of concept you want to run: scope, success criteria, duration, cost and the set-up you will use. Be specific about what result would count as success. Done means the proposal is linked here and your team can confirm the light-weight conditions. Two checks follow this step: your team's own check and the architecture and security self-assessment.",
           "deliverables": [
             { "key": "poc-proposal-document", "label": "Proof-of-concept proposal", "kind": "link" }
           ]
@@ -298,6 +315,7 @@
           "key": "run-poc",
           "label": "Run the proof of concept",
           "description": "Carry out the proof of concept and record the results against the success criteria.",
+          "help": "Carry out the proof of concept as proposed and record the results against the success criteria you set. Note surprises and lessons as well as numbers; they matter for the decision. Done means the results are linked here and show clearly which criteria were met. If the scope has to change along the way, tell the business owner before you go on.",
           "deliverables": [
             { "key": "poc-results", "label": "Proof-of-concept results", "kind": "link" }
           ]
@@ -306,6 +324,7 @@
           "key": "way-forward",
           "label": "Define the way forward",
           "description": "Decide how to continue: build, buy, collaborate or experiment further.",
+          "help": "Based on the results, propose how the project should continue: build the solution yourselves, buy it, develop it with a partner or experiment further. Record your choice in the way forward field. Done means the proposal is clear enough for the decision board to choose a route. If you are unsure, describe the options and what each would need.",
           "fields": ["way-forward"]
         }
       ],
@@ -314,6 +333,7 @@
           "key": "poc-self-check",
           "label": "Proof-of-concept self-check",
           "description": "The team confirms that the proof of concept stays within the conditions for a light-weight start.",
+          "help": "Your team checks this itself. Before the proof of concept starts, confirm that it stays light-weight: time-boxed to a few weeks, within the innovation budget, without live systems and with clear success criteria. If every condition is met, the project goes on. If not, revise the proposal first. Be honest: this check is what keeps small experiments fast.",
           "position": { "after_step": "poc-proposal" },
           "form": {
             "deliverables": ["poc-proposal-document"],
@@ -335,6 +355,7 @@
           "key": "architecture-security-check",
           "label": "Architecture and security self-assessment",
           "description": "Passes after five working days without objection when every answer is safe; otherwise the architecture or security team decides.",
+          "help": "Fill in the architecture and security self-assessment before the proof of concept starts. When no answer needs review, both teams are told and the checkpoint passes once the objection window of five working days has closed without objection. Any other answer goes to the team that owns the question, which decides.\n\n![The objection window](figure:objection-window)",
           "position": { "after_step": "poc-proposal" },
           "form": {
             "questionnaires": ["architecture-security"]
@@ -350,6 +371,7 @@
           "key": "exploration-decision",
           "label": "Exploration decision",
           "description": "The decision board decides whether the project moves on to a pilot.",
+          "help": "At this checkpoint the decision board decides whether the project moves on to a pilot, and which route it takes: build, buy or partner. You submit the proof-of-concept results and your proposed way forward. The board can also put the project on hold, send it back to ideation or stop it. Make sure the results show clearly which success criteria were met.",
           "position": "phase_end",
           "form": {
             "fields": ["way-forward"],
@@ -373,6 +395,7 @@
       "key": "demonstration",
       "label": "Demonstration",
       "description": "Show in a pilot under realistic conditions that the solution delivers its value.",
+      "help": "Here you show, in a pilot under realistic conditions, that the solution delivers the value you expected. You write a test plan first, which the decision board approves, then prepare and run the pilot and measure the results. Some steps depend on the route chosen in exploration: build, buy or partner. The phase is done when your team records that the pilot has run and the results are in.",
       "group": "Innovation",
       "raci": {
         "business-owner": "A",
@@ -385,6 +408,7 @@
           "key": "test-plan",
           "label": "Write the pilot test plan",
           "description": "Set the scope, participants, measures and duration of the pilot.",
+          "help": "Plan the pilot before you start it. Set the scope, the participants, what you will measure, how long it runs and what result would count as success. Done means the pilot test plan is linked here and ready for the decision board, which approves it before you prepare the pilot. Involve the people who will take part when you write it.",
           "deliverables": [
             { "key": "pilot-test-plan", "label": "Pilot test plan", "kind": "link" }
           ]
@@ -393,34 +417,40 @@
           "key": "build-prototype",
           "label": "Build the prototype",
           "description": "Build the version of the solution that the pilot will use.",
+          "help": "This step applies when the project builds the solution itself. Build the version the pilot will use: good enough to test under realistic conditions, not yet a finished product. Done means the prototype works in the pilot environment. Agree with the architecture team how it fits with existing systems before you build too much.",
           "paths": ["build"]
         },
         {
           "key": "select-supplier",
           "label": "Select a supplier",
           "description": "Choose the supplier and agree the terms for the pilot.",
+          "help": "This step applies when the project buys the solution. Choose the supplier and agree the terms for the pilot: scope, cost, data handling and what happens afterwards. Done means there is an agreement or order for the pilot. Ask your purchasing colleagues early; they know the rules for selecting a supplier and can save you time.",
           "paths": ["buy"]
         },
         {
           "key": "agree-partnership",
           "label": "Agree the partnership",
           "description": "Agree roles, costs and ownership of the results with the partner.",
+          "help": "This step applies when the project develops the solution with a partner. Agree roles, costs, ownership of the results and how decisions are taken during the pilot. Done means the agreement is written down and both sides have accepted it. Involve your legal and purchasing colleagues early, especially on intellectual property and data.",
           "paths": ["partner"]
         },
         {
           "key": "prepare-pilot",
           "label": "Prepare the pilot",
-          "description": "Arrange people, environment, data and agreements."
+          "description": "Arrange people, environment, data and agreements.",
+          "help": "Arrange everything the pilot needs: the people who take part, the environment, the data, access and any agreements. Check that participants know what is expected of them and when. Done means the pilot can start on the planned date without open questions. The run team can tell you what the live environment needs."
         },
         {
           "key": "run-pilot",
           "label": "Run and monitor the pilot",
-          "description": "Carry out the pilot and follow it against the test plan."
+          "description": "Carry out the pilot and follow it against the test plan.",
+          "help": "Carry out the pilot and follow it against the test plan. Keep track of what happens, collect feedback and note problems as they arise rather than at the end. Done means the pilot has run for the planned period, or stopped early for a recorded reason. Tell the business owner straight away if the pilot drifts far from the plan."
         },
         {
           "key": "measure-pilot",
           "label": "Measure and evaluate",
           "description": "Collect the results and compare them with the measures in the test plan.",
+          "help": "Collect the results and compare them with the measures in the test plan. Be honest about what did not work; a clear negative result is still a useful result. Done means the pilot results are linked here, ready for your team to record that the pilot is complete. Ask someone outside the project to check your conclusions.",
           "deliverables": [
             { "key": "pilot-results", "label": "Pilot results", "kind": "link" }
           ]
@@ -431,6 +461,7 @@
           "key": "pilot-plan-approval",
           "label": "Pilot plan approval",
           "description": "The decision board approves the pilot test plan before the pilot is prepared.",
+          "help": "The decision board approves the pilot test plan before you prepare the pilot. Submit the plan once scope, participants, measures and duration are clear. The board can approve it, put the project on hold, send it back to exploration or stop it. If your submission comes back with questions, improve the plan and submit again.",
           "position": { "after_step": "test-plan" },
           "form": {
             "deliverables": ["pilot-test-plan"]
@@ -448,6 +479,7 @@
           "key": "demonstration-complete",
           "label": "Pilot complete",
           "description": "The team records that the pilot has run and its results are in.",
+          "help": "Your team checks this itself. When the pilot has run and the results are linked, record that the pilot is complete and the project moves on to evaluation. You can also put the project on hold or stop it here if the pilot showed it should not go on. Done means the results are complete enough for someone else to evaluate.",
           "position": "phase_end",
           "form": {
             "deliverables": ["pilot-results"]
@@ -465,6 +497,7 @@
       "key": "evaluation",
       "label": "Evaluation",
       "description": "Weigh the pilot results and decide whether to scale up.",
+      "help": "Use this phase to decide, with evidence, whether the solution should be scaled up. You draw conclusions from the pilot, update the business case with what you learned and describe how the rollout would work and who takes the result over. The phase is done when the decision board has decided. Talk to the receiving team early: their commitment matters as much as the numbers.",
       "group": "Innovation",
       "raci": {
         "business-owner": "A",
@@ -476,12 +509,14 @@
         {
           "key": "evaluate-pilot",
           "label": "Evaluate the pilot",
-          "description": "Draw conclusions from the pilot results and the lessons learned."
+          "description": "Draw conclusions from the pilot results and the lessons learned.",
+          "help": "Draw conclusions from the pilot results and the lessons learned. Ask whether the solution delivered the value expected, what it would take to use it more widely and what you would do differently. Done means the conclusions are written down and shared with the business owner. Include the people who took part; they often see what the numbers miss."
         },
         {
           "key": "update-business-case",
           "label": "Update the business case",
           "description": "Revise value, cost and risk with what the pilot showed.",
+          "help": "Revise the business case with what the pilot showed: value, cost, risks and the effort to scale up. Replace estimates with measured figures where you can. Done means the updated business case is linked here and the business owner supports it. The decision board uses it to decide on scale-up, so make the recommendation clear.",
           "fields": ["expected-value"],
           "deliverables": [
             { "key": "business-case", "label": "Business case", "kind": "link" }
@@ -491,6 +526,7 @@
           "key": "scale-up-approach",
           "label": "Define the scale-up approach",
           "description": "Describe how the solution is rolled out and who takes it over.",
+          "help": "Describe how the solution is rolled out and who takes it over: the receiving team, the timeline, the budget needed and the main risks. Done means the scale-up approach is linked here and the receiving team has agreed to it. Talk to the change team and the run team before you write it, not after.",
           "fields": ["receiving-team"],
           "deliverables": [
             { "key": "scale-up-plan", "label": "Scale-up approach", "kind": "link" }
@@ -502,6 +538,7 @@
           "key": "evaluation-decision",
           "label": "Scale-up decision",
           "description": "The decision board decides whether the solution is scaled up and handed over for implementation.",
+          "help": "At this checkpoint the decision board decides whether the solution is scaled up and handed over for implementation. You submit the receiving team, the updated business case and the scale-up approach. The board can approve, put the project on hold, send it back to demonstration or stop it. A clear recommendation and a receiving team that has agreed make this decision much easier.",
           "position": "phase_end",
           "form": {
             "fields": ["receiving-team"],
@@ -522,6 +559,7 @@
       "key": "implementation",
       "label": "Implementation",
       "description": "Implement the solution in the organisation and hand it over to operations.",
+      "help": "In this phase the solution is put to work in the organisation. The change team leads, and the innovation team is kept informed. You write a project charter for the portfolio board, then commit people and budget and carry out the work. The project is done when the business owner confirms that the benefits are realised and the run team has taken over.",
       "group": "Delivery",
       "raci": {
         "business-owner": "A",
@@ -534,6 +572,7 @@
           "key": "project-charter",
           "label": "Write the project charter",
           "description": "Set scope, plan, budget and team for the implementation.",
+          "help": "Set out the implementation as a delivery project: scope, plan, budget, team and how success is measured. This is what the portfolio board looks at before it admits the project. Done means the project charter is linked here and the change team owns it. Ask whoever prepares the portfolio board's meetings what they need to see.",
           "deliverables": [
             { "key": "project-charter-document", "label": "Project charter", "kind": "link" }
           ]
@@ -541,12 +580,14 @@
         {
           "key": "commit",
           "label": "Commit and deliver",
-          "description": "Commit people and budget, and carry out the implementation."
+          "description": "Commit people and budget, and carry out the implementation.",
+          "help": "Commit the people and budget and carry out the implementation as planned. The change team leads the work; the innovation team stays informed and helps where needed. Done means the solution is in use and the run team has taken over. Raise problems with the business owner early, especially when they affect the benefits in the business case."
         },
         {
           "key": "monitor-and-close",
           "label": "Monitor benefits and close",
           "description": "Follow the benefits against the business case and close the project.",
+          "help": "Follow the benefits against the business case for an agreed period, then close the project. Write a short closing report: what was delivered, which benefits are realised, what is still open and what you learned. Done means the closing report is linked here and ready for the business owner. Share the lessons; they help the next projects.",
           "deliverables": [
             { "key": "closing-report", "label": "Closing report", "kind": "link" }
           ]
@@ -557,6 +598,7 @@
           "key": "portfolio-approval",
           "label": "Portfolio board approval",
           "description": "The portfolio board admits the project to the delivery portfolio.",
+          "help": "The portfolio board decides whether the project is admitted to the delivery portfolio. Submit the project charter once the change team has agreed to it. The board can approve, put the project on hold, send it back to evaluation or stop it. Ask how often the board meets, so you know when to expect a decision.",
           "position": { "after_step": "project-charter" },
           "form": {
             "deliverables": ["project-charter-document"]
@@ -574,6 +616,7 @@
           "key": "project-closure",
           "label": "Project closure",
           "description": "The business owner confirms that the benefits are realised and the project can close.",
+          "help": "At the end, the business owner confirms that the benefits are realised and the project can close. Submit the closing report. The business owner can complete the project, put it on hold while benefits are still being measured, or stop it. A completed project stays visible with its history, so others can learn from it.",
           "position": "phase_end",
           "form": {
             "deliverables": ["closing-report"]

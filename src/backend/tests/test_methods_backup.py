@@ -126,6 +126,24 @@ def test_methods_round_trip(source: Session, target: Session, mode: str) -> None
     assert _count(target, Method) == 1
 
 
+def test_help_and_editor_notes_survive_a_restore(source: Session, target: Session) -> None:
+    data = minimal_definition()
+    data["meta"]["overview"] = "How it works."
+    data["meta"]["editor_note"] = "For admins."
+    data["phases"][0]["help"] = "Phase help."
+    data["phases"][0]["steps"][0]["editor_note"] = "Step note."
+    svc.import_definition(source, svc.parse_document(data), publish=True)
+
+    restore_backup(target, export_backup(source), mode="fresh")
+
+    restored = svc.stored_definition(
+        svc.get_version(target, svc.get_method(target, "idea-check"), 1)
+    )
+    assert (restored.meta.overview, restored.meta.editor_note) == ("How it works.", "For admins.")
+    assert restored.phases[0].help == "Phase help."
+    assert restored.phases[0].steps[0].editor_note == "Step note."
+
+
 def test_addon_restore_keeps_a_local_method_and_remaps_team_bindings(
     source: Session, target: Session
 ) -> None:

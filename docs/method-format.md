@@ -16,9 +16,10 @@ Every element has a `key` and a `label`. Projects store keys, so a key never cha
 A method file is input from outside and is treated that way.
 
 - Unknown properties are refused everywhere.
-- Labels are at most 200 characters, descriptions and help texts 4,000.
+- Labels are at most 200 characters, descriptions, plain help texts (`fields[].help`, `intake.questions[].help`) and notes for editors 4,000.
+- Markdown help (`help` on phases, steps, checkpoints, self-assessments, authorities, tracks and paths) is at most 8,000 characters, `meta.overview` at most 40,000. See [Help, overview and notes for editors](#help-overview-and-notes-for-editors).
 - Lists have count limits (for example 30 phases, 30 steps per phase, 20 checkpoints per phase, 100 questions per self-assessment, 10 path groups, 12 paths per group).
-- The serialised document is at most 512 KB.
+- The serialised document is at most 512 KB. This cap, not the per-text caps, is the real limit for a large method full of help; it was kept at 512 KB because the import screen refuses larger files.
 - URLs (`meta.url`, `guidance_url`) must be absolute `http` or `https` URLs.
 
 ## Structure
@@ -28,12 +29,12 @@ A method file is input from outside and is treated that way.
 | `format` | Always `"nodus.method"` (optional) |
 | `schema_version` | `1` (required) |
 | `exported_at`, `nodus_version` | Written on export, ignored on import |
-| `meta` | `key` (the method's slug), `name`, `description`, `version_label`, `authors`, `notes`, `url` |
+| `meta` | `key` (the method's slug), `name`, `description`, `version_label`, `authors`, `notes`, `url`, `overview`, `editor_note` |
 | `settings` | `item_word` (default `"project"`), `identifier_prefix` (default `"INN"`, capitals and digits), `review_period_days` (default 90), `allow_editor_approval` (default `false`) |
-| `tracks` | `key`, `label`, `description`. A track is a variant with the same phases; leave empty for a single flow |
+| `tracks` | `key`, `label`, `description`, `help`. A track is a variant with the same phases; leave empty for a single flow |
 | `path_groups` | Decisions along the way that put a project on a path; see below. Leave empty when there are none |
 | `roles` | `key`, `label`, `description` |
-| `authorities` | `key`, `label`, `description`, `kind` (`team` or `role`), `role_key` when the kind is `role`. Team authorities are bound to Nodus teams per deployment |
+| `authorities` | `key`, `label`, `description`, `help`, `kind` (`team` or `role`), `role_key` when the kind is `role`. Team authorities are bound to Nodus teams per deployment |
 | `fields` | `key`, `label`, `type` (`text`, `long_text`, `number`, `date`, `select`, `multi_select`, `url`, `boolean`), `options` (for the select types), `required_from_phase`, `help` |
 | `questionnaires` | Self-assessments; see below |
 | `phases` | In funnel order; see below |
@@ -42,11 +43,11 @@ A method file is input from outside and is treated that way.
 
 ### Phases, steps and checkpoints
 
-The first phase is where projects start; the order of the list is the order of the funnel. A phase has `key`, `label`, `description`, `group` (a label shown over consecutive phases), `raci` (role key to `R`, `A`, `C` or `I`), `steps` and `checkpoints`.
+The first phase is where projects start; the order of the list is the order of the funnel. A phase has `key`, `label`, `description`, `help`, `editor_note`, `group` (a label shown over consecutive phases), `raci` (role key to `R`, `A`, `C` or `I`), `steps` and `checkpoints`.
 
-A step has `key`, `label`, `description`, `deliverables` (`key`, `label`, `kind` `link` or `text`), `fields` (field keys asked in this step), `tracks` (omit for all tracks) and `paths` (omit for all paths; see [Decision paths](#decision-paths)).
+A step has `key`, `label`, `description`, `help`, `editor_note`, `deliverables` (`key`, `label`, `kind` `link` or `text`), `fields` (field keys asked in this step), `tracks` (omit for all tracks) and `paths` (omit for all paths; see [Decision paths](#decision-paths)).
 
-A checkpoint has:
+A checkpoint has `key`, `label`, `description`, `help`, `editor_note` and:
 
 | Property | Meaning |
 | --- | --- |
@@ -68,7 +69,7 @@ A phase without a phase-end checkpoint is advanced by its editors.
 
 A track is chosen when a project starts. A path is chosen by a decision along the way: a checkpoint outcome puts the project on a path, and later steps and checkpoints can be limited to certain paths. A project is always in exactly one phase and follows at most one path per path group.
 
-`path_groups` lists the decisions. A group has `key`, `label`, `description` and `paths`; a path has `key`, `label` and `description`. A group is one decision with several directions, for example `way_forward` with the paths `build`, `buy` and `partner`. Path keys are unique across the whole method.
+`path_groups` lists the decisions. A group has `key`, `label`, `description` and `paths`; a path has `key`, `label`, `description` and `help`. A group is one decision with several directions, for example `way_forward` with the paths `build`, `buy` and `partner`. Path keys are unique across the whole method.
 
 - An outcome with `sets_path: "<path key>"` puts the project on that path when it is recorded. It replaces an earlier choice in the same group and leaves other groups alone. A path stays chosen until another outcome changes it, also when the project returns to an earlier phase. `sets_path` works with every effect except `stop` and `complete`, where it is ignored.
 - A step or checkpoint with `paths: ["<path key>", ...]` applies when, for every group the list mentions, the project's current path in that group is one of the listed paths of that group. If the project has no path yet in a mentioned group, the element does not apply. An element without `paths` always applies; an empty list, or one without any existing path, never applies. Track and path filters combine: both must match.
@@ -100,7 +101,7 @@ Two phase-end checkpoints may share a phase when their path filters exclude each
 
 ### Self-assessments
 
-A questionnaire has `key`, `label`, `intro`, `sections`, `questions`, a default reviewing `authority`, `on_safe` (`pass` or `notify_wait`), `on_flagged` (`decide` or `objection_window`), `wait_days` and `always_review` (authorities that review every attempt).
+A questionnaire has `key`, `label`, `intro`, `help`, `editor_note`, `sections`, `questions`, a default reviewing `authority`, `on_safe` (`pass` or `notify_wait`), `on_flagged` (`decide` or `objection_window`), `wait_days` and `always_review` (authorities that review every attempt).
 
 A question has `key`, `text`, `type` (`yes_no`, `choice`, `number`, `text`), `options` (for `choice`), `safe`, `required`, `section`, `guidance`, `guidance_url` and `authority` (overrides the default). `safe` is `true` or `false` for `yes_no`, a list of option keys for `choice`, and `{"min": .., "max": ..}` (inclusive, either bound optional) for `number`. A question without `safe` and every `text` question is never flagged.
 
@@ -117,6 +118,24 @@ Evaluation: an answer outside `safe` flags its question, and the authority of ea
 | `paired` | Two related projects, on the two `tracks` |
 | `method` | Hand over to the method with key `method` |
 | `stop` | Decline, with `advice` |
+
+## Help, overview and notes for editors
+
+These fields are optional. Leave them out when they are empty: an empty or blank value is stored as absent, so a method without help exports exactly as before and still imports into a Nodus that does not know the fields. A file that uses them is refused by such an older Nodus.
+
+| Field | Where | Content | Cap |
+| --- | --- | --- | --- |
+| `overview` | `meta` | Markdown: how the method works, for newcomers | 40,000 characters |
+| `help` | phases, steps, checkpoints, `questionnaires`, `authorities`, `tracks`, `path_groups[].paths` | Markdown: what the element is for, what done looks like, who to ask | 8,000 characters |
+| `editor_note` | `meta`, phases, steps, checkpoints, `questionnaires` | Plain text for the people who maintain the method | 4,000 characters |
+
+`fields[].help` and `intake.questions[].help` stay short plain-text hints shown under an input; they are not markdown.
+
+Markdown is stored as text and rendered without raw HTML. Supported: paragraphs, headings, emphasis, lists, tables, block quotes, code, links (`http`, `https` and `mailto`; other schemes are dropped) and links to help pages (`[text](help:slug)`). Images are limited to the built-in figures, written `![Caption](figure:name)` or `![Caption](figure:name?param=value)`; any other image and any raw HTML is not shown, and validation warns about it (`help_unsupported_content`).
+
+Notes for editors are for admins only. The methods API leaves `editor_note` out of every definition it returns to a caller who is not an admin (`GET /api/methods/{key}/published`, `GET /api/methods/{key}/versions/{n}` and its `/export`), and project screens never show them. Admins, and the import, export and backup of an admin, keep them. Draft versions are for admins only as well: other readers get 404 for a draft version and its export; published and retired versions stay readable.
+
+Help belongs to its version. Changing it means saving a draft and publishing it; a change limited to help, the overview or notes for editors is compatible, so running projects are upgraded automatically.
 
 ## Example
 
@@ -191,7 +210,7 @@ Errors:
 | `intake_invalid_rule` | `min_yes.count` is above the number of questions it counts |
 | `intake_result_mismatch` | A result misses what its kind needs, or `proceed` in a method with tracks |
 
-Warnings: `phase_without_steps`, `phase_without_checkpoint` (also when only some path choices reach the phase without a phase-end checkpoint), `role_without_raci`, `unused_field`, `unused_questionnaire`, `unused_authority`, `single_outcome`, `options_ignored`, `outcome_target_ignored`, `intake_rule_unreachable`, and for paths:
+Warnings: `phase_without_steps`, `phase_without_checkpoint` (also when only some path choices reach the phase without a phase-end checkpoint), `role_without_raci`, `unused_field`, `unused_questionnaire`, `unused_authority`, `single_outcome`, `options_ignored`, `outcome_target_ignored`, `intake_rule_unreachable`, `help_unsupported_content` (markdown help with raw HTML or an image that is not a built-in figure), and for paths:
 
 | Code | When |
 | --- | --- |
@@ -210,7 +229,7 @@ A team authority that is not yet bound to a team gives a warning when the versio
 
 | Compatible | Breaking |
 | --- | --- |
-| Labels, descriptions, help and question texts | A phase removed or re-keyed |
+| Labels, descriptions, help, the overview, notes for editors and question texts | A phase removed or re-keyed |
 | Steps, deliverables and fields added or removed | A phase inserted before an existing phase, or phases reordered |
 | A phase added after the last existing phase | A checkpoint removed |
 | A checkpoint, outcome, question, role, authority, track, path group, path or end state added | A checkpoint's rule, position (including its phase) or `paths` filter added, changed or removed |

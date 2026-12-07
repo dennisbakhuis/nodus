@@ -29,6 +29,7 @@ from app.schemas.method import (
     MethodDocumentTooLarge,
     dump_definition,
     parse_definition,
+    strip_editor_notes,
 )
 from app.services.grants import actor_snapshot
 from app.services.method_logic import DefinitionComparison, compare_definitions
@@ -639,9 +640,24 @@ def export_filename(method: Method, version: MethodVersion) -> str:
     return f"{method.key}-v{version.version}{EXPORT_SUFFIX}"
 
 
-def export_document(version: MethodVersion, nodus_version: str | None) -> str:
-    """Return a stored version as a method file with the export envelope filled in."""
-    definition = stored_definition(version).model_copy(
+def export_document(
+    version: MethodVersion, nodus_version: str | None, *, editor_notes: bool = True
+) -> str:
+    """Return a stored version as a method file with the export envelope filled in.
+
+    Parameters
+    ----------
+    version
+        The stored version.
+    nodus_version
+        The running Nodus version, recorded in the envelope.
+    editor_notes
+        Keep the notes for editors; False for callers who are not admins.
+    """
+    stored = stored_definition(version)
+    if not editor_notes:
+        stored = MethodDefinition.model_validate(strip_editor_notes(definition_json(version)))
+    definition = stored.model_copy(
         update={"exported_at": now_utc(), "nodus_version": (nodus_version or None)}
     )
     return dump_definition(definition)
@@ -727,7 +743,11 @@ def issue_dict(issue: Issue) -> dict[str, str]:
     }
 
 
-def definition_json(version: MethodVersion) -> dict[str, Any]:
-    """Return the stored definition of ``version`` as a JSON object."""
+def definition_json(version: MethodVersion, *, editor_notes: bool = True) -> dict[str, Any]:
+    """Return the stored definition of ``version`` as a JSON object.
+
+    With ``editor_notes`` False the notes for editors are left out, for callers
+    who are not admins.
+    """
     data: dict[str, Any] = json.loads(version.definition)
-    return data
+    return data if editor_notes else strip_editor_notes(data)

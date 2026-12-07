@@ -7,6 +7,7 @@ cross-references and flow rules are checked by
 semantic errors can still be saved and shown in the editor.
 """
 
+import copy
 import json
 from collections.abc import Mapping
 from datetime import datetime
@@ -26,12 +27,16 @@ from pydantic import (
 METHOD_FORMAT: Literal["nodus.method"] = "nodus.method"
 SCHEMA_VERSION = 1
 MAX_DOCUMENT_BYTES = 512 * 1024
+EDITOR_NOTE_FIELD = "editor_note"
 
 KEY_PATTERN = r"^[a-z][a-z0-9]*(?:[-_][a-z0-9]+)*$"
 MAX_KEY_LENGTH = 64
 MAX_LABEL_LENGTH = 200
 MAX_TEXT_LENGTH = 4000
 MAX_URL_LENGTH = 2000
+MAX_HELP_LENGTH = 8000
+MAX_OVERVIEW_LENGTH = 40000
+MAX_EDITOR_NOTE_LENGTH = 4000
 
 MAX_TRACKS = 20
 MAX_ROLES = 30
@@ -66,6 +71,11 @@ def _check_url(value: str) -> str:
     return value
 
 
+def _blank_as_none(value: str | None) -> str | None:
+    """Store an empty optional text as absent, so dumps leave the key out."""
+    return value or None
+
+
 Key = Annotated[str, StringConstraints(pattern=KEY_PATTERN, max_length=MAX_KEY_LENGTH)]
 Label = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_LABEL_LENGTH)
@@ -78,6 +88,19 @@ Url = Annotated[
 ]
 IdentifierPrefix = Annotated[str, StringConstraints(pattern=r"^[A-Z][A-Z0-9]{0,9}$")]
 ShortText = Annotated[str, StringConstraints(strip_whitespace=True, max_length=40)]
+HelpText = Annotated[
+    Annotated[str, StringConstraints(strip_whitespace=True, max_length=MAX_HELP_LENGTH)] | None,
+    AfterValidator(_blank_as_none),
+]
+OverviewText = Annotated[
+    Annotated[str, StringConstraints(strip_whitespace=True, max_length=MAX_OVERVIEW_LENGTH)] | None,
+    AfterValidator(_blank_as_none),
+]
+EditorNote = Annotated[
+    Annotated[str, StringConstraints(strip_whitespace=True, max_length=MAX_EDITOR_NOTE_LENGTH)]
+    | None,
+    AfterValidator(_blank_as_none),
+]
 
 AuthorityKind = Literal["team", "role"]
 FieldType = Literal[
@@ -123,6 +146,8 @@ class MethodMeta(MethodModel):
     authors: list[Label] = Field(default_factory=list, max_length=MAX_AUTHORS)
     notes: Text = ""
     url: Url | None = None
+    overview: OverviewText = None
+    editor_note: EditorNote = None
 
 
 class MethodSettings(MethodModel):
@@ -139,6 +164,7 @@ class Track(KeyedModel):
 
     label: Label
     description: Text = ""
+    help: HelpText = None
 
 
 class DecisionPath(KeyedModel):
@@ -146,6 +172,7 @@ class DecisionPath(KeyedModel):
 
     label: Label
     description: Text = ""
+    help: HelpText = None
 
 
 class PathGroup(KeyedModel):
@@ -168,6 +195,7 @@ class Authority(KeyedModel):
 
     label: Label
     description: Text = ""
+    help: HelpText = None
     kind: AuthorityKind
     role_key: Key | None = None
 
@@ -223,6 +251,8 @@ class Questionnaire(KeyedModel):
 
     label: Label
     intro: Text = ""
+    help: HelpText = None
+    editor_note: EditorNote = None
     sections: list[QuestionnaireSection] = Field(default_factory=list, max_length=MAX_SECTIONS)
     questions: list[Question] = Field(default_factory=list, max_length=MAX_QUESTIONS)
     authority: Key | None = None
@@ -245,6 +275,8 @@ class Step(KeyedModel):
 
     label: Label
     description: Text = ""
+    help: HelpText = None
+    editor_note: EditorNote = None
     deliverables: list[Deliverable] = Field(default_factory=list, max_length=MAX_DELIVERABLES)
     fields: list[Key] = Field(default_factory=list, max_length=MAX_STEP_FIELDS)
     tracks: list[Key] | None = Field(default=None, max_length=MAX_TRACKS)
@@ -294,6 +326,8 @@ class Checkpoint(KeyedModel):
 
     label: Label
     description: Text = ""
+    help: HelpText = None
+    editor_note: EditorNote = None
     position: CheckpointPosition = "phase_end"
     form: CheckpointForm = Field(default_factory=CheckpointForm)
     rule: CheckpointRule
@@ -310,6 +344,8 @@ class Phase(KeyedModel):
 
     label: Label
     description: Text = ""
+    help: HelpText = None
+    editor_note: EditorNote = None
     group: Label | None = None
     raci: dict[Key, RaciLetter] = Field(default_factory=dict, max_length=MAX_ROLES)
     steps: list[Step] = Field(default_factory=list, max_length=MAX_STEPS)
@@ -443,3 +479,22 @@ def parse_definition(raw: str | bytes | Mapping[str, Any]) -> MethodDefinition:
 def dump_definition(definition: MethodDefinition, *, indent: int | None = 2) -> str:
     """Serialise a definition to JSON, leaving out unset optional values."""
     return definition.model_dump_json(exclude_none=True, indent=indent)
+
+
+def strip_editor_notes(data: Mapping[str, Any]) -> dict[str, Any]:
+    """Return a copy of a definition mapping without any note for editors.
+
+    Notes for editors sit on ``meta``, on questionnaires, and on phases with
+    their steps and checkpoints; they are for admins only.
+    """
+    clean: dict[str, Any] = copy.deepcopy(dict(data))
+    holders: list[Any] = [clean.get("meta"), *(clean.get("questionnaires") or [])]
+    for phase in clean.get("phases") or []:
+        holders.append(phase)
+        if isinstance(phase, dict):
+            holders.extend(phase.get("steps") or [])
+            holders.extend(phase.get("checkpoints") or [])
+    for holder in holders:
+        if isinstance(holder, dict):
+            holder.pop(EDITOR_NOTE_FIELD, None)
+    return clean

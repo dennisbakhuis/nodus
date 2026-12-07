@@ -31,6 +31,15 @@ READ_EXPECTED = {
     "admin": 200,
 }
 
+DRAFT_EXPECTED = {
+    "anonymous": 401,
+    "public_reader": 403,
+    "reader_funnel_off": 403,
+    "reader": 404,
+    "writer": 404,
+    "admin": 200,
+}
+
 
 def _write_expected(success: int) -> dict[str, int]:
     return {
@@ -87,7 +96,9 @@ ENDPOINTS: list[tuple[str, str, str, Any, int]] = [
     ("read", "GET", BASE, None, 200),
     ("read", "GET", f"{BASE}/published", None, 200),
     ("read", "GET", f"{BASE}/versions/1", None, 200),
-    ("read", "GET", f"{BASE}/versions/2/export", None, 200),
+    ("read", "GET", f"{BASE}/versions/1/export", None, 200),
+    ("draft", "GET", f"{BASE}/versions/2", None, 200),
+    ("draft", "GET", f"{BASE}/versions/2/export", None, 200),
     ("read", "GET", f"{BASE}/bindings", None, 200),
     ("write", "POST", "/api/methods/validate", "bundled", 200),
     ("write", "POST", "/api/methods/import", "minimal", 201),
@@ -124,7 +135,9 @@ def test_authorisation_matrix(
 
     resp = anon_client.request(verb, path, json=body, headers=headers)
 
-    expected = READ_EXPECTED if kind == "read" else _write_expected(success)
+    expected = {"read": READ_EXPECTED, "draft": DRAFT_EXPECTED}.get(kind) or _write_expected(
+        success
+    )
     assert resp.status_code == expected[caller], resp.text
 
 
@@ -331,3 +344,89 @@ def test_bindings(client: TestClient, session: Session) -> None:
     )
     assert cleared.json()[1]["team_id"] is None
     assert client.delete(f"/api/teams/{team.id}").status_code == 204
+
+
+NOTES = {
+    "meta": "Note on the method",
+    "phase": "Note on the phase",
+    "step": "Note on the step",
+    "checkpoint": "Note on the checkpoint",
+    "questionnaire": "Note on the self-assessment",
+}
+
+
+def _publish_with_notes(session: Session) -> None:
+    data = _bundled()
+    data["meta"]["editor_note"] = NOTES["meta"]
+    exploration = data["phases"][1]
+    exploration["editor_note"] = NOTES["phase"]
+    exploration["steps"][0]["editor_note"] = NOTES["step"]
+    exploration["checkpoints"][0]["editor_note"] = NOTES["checkpoint"]
+    data["questionnaires"][0]["editor_note"] = NOTES["questionnaire"]
+    svc.import_definition(session, svc.parse_document(data), publish=True)
+
+
+@pytest.mark.parametrize("caller", ["reader", "writer", "admin"])
+def test_editor_notes_reach_admins_only(
+    caller: str, anon_client: TestClient, session: Session, make_user: MakeUser
+) -> None:
+    _publish_with_notes(session)
+    headers = _headers(caller, session, make_user)
+
+    published = anon_client.get(f"{BASE}/published", headers=headers)
+    version = anon_client.get(f"{BASE}/versions/1", headers=headers)
+    export = anon_client.get(f"{BASE}/versions/1/export", headers=headers)
+
+    for resp in (published, version, export):
+        assert resp.status_code == 200
+        assert all((note in resp.text) is (caller == "admin") for note in NOTES.values())
+        assert ("editor_note" in resp.text) is (caller == "admin")
+    definition = version.json()["definition"]
+    assert definition["meta"]["overview"]
+    assert definition["phases"][1]["help"]
+    assert svc.parse_document(export.json()).meta.overview == definition["meta"]["overview"]
+
+
+def test_editor_notes_stay_off_project_screens(
+    anon_client: TestClient, session: Session, make_user: MakeUser
+) -> None:
+    from app.services import projects as project_service
+
+    _publish_with_notes(session)
+    headers = _headers("reader", session, make_user)
+    owner, _ = make_user(role=UserRole.Writer)
+    project = project_service.create_project(
+        session, owner, project_service.ProjectInput(title="Sensor pilot", method_key=BUNDLED_KEY)
+    )
+
+    paths = [
+        "/api/funnel/projects",
+        f"/api/funnel/projects/{project.identifier}",
+        f"/api/funnel/projects/{project.identifier}/events",
+        "/api/funnel/proposals/intake",
+    ]
+    for path in paths:
+        resp = anon_client.get(path, headers=headers)
+        assert resp.status_code == 200, (path, resp.text)
+        assert "editor_note" not in resp.text
+        assert not any(note in resp.text for note in NOTES.values())
+
+
+def test_reader_sees_published_and_retired_versions_but_not_the_draft(
+    anon_client: TestClient, session: Session, make_user: MakeUser
+) -> None:
+    _seed_with_draft(session)
+    svc.publish_version(session, svc.get_method(session, BUNDLED_KEY), 2)
+    data = _bundled()
+    data["meta"]["name"] = "Third"
+    svc.save_draft(session, svc.get_method(session, BUNDLED_KEY), svc.parse_document(data))
+    headers = _headers("reader", session, make_user)
+
+    statuses = {
+        n: anon_client.get(f"{BASE}/versions/{n}", headers=headers).status_code for n in (1, 2, 3)
+    }
+
+    assert statuses == {1: 200, 2: 200, 3: 404}
+    assert anon_client.get(f"{BASE}/versions/3/export", headers=headers).status_code == 404
+    detail = anon_client.get(BASE, headers=headers).json()
+    assert detail["draft_version"]["version"] == 3

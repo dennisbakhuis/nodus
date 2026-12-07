@@ -169,6 +169,27 @@ def test_compatible_publish_upgrades_running_projects_with_events(
     assert published.change_summary == "Clearer labels\n\nRunning projects: 2 upgraded."
 
 
+def _help_only(data: dict[str, Any]) -> None:
+    data["meta"]["overview"] = "How this process works."
+    data["meta"]["editor_note"] = "Check with the board before changing the gate."
+    data["phases"][0]["help"] = "What this phase is for."
+    data["phases"][0]["steps"][0]["help"] = "What done looks like."
+    data["phases"][0]["checkpoints"][0]["help"] = "Who to ask."
+
+
+def test_help_only_publish_upgrades_running_projects(session: Session, writer: User) -> None:
+    project = new_project(session, writer)
+
+    result = _publish(session, _draft(session, _help_only), change_summary="Help added")
+
+    assert result.strategy is Strategy.Upgrade
+    assert result.upgraded == [project.identifier]
+    assert _version(session, project) == 2
+    assert [e.summary for e in _events(session, project, mig.UPGRADED_EVENT)] == [
+        "Upgraded to version 2: Help added"
+    ]
+
+
 def test_open_attempt_defers_the_upgrade_until_it_closes(session: Session, writer: User) -> None:
     project = new_project(session, writer)
     attempt = _open_attempt(session, project)
