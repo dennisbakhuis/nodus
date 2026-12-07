@@ -157,6 +157,18 @@ The tab label is the setting `funnel.tab_label` (seeded as `Funnel`). Both
 settings are read through `GET /api/settings/{key}` like other settings and
 written through `PUT /api/settings/{key}`, which requires Admin.
 
+### Portfolio routes
+
+The routes in `app/routers/funnel_portfolio.py` use the same funnel gate;
+public readers and anonymous callers never receive their data.
+
+| Endpoint | Who |
+|---|---|
+| `GET /funnel/strategic-priorities`, `GET /funnel/overview`, `GET /funnel/similar` | Funnel readers; similar items list a proposal only when the caller may see it, and only submitted ones |
+| `POST`, `PATCH`, `DELETE /funnel/strategic-priorities...` | Admins |
+| `PUT`, `DELETE /funnel/projects/{identifier}/strategic-priorities/{id}` | Editors of the project |
+| `POST /funnel/projects/{identifier}/pair` | Writers and admins who may edit the project |
+
 ### Help page overrides
 
 Admins can override the help pages and Guide chapters bundled with the

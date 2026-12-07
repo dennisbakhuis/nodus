@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 import io
 import json
+import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import timedelta
@@ -21,6 +22,7 @@ from app.models.person import Person
 from app.models.project import Project
 from app.models.user import User, UserRole
 from app.services import projects as svc
+from app.services import strategic_priorities
 from app.services.projects import ActionInput, Definitions, TechnologyInput
 from app.time_utils import now_utc
 from tests.project_helpers import (
@@ -149,6 +151,7 @@ def world(session: Session) -> World:
         session, project, owner, to_identifier=other.identifier, kind="related"
     )
     tlink_id = next(str(t["link_id"]) for t in svc_detail(session, project, owner)["technologies"])
+    priority = strategic_priorities.create_priority(session, users["admin"], name="Grid capacity")
     ids = {
         "id": project.identifier,
         "link": str(link.id),
@@ -162,6 +165,7 @@ def world(session: Session) -> World:
         "newcomer": str(users["newcomer"].id),
         "other": other.identifier,
         "topic": "edge-ai",
+        "priority": str(priority.id),
     }
     return World(project, other, tokens, users, ids)
 
@@ -229,6 +233,15 @@ AUTHORITY = READ | {
     "writer_owner": 409,
     "admin": 201,
 }
+
+
+PAIR = EDIT | {"reader_editor": 403}
+
+
+def _link_priority(session: Session, w: World) -> None:
+    strategic_priorities.link_project(
+        session, w.project, w.users["writer_owner"], uuid.UUID(w.ids["priority"]), "Adds capacity"
+    )
 
 
 def _ok(table: dict[str, int], code: int) -> dict[str, int]:
@@ -381,6 +394,50 @@ ENDPOINTS: list[tuple[str, str, str, Any, dict[str, int], Prepare]] = [
     ("review", "POST", "/api/funnel/projects/{id}/review", None, EDIT, None),
     ("archive", "POST", "/api/funnel/projects/{id}/archive", {"reason": "Duplicate"}, OWNER, None),
     ("unarchive", "POST", "/api/funnel/projects/{id}/unarchive", None, ADMIN, _archive),
+    ("priorities", "GET", "/api/funnel/strategic-priorities", None, READ, None),
+    (
+        "priority_create",
+        "POST",
+        "/api/funnel/strategic-priorities",
+        {"name": "Customer focus"},
+        _ok(ADMIN, 201),
+        None,
+    ),
+    (
+        "priority_patch",
+        "PATCH",
+        "/api/funnel/strategic-priorities/{priority}",
+        {"description": "More capacity"},
+        ADMIN,
+        None,
+    ),
+    (
+        "priority_delete",
+        "DELETE",
+        "/api/funnel/strategic-priorities/{priority}",
+        None,
+        _ok(ADMIN, 204),
+        None,
+    ),
+    (
+        "priority_link",
+        "PUT",
+        "/api/funnel/projects/{id}/strategic-priorities/{priority}",
+        {"contribution": "Adds capacity"},
+        EDIT,
+        None,
+    ),
+    (
+        "priority_unlink",
+        "DELETE",
+        "/api/funnel/projects/{id}/strategic-priorities/{priority}",
+        None,
+        EDIT,
+        _link_priority,
+    ),
+    ("overview", "GET", "/api/funnel/overview", None, READ, None),
+    ("similar", "GET", "/api/funnel/similar?title=Sensor%20pilot", None, READ, None),
+    ("pair", "POST", "/api/funnel/projects/{id}/pair", {"track_key": "beta"}, _ok(PAIR, 201), None),
 ]
 
 

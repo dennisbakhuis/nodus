@@ -113,6 +113,7 @@ class Project(SQLModel, table=True):
     )
     maintainer_name: str | None = Field(default=None)
     last_reviewed_at: datetime | None = Field(default=None, index=True)
+    next_decision_date: date | None = Field(default=None, index=True)
     field_values: str = Field(default="{}", sa_type=Text)
     progress: str = Field(default="{}", sa_type=Text)
     stop_reason: str | None = Field(default=None, sa_type=Text)

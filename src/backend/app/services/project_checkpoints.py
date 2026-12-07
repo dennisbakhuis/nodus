@@ -47,6 +47,7 @@ from app.services.projects import (
     ProjectNotFoundError,
     add_event,
     aware,
+    clear_next_decision_date,
     dumps,
     is_admin,
     loads,
@@ -238,6 +239,8 @@ def apply_effect(
         project.end_state_key = outcome.end_state
         project.status_reason = None
     project.paths = dumps(apply_outcome_path(definition, loads(project.paths), outcome))
+    if target_phase != project.phase_key or project.status in END_STATUSES:
+        clear_next_decision_date(project)
     if target_phase != project.phase_key:
         project.phase_key = target_phase
         project.phase_entered_at = now_utc()
@@ -475,6 +478,7 @@ def advance(
     project.phase_entered_at = now_utc()
     project.status = ProjectStatus.Active.value
     project.status_reason = None
+    clear_next_decision_date(project)
     void_open_attempts(session, project, actor, f"Advanced to {following.label}")
     actor_id, actor_name = actor_snapshot(actor)
     now = now_utc()

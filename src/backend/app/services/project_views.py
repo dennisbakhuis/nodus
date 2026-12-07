@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import Any
 
-from sqlalchemy import func, or_
+from sqlalchemy import false, func, or_
 from sqlmodel import Session, col, select
 
 from app.models.decision import CheckpointReview, ReviewStatus
@@ -33,12 +33,14 @@ from app.models.project import (
     ProjectTechnology,
 )
 from app.models.record_grant import GrantLevel, RecordGrant
+from app.models.strategic_priority import ProjectStrategicPriority
 from app.models.technology import Technology
 from app.models.topic import Topic
 from app.models.user import User
 from app.schemas.method import Checkpoint, MethodDefinition
 from app.services import project_assessments as assessments
 from app.services import proposals as proposal_service
+from app.services import strategic_priorities as priority_service
 from app.services.method_logic import PASS_EFFECTS, checkpoints_for, next_phase, steps_for
 from app.services.methods import published_of
 from app.services.project_checkpoints import (
@@ -67,6 +69,7 @@ from app.services.project_next_step import (
     decider_names,
     next_steps,
 )
+from app.services.project_pairing import pair_options
 from app.services.projects import (
     END_STATUSES,
     STATUS_ORDER,
@@ -99,7 +102,10 @@ SORT_KEYS = (
     "updated_at",
     "last_reviewed_at",
     "due",
+    "next_decision_date",
 )
+LIVE_STATUSES = frozenset({ProjectStatus.Active.value, ProjectStatus.Planned.value})
+NO_PRIORITY = "none"
 
 
 @dataclass
@@ -119,6 +125,7 @@ class ListFilters:
     q: str | None = None
     include_archived: bool = False
     sort: str = "-updated_at"
+    priorities: Sequence[str] = ()
 
 
 @dataclass
@@ -135,6 +142,7 @@ class _Batch:
     can_record: dict[uuid.UUID, bool] = field(default_factory=dict)
     awaiting: dict[uuid.UUID, list[str]] = field(default_factory=dict)
     next_steps: dict[uuid.UUID, dict[str, Any]] = field(default_factory=dict)
+    priorities: dict[uuid.UUID, list[dict[str, Any]]] = field(default_factory=dict)
 
 
 def _uuid(raw: str) -> uuid.UUID | None:
@@ -281,6 +289,10 @@ def _batch(
         session, user, (GrantLevel.Owner.value, GrantLevel.Editor.value)
     )
     batch.technologies = technology_chips(session, ids)
+    batch.priorities = {
+        project_id: [{"id": priority.id, "name": priority.name} for _, priority in links]
+        for project_id, links in priority_service.links_of(session, ids).items()
+    }
     for project_id, count, due in session.exec(
         select(
             ProjectAction.project_id,
@@ -394,6 +406,9 @@ def _list_item(
         "owner": _owner(batch, project),
         "last_reviewed_at": aware_or_none(project.last_reviewed_at),
         "is_stale": is_stale(project, definition, now),
+        "next_decision_date": project.next_decision_date,
+        "next_decision_overdue": next_decision_overdue(project, now.date()),
+        "strategic_priorities": batch.priorities.get(project.id, []),
         "open_action_count": batch.open_actions.get(project.id, 0),
         "technologies": batch.technologies.get(project.id, []),
         "my_level": batch.levels.get(project.id),
@@ -407,6 +422,15 @@ def _list_item(
         "updated_at": aware(project.updated_at),
         "archived_at": aware_or_none(project.archived_at),
     }
+
+
+def next_decision_overdue(project: Project, today: date) -> bool:
+    """Whether the expected decision date has passed while the project is active or planned."""
+    return (
+        project.next_decision_date is not None
+        and project.next_decision_date < today
+        and project.status in LIVE_STATUSES
+    )
 
 
 def list_items(
@@ -447,6 +471,25 @@ def _sorted(
     return present + missing
 
 
+def _priority_condition(values: Sequence[str]) -> Any:
+    """Match projects linked to any of the priority ids, or to none for ``"none"``."""
+    ids = [i for i in (_uuid(v) for v in values if v != NO_PRIORITY) if i is not None]
+    conditions: list[Any] = []
+    if ids:
+        conditions.append(
+            col(Project.id).in_(
+                select(ProjectStrategicPriority.project_id).where(
+                    col(ProjectStrategicPriority.priority_id).in_(ids)
+                )
+            )
+        )
+    if NO_PRIORITY in values:
+        conditions.append(
+            col(Project.id).not_in(select(ProjectStrategicPriority.project_id).distinct())
+        )
+    return or_(*conditions) if conditions else false()
+
+
 def query_projects(
     session: Session, user: User | None, filters: ListFilters
 ) -> list[dict[str, Any]]:
@@ -475,6 +518,8 @@ def query_projects(
             ProjectTechnology.technology_id == filters.technology
         )
         stmt = stmt.where(col(Project.id).in_(linked))
+    if filters.priorities:
+        stmt = stmt.where(_priority_condition(filters.priorities))
     if filters.mine:
         mine = grant_project_ids(session, user, (GrantLevel.Owner.value, GrantLevel.Editor.value))
         stmt = stmt.where(col(Project.id).in_(list(mine)))
@@ -1274,6 +1319,8 @@ def project_detail(
                 for link in sorted(links, key=lambda r: aware(r.created_at))
             ],
             "relations": _relations(session, project, definitions),
+            "strategic_priorities": priority_service.detail_entries(session, project),
+            "pair_options": pair_options(session, project, user, method, published),
             "actions": [action_dict(a, project, today) for a in actions],
             "decisions": [_decision(a, replaced_by, conditions, reviews) for a in attempts],
             "current_phase": current,
@@ -1726,6 +1773,8 @@ CSV_COLUMNS = (
     "open_actions",
     "created_at",
     "updated_at",
+    "strategic_priorities",
+    "next_decision_date",
 )
 
 
@@ -1769,6 +1818,8 @@ def csv_document(items: Sequence[dict[str, Any]]) -> str:
             item["open_action_count"],
             item["created_at"],
             item["updated_at"],
+            "; ".join(p["name"] for p in item["strategic_priorities"]),
+            item["next_decision_date"],
         ]
         writer.writerow([_cell(v) for v in values])
     return buffer.getvalue()

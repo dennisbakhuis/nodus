@@ -52,6 +52,7 @@ from app.models.segment import Segment
 from app.models.setting import Setting
 from app.models.source import Source
 from app.models.strategic_innovation_field import StrategicInnovationField
+from app.models.strategic_priority import ProjectStrategicPriority, StrategicPriority
 from app.models.team import Team, TeamMember
 from app.models.technology import RegistryStatus, Ring, Technology
 from app.models.topic import Topic
@@ -104,6 +105,7 @@ __all__ = [
     "ProjectRelation",
     "ProjectRoleAssignment",
     "ProjectStatus",
+    "ProjectStrategicPriority",
     "ProjectTechnology",
     "ProposalStatus",
     "RecordGrant",
@@ -118,6 +120,7 @@ __all__ = [
     "Setting",
     "Source",
     "StrategicInnovationField",
+    "StrategicPriority",
     "StrategicRelevance",
     "TaxCreditCandidate",
     "Team",

@@ -754,8 +754,9 @@ def update_project(
     """Apply a partial update; keys absent from ``changes`` stay as they are.
 
     Accepted keys: ``title``, ``summary``, ``ask``, ``track_key``, ``division``,
-    ``business_owner_person_id``, ``business_owner_name``, ``maintainer_user_id``
-    and ``field_values`` (merged, a None value removes the key).
+    ``business_owner_person_id``, ``business_owner_name``, ``maintainer_user_id``,
+    ``next_decision_date`` (a date or None) and ``field_values`` (merged, a
+    None value removes the key).
     """
     require_editor(session, project, actor)
     definition = definitions.of(project)
@@ -806,6 +807,8 @@ def update_project(
             project.maintainer_id = maintainer_id
             project.maintainer_name = maintainer_name
             changed["maintainer"] = maintainer_name
+    if "next_decision_date" in changes:
+        _set_next_decision_date(session, project, actor, changes["next_decision_date"])
     if changes.get("field_values"):
         before = loads(project.field_values)
         after = merge_field_values(definition, before, changes["field_values"])
@@ -833,6 +836,33 @@ def update_project(
     session.commit()
     session.refresh(project)
     return project
+
+
+def _set_next_decision_date(
+    session: Session, project: Project, actor: User, value: date | None
+) -> None:
+    if value == project.next_decision_date:
+        return
+    previous = project.next_decision_date
+    project.next_decision_date = value
+    add_event(
+        session,
+        project,
+        actor,
+        "next_decision_date_changed",
+        f"Expected decision date set to {value.isoformat()}"
+        if value is not None
+        else "Expected decision date cleared",
+        {
+            "from": previous.isoformat() if previous is not None else None,
+            "to": value.isoformat() if value is not None else None,
+        },
+    )
+
+
+def clear_next_decision_date(project: Project) -> None:
+    """Forget the expected decision date; called when the phase changes or the project ends."""
+    project.next_decision_date = None
 
 
 def add_editor(session: Session, project: Project, actor: User, user_id: uuid.UUID) -> None:
@@ -1548,6 +1578,7 @@ def stop(
     project.status_reason = reason.strip()
     project.stop_reason = reason.strip()
     project.lesson_learned = lesson_learned.strip()
+    clear_next_decision_date(project)
     void_open_attempts(session, project, actor, "The project was stopped")
     add_event(
         session,
@@ -1603,6 +1634,7 @@ def correct_phase(
     project.phase_key = phase_key
     project.phase_entered_at = now_utc()
     if before != phase_key:
+        clear_next_decision_date(project)
         void_open_attempts(session, project, actor, "The phase was corrected by an admin")
     add_event(
         session,

@@ -117,10 +117,10 @@ The funnel is an optional second part of Nodus: projects that move through the p
 
 | Area | Where |
 |------|-------|
-| Models | `app/models/`: `team.py`, `record_grant.py`, `method.py`, `project.py`, `decision.py` (proposals, decision sessions, checkpoint reviews), `project_initiative.py` |
+| Models | `app/models/`: `team.py`, `record_grant.py`, `method.py`, `project.py`, `decision.py` (proposals, decision sessions, checkpoint reviews), `project_initiative.py`, `strategic_priority.py` |
 | Method definition | `app/schemas/method.py` (the document schema), `app/services/method_validation.py` (checks), `app/services/method_logic.py` (phases, paths, comparison of versions) |
-| Services | `methods.py`, `method_migration.py`, `teams.py`, `grants.py`, `projects.py`, `project_checkpoints.py`, `project_decisions.py`, `project_assessments.py`, `proposals.py`, `project_views.py`, `decision_views.py`, `project_radar.py`; visibility rules in `visibility.py` |
-| Routers | `methods.py`, `teams.py`, `funnel.py` (projects), `funnel_proposals.py`, `funnel_decisions.py`, `funnel_assessments.py`, `funnel_radar.py` |
+| Services | `methods.py`, `method_migration.py`, `teams.py`, `grants.py`, `projects.py`, `project_checkpoints.py`, `project_decisions.py`, `project_assessments.py`, `proposals.py`, `project_views.py`, `decision_views.py`, `project_radar.py`, `strategic_priorities.py`, `project_overview.py`, `project_similar.py`, `project_pairing.py`; visibility rules in `visibility.py` |
+| Routers | `methods.py`, `teams.py`, `funnel.py` (projects), `funnel_proposals.py`, `funnel_decisions.py`, `funnel_assessments.py`, `funnel_radar.py`, `funnel_portfolio.py` (strategic priorities, overview, similar items, second stream) |
 | Seed | `app/seed/methods/five-phase-funnel.nodus-method.json`, installed only when no method exists |
 | CLI and script | `app.cli method validate\|import\|export\|list`; `scripts/import-method.py` for a running deployment |
 | Migrations | `app/migrations/versions/`, listed below |
@@ -136,6 +136,7 @@ Alembic revisions, in order:
 | `0005_proposals_and_decisions` | proposals, decision sessions, per-authority reviews |
 | `0006_project_initiative` | the link between projects and initiatives |
 | `0007_help_page` | admin overrides of the bundled help pages and their revisions |
+| `0008_strategic_priorities` | strategic priorities, their links to projects, and `project.next_decision_date` |
 
 ### Frontend modules
 
@@ -151,6 +152,7 @@ Alembic revisions, in order:
 | Access | `team`, `team_member`, `record_grant` |
 | Methods | `method`, `method_version`, `authority_binding` |
 | Projects | `project`, `project_counter`, `project_role_assignment`, `project_technology`, `project_initiative`, `project_link`, `project_relation`, `project_action`, `project_event` |
+| Portfolio | `strategic_priority` (kept by admins), `project_strategic_priority` |
 | Decisions | `checkpoint_attempt`, `checkpoint_review`, `decision_session` |
 | Intake | `project_proposal` |
 | Help | `help_page`, `help_page_revision` (overrides of bundled help pages, newest 20 revisions per page; API under `/api/help`) |

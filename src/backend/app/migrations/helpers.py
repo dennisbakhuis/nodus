@@ -28,6 +28,14 @@ def index_exists(table_name: str, index_name: str) -> bool:
     return any(index["name"] == index_name for index in indexes)
 
 
+def column_exists(table_name: str, column_name: str) -> bool:
+    """Return whether ``column_name`` exists on ``table_name``."""
+    if not table_exists(table_name):
+        return False
+    columns = sa.inspect(op.get_bind()).get_columns(table_name)
+    return any(column["name"] == column_name for column in columns)
+
+
 def create_table_if_missing(table_name: str, *elements: Any, **kwargs: Any) -> bool:
     """Run ``op.create_table`` unless the table already exists.
 

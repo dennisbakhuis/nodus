@@ -122,6 +122,7 @@ class PatchBody(BaseModel):
     business_owner_name: str | None = Field(default=None, max_length=200)
     maintainer_user_id: uuid.UUID | None = None
     field_values: dict[str, Any] | None = None
+    next_decision_date: date | None = None
 
 
 class UserBody(BaseModel):
@@ -279,6 +280,7 @@ def _filters(
     q: str | None = Query(default=None, max_length=200),
     include_archived: bool = False,
     sort: str = Query(default="-updated_at", max_length=40),
+    priority: Annotated[list[str] | None, Query()] = None,
 ) -> views.ListFilters:
     return views.ListFilters(
         method=method,
@@ -294,6 +296,7 @@ def _filters(
         q=q,
         include_archived=include_archived,
         sort=sort,
+        priorities=priority or (),
     )
 
 

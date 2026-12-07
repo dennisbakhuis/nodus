@@ -7,7 +7,7 @@ they ship in the wheel and the container image.
   `app.db.engine` (which resolves `NODUS_DATABASE_URL`). Uses
   `SQLModel.metadata` and `render_as_batch=True` on SQLite.
 - `versions/0001_baseline.py` — the schema of release 0.8.10, written out.
-- `helpers.py` — `table_exists`, `create_table_if_missing`,
+- `helpers.py` — `table_exists`, `column_exists`, `create_table_if_missing`,
   `create_index_if_missing`, `drop_table_if_exists`.
 
 ## How the schema reaches head
@@ -62,6 +62,6 @@ def downgrade() -> None:
 ```
 
 Use `create_index_if_missing` for an index added to a table that already
-exists. Do not change columns of existing tables; if that ever becomes
+exists, and guard an added column with `column_exists`. Do not change columns of existing tables; if that ever becomes
 necessary, use `op.batch_alter_table` so the revision works on SQLite.
 Revisions must run on both SQLite and Postgres: no raw SQLite-only SQL.
