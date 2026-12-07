@@ -11,14 +11,18 @@ import { EmptyState } from "../shared/EmptyState";
 import { LoadingState } from "../shared/LoadingState";
 import { Modal } from "../shared/Modal";
 import { Textarea } from "../shared/Textarea";
+import { HelpMarkdown } from "../help/HelpMarkdown";
 import { AssessmentQuestion } from "./AssessmentQuestion";
+import { Chip } from "./Chip";
 import {
   addWorkingDays,
   hasChanges,
+  isAnswered,
   mergeAnswers,
   questionAnchor,
   questionCount,
   reviewerName,
+  submissionWording,
   type AnswerValue,
   type AnswersBody,
   type AssessmentQuestion as QuestionData,
@@ -72,16 +76,78 @@ function groupBySection(questionnaire: AssessmentQuestionnaire) {
   return groups;
 }
 
+function sectionAnchor(questionnaireKey: string, sectionKey: string): string {
+  return `section-${questionnaireKey}-${sectionKey || "general"}`;
+}
+
+type RailEntry = {
+  anchor: string;
+  label: string;
+  answered: number;
+  total: number;
+  flagged: boolean;
+};
+
+function scrollToAnchor(anchor: string) {
+  document.getElementById(anchor)?.scrollIntoView?.({ block: "start" });
+}
+
+function SectionRail({ entries }: { entries: RailEntry[] }) {
+  return (
+    <nav className={styles.rail} aria-label="Sections">
+      <ul className={styles.railList}>
+        {entries.map((entry) => (
+          <li key={entry.anchor}>
+            <a
+              href={`#${entry.anchor}`}
+              className={styles.railLink}
+              onClick={(e) => {
+                e.preventDefault();
+                scrollToAnchor(entry.anchor);
+              }}
+            >
+              <span className={styles.railLabel}>{entry.label}</span>
+              {entry.flagged && (
+                <span
+                  className={styles.railDot}
+                  role="img"
+                  aria-label="Has answers that need review"
+                />
+              )}
+              <span
+                className={`${styles.railCount} ${entry.answered === entry.total ? styles.railDone : ""}`}
+              >
+                {entry.answered}/{entry.total}
+              </span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
+function useStuck() {
+  const sentinel = useRef<HTMLDivElement | null>(null);
+  const [stuck, setStuck] = useState(false);
+  useEffect(() => {
+    const node = sentinel.current;
+    if (!node || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(([entry]) => {
+      setStuck(Boolean(entry) && !entry!.isIntersecting);
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+  return { sentinel, stuck };
+}
+
 function SubmitSummary({ view }: { view: AssessmentView }) {
   const flagged = view.questionnaires.flatMap((qn) =>
     qn.questions.filter((q) => q.evaluation === "flagged"),
   );
   if (view.outcome_preview === "pass") {
-    return (
-      <p>
-        All answers are in the safe range: this checkpoint passes right away.
-      </p>
-    );
+    return <p>No answers need a review: this checkpoint passes right away.</p>;
   }
   const targets = view.would_send_to.map((t) => {
     const count = flagged.filter(
@@ -124,6 +190,7 @@ export function AssessmentPage() {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitMissing, setSubmitMissing] = useState<MissingQuestion[]>([]);
   const [submitting, setSubmitting] = useState(false);
+  const { sentinel, stuck } = useStuck();
   const pending = useRef<AnswersBody>({});
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const inflight = useRef<Promise<boolean> | null>(null);
@@ -278,133 +345,191 @@ export function AssessmentPage() {
   const missingList =
     submitMissing.length > 0 ? submitMissing : view.missing_questions;
   const needReview =
-    view.flagged === 1
-      ? "1 answer needs a review"
-      : `${view.flagged} answers need a review`;
+    view.flagged === 1 ? "1 needs review" : `${view.flagged} need review`;
+  const submission = submissionWording(view.attempt_no);
+  const progressPercent =
+    view.total > 0 ? Math.round((view.answered / view.total) * 100) : 0;
+  const railEntries: RailEntry[] = questionnaires.flatMap((qn) =>
+    groupBySection(qn).map((group) => ({
+      anchor: sectionAnchor(qn.key, group.key),
+      label: group.label || qn.label,
+      answered: group.questions.filter((q) => isAnswered(q.answer)).length,
+      total: group.questions.length,
+      flagged: group.questions.some((q) => q.evaluation === "flagged"),
+    })),
+  );
+  const showRail = railEntries.length > 1;
 
   return (
-    <div className={styles.page}>
+    <div className={`${styles.page} ${showRail ? styles.pageWide : ""}`}>
       {breadcrumb}
-      <h1 className={styles.heading}>
-        Self-assessment: {view.checkpoint_label}
-      </h1>
+      <h1 className={styles.heading}>{view.checkpoint_label}</h1>
       <p className={styles.groupIntro}>
-        Answer each question. Answers in the safe range need nothing more; other
-        answers are reviewed by a specialist team. You see the result of each
-        answer straight away and nothing is sent until you submit.
-        {view.attempt_no ? ` This is attempt ${view.attempt_no}.` : ""}
+        Answer each question. Answers that need no review need nothing more;
+        other answers are reviewed by a specialist team. You see the result of
+        each answer straight away and nothing is sent until you submit.
+        {submission ? ` This is your ${submission}.` : ""}
       </p>
+      {questionnaires.map((qn) =>
+        qn.help ? (
+          <div key={qn.key} className={styles.help}>
+            <HelpMarkdown source={qn.help} variant="compact" />
+          </div>
+        ) : null,
+      )}
       {readOnly && (
-        <p className={styles.panel} role="status">
-          {view.status === "open"
-            ? "This self-assessment has been submitted and is waiting for review. It is read-only; answer questions from reviewers on the project page."
-            : view.status === "decided" || view.status === "withdrawn"
-              ? "This self-assessment is closed and read-only."
-              : "You can read this self-assessment but not change it."}{" "}
+        <p className={styles.notice} role="status">
+          <span>
+            {view.status === "open"
+              ? "This self-assessment has been submitted and is waiting for review. It is read-only; answer questions from reviewers on the project page."
+              : view.status === "decided" || view.status === "withdrawn"
+                ? "This self-assessment is closed and read-only."
+                : "You can read this self-assessment but not change it."}
+          </span>
           <Link to={`${projectPath(identifier)}#checkpoint-${checkpointKey}`}>
             Back to the project
           </Link>
         </p>
       )}
-      <div className={styles.progress} role="status" aria-label="Progress">
-        <span>
-          {view.answered} of {view.total} answered
-          {view.flagged > 0 ? ` · ${needReview}` : ""}
-        </span>
-        {!readOnly && (
-          <span
-            className={`${styles.saveState} ${save.kind === "error" ? styles.saveError : ""}`}
-          >
-            {save.kind === "saving" && "Saving…"}
-            {save.kind === "saved" && "Saved"}
-            {save.kind === "error" && (
-              <>
-                Could not save: {save.message}{" "}
-                <Button
-                  type="button"
-                  size="xs"
-                  variant="secondary"
-                  onClick={() => void flush()}
-                >
-                  Retry
-                </Button>
-              </>
+      <div ref={sentinel} className={styles.sentinel} aria-hidden="true" />
+      <div
+        className={`${styles.progressWrap} ${stuck ? styles.stuck : ""}`}
+        data-stuck={stuck}
+      >
+        <div className={styles.progress} role="status" aria-label="Progress">
+          <div className={styles.progressRow}>
+            <span className={styles.progressText}>
+              {view.answered} of {view.total} answered
+            </span>
+            {view.flagged > 0 && <Chip tone="warning">{needReview}</Chip>}
+            {!readOnly && (
+              <span
+                className={`${styles.saveState} ${save.kind === "error" ? styles.saveError : ""}`}
+              >
+                {save.kind === "saving" && "Saving…"}
+                {save.kind === "saved" && "Saved"}
+                {save.kind === "error" && (
+                  <>
+                    Could not save: {save.message}{" "}
+                    <Button
+                      type="button"
+                      size="xs"
+                      variant="secondary"
+                      onClick={() => void flush()}
+                    >
+                      Retry
+                    </Button>
+                  </>
+                )}
+              </span>
             )}
-          </span>
-        )}
-      </div>
-      {questionnaires.map((qn) => (
-        <section key={qn.key} className={styles.group} aria-label={qn.label}>
-          <h2 className={styles.sectionTitle}>{qn.label}</h2>
-          {qn.intro && <p className={styles.groupIntro}>{qn.intro}</p>}
-          {groupBySection(qn).map((group) => (
-            <div key={group.key} className={styles.group}>
-              {group.label && (
-                <>
-                  <h3 className={styles.sectionTitle}>{group.label}</h3>
-                  {group.description && (
-                    <p className={styles.groupIntro}>{group.description}</p>
-                  )}
-                </>
-              )}
-              {group.questions.map((q) => (
-                <AssessmentQuestion
-                  key={q.key}
-                  questionnaireKey={qn.key}
-                  question={q}
-                  readOnly={readOnly}
-                  onAnswer={(value) => change(qn.key, q.key, "answers", value)}
-                  onNote={(note) => change(qn.key, q.key, "notes", note)}
-                />
-              ))}
-            </div>
-          ))}
-        </section>
-      ))}
-      {missingList.length > 0 && (
-        <section className={styles.panel} aria-label="Still to answer">
-          <h2 className={styles.sectionTitle}>
-            Still to answer ({missingList.length})
-          </h2>
-          <ul className={styles.missingList}>
-            {missingList.map((m) => (
-              <li key={`${m.questionnaire_key}/${m.question_key}`}>
-                <a
-                  href={`#${questionAnchor(m.questionnaire_key, m.question_key)}`}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    document
-                      .getElementById(
-                        questionAnchor(m.questionnaire_key, m.question_key),
-                      )
-                      ?.scrollIntoView?.({ block: "center" });
-                  }}
-                >
-                  {m.text}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      <ErrorNote message={submitError} />
-      {!readOnly && (
-        <div className={styles.actionsRow}>
-          <Button
-            type="button"
-            disabled={!view.can_submit || save.kind === "saving" || submitting}
-            onClick={() => void startSubmit()}
+          </div>
+          <div
+            className={styles.track}
+            role="progressbar"
+            aria-label="Answered questions"
+            aria-valuemin={0}
+            aria-valuemax={view.total}
+            aria-valuenow={view.answered}
           >
-            Submit self-assessment
-          </Button>
-          <Link
-            to={`${projectPath(identifier)}#checkpoint-${checkpointKey}`}
-            className={`${styles.linkButton} ${styles.linkSecondary}`}
-          >
-            Back to the project
-          </Link>
+            <div
+              className={styles.trackFill}
+              style={{ width: `${progressPercent}%` }}
+            />
+          </div>
         </div>
-      )}
+      </div>
+      <div className={showRail ? styles.withRail : undefined}>
+        {showRail && <SectionRail entries={railEntries} />}
+        <div className={styles.main}>
+          {questionnaires.map((qn) => (
+            <section
+              key={qn.key}
+              className={styles.group}
+              aria-label={qn.label}
+            >
+              {qn.label !== view.checkpoint_label && (
+                <h2 className={styles.sectionTitle}>{qn.label}</h2>
+              )}
+              {qn.intro && <p className={styles.groupIntro}>{qn.intro}</p>}
+              {groupBySection(qn).map((group) => (
+                <div
+                  key={group.key}
+                  id={sectionAnchor(qn.key, group.key)}
+                  className={`${styles.group} ${styles.anchored}`}
+                >
+                  {group.label && (
+                    <>
+                      <h3 className={styles.sectionTitle}>{group.label}</h3>
+                      {group.description && (
+                        <p className={styles.groupIntro}>{group.description}</p>
+                      )}
+                    </>
+                  )}
+                  {group.questions.map((q) => (
+                    <AssessmentQuestion
+                      key={q.key}
+                      questionnaireKey={qn.key}
+                      question={q}
+                      readOnly={readOnly}
+                      onAnswer={(value) =>
+                        change(qn.key, q.key, "answers", value)
+                      }
+                      onNote={(note) => change(qn.key, q.key, "notes", note)}
+                    />
+                  ))}
+                </div>
+              ))}
+            </section>
+          ))}
+          {missingList.length > 0 && (
+            <section className={styles.panel} aria-label="Still to answer">
+              <h2 className={styles.sectionTitle}>
+                Still to answer ({missingList.length})
+              </h2>
+              <ul className={styles.missingList}>
+                {missingList.map((m) => (
+                  <li key={`${m.questionnaire_key}/${m.question_key}`}>
+                    <a
+                      href={`#${questionAnchor(m.questionnaire_key, m.question_key)}`}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        document
+                          .getElementById(
+                            questionAnchor(m.questionnaire_key, m.question_key),
+                          )
+                          ?.scrollIntoView?.({ block: "center" });
+                      }}
+                    >
+                      {m.text}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          <ErrorNote message={submitError} />
+          {!readOnly && (
+            <div className={styles.actionsRow}>
+              <Button
+                type="button"
+                disabled={
+                  !view.can_submit || save.kind === "saving" || submitting
+                }
+                onClick={() => void startSubmit()}
+              >
+                Submit self-assessment
+              </Button>
+              <Link
+                to={`${projectPath(identifier)}#checkpoint-${checkpointKey}`}
+                className={`${styles.linkButton} ${styles.linkSecondary}`}
+              >
+                Back to the project
+              </Link>
+            </div>
+          )}
+        </div>
+      </div>
       {confirming && (
         <Modal
           open

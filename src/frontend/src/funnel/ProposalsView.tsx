@@ -4,6 +4,7 @@ import { getIntake, listProposals } from "../api/proposals";
 import { useAuth } from "../shared/AuthContext";
 import { LoadingState } from "../shared/LoadingState";
 import { StatusBanner } from "../shared/StatusBanner";
+import { FunnelView } from "./FunnelView";
 import { ProposalCard } from "./ProposalCard";
 import { ProposalValidateDialog } from "./ProposalValidateDialog";
 import type { IntakeMethod, Proposal } from "./proposalTypes";
@@ -66,6 +67,14 @@ export function ProposalsView() {
     return texts;
   }, [methods]);
 
+  const trackLabels = useMemo(() => {
+    const labels: Record<string, string> = {};
+    for (const method of methods) {
+      for (const t of method.tracks) labels[t.key] = t.label;
+    }
+    return labels;
+  }, [methods]);
+
   function handleDone(done: Proposal) {
     setValidation(null);
     setNotice(
@@ -79,8 +88,11 @@ export function ProposalsView() {
   if (loading) return <LoadingState block />;
 
   return (
-    <div className={styles.page}>
-      <h2 className={styles.title}>Proposals</h2>
+    <FunnelView
+      title="Proposals"
+      width="text"
+      intro="Ideas waiting to become projects, and the ones you proposed."
+    >
       <StatusBanner variant="error" message={error} />
       <StatusBanner
         variant="success"
@@ -90,10 +102,10 @@ export function ProposalsView() {
 
       {canValidate && (
         <section aria-label="To validate" className={styles.list}>
-          <h3 className={styles.sectionHead}>
+          <h2 className={styles.sectionHead}>
             To validate
             <span className={styles.badge}>{toValidate.length}</span>
-          </h3>
+          </h2>
           {toValidate.length === 0 ? (
             <p className={styles.help}>Nothing waits for validation.</p>
           ) : (
@@ -102,6 +114,7 @@ export function ProposalsView() {
                 key={p.id}
                 proposal={p}
                 questionTexts={questionTexts}
+                trackLabels={trackLabels}
                 onAccept={(proposal) =>
                   setValidation({ proposal, mode: "accept" })
                 }
@@ -115,10 +128,10 @@ export function ProposalsView() {
       )}
 
       <section aria-label="My proposals" className={styles.list}>
-        <h3 className={styles.sectionHead}>
+        <h2 className={styles.sectionHead}>
           My proposals
           <span className={styles.badge}>{mine.length}</span>
-        </h3>
+        </h2>
         {mine.length === 0 ? (
           <p className={styles.help}>
             You have not proposed anything yet.{" "}
@@ -130,6 +143,7 @@ export function ProposalsView() {
               key={p.id}
               proposal={p}
               questionTexts={questionTexts}
+              trackLabels={trackLabels}
             />
           ))
         )}
@@ -142,6 +156,6 @@ export function ProposalsView() {
         onClose={() => setValidation(null)}
         onDone={handleDone}
       />
-    </div>
+    </FunnelView>
   );
 }

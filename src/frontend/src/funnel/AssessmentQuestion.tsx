@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Chip } from "./Chip";
 import {
   formatAnswer,
   questionAnchor,
@@ -106,20 +107,22 @@ function Control({
   );
 }
 
-/** What the current answer means for the submitter: safe, or who will review it. */
+/** What the current answer means for the submitter: no review needed, or who will review it. */
 export function EvaluationNote({ question }: { question: QuestionData }) {
   if (question.evaluation === "safe") {
     return (
       <p className={`${styles.evaluation} ${styles.safe}`}>
-        <span aria-hidden="true">✓</span> In the safe range
+        <span aria-hidden="true">✓</span> No review needed
       </p>
     );
   }
   if (question.evaluation === "flagged") {
     return (
       <p className={`${styles.evaluation} ${styles.flagNote}`}>
-        This answer will be reviewed by {reviewerName(question.reviewer)}
-        {question.safe_text ? `. Safe answer: ${question.safe_text}` : ""}
+        <strong>Will be reviewed by {reviewerName(question.reviewer)}</strong>
+        {question.safe_text
+          ? `. Answer that needs no review: ${question.safe_text}`
+          : ""}
       </p>
     );
   }
@@ -146,9 +149,7 @@ export function AssessmentQuestion({
     >
       <p className={styles.questionHeader}>
         <span>{question.text}</span>
-        {!question.required && (
-          <span className={styles.required}>Optional</span>
-        )}
+        {!question.required && <Chip>Optional</Chip>}
       </p>
       {question.guidance && (
         <p className={styles.guidance}>

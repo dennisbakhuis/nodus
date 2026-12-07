@@ -96,6 +96,11 @@ export type IntakeMethod = {
   intake: { questions: IntakeQuestion[] } | null;
 };
 
+export type ProcessInfo = {
+  description: string;
+  phases: { key: string; label: string }[];
+};
+
 export type IntakeAnswers = Record<string, boolean | null>;
 
 export type ProposalBody = {
@@ -169,4 +174,79 @@ export function triageDetail(result: TriageResult): string {
   }
   if (result.kind === "stop") return result.advice;
   return "";
+}
+
+export type ProposalOutcomeTone = "neutral" | "info" | "success" | "warning";
+
+/**
+ * Plain-words result of a proposal, shown first on its card.
+ *
+ * Parameters
+ * ----------
+ * proposal
+ *     The proposal.
+ *
+ * Returns
+ * -------
+ * The tone, the text before any project link and the project identifiers.
+ */
+export function proposalOutcome(proposal: Proposal): {
+  tone: ProposalOutcomeTone;
+  text: string;
+  projects: string[];
+} {
+  const projects = [
+    proposal.project_identifier,
+    proposal.second_project_identifier,
+  ].filter((id): id is string => Boolean(id));
+  switch (proposal.status) {
+    case "accepted":
+      return { tone: "success", text: "Accepted · became", projects };
+    case "declined":
+      return {
+        tone: "warning",
+        text: proposal.decline_reason
+          ? `Declined: ${proposal.decline_reason}`
+          : "Declined",
+        projects: [],
+      };
+    case "submitted":
+      return { tone: "info", text: "Waiting for validation", projects: [] };
+    case "withdrawn":
+      return { tone: "neutral", text: "Withdrawn", projects: [] };
+    case "draft":
+      return { tone: "neutral", text: "Draft", projects: [] };
+  }
+}
+
+/**
+ * Track of the final result by label, never by key.
+ *
+ * Parameters
+ * ----------
+ * final
+ *     The final result of an accepted proposal.
+ * trackLabels
+ *     Labels of the known tracks by key.
+ * suggested
+ *     Key and label of the suggested track, used when the label is unknown.
+ */
+export function finalSummary(
+  final: FinalResult,
+  trackLabels: Record<string, string>,
+  suggested: { key: string | null; label: string | null },
+): string {
+  if (final.kind === "paired") {
+    const labels = final.tracks
+      .map((key) => trackLabels[key])
+      .filter((label): label is string => Boolean(label));
+    return labels.length > 0
+      ? `Two linked projects: ${labels.join(" and ")}`
+      : "Two linked projects";
+  }
+  const label = final.track_key
+    ? (trackLabels[final.track_key] ??
+      (suggested.key === final.track_key ? suggested.label : null))
+    : null;
+  return label ? `Project on track ${label}` : "Project";
 }

@@ -3,6 +3,7 @@ import { formatDate } from "./ProjectCommonSection";
 import styles from "./ObjectionClock.module.css";
 
 type Props = {
+  startAt?: string | null;
   dueAt: string | null | undefined;
   remainingDays?: number | null;
   paused?: boolean;
@@ -11,6 +12,42 @@ type Props = {
 };
 
 const SOON_DAYS = 2;
+const MAX_SEGMENTS = 30;
+
+function startOfDay(value: string): Date {
+  const date = new Date(value.length === 10 ? `${value}T00:00:00` : value);
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+}
+
+function Timeline({
+  startAt,
+  dueAt,
+  remaining,
+}: {
+  startAt: string;
+  dueAt: string;
+  remaining: number;
+}) {
+  const span = workingDaysLeft(dueAt, startOfDay(startAt));
+  const total = Math.min(Math.max(span, remaining, 0), MAX_SEGMENTS);
+  if (total < 1) return null;
+  const left = Math.min(Math.max(remaining, 0), total);
+  const elapsed = total - left;
+  return (
+    <span
+      className={styles.timeline}
+      role="img"
+      aria-label={`${elapsed} of ${total} working days of the objection window have passed`}
+    >
+      {Array.from({ length: total }, (_, index) => (
+        <span
+          key={index}
+          className={`${styles.segment} ${index < elapsed ? styles.segmentElapsed : ""}`}
+        />
+      ))}
+    </span>
+  );
+}
 
 /**
  * Working-day text for a number of days left.
@@ -23,8 +60,9 @@ export function daysLeftText(days: number): string {
   return days === 1 ? "1 working day left" : `${days} working days left`;
 }
 
-/** Days left in an objection period, in working days, or why the clock stands still. */
+/** Days left in an objection window, in working days, or why the clock stands still. */
 export function ObjectionClock({
+  startAt = null,
   dueAt,
   remainingDays = null,
   paused = false,
@@ -45,6 +83,9 @@ export function ObjectionClock({
             : "Paused: waiting for the team's answer"}
           {days}
         </span>
+        {startAt && dueAt && remainingDays !== null && (
+          <Timeline startAt={startAt} dueAt={dueAt} remaining={remainingDays} />
+        )}
       </span>
     );
   }
@@ -54,6 +95,9 @@ export function ObjectionClock({
     <span className={styles.clock} role="timer" aria-label="Objection clock">
       <span className={`${styles.badge} ${tone}`}>{daysLeftText(days)}</span>
       <span className={styles.date}>until {formatDate(dueAt)}</span>
+      {startAt && (
+        <Timeline startAt={startAt} dueAt={dueAt as string} remaining={days} />
+      )}
     </span>
   );
 }

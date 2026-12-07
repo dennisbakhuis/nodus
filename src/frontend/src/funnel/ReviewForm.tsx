@@ -9,7 +9,8 @@ import type {
   ReviewResult,
 } from "./assessmentTypes";
 import type { AttemptView } from "./decisionTypes";
-import { ErrorNote, errorText } from "./ProjectCommonSection";
+import { ErrorNote, errorText, formatDate } from "./ProjectCommonSection";
+import assessmentStyles from "./Assessment.module.css";
 import styles from "./ProjectPage.module.css";
 
 type Props = {
@@ -107,11 +108,13 @@ export function ReviewForm({
   const conditionsAllowed =
     attempt.outcomes.length === 0 ||
     attempt.outcomes.some((o) => isPassing(o.effect) && o.allows_conditions);
-  const options = resultOptions(windowMode).filter((o) =>
-    late
-      ? o.result === "reject"
-      : o.result !== "approve_with_conditions" || conditionsAllowed,
-  );
+  const options = late
+    ? resultOptions(windowMode)
+        .filter((o) => o.result === "reject")
+        .map((o) => ({ ...o, label: "Object" }))
+    : resultOptions(windowMode).filter(
+        (o) => o.result !== "approve_with_conditions" || conditionsAllowed,
+      );
 
   const missing: string[] = [];
   if (!result) missing.push("a result");
@@ -184,8 +187,8 @@ export function ReviewForm({
     >
       {late && (
         <p className={styles.note}>
-          This checkpoint has already passed. A late objection does not undo
-          that; it opens a barrier action for the team.
+          This checkpoint has already passed. You can still object: the project
+          keeps going, and the team gets an action to resolve your point.
         </p>
       )}
       {reviewAs.length > 1 && (
@@ -218,12 +221,14 @@ export function ReviewForm({
       <fieldset className={styles.outcomes}>
         <legend>{late ? "Late objection" : "Your result (required)"}</legend>
         {options.map((o) => (
-          <div key={o.result} className={styles.outcome}>
+          <div key={o.result} className={assessmentStyles.outcomeRow}>
             <input
               type="radio"
               id={`result-${attempt.id}-${o.result}`}
               name={`result-${attempt.id}`}
-              aria-describedby={`result-${attempt.id}-${o.result}-hint`}
+              aria-describedby={
+                late ? undefined : `result-${attempt.id}-${o.result}-hint`
+              }
               checked={result === o.result}
               onChange={() => setResult(o.result)}
             />
@@ -231,12 +236,14 @@ export function ReviewForm({
               <label htmlFor={`result-${attempt.id}-${o.result}`}>
                 {o.label}
               </label>
-              <span
-                id={`result-${attempt.id}-${o.result}-hint`}
-                className={styles.effect}
-              >
-                {o.hint}
-              </span>
+              {!late && (
+                <span
+                  id={`result-${attempt.id}-${o.result}-hint`}
+                  className={styles.effect}
+                >
+                  {o.hint}
+                </span>
+              )}
             </span>
           </div>
         ))}
@@ -279,6 +286,11 @@ export function ReviewForm({
                 onChange={(e) => update(i, { due_date: e.target.value })}
                 style={{ width: 150 }}
               />
+              {c.due_date && (
+                <span className={assessmentStyles.dueDate}>
+                  {formatDate(c.due_date)}
+                </span>
+              )}
               <Button
                 type="button"
                 size="xs"

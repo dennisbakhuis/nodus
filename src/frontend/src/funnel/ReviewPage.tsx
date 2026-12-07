@@ -6,9 +6,12 @@ import { LoadingState } from "../shared/LoadingState";
 import { StatusBanner } from "../shared/StatusBanner";
 import {
   formatAnswer,
+  reviewerName,
+  submissionWording,
   type AnswerValue,
   type ReviewQuestion,
 } from "./assessmentTypes";
+import { Chip } from "./Chip";
 import { ReviewStatusChips } from "./CheckpointStateBanner";
 import { ObjectionClock } from "./ObjectionClock";
 import { ReviewForm } from "./ReviewForm";
@@ -36,6 +39,13 @@ function ReviewQuestionCard({
         <span>{question.text}</span>
         <span className={styles.required}>{question.questionnaire_label}</span>
       </p>
+      {flagged && question.reviewer && (
+        <p className={styles.teamLine}>
+          <Chip tone="warning" title="The team that owns this question">
+            {reviewerName(question.reviewer)}
+          </Chip>
+        </p>
+      )}
       <p style={{ margin: 0 }}>
         Answer: <strong>{formatAnswer(question, question.answer)}</strong>
       </p>
@@ -83,6 +93,10 @@ function previousOf(
   );
   if (entry) return { value: entry.before };
   return question.changed ? { value: question.previous_answer } : null;
+}
+
+function capitalise(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 /** The review of a self-assessment at `/projects/:identifier/review/:attemptId`. */
@@ -147,28 +161,40 @@ export function ReviewPage() {
   const canReview = attempt.can_review ?? attempt.can_decide;
   const windowMode = attempt.review_mode === "window";
   const open = attempt.status === "open";
+  const submission = submissionWording(attempt.attempt_no);
 
   return (
     <div className={styles.page}>
       {breadcrumb}
       <header className={styles.group}>
-        <h1 className={styles.heading}>
-          {attempt.project.identifier} {attempt.project.title}
-        </h1>
+        <h1 className={styles.heading}>Review: {attempt.checkpoint_label}</h1>
         <p style={{ margin: 0 }}>
-          <strong>{attempt.ask}</strong>
+          <strong>
+            {attempt.project.identifier} {attempt.project.title}
+          </strong>
         </p>
-        <p className={styles.groupIntro}>
-          {attempt.checkpoint_label}, attempt {attempt.attempt_no}
-          {attempt.submitted_by_name
-            ? `, submitted by ${attempt.submitted_by_name}`
-            : ""}
-          {attempt.submitted_at
-            ? ` on ${formatDate(attempt.submitted_at)}`
-            : ""}
-        </p>
+        {attempt.ask && <p style={{ margin: 0 }}>{attempt.ask}</p>}
+        {(submission || attempt.submitted_by_name || attempt.submitted_at) && (
+          <p className={styles.groupIntro}>
+            {[
+              submission ? capitalise(submission) : null,
+              attempt.submitted_by_name
+                ? `Submitted by ${attempt.submitted_by_name}${
+                    attempt.submitted_at
+                      ? ` on ${formatDate(attempt.submitted_at)}`
+                      : ""
+                  }`
+                : attempt.submitted_at
+                  ? `Submitted on ${formatDate(attempt.submitted_at)}`
+                  : null,
+            ]
+              .filter(Boolean)
+              .join(". ")}
+          </p>
+        )}
         {open && (
           <ObjectionClock
+            startAt={attempt.submitted_at}
             dueAt={attempt.due_at}
             remainingDays={attempt.remaining_days}
             paused={attempt.paused}
@@ -196,7 +222,7 @@ export function ReviewPage() {
           {diff.length > 0 ? (
             <section className={styles.panel} aria-label="Changes">
               <h2 className={styles.sectionTitle}>
-                Changed since the previous attempt ({diff.length})
+                Changed since the previous submission ({diff.length})
               </h2>
               <ul className={styles.missingList}>
                 {diff.map((d) => (
@@ -210,7 +236,7 @@ export function ReviewPage() {
           ) : (
             assessment.previous_attempt_id && (
               <p className={styles.groupIntro}>
-                No answers changed since the previous attempt.
+                No answers changed since the previous submission.
               </p>
             )
           )}
@@ -292,7 +318,7 @@ export function ReviewPage() {
             {recorded
               ? "Thank you. Nothing more is needed from you."
               : open
-                ? "You cannot record a review on this attempt."
+                ? "You cannot record a review on this submission."
                 : "This review is closed."}
           </p>
         )}

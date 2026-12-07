@@ -148,7 +148,7 @@ function AcceptForm({
   }
 
   return (
-    <div className={styles.stack} style={{ minWidth: 380 }}>
+    <div className={styles.stack} style={{ minWidth: "min(380px, 100%)" }}>
       <StatusBanner variant="error" message={error} />
       <p className={styles.help}>
         Accepting creates the project. {proposal.proposer.name} becomes its
@@ -173,7 +173,7 @@ function AcceptForm({
       />
       {methods.length > 1 && (
         <Select
-          label="Method"
+          label="Process"
           value={choice.methodKey}
           onChange={(e) =>
             setChoice({
@@ -256,7 +256,7 @@ function DeclineForm({
   }
 
   return (
-    <div className={styles.stack} style={{ minWidth: 380 }}>
+    <div className={styles.stack} style={{ minWidth: "min(380px, 100%)" }}>
       <StatusBanner variant="error" message={error} />
       <p className={styles.help}>
         {proposal.proposer.name} sees the reason and can revise and resubmit.

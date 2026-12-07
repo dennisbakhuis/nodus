@@ -25,23 +25,28 @@ export function TriageResultNote({ result }: { result: TriageResult }) {
   const headline = triageHeadline(result);
   if (!headline) return null;
   const detail = triageDetail(result);
-  const tone =
+  const [tone, icon] =
     result.kind === "stop"
-      ? styles.resultStop
+      ? [styles.resultStop, "!"]
       : result.kind === "method"
-        ? styles.resultMethod
-        : styles.resultProceed;
+        ? [styles.resultMethod, "i"]
+        : [styles.resultProceed, "✓"];
   return (
     <div className={`${styles.result} ${tone}`} role="status">
-      <span className={styles.resultHeadline}>{headline}</span>
-      {detail && <span>{detail}</span>}
-      {result.missing.length > 0 && (
-        <span className={styles.help}>
-          {result.missing.length === 1
-            ? "1 question is not answered yet."
-            : `${result.missing.length} questions are not answered yet.`}
-        </span>
-      )}
+      <span className={styles.resultIcon} aria-hidden="true">
+        {icon}
+      </span>
+      <div className={styles.resultBody}>
+        <span className={styles.resultHeadline}>{headline}</span>
+        {detail && <span>{detail}</span>}
+        {result.missing.length > 0 && (
+          <span className={styles.help}>
+            {result.missing.length === 1
+              ? "1 question is not answered yet."
+              : `${result.missing.length} questions are not answered yet.`}
+          </span>
+        )}
+      </div>
     </div>
   );
 }

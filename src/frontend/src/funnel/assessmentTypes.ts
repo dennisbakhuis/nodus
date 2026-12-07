@@ -46,6 +46,7 @@ export type AssessmentQuestionnaire = {
   key: string;
   label: string;
   intro: string;
+  help?: string | null;
   sections: { key: string; label: string; description: string }[];
   on_safe: "pass" | "notify_wait";
   on_flagged: "decide" | "objection_window";
@@ -266,4 +267,41 @@ export function questionAnchor(
   questionKey: string,
 ): string {
   return `question-${questionnaireKey}-${questionKey}`;
+}
+
+const ORDINALS = [
+  "first",
+  "second",
+  "third",
+  "fourth",
+  "fifth",
+  "sixth",
+  "seventh",
+  "eighth",
+  "ninth",
+  "tenth",
+];
+
+/**
+ * "second submission" and so on; nothing for the first submission.
+ *
+ * @param attemptNo - Number of the attempt, counted from 1.
+ * @returns The wording, or null for the first or an unknown attempt.
+ */
+export function submissionWording(
+  attemptNo: number | null | undefined,
+): string | null {
+  if (!attemptNo || attemptNo < 2) return null;
+  const ordinal = ORDINALS[attemptNo - 1];
+  return ordinal ? `${ordinal} submission` : `submission ${attemptNo}`;
+}
+
+/**
+ * Whether an answer has been given.
+ *
+ * @param value - The stored or local answer.
+ */
+export function isAnswered(value: AnswerValue | undefined): boolean {
+  if (value === null || value === undefined || value === "") return false;
+  return !Array.isArray(value) || value.length > 0;
 }

@@ -22,12 +22,14 @@ import { Button } from "../shared/Button";
 import { EmptyState } from "../shared/EmptyState";
 import { Input } from "../shared/Input";
 import { LoadingState } from "../shared/LoadingState";
+import { getPublishedVersion } from "../api/methods";
 import { Select } from "../shared/Select";
 import { StatusBanner } from "../shared/StatusBanner";
 import { ProposalCard } from "./ProposalCard";
 import type {
   IntakeAnswers,
   IntakeMethod,
+  ProcessInfo,
   Proposal,
   ProposalBody,
   TriageResult,
@@ -35,12 +37,7 @@ import type {
 import type { PersonOption } from "./projectTypes";
 import { TriageForm } from "./TriageForm";
 import styles from "./Proposals.module.css";
-import {
-  funnelViewPath,
-  projectPath,
-  projectsPath,
-  proposalPath,
-} from "./paths";
+import { funnelViewPath, projectsPath, proposalPath } from "./paths";
 
 const TRIAGE_DELAY_MS = 300;
 const SEARCH_DELAY_MS = 200;
@@ -59,12 +56,117 @@ function detailOf(error: unknown): string {
 
 type FormProps = {
   methods: IntakeMethod[];
+  processInfo: Record<string, ProcessInfo>;
   proposal: Proposal | null;
   technology: TechnologyRef | null;
   notice: string | null;
 };
 
-function ProposeForm({ methods, proposal, technology, notice }: FormProps) {
+const NEXT_STEPS = [
+  "You describe the idea.",
+  "A curator checks that it fits.",
+  "If it fits, it becomes a project in the first phase and you become its owner.",
+];
+
+function phaseCountText(count: number): string {
+  return count === 1 ? "1 phase" : `${count} phases`;
+}
+
+type PickerProps = {
+  methods: IntakeMethod[];
+  processInfo: Record<string, ProcessInfo>;
+  value: string;
+  error?: string;
+  onChange: (key: string) => void;
+};
+
+function ProcessPicker({
+  methods,
+  processInfo,
+  value,
+  error,
+  onChange,
+}: PickerProps) {
+  return (
+    <fieldset className={styles.processPicker}>
+      <legend className={styles.cardTitle}>Choose a process</legend>
+      <div className={styles.processGrid}>
+        {methods.map((m) => {
+          const info = processInfo[m.key];
+          const selected = value === m.key;
+          return (
+            <label
+              key={m.key}
+              className={`${styles.processCard} ${selected ? styles.processSelected : ""}`}
+            >
+              <input
+                type="radio"
+                name="process"
+                className={styles.processRadio}
+                checked={selected}
+                onChange={() => onChange(m.key)}
+              />
+              <span className={styles.processName}>{m.name}</span>
+              {info?.description && (
+                <span className={styles.help}>{info.description}</span>
+              )}
+              {info && info.phases.length > 0 && (
+                <span className={styles.help}>
+                  {phaseCountText(info.phases.length)}
+                </span>
+              )}
+            </label>
+          );
+        })}
+      </div>
+      {error && (
+        <p role="alert" className={styles.fieldError}>
+          {error}
+        </p>
+      )}
+    </fieldset>
+  );
+}
+
+function WhatHappensNext({ info }: { info: ProcessInfo | undefined }) {
+  return (
+    <section className={styles.card} aria-label="What happens next">
+      <h2 className={styles.cardTitle}>What happens next</h2>
+      {info && info.phases.length > 0 && (
+        <ol className={styles.phaseStrip} aria-label="Phases of the process">
+          {info.phases.map((phase, index) => {
+            const tone = Math.min(index, 4) + 1;
+            return (
+              <li
+                key={phase.key}
+                className={styles.phaseStep}
+                style={{
+                  background: `var(--color-funnel-phase-${tone})`,
+                  color: `var(--color-funnel-phase-${tone}-text)`,
+                }}
+              >
+                {phase.label}
+              </li>
+            );
+          })}
+        </ol>
+      )}
+      <ol className={styles.nextList}>
+        {NEXT_STEPS.map((text) => (
+          <li key={text}>{text}</li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+function ProposeForm({
+  methods,
+  processInfo,
+  proposal,
+  technology,
+  notice,
+}: FormProps) {
   const navigate = useNavigate();
   const [methodKey, setMethodKey] = useState(
     proposal?.method_key ?? (methods.length === 1 ? methods[0]!.key : ""),
@@ -196,7 +298,7 @@ function ProposeForm({ methods, proposal, technology, notice }: FormProps) {
 
   async function saveDraft() {
     const next: Errors = {};
-    if (!methodKey) next.method = "Choose a method";
+    if (!methodKey) next.method = "Choose a process";
     if (!title.trim()) next.title = "Title is required";
     setErrors(next);
     if (Object.keys(next).length > 0) return;
@@ -221,7 +323,7 @@ function ProposeForm({ methods, proposal, technology, notice }: FormProps) {
 
   async function submit() {
     const next: Errors = {};
-    if (!methodKey) next.method = "Choose a method";
+    if (!methodKey) next.method = "Choose a process";
     if (!title.trim()) next.title = "Title is required";
     if (!summary.trim()) next.summary = "Summary is required";
     if (tech && !relevance.trim()) {
@@ -252,7 +354,7 @@ function ProposeForm({ methods, proposal, technology, notice }: FormProps) {
       <div className={styles.card}>
         <StatusBanner variant="success" message="Proposal submitted" />
         <p>
-          A writer validates your proposal. When it is accepted, the project is
+          A curator checks your proposal. When it is accepted, the project is
           created and you become its owner. You can follow the status, and
           withdraw the proposal while it waits, under My proposals.
         </p>
@@ -268,17 +370,15 @@ function ProposeForm({ methods, proposal, technology, notice }: FormProps) {
       <StatusBanner variant="error" message={error} />
       <StatusBanner variant="success" message={info} />
       {methods.length > 1 && (
-        <Select
-          label="Method"
+        <ProcessPicker
+          methods={methods}
+          processInfo={processInfo}
           value={methodKey}
-          onChange={(e) => changeMethod(e.target.value)}
           error={errors.method}
-          options={[
-            { value: "", label: "Choose a method" },
-            ...methods.map((m) => ({ value: m.key, label: m.name })),
-          ]}
+          onChange={changeMethod}
         />
       )}
+      {method && <WhatHappensNext info={processInfo[method.key]} />}
 
       {questions.length > 0 && (
         <section className={styles.card} aria-label="Is this an innovation?">
@@ -404,9 +504,11 @@ function ProposeForm({ methods, proposal, technology, notice }: FormProps) {
 function ProposalState({
   proposal,
   questionTexts,
+  trackLabels,
 }: {
   proposal: Proposal;
   questionTexts: Record<string, string>;
+  trackLabels: Record<string, string>;
 }) {
   const navigate = useNavigate();
   const [current, setCurrent] = useState(proposal);
@@ -431,44 +533,13 @@ function ProposalState({
   }
 
   const p = current;
-  const accepted = [p.project_identifier, p.second_project_identifier].filter(
-    (x): x is string => Boolean(x),
-  );
-
   return (
     <>
       <StatusBanner variant="error" message={error} />
-      {p.status === "submitted" && (
-        <StatusBanner variant="info" message="Waiting for validation" />
-      )}
-      {p.status === "declined" && (
-        <StatusBanner
-          variant="warning"
-          message={`Declined${p.decline_reason ? `: ${p.decline_reason}` : ""}`}
-        />
-      )}
-      {p.status === "accepted" && (
-        <StatusBanner
-          variant="success"
-          message={
-            <span>
-              Accepted.{" "}
-              {accepted.map((id, i) => (
-                <span key={id}>
-                  {i > 0 ? ", " : ""}
-                  <Link to={projectPath(id)}>{id}</Link>
-                </span>
-              ))}
-            </span>
-          }
-        />
-      )}
-      {p.status === "withdrawn" && (
-        <StatusBanner variant="info" message="Withdrawn" />
-      )}
       <ProposalCard
         proposal={p}
         questionTexts={questionTexts}
+        trackLabels={trackLabels}
         linkTitle={false}
       />
       <div className={styles.actions}>
@@ -504,8 +575,37 @@ function ProposalState({
 
 type Loaded = {
   methods: IntakeMethod[];
+  processInfo: Record<string, ProcessInfo>;
   proposal: Proposal | null;
 };
+
+async function loadProcessInfo(
+  methods: IntakeMethod[],
+): Promise<Record<string, ProcessInfo>> {
+  const entries = await Promise.all(
+    methods.map(async (m): Promise<[string, ProcessInfo] | null> => {
+      try {
+        const version = await getPublishedVersion(m.key);
+        const definition = version.definition;
+        return [
+          m.key,
+          {
+            description: definition.meta.description ?? "",
+            phases: definition.phases.map((p) => ({
+              key: p.key,
+              label: p.label,
+            })),
+          },
+        ];
+      } catch {
+        return null;
+      }
+    }),
+  );
+  return Object.fromEntries(
+    entries.filter((e): e is [string, ProcessInfo] => e !== null),
+  );
+}
 
 /**
  * Propose a project (`/projects/propose`) or show one proposal
@@ -523,8 +623,11 @@ export function ProposePage() {
     setData(null);
     setFailure(null);
     Promise.all([getIntake(), id ? getProposal(id) : Promise.resolve(null)])
-      .then(([intake, proposal]) => {
-        if (!cancelled) setData({ methods: intake.methods, proposal });
+      .then(async ([intake, proposal]) => {
+        const processInfo = await loadProcessInfo(intake.methods);
+        if (!cancelled) {
+          setData({ methods: intake.methods, processInfo, proposal });
+        }
       })
       .catch((e: unknown) => {
         if (cancelled) return;
@@ -572,6 +675,9 @@ export function ProposePage() {
             (m.intake?.questions ?? []).map((q) => [q.key, q.text]),
           ),
         )}
+        trackLabels={Object.fromEntries(
+          data.methods.flatMap((m) => m.tracks.map((t) => [t.key, t.label])),
+        )}
       />
     );
   } else {
@@ -579,6 +685,7 @@ export function ProposePage() {
       <ProposeForm
         key={data.proposal?.id ?? "new"}
         methods={data.methods}
+        processInfo={data.processInfo}
         proposal={data.proposal}
         technology={technology}
         notice={notice}
@@ -590,11 +697,11 @@ export function ProposePage() {
     <div className={styles.page}>
       <nav className={styles.breadcrumb} aria-label="Breadcrumb">
         <Link to={projectsPath()}>Projects</Link>
-        <span>/</span>
+        <span aria-hidden="true">›</span>
         {id && (
           <>
             <Link to={funnelViewPath("proposals")}>Proposals</Link>
-            <span>/</span>
+            <span aria-hidden="true">›</span>
           </>
         )}
         <span>{id ? "Proposal" : "New proposal"}</span>

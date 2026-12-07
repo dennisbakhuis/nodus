@@ -10,8 +10,8 @@
 .badge {
   padding: 0 8px;
   border-radius: 999px;
-  background: rgba(45, 139, 201, 0.12);
-  color: var(--color-brand-dark-blue);
+  background: var(--color-info-bg);
+  color: var(--color-info-text);
   font-weight: var(--font-weight-medium);
   white-space: nowrap;
 }
@@ -33,4 +33,28 @@
 
 .date {
   color: var(--color-muted-text);
+}
+
+.timeline {
+  display: inline-flex;
+  gap: 2px;
+  align-items: center;
+}
+
+.segment {
+  width: 14px;
+  height: 8px;
+  border-radius: 2px;
+  border: 1px solid var(--color-neutral-border-strong);
+  background: var(--color-white);
+}
+
+.segmentElapsed {
+  background: var(--color-neutral-border-strong);
+}
+
+@media (max-width: 640px) {
+  .segment {
+    width: 8px;
+  }
 }

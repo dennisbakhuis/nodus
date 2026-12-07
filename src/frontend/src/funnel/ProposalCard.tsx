@@ -1,49 +1,76 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "../shared/Button";
 import {
-  PROPOSAL_STATUS_LABELS,
+  finalSummary,
+  proposalOutcome,
   triageDetail,
   triageHeadline,
-  type FinalResult,
   type Proposal,
 } from "./proposalTypes";
+import { formatDate } from "./ProjectCommonSection";
 import styles from "./Proposals.module.css";
-import { proposalPath } from "./paths";
+import { projectPath, proposalPath } from "./paths";
 
 type Props = {
   proposal: Proposal;
   questionTexts?: Record<string, string>;
+  trackLabels?: Record<string, string>;
   linkTitle?: boolean;
   onAccept?: (proposal: Proposal) => void;
   onDecline?: (proposal: Proposal) => void;
   footer?: ReactNode;
 };
 
-function formatDate(iso: string | null): string {
-  return iso ? iso.slice(0, 10) : "";
+const BANNER_CLASS = {
+  neutral: styles.bannerNeutral,
+  info: styles.bannerInfo,
+  success: styles.bannerSuccess,
+  warning: styles.bannerWarning,
+};
+
+function AnswerMark({ value }: { value: boolean | null | undefined }) {
+  if (value === true) {
+    return (
+      <>
+        <span className={styles.markYes} aria-hidden="true">
+          ✓
+        </span>
+        <span className={styles.srOnly}>Yes: </span>
+      </>
+    );
+  }
+  if (value === false) {
+    return (
+      <>
+        <span className={styles.markNo} aria-hidden="true">
+          ✗
+        </span>
+        <span className={styles.srOnly}>No: </span>
+      </>
+    );
+  }
+  return (
+    <>
+      <span className={styles.markNone} aria-hidden="true">
+        –
+      </span>
+      <span className={styles.srOnly}>Not answered: </span>
+    </>
+  );
 }
 
-function answerLabel(value: boolean | null | undefined): string {
-  if (value === true) return "Yes";
-  if (value === false) return "No";
-  return "Not answered";
-}
-
-function describeFinal(final: FinalResult): string {
-  if (final.kind === "paired") return "Two linked projects";
-  return final.track_key ? `Project on track ${final.track_key}` : "Project";
-}
-
-/** One proposal with its proposer, answers and result, plus validate actions. */
+/** One proposal: result first, then who proposed it, with the answers on request. */
 export function ProposalCard({
   proposal,
   questionTexts = {},
+  trackLabels = {},
   linkTitle = true,
   onAccept,
   onDecline,
   footer,
 }: Props) {
+  const [showAnswers, setShowAnswers] = useState(false);
   const result = proposal.computed_result;
   const headline = result ? triageHeadline(result) : "";
   const detail = result ? triageDetail(result) : "";
@@ -51,12 +78,35 @@ export function ProposalCard({
   const dateLabel = proposal.submitted_at ?? proposal.created_at;
   const canAccept = proposal.permissions.can_accept && onAccept;
   const canDecline = proposal.permissions.can_decline && onDecline;
+  const outcome = proposalOutcome(proposal);
 
   return (
     <article
       className={styles.proposalCard}
       aria-label={`Proposal ${proposal.title}`}
     >
+      <div
+        className={`${styles.banner} ${BANNER_CLASS[outcome.tone]}`}
+        role="status"
+      >
+        <span>{outcome.text}</span>
+        {outcome.projects.map((id, index) => (
+          <span key={id}>
+            {index > 0 ? "," : ""} <Link to={projectPath(id)}>{id}</Link>
+          </span>
+        ))}
+        {proposal.final_result && proposal.status === "accepted" && (
+          <span className={styles.bannerDetail}>
+            {finalSummary(proposal.final_result, trackLabels, {
+              key: proposal.suggested_track_key,
+              label: proposal.suggested_track_label,
+            })}
+            {proposal.override_reason
+              ? ` (changed: ${proposal.override_reason})`
+              : ""}
+          </span>
+        )}
+      </div>
       <div className={styles.cardHead}>
         <span className={styles.cardName}>
           {linkTitle ? (
@@ -64,9 +114,6 @@ export function ProposalCard({
           ) : (
             proposal.title
           )}
-        </span>
-        <span className={styles.badge}>
-          {PROPOSAL_STATUS_LABELS[proposal.status]}
         </span>
       </div>
       {proposal.summary && <div>{proposal.summary}</div>}
@@ -90,34 +137,38 @@ export function ProposalCard({
           <span className={styles.help}>{proposal.technology.relevance}</span>
         </div>
       )}
-      {answers.length > 0 && (
-        <ul className={styles.answers} aria-label="Triage answers">
-          {answers.map(([key, value]) => (
-            <li key={key}>
-              {questionTexts[key] ?? key}: <strong>{answerLabel(value)}</strong>
-            </li>
-          ))}
-        </ul>
-      )}
       {headline && (
         <div>
           <strong>{headline}</strong>
-          {detail ? ` - ${detail}` : ""}
+          {detail ? `: ${detail}` : ""}
+        </div>
+      )}
+      {answers.length > 0 && (
+        <div>
+          <button
+            type="button"
+            className={styles.linkButton}
+            aria-expanded={showAnswers}
+            onClick={() => setShowAnswers((open) => !open)}
+          >
+            {showAnswers ? "Hide answers" : "Show answers"}
+          </button>
+          {showAnswers && (
+            <ul className={styles.answers} aria-label="Triage answers">
+              {answers.map(([key, value]) => (
+                <li key={key} className={styles.answerRow}>
+                  <AnswerMark value={value} />
+                  <span>
+                    {questionTexts[key] ?? "Question no longer in use"}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
       {proposal.justification && (
         <div>Justification: {proposal.justification}</div>
-      )}
-      {proposal.final_result && (
-        <div>
-          Final result: {describeFinal(proposal.final_result)}
-          {proposal.override_reason
-            ? ` (override: ${proposal.override_reason})`
-            : ""}
-        </div>
-      )}
-      {proposal.status === "declined" && proposal.decline_reason && (
-        <div>Declined: {proposal.decline_reason}</div>
       )}
       {(canAccept || canDecline) && (
         <div className={styles.actions}>
