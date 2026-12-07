@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useLocation } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
+import { useAuth } from "../shared/AuthContext";
 import { useHelp } from "./HelpContext";
 import { HelpMarkdown } from "./HelpMarkdown";
-import { loadHelpContent, loadHelpPage } from "./loadHelpContent";
+import { useHelpPage } from "./useHelpPage";
 import { helpTitleForSlug, routeToHelp } from "./routeToHelp";
 
 const HEADER_HEIGHT = 56;
@@ -12,6 +13,20 @@ const MOBILE_BREAKPOINT = 900;
 function headingOf(markdown: string): string {
   const match = /^#\s+(.+)$/m.exec(markdown);
   return match?.[1]?.trim() ?? "Help";
+}
+
+function editedLine(name: string | null, updatedAt: string | null): string {
+  const when = updatedAt
+    ? new Date(updatedAt).toLocaleDateString("en-GB", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      })
+    : null;
+  const parts = ["Edited"];
+  if (name) parts.push(`by ${name}`);
+  if (when) parts.push(`on ${when}`);
+  return parts.join(" ");
 }
 
 export function HelpPanel() {
@@ -25,9 +40,9 @@ export function HelpPanel() {
   const routed = routeToHelp(location.pathname, location.search);
   const [trail, setTrail] = useState<string[]>([]);
   const slug = trail[trail.length - 1] ?? routed.slug;
-  const [loaded, setLoaded] = useState<{ slug: string; markdown: string }>();
-  const source =
-    loaded?.slug === slug ? loaded.markdown : loadHelpContent(slug);
+  const { isAdmin } = useAuth();
+  const page = useHelpPage(slug);
+  const source = page.markdown;
   const title =
     trail.length === 0
       ? routed.title
@@ -44,16 +59,6 @@ export function HelpPanel() {
   useEffect(() => {
     setTrail([]);
   }, [location.key, open]);
-
-  useEffect(() => {
-    let cancelled = false;
-    void loadHelpPage(slug).then((page) => {
-      if (!cancelled) setLoaded({ slug, markdown: page.markdown });
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [slug]);
 
   useEffect(() => {
     if (open) {
@@ -143,17 +148,31 @@ export function HelpPanel() {
             flexShrink: 0,
           }}
         >
-          <h2
-            id="help-panel-title"
-            style={{
-              fontSize: "var(--font-size-md)",
-              fontWeight: "var(--font-weight-bold)",
-              color: "var(--color-white)",
-              margin: 0,
-            }}
-          >
-            {title}
-          </h2>
+          <div style={{ minWidth: 0 }}>
+            <h2
+              id="help-panel-title"
+              style={{
+                fontSize: "var(--font-size-md)",
+                fontWeight: "var(--font-weight-bold)",
+                color: "var(--color-white)",
+                margin: 0,
+              }}
+            >
+              {title}
+            </h2>
+            {isAdmin && (
+              <Link
+                to={`/manage/help/${encodeURIComponent(slug)}`}
+                style={{
+                  color: "var(--color-white)",
+                  fontSize: "var(--font-size-sm)",
+                  textDecoration: "underline",
+                }}
+              >
+                Edit this page
+              </Link>
+            )}
+          </div>
           <button
             ref={closeBtnRef}
             type="button"
@@ -211,6 +230,17 @@ export function HelpPanel() {
             </button>
           )}
           <HelpMarkdown source={source} onHelpLink={openHelpPage} />
+          {page.source === "override" && (
+            <p
+              style={{
+                marginTop: "var(--space-5)",
+                color: "var(--color-muted-text)",
+                fontSize: "var(--font-size-sm)",
+              }}
+            >
+              {editedLine(page.updatedByName, page.updatedAt)}
+            </p>
+          )}
         </div>
       </aside>
       <style>{`

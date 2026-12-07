@@ -27,6 +27,7 @@ import { VisibilityPage } from "./manage/VisibilityPage";
 import { ProcessPage } from "./manage/ProcessPage";
 import { BackupPage } from "./manage/BackupPage";
 import { ImportPage } from "./manage/ImportPage";
+import { HelpPagesPage } from "./manage/HelpPagesPage";
 import { GuidePage } from "./guide/GuidePage";
 import { TreePage } from "./tree/TreePage";
 import { FunnelPage } from "./funnel/FunnelPage";
@@ -266,6 +267,14 @@ function RoutedContent() {
             element={
               <ProtectedRoute requireRole="admin" redirectTo="/manage/cycles">
                 <BackupPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="help/*"
+            element={
+              <ProtectedRoute requireRole="admin" redirectTo="/manage/cycles">
+                <HelpPagesPage />
               </ProtectedRoute>
             }
           />

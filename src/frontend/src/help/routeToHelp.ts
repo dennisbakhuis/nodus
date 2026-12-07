@@ -94,6 +94,7 @@ const routes: Route[] = [
     title: "Import References",
   },
   { match: /^\/manage\/api/, slug: "manage-api", title: "API" },
+  { match: /^\/manage\/help/, slug: "manage-help", title: "Help pages" },
   { match: /^\/manage(\/|$)/, slug: "manage", title: "Manage" },
 ];
 
