@@ -11,12 +11,12 @@ The **↺** by the Filters heading clears everything.
 - **Search** — free text over names and peer references.
 - **Registry Status** — On Radar, Backlog, Adopted, Archive (multi-select; On Radar by
   default).
-- **Visibility** *(writers)* — All, Public, or Private topics.
+- **Visibility** _(writers)_ — All, Public, or Private topics.
 - **Segment**, **Rings**, **Movement** — multi-select chips.
 - **Strategic relevance** — High / Medium / Low.
 - **Person** — technologies linked to chosen people.
 - **Completeness** — for **Factsheet** and **Peer references**, cycle each
-  through *Any → Has → Missing*.
+  through _Any → Has → Missing_.
 - **TRL range** and **Time to mainstream** — two-handle range sliders; the
   selected range is shown in the section label.
 - **Group** — collapsible group tree; selecting a group narrows to its members.
@@ -46,9 +46,9 @@ the top bar to download every row or just the selected ones.
 Writers get a **+ Add** button in the top bar to create a new technology and
 fill in its details.
 
-## Projects (when the funnel is on)
+## Projects (when Projects is on)
 
-With funnel access the list ends with a **Projects** column showing how many
+With Projects access the list ends with a **Projects** column showing how many
 active projects are linked to each technology; the number opens those projects
-in the funnel. The **Funnel** section of the sidebar adds a **Has active
+in Projects. The **Projects** section of the sidebar adds a **Has active
 projects** filter.

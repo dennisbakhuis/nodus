@@ -1,7 +1,7 @@
-# Funnel
+# Projects
 
-The funnel follows innovation projects from idea to hand-over. The tab appears
-when the funnel is switched on and you have access to it.
+Projects follow innovation work from idea to hand-over. The tab appears
+when Projects is switched on and you have access to it.
 
 ## Views
 
@@ -14,7 +14,7 @@ copied link opens the same view and Back steps through your choices.
   - **My open actions** — conditions, follow-ups and barriers assigned to you,
     with the due date and an _Overdue_ mark. A row opens the project.
   - **Projects I own or edit** — and, when you are a maintainer, **Projects I maintain**.
-- **Board** — one column per phase of the method, with a card for each active
+- **Board** (the funnel board) — one column per phase of the process, with a card for each active
   or planned project. The header shows how many are in the phase, and a thin
   band above neighbouring phases names their group. A card shows the
   identifier, title, business owner, track, a **Needs review** mark and the
@@ -29,20 +29,20 @@ copied link opens the same view and Back steps through your choices.
   see **To validate**, the submitted proposals of others, oldest first, with
   **Accept** and **Decline**. A number shows how many wait for validation.
 
-The number on the Funnel tab is what waits for you: open actions plus projects
+The number on the Projects tab is what waits for you: open actions plus projects
 that need attention. It refreshes when you return to the window.
 
 ## Table and filters
 
 Click a column header to sort; click again to flip the direction. The title
 opens the project page. A small **Needs review** mark shows when a project has
-not been reviewed within its method's review period.
+not been reviewed within its process's review period.
 
 Filters in the sidebar:
 
 - **Search** — identifier, title and summary.
-- **Phase** and **Track** — taken from the method's published version. With
-  more than one method, pick the method first.
+- **Phase** and **Track** — taken from the process's published version. With
+  more than one process, pick the process first.
 - **Status** — planned, active, on hold, stopped, completed.
 - **Division** — as written on the project.
 - **Only mine**, **Needs review** and **Show archived**.
@@ -53,7 +53,7 @@ projects that match the current filters.
 ## Adding a project
 
 Writers and admins see **+ Add** in the header while on this tab. Choose the
-method (and track, if the method has them), then give a title, a one-line
+process (and track, if the process has them), then give a title, a one-line
 summary, and optionally a division and a business owner. Search for a person,
 or type a name when they are not listed. Saving opens the new project.
 
@@ -69,12 +69,12 @@ what the result means.
 - **Readers** can see all projects, My work and the table, and propose projects.
 - **Owners and editors** of a project change it and move it through its phases.
 - **Writers** add projects and become their owner, and validate proposals.
-- **Admins** can do everything, including when the funnel is switched off.
+- **Admins** can do everything, including when Projects is switched off.
 
-## Radar links
+## Radar check
 
-Writers and admins also see **Radar links**, a review aid that lists places
+Writers and admins also see **Radar check**, a review aid that lists places
 where the radar and the projects tell a different story, for example an Invest
 ring without an active project. Nothing is changed automatically; the rings
 remain the curators' judgement. When there is nothing to show, it says that
-radar and funnel agree.
+radar and projects agree.

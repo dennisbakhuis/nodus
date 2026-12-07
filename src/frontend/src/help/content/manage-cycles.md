@@ -1,11 +1,11 @@
 # Cycles
 
 A **cycle** is one round of radar assessment — typically quarterly or biannual.
-Exactly one cycle is *open* at a time; the rest are *closed* snapshots.
+Exactly one cycle is _open_ at a time; the rest are _closed_ snapshots.
 
 ## Creating a cycle
 
-Click **New Cycle**, enter a **name** (e.g. *2026-Q1*), a **start date**
+Click **New Cycle**, enter a **name** (e.g. _2026-Q1_), a **start date**
 (defaults to today), and a **colour** (a segment theme). The new cycle becomes
 the open one shown at `/radar`.
 
@@ -30,7 +30,7 @@ Each closed cycle stays viewable and can be re-themed:
 
 ## Project activity
 
-With funnel access, a closed cycle also shows a **Project activity** section:
+With Projects access, a closed cycle also shows a **Project activity** section:
 projects started, phase changes, stops with their lesson learned, and
 completions inside the cycle, per technology. It is absent when nothing
 happened. The delta document carries the same section.

@@ -1,16 +1,16 @@
 # Project page
 
 A project page is where one innovation project is worked on. Open it from the
-Funnel, from My work, or from the Projects list on a technology. The breadcrumb
-at the top returns you to the Funnel.
+Projects, from My work, or from the Projects list on a technology. The breadcrumb
+at the top returns you to Projects.
 
 ## Reading the page
 
 - **Header** - identifier, title, status, track and chosen paths, division,
   business owner, owner and maintainer. When a project has not been reviewed
-  within the period its method sets, a **Needs review** note appears.
+  within the period its process sets, a **Needs review** note appears.
 - **The ask** - a one-line summary and what the project needs now.
-- **Phases** - every phase of the method version the project was started on. The
+- **Phases** - every phase of the process version the project was started on. The
   current phase is highlighted, passed phases show the date of the decision, and
   the next checkpoint shows who decides it and, when submitted, that it is waiting for a decision.
 - **Current phase** - the steps that apply, the fields this phase asks for, and

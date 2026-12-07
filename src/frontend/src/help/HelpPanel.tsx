@@ -1,13 +1,18 @@
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { useHelp } from "./HelpContext";
 import { HelpMarkdown } from "./HelpMarkdown";
-import { loadHelpContent } from "./loadHelpContent";
-import { routeToHelp } from "./routeToHelp";
+import { loadHelpContent, loadHelpPage } from "./loadHelpContent";
+import { helpTitleForSlug, routeToHelp } from "./routeToHelp";
 
 const HEADER_HEIGHT = 56;
 const PANEL_WIDTH = 440;
 const MOBILE_BREAKPOINT = 900;
+
+function headingOf(markdown: string): string {
+  const match = /^#\s+(.+)$/m.exec(markdown);
+  return match?.[1]?.trim() ?? "Help";
+}
 
 export function HelpPanel() {
   const { open, setOpen, triggerRef } = useHelp();
@@ -17,8 +22,38 @@ export function HelpPanel() {
   const openLocationKeyRef = useRef<string | null>(null);
   const wasOpenRef = useRef(false);
 
-  const { slug, title } = routeToHelp(location.pathname);
-  const source = loadHelpContent(slug);
+  const routed = routeToHelp(location.pathname, location.search);
+  const [trail, setTrail] = useState<string[]>([]);
+  const slug = trail[trail.length - 1] ?? routed.slug;
+  const [loaded, setLoaded] = useState<{ slug: string; markdown: string }>();
+  const source =
+    loaded?.slug === slug ? loaded.markdown : loadHelpContent(slug);
+  const title =
+    trail.length === 0
+      ? routed.title
+      : (helpTitleForSlug(slug) ?? headingOf(source));
+  const backTitle =
+    trail.length > 1
+      ? (helpTitleForSlug(trail[trail.length - 2]!) ?? "previous page")
+      : routed.title;
+
+  const openHelpPage = useCallback((next: string) => {
+    setTrail((current) => [...current, next]);
+  }, []);
+
+  useEffect(() => {
+    setTrail([]);
+  }, [location.key, open]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void loadHelpPage(slug).then((page) => {
+      if (!cancelled) setLoaded({ slug, markdown: page.markdown });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [slug]);
 
   useEffect(() => {
     if (open) {
@@ -157,7 +192,25 @@ export function HelpPanel() {
             padding: "var(--space-5) var(--space-5)",
           }}
         >
-          <HelpMarkdown source={source} />
+          {trail.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setTrail((current) => current.slice(0, -1))}
+              style={{
+                background: "none",
+                border: "none",
+                padding: 0,
+                marginBottom: "var(--space-3)",
+                color: "var(--color-brand-dark-blue)",
+                textDecoration: "underline",
+                cursor: "pointer",
+                fontSize: "var(--font-size-sm)",
+              }}
+            >
+              ← Back to {backTitle}
+            </button>
+          )}
+          <HelpMarkdown source={source} onHelpLink={openHelpPage} />
         </div>
       </aside>
       <style>{`

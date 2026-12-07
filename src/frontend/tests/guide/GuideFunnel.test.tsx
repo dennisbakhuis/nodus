@@ -57,7 +57,7 @@ describe("Guide funnel chapter", () => {
     access.canView = false;
     render(<GuidePage />);
     const nav = screen.getByRole("navigation", { name: /guide chapters/i });
-    expect(within(nav).queryByText("Innovation funnel")).toBeNull();
+    expect(within(nav).queryByText("Projects")).toBeNull();
     expect(screen.queryByText("How the process works here")).toBeNull();
     expect(api.listMethods).not.toHaveBeenCalled();
   });
@@ -67,7 +67,7 @@ describe("Guide funnel chapter", () => {
     render(<GuidePage />);
     const nav = screen.getByRole("navigation", { name: /guide chapters/i });
     expect(
-      within(nav).getByRole("button", { name: "Innovation funnel" }),
+      within(nav).getByRole("button", { name: "Projects" }),
     ).toBeInTheDocument();
     expect(
       await screen.findByRole("heading", {

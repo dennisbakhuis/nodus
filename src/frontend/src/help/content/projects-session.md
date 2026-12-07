@@ -30,12 +30,12 @@ closed automatically.
 Under the checkpoint, **Decided by** names the authority. For a team it lists
 the team and, when expanded, its members. For a role it names the holders on the
 project. When no team is bound to an authority yet, only an administrator can
-decide; ask an administrator to bind a team in the method settings.
+decide; ask an administrator to bind a team in the process settings.
 
 ### The exclusion rule
 
 A team member who is also an owner or editor of the project is **excluded** from
-deciding it, unless the method allows editors to approve. The checkpoint then
+deciding it, unless the process allows editors to approve. The checkpoint then
 shows the reason instead of the button, and the item still appears under
 **Waiting for my decision** with an "Excluded" note so you can see why. The rule
 does not apply to role authorities.
@@ -84,7 +84,7 @@ superseded.
 
 ## Decisions view
 
-The **Decisions** view of the Funnel shows:
+The **Decisions** view of Projects shows:
 
 - **Reviews waiting for me**: self-assessments that flagged answers for your
   team, ordered by due date with overdue, due-soon and paused marks. A row opens

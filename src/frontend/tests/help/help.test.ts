@@ -23,8 +23,8 @@ describe("routeToHelp", () => {
   });
 
   it("maps a project page to its own help page", () => {
-    expect(routeToHelp("/funnel/INN-0042")).toEqual({
-      slug: "funnel-project",
+    expect(routeToHelp("/projects/INN-0042")).toEqual({
+      slug: "projects-project",
       title: "Project page",
     });
   });

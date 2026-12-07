@@ -84,7 +84,7 @@ Choose one of four results:
 - **More information needed**: write your question. It pauses the objection
   clock until the team replies.
 
-Team members who also own or edit the project cannot review it, unless the method
+Team members who also own or edit the project cannot review it, unless the process
 allows it; the page then explains why. If another reviewer recorded a result
 first, you see who and when.
 
