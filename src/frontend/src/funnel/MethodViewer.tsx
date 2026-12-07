@@ -33,6 +33,7 @@ export type MethodViewerProps = {
   currentPhaseKey?: string;
   compact?: boolean;
   paths?: Record<string, string>;
+  track?: string | null;
 };
 
 const EDGE_STYLE: Record<
@@ -149,6 +150,9 @@ function edgePath(edge: LayoutEdge): string {
  * paths
  *     Chosen path per path group; hides the path pickers and dims the
  *     branches of the other paths.
+ * track
+ *     Track to preselect in the track picker, for example the project's
+ *     track; the reader can still pick another one.
  */
 export function MethodViewer({
   definition,
@@ -159,12 +163,18 @@ export function MethodViewer({
   currentPhaseKey,
   compact = false,
   paths,
+  track: initialTrack,
 }: MethodViewerProps) {
   const uid = useId().replace(/:/g, "");
   const layout = useMemo(() => layoutMethod(definition), [definition]);
   const pathMap = useMemo(() => pathIndex(definition), [definition]);
   const [ownSelected, setOwnSelected] = useState<string | null>(null);
-  const [track, setTrack] = useState("");
+  const [track, setTrack] = useState(
+    initialTrack &&
+      (definition.tracks ?? []).some((t) => t.key === initialTrack)
+      ? initialTrack
+      : "",
+  );
   const [pickedPaths, setPickedPaths] = useState<Record<string, string>>({});
   const [showRaci, setShowRaci] = useState(false);
   const [showExits, setShowExits] = useState(false);

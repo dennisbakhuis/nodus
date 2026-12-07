@@ -14,6 +14,7 @@ type Props = {
   currentPhaseKey?: string;
   paths?: Record<string, string>;
   trackLabel?: string | null;
+  trackKey?: string | null;
 };
 
 /**
@@ -34,6 +35,9 @@ type Props = {
  *     The project's chosen route per group; the other routes are dimmed.
  * trackLabel
  *     The project's track, named in the introduction.
+ * trackKey
+ *     The project's track, preselected in the diagram; looked up from
+ *     `trackLabel` when omitted.
  */
 export function ProcessMapDialog({
   open,
@@ -42,7 +46,12 @@ export function ProcessMapDialog({
   currentPhaseKey,
   paths,
   trackLabel,
+  trackKey,
 }: Props) {
+  const track =
+    trackKey ??
+    definition?.tracks?.find((t) => t.label === trackLabel)?.key ??
+    null;
   const chosen = paths && Object.keys(paths).length > 0 ? paths : undefined;
   const phase = definition?.phases.find((p) => p.key === currentPhaseKey);
   return (
@@ -65,6 +74,7 @@ export function ProcessMapDialog({
               definition={definition}
               currentPhaseKey={currentPhaseKey}
               paths={chosen}
+              track={track}
             />
             <WhoDecides
               definition={definition}

@@ -1,4 +1,5 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { Link } from "react-router-dom";
 import { useAuth } from "../shared/AuthContext";
 import {
   ResetButton,
@@ -19,6 +20,7 @@ import {
 import styles from "./FunnelSidebar.module.css";
 import { PROJECT_STATUS_LABELS, type ProjectStatus } from "./projectTypes";
 import type { MethodDefinition } from "./methodTypes";
+import { methodOverviewPath } from "./paths";
 
 export const FUNNEL_SIDEBAR_WIDTH_KEY = "funnel.sidebar.width";
 
@@ -173,6 +175,9 @@ export function FunnelSidebar({
               );
             })}
           </div>
+          <Link to={methodOverviewPath()} className={styles.processLink}>
+            How the process works
+          </Link>
         </Group>
 
         {inTable && (

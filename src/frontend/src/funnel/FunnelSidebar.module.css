@@ -154,3 +154,23 @@
   background: var(--color-white);
   color: var(--color-brand-dark-blue);
 }
+
+.processLink {
+  display: block;
+  margin-top: var(--space-2);
+  padding: 4px 10px;
+  border-radius: var(--radius-md);
+  color: var(--color-brand-dark-blue);
+  font-size: var(--font-size-sm);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.processLink:hover {
+  background: var(--color-neutral-bg);
+}
+
+.processLink:focus-visible {
+  outline: 2px solid var(--color-brand-bright-blue);
+  outline-offset: 2px;
+}
