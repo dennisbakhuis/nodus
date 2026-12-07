@@ -5,8 +5,12 @@ import { getProject } from "../api/funnel";
 import { getVersion } from "../api/methods";
 import { EmptyState } from "../shared/EmptyState";
 import { LoadingState } from "../shared/LoadingState";
+import { Button } from "../shared/Button";
 import { ProjectStateBanners } from "./CheckpointStateBanner";
+import { HowThisWorks } from "./JourneyStepper";
+import { NextStepCard } from "./NextStepCard";
 import { PhaseBar } from "./PhaseBar";
+import { ProcessMapDialog } from "./ProcessMapDialog";
 import { ProjectActionsSection } from "./ProjectActionsSection";
 import { ProjectActivitySection } from "./ProjectActivitySection";
 import { ProjectAskSection } from "./ProjectAskSection";
@@ -16,6 +20,7 @@ import { ProjectHeaderSection } from "./ProjectHeaderSection";
 import { ProjectLinksSection } from "./ProjectLinksSection";
 import { ProjectPhaseSection } from "./ProjectPhaseSection";
 import { ProjectTeamSection } from "./ProjectTeamSection";
+import { WhoDecides } from "./WhoDecides";
 import type { MethodDefinition } from "./methodTypes";
 import type { ProjectDetail } from "./projectTypes";
 import styles from "./ProjectPage.module.css";
@@ -33,6 +38,8 @@ export function ProjectPage() {
   const { identifier = "" } = useParams<{ identifier: string }>();
   const [state, setState] = useState<LoadState>({ kind: "loading" });
   const [definition, setDefinition] = useState<MethodDefinition | null>(null);
+  const [mapOpen, setMapOpen] = useState(false);
+  const closeMap = useCallback(() => setMapOpen(false), []);
 
   useEffect(() => {
     let cancelled = false;
@@ -115,7 +122,7 @@ export function ProjectPage() {
       state.kind === "not_found"
         ? `Project ${identifier} was not found.`
         : state.kind === "no_access"
-          ? "You do not have access to the funnel."
+          ? "You do not have access to projects."
           : state.message;
     return (
       <div className={styles.page}>
@@ -127,32 +134,72 @@ export function ProjectPage() {
 
   const { detail } = state;
   const sectionProps = { detail, apply };
+  const steps = detail.current_phase.steps;
   return (
     <div className={styles.page}>
       {breadcrumb}
-      {detail.archived_at && (
-        <p className={styles.warning}>
-          This project is archived and read-only.
-        </p>
-      )}
-      <ProjectStateBanners {...sectionProps} />
       <ProjectHeaderSection {...sectionProps} />
-      <ProjectAskSection {...sectionProps} />
-      <SectionCard id="project-phases" title="Phases">
+      <NextStepCard {...sectionProps} definition={definition} />
+      <HowThisWorks />
+      <SectionCard
+        id="project-phases"
+        title="Where the project is"
+        actions={
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => setMapOpen(true)}
+          >
+            Show the whole process
+          </Button>
+        }
+      >
         <PhaseBar
           phases={detail.phases}
           currentKey={detail.phase_key}
           decisions={detail.decisions}
           nextCheckpoint={detail.next_checkpoint}
           definition={definition}
+          status={detail.status}
+          trackKey={detail.track_key}
+          paths={detail.paths}
+          steps={{
+            done: steps.filter((s) => s.done).length,
+            total: steps.length,
+          }}
         />
+        {definition && (
+          <details className={styles.disclosure}>
+            <summary>Who decides</summary>
+            <WhoDecides
+              definition={definition}
+              currentPhaseKey={detail.phase_key}
+            />
+          </details>
+        )}
       </SectionCard>
-      <ProjectPhaseSection {...sectionProps} definition={definition} />
-      <ProjectActionsSection {...sectionProps} />
-      <ProjectTeamSection {...sectionProps} />
-      <ProjectLinksSection {...sectionProps} />
-      <ProjectDecisionsSection {...sectionProps} />
-      <ProjectActivitySection identifier={detail.identifier} />
+      <div className={styles.layout}>
+        <div className={styles.workColumn}>
+          <ProjectAskSection {...sectionProps} />
+          <ProjectStateBanners {...sectionProps} />
+          <ProjectPhaseSection {...sectionProps} definition={definition} />
+          <ProjectActionsSection {...sectionProps} />
+        </div>
+        <div className={styles.contextColumn}>
+          <ProjectTeamSection {...sectionProps} />
+          <ProjectLinksSection {...sectionProps} />
+          <ProjectDecisionsSection {...sectionProps} />
+          <ProjectActivitySection identifier={detail.identifier} />
+        </div>
+      </div>
+      <ProcessMapDialog
+        open={mapOpen}
+        onClose={closeMap}
+        definition={definition}
+        currentPhaseKey={detail.phase_key}
+        paths={detail.paths}
+        trackLabel={detail.track_label}
+      />
     </div>
   );
 }

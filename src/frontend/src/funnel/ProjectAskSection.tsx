@@ -10,7 +10,7 @@ import {
 import { patchProject } from "../api/funnel";
 import styles from "./ProjectPage.module.css";
 
-/** The one-line summary and the free-text ask. */
+/** The one-line summary and what the project needs now. */
 export function ProjectAskSection({ detail, apply }: SectionProps) {
   const [editing, setEditing] = useState(false);
   const [summary, setSummary] = useState(detail.summary);
@@ -29,7 +29,7 @@ export function ProjectAskSection({ detail, apply }: SectionProps) {
   return (
     <SectionCard
       id="project-ask"
-      title="The ask"
+      title="What we need"
       actions={
         canEdit && !editing ? (
           <Button
@@ -56,7 +56,7 @@ export function ProjectAskSection({ detail, apply }: SectionProps) {
             onChange={(e) => setSummary(e.target.value)}
           />
           <Textarea
-            label="What the project needs now"
+            label="What we need"
             rows={3}
             maxLength={2000}
             value={ask}
@@ -81,7 +81,7 @@ export function ProjectAskSection({ detail, apply }: SectionProps) {
         <>
           <p style={{ margin: 0 }}>{detail.summary || "No summary yet."}</p>
           <p className={styles.note} style={{ whiteSpace: "pre-wrap" }}>
-            {detail.ask || "Nothing is asked right now."}
+            {detail.ask || "No open request."}
           </p>
         </>
       )}

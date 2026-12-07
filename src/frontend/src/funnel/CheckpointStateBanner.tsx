@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { readPreference, writePreference } from "../shared/prefsStore";
 import { Link } from "react-router-dom";
 import { continueAtRisk, replyToMoreInfo } from "../api/assessments";
 import { withdrawSubmission } from "../api/decisions";
@@ -63,6 +64,11 @@ export function ReviewStatusChips({
   );
 }
 
+/** Element id of the open-submission banner of a checkpoint. */
+export function stateBannerId(checkpointKey: string): string {
+  return `checkpoint-state-${checkpointKey}`;
+}
+
 function assessmentPath(identifier: string, key: string): string {
   return assessPath(identifier, key);
 }
@@ -87,7 +93,7 @@ export function decisionBannerText(
   if (passes && decision.decided_by_name?.startsWith("Automatic:")) {
     return {
       variant: "success",
-      text: `Passed automatically: all answers were in the safe range (${label}).`,
+      text: `Passed automatically: no answer needed review (${label}).`,
     };
   }
   if (passes && decision.decided_by_name?.startsWith("Passed: no objection")) {
@@ -270,6 +276,8 @@ export function CheckpointStateBanner({
 
   return (
     <div
+      id={compact ? undefined : stateBannerId(checkpoint.key)}
+      tabIndex={compact ? undefined : -1}
       className={`${styles.banner} ${compact ? styles.compact : ""}`}
       role="status"
       aria-label={`${checkpoint.label} state`}
@@ -372,7 +380,7 @@ function NotPassedBanner({
   );
 }
 
-/** All open submissions of the current phase, or the result of the latest decision. */
+/** All open submissions of the current phase, or the result of the latest decision, which the reader can dismiss. */
 export function ProjectStateBanners({ detail, apply }: SectionProps) {
   const open = detail.current_phase.checkpoints.filter((c) => c.open_attempt);
   if (open.length > 0) {
@@ -405,8 +413,32 @@ export function ProjectStateBanners({ detail, apply }: SectionProps) {
   if (hasAssessment && !passed && latest.effect !== "stop") {
     return <NotPassedBanner detail={detail} decision={latest} />;
   }
-  const banner = decisionBannerText(latest);
-  return banner ? (
-    <StatusBanner variant={banner.variant} message={banner.text} />
-  ) : null;
+  return <DismissibleResult identifier={detail.identifier} decision={latest} />;
+}
+
+const DISMISSED_KEY = "funnel.dismissedResults";
+
+function DismissibleResult({
+  identifier,
+  decision,
+}: {
+  identifier: string;
+  decision: CheckpointAttempt;
+}) {
+  const [dismissed, setDismissed] = useState(() =>
+    readPreference<Record<string, string>>(DISMISSED_KEY, {}),
+  );
+  const banner = decisionBannerText(decision);
+  if (!banner || dismissed[identifier] === decision.id) return null;
+  return (
+    <StatusBanner
+      variant={banner.variant}
+      message={banner.text}
+      onDismiss={() => {
+        const next = { ...dismissed, [identifier]: decision.id };
+        writePreference(DISMISSED_KEY, next);
+        setDismissed(next);
+      }}
+    />
+  );
 }

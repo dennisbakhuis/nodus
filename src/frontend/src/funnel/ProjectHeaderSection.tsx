@@ -1,6 +1,9 @@
 import { useState, type FormEvent } from "react";
 import { Button } from "../shared/Button";
+import { Input } from "../shared/Input";
 import { Select } from "../shared/Select";
+import { Chip } from "./Chip";
+import { PhaseChip } from "./PhaseChip";
 import {
   ErrorNote,
   formatDate,
@@ -25,6 +28,32 @@ import styles from "./ProjectPage.module.css";
 
 type DialogKind = "hold" | "resume" | "stop" | "reopen" | "archive" | "phase";
 
+/**
+ * Initials of a full name, for a person chip.
+ *
+ * @param name - The person's name.
+ */
+export function initialsOf(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  const first = words[0]?.charAt(0) ?? "";
+  const last = words.length > 1 ? (words.at(-1)?.charAt(0) ?? "") : "";
+  return `${first}${last}`.toUpperCase() || "?";
+}
+
+function PersonChip({ role, name }: { role: string; name: string }) {
+  return (
+    <li className={styles.person}>
+      <span className={styles.initials} aria-hidden="true">
+        {initialsOf(name)}
+      </span>
+      <span className={styles.personText}>
+        <span className={styles.personRole}>{role}</span>
+        <span>{name}</span>
+      </span>
+    </li>
+  );
+}
+
 function ProjectTitle({ detail, apply }: SectionProps) {
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState(detail.title);
@@ -46,11 +75,10 @@ function ProjectTitle({ detail, apply }: SectionProps) {
       <form className={styles.row} onSubmit={save}>
         <input
           aria-label="Title"
-          className={styles.input}
+          className={`${styles.input} ${styles.titleInput}`}
           value={value}
           maxLength={200}
           onChange={(e) => setValue(e.target.value)}
-          style={{ width: 420 }}
         />
         <Button type="submit" size="sm" disabled={busy || !value.trim()}>
           Save title
@@ -68,8 +96,8 @@ function ProjectTitle({ detail, apply }: SectionProps) {
     );
   }
   return (
-    <>
-      <h1 className={styles.title}>{detail.title}</h1>
+    <div className={styles.titleLine}>
+      <h1 className={styles.headerTitle}>{detail.title}</h1>
       {canEdit && (
         <Button
           size="xs"
@@ -82,19 +110,74 @@ function ProjectTitle({ detail, apply }: SectionProps) {
           Edit title
         </Button>
       )}
-    </>
+    </div>
   );
 }
 
-/** Identifier, title, status, ownership, review state and the actions menu. */
+function DetailsForm({
+  detail,
+  apply,
+  onDone,
+}: SectionProps & { onDone: () => void }) {
+  const [division, setDivision] = useState(detail.division ?? "");
+  const [owner, setOwner] = useState(detail.business_owner?.name ?? "");
+  const { busy, error, run } = useAction();
+
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    const body: Parameters<typeof patchProject>[1] = {
+      division: division.trim() || null,
+    };
+    if (owner.trim() !== (detail.business_owner?.name ?? "")) {
+      body.business_owner_name = owner.trim() || null;
+      body.business_owner_person_id = null;
+    }
+    const ok = await run(() => apply(patchProject(detail.identifier, body)));
+    if (ok) onDone();
+  }
+
+  return (
+    <form
+      className={styles.detailsForm}
+      onSubmit={save}
+      aria-label="Project details"
+    >
+      <Input
+        label="Division"
+        value={division}
+        maxLength={200}
+        onChange={(e) => setDivision(e.target.value)}
+      />
+      <Input
+        label="Business owner"
+        value={owner}
+        maxLength={200}
+        onChange={(e) => setOwner(e.target.value)}
+      />
+      <div className={styles.row}>
+        <Button type="submit" size="sm" disabled={busy}>
+          Save details
+        </Button>
+        <Button type="button" size="sm" variant="secondary" onClick={onDone}>
+          Cancel
+        </Button>
+      </div>
+      <ErrorNote message={error} />
+    </form>
+  );
+}
+
+/** Identifier, title, status, phase, people, check state and the actions menu. */
 export function ProjectHeaderSection({ detail, apply }: SectionProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [dialog, setDialog] = useState<DialogKind | null>(null);
+  const [editingDetails, setEditingDetails] = useState(false);
   const [phaseKey, setPhaseKey] = useState("");
   const { busy, error, run } = useAction();
   const p = detail.permissions;
   const id = detail.identifier;
   const archived = Boolean(detail.archived_at);
+  const canEdit = p.can_edit && !archived;
 
   const items: { label: string; show: boolean; onClick: () => void }[] = [
     {
@@ -131,25 +214,25 @@ export function ProjectHeaderSection({ detail, apply }: SectionProps) {
   const visible = items.filter((i) => i.show);
   const close = () => setDialog(null);
   const owner = detail.grants.owner ?? detail.owner;
+  const total = detail.phases.length;
+  const missingDetails = !detail.division || !detail.business_owner;
 
   return (
-    <section className={styles.card} aria-label="Project header">
-      <div className={styles.cardHeader}>
-        <div className={styles.titleRow}>
-          <span className={styles.identifier}>{detail.identifier}</span>
+    <section className={styles.headerCard} aria-label="Project header">
+      <div className={styles.headerTop}>
+        <div className={styles.titleBlock}>
+          <span className={styles.headerIdentifier}>{detail.identifier}</span>
           <ProjectTitle detail={detail} apply={apply} />
-          <ProjectStatusChip status={detail.status} />
-          {archived && <span className={styles.chip}>Archived</span>}
         </div>
         <div className={styles.row}>
-          {p.can_edit && !archived && (
+          {canEdit && (
             <Button
               size="sm"
               variant="secondary"
               disabled={busy}
               onClick={() => void run(() => apply(markProjectReviewed(id)))}
             >
-              Mark as reviewed
+              Confirm it is up to date
             </Button>
           )}
           {visible.length > 0 && (
@@ -186,60 +269,73 @@ export function ProjectHeaderSection({ detail, apply }: SectionProps) {
         </div>
       </div>
 
-      <div className={styles.chips}>
+      <div className={styles.headerChips}>
+        <ProjectStatusChip status={detail.status} />
+        {archived && <Chip tone="neutral">Archived</Chip>}
+        <PhaseChip
+          index={detail.phase_index}
+          label={detail.phase_label}
+          total={total}
+        />
+        <span className={styles.position}>
+          Phase {detail.phase_index + 1} of {total}
+        </span>
         {detail.track_label && (
-          <span className={styles.chip}>Track: {detail.track_label}</span>
+          <Chip tone="info">Track: {detail.track_label}</Chip>
         )}
         {detail.path_labels.map((path) => (
-          <span
-            key={`${path.group_key}:${path.path_key}`}
-            className={styles.chip}
-          >
+          <Chip key={`${path.group_key}:${path.path_key}`} tone="neutral">
             {path.group_label}: {path.path_label}
-          </span>
+          </Chip>
         ))}
-        {detail.status_reason && detail.status === "on_hold" && (
-          <span className={styles.note}>On hold: {detail.status_reason}</span>
-        )}
         {detail.end_state_label && (
-          <span className={styles.chip}>{detail.end_state_label}</span>
+          <Chip tone={detail.status === "stopped" ? "danger" : "success"}>
+            {detail.end_state_label}
+          </Chip>
         )}
       </div>
 
-      <dl className={styles.meta}>
-        <div>
-          <dt>Division</dt>
-          <dd>{detail.division ?? "Not set"}</dd>
-        </div>
-        <div>
-          <dt>Business owner</dt>
-          <dd>{detail.business_owner?.name ?? "Not set"}</dd>
-        </div>
-        <div>
-          <dt>Owner</dt>
-          <dd>{owner?.name ?? "No owner"}</dd>
-        </div>
-        <div>
-          <dt>Maintainer</dt>
-          <dd>{detail.maintainer?.name ?? "Not set"}</dd>
-        </div>
-        <div>
-          <dt>Last reviewed</dt>
-          <dd>
-            {detail.last_reviewed_at
-              ? formatDate(detail.last_reviewed_at)
-              : "Never"}
-            {detail.is_stale && (
-              <span className={styles.note}> Needs review</span>
-            )}
-          </dd>
-        </div>
-      </dl>
-      {detail.status === "stopped" && detail.stop_reason && (
-        <p className={styles.note}>
-          Stopped: {detail.stop_reason}
-          {detail.lesson_learned && ` Lesson learned: ${detail.lesson_learned}`}
-        </p>
+      <div className={styles.peopleRow}>
+        <ul className={styles.people} aria-label="People">
+          {owner && <PersonChip role="Owner" name={owner.name} />}
+          {detail.business_owner && (
+            <PersonChip
+              role="Business owner"
+              name={detail.business_owner.name}
+            />
+          )}
+          {detail.maintainer && (
+            <PersonChip role="Maintainer" name={detail.maintainer.name} />
+          )}
+        </ul>
+        {detail.division && (
+          <span className={styles.fact}>
+            <span className={styles.factLabel}>Division</span> {detail.division}
+          </span>
+        )}
+        <span className={styles.fact}>
+          <span className={styles.factLabel}>Last checked:</span>{" "}
+          {detail.last_reviewed_at
+            ? formatDate(detail.last_reviewed_at)
+            : "not yet"}
+        </span>
+        {detail.is_stale && <Chip tone="warning">Not checked recently</Chip>}
+        {canEdit && !editingDetails && (
+          <Button
+            size="xs"
+            variant="ghost"
+            onClick={() => setEditingDetails(true)}
+          >
+            {missingDetails ? "+ Add details" : "Edit details"}
+          </Button>
+        )}
+      </div>
+      {editingDetails && (
+        <DetailsForm
+          detail={detail}
+          apply={apply}
+          onDone={() => setEditingDetails(false)}
+        />
       )}
       <ErrorNote message={error} />
 
@@ -273,7 +369,7 @@ export function ProjectHeaderSection({ detail, apply }: SectionProps) {
         title="Archive project"
         label="Reason"
         required={false}
-        description="Archived projects become read-only and leave the funnel views."
+        description="Archived projects become read-only and leave the project views."
         confirmLabel="Archive"
         onSubmit={(reason) => apply(archiveProject(id, reason || undefined))}
         onClose={close}
