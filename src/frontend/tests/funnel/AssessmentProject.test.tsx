@@ -56,7 +56,7 @@ describe("project page checkpoint with a self-assessment", () => {
     });
     expect(
       screen.getByRole("link", { name: "Start self-assessment" }),
-    ).toHaveAttribute("href", "/funnel/INN-0042/assess/pilot-check");
+    ).toHaveAttribute("href", "/projects/INN-0042/assess/pilot-check");
     expect(screen.queryByRole("button", { name: "Record result" })).toBeNull();
   });
 
@@ -118,7 +118,7 @@ describe("project page checkpoint with a self-assessment", () => {
     );
     expect(
       screen.getByRole("link", { name: "Review this self-assessment" }),
-    ).toHaveAttribute("href", "/funnel/INN-0042/review/rev9");
+    ).toHaveAttribute("href", "/projects/INN-0042/review/rev9");
     expect(
       screen.queryByRole("button", { name: "Record decision" }),
     ).toBeNull();

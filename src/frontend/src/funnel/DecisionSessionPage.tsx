@@ -15,6 +15,7 @@ import { describeOutcomeEffect } from "./outcomeText";
 import type { SessionDetail, SessionItem } from "./decisionTypes";
 import type { ProjectDetail, ProjectOutcome } from "./projectTypes";
 import styles from "./Decisions.module.css";
+import { funnelViewPath, projectPath } from "./paths";
 
 function isDecided(item: SessionItem): boolean {
   return item.attempt.status === "decided";
@@ -57,7 +58,7 @@ function isTyping(target: EventTarget | null): boolean {
   );
 }
 
-/** The decision meeting at `/funnel/sessions/:id`: one agenda item per screen. */
+/** The decision meeting at `/projects/sessions/:id`: one agenda item per screen. */
 export default function DecisionSessionPage() {
   const { id = "" } = useParams<{ id: string }>();
   const [session, setSession] = useState<SessionDetail | null>(null);
@@ -186,7 +187,7 @@ export default function DecisionSessionPage() {
   if (loadError) {
     return (
       <div className={styles.root}>
-        <Link to="/funnel?view=decisions">Back to decisions</Link>
+        <Link to={funnelViewPath("decisions")}>Back to decisions</Link>
         <EmptyState>{loadError}</EmptyState>
       </div>
     );
@@ -216,7 +217,7 @@ export default function DecisionSessionPage() {
   return (
     <div className={styles.page}>
       <div className={styles.topBar}>
-        <Link to="/funnel?view=decisions">Decisions</Link>
+        <Link to={funnelViewPath("decisions")}>Decisions</Link>
         <h1 className={styles.topTitle}>{session.title}</h1>
         <span className={styles.progress}>
           {formatDate(session.held_on)} · {session.team.name}
@@ -295,7 +296,7 @@ export default function DecisionSessionPage() {
                   {attempt.project.identifier}
                 </span>
                 <h2 className={styles.itemTitle}>{attempt.project.title}</h2>
-                <Link to={`/funnel/${attempt.project.identifier}`}>
+                <Link to={projectPath(attempt.project.identifier)}>
                   Open project
                 </Link>
               </div>

@@ -102,6 +102,6 @@ describe("Sidebar funnel filter", () => {
     access.canView = false;
     renderSidebar();
     expect(screen.queryByLabelText("Has active projects")).toBeNull();
-    expect(screen.queryByText("Funnel")).toBeNull();
+    expect(screen.queryByText("Projects")).toBeNull();
   });
 });

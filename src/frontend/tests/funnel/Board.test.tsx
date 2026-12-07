@@ -175,10 +175,10 @@ describe("Board", () => {
     expect(within(ideation).queryByText("Gamma")).toBeNull();
     expect(
       within(ideation).getByRole("link", { name: "Alpha" }),
-    ).toHaveAttribute("href", "/funnel/INN-1");
+    ).toHaveAttribute("href", "/projects/INN-1");
     const record = within(ideation).getAllByText("Record result");
     expect(record).toHaveLength(1);
-    expect(record[0]).toHaveAttribute("href", "/funnel/INN-1#phase");
+    expect(record[0]).toHaveAttribute("href", "/projects/INN-1#phase");
     const exploration = screen.getByRole("group", { name: "Exploration" });
     expect(within(exploration).getByText("Needs review")).toBeInTheDocument();
     expect(within(exploration).getByText("Technical")).toBeInTheDocument();

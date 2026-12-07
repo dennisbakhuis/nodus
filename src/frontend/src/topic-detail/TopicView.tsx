@@ -41,6 +41,7 @@ import {
 import type { InitiativeProjectRef } from "../funnel/radarTypes";
 import { useAuth } from "../shared/AuthContext";
 import { useFunnelAccess } from "../shared/CapabilityRoute";
+import { projectPath, proposePath } from "../funnel/paths";
 
 function AutoGrowTextarea({
   style,
@@ -233,9 +234,7 @@ export function TopicView({
                   return (
                     <p style={{ margin: "var(--space-2) 0 0 0", fontSize: 12 }}>
                       Project:{" "}
-                      <Link
-                        to={`/funnel/${encodeURIComponent(project.identifier)}`}
-                      >
+                      <Link to={projectPath(project.identifier)}>
                         {project.identifier} {project.title}
                       </Link>
                     </p>
@@ -278,9 +277,7 @@ export function TopicView({
           }}
         />
       )}
-      {convertedTo && (
-        <Navigate to={`/funnel/${encodeURIComponent(convertedTo)}`} />
-      )}
+      {convertedTo && <Navigate to={projectPath(convertedTo)} />}
     </>
   ) : null;
 
@@ -288,7 +285,7 @@ export function TopicView({
     funnelAccess.canView && technologyId ? (
       <div style={{ marginBottom: "var(--space-6)" }}>
         <Link
-          to={`/funnel/propose?technology=${encodeURIComponent(technologyId)}&name=${encodeURIComponent(String(detail.topic["canonical_name"] ?? ""))}`}
+          to={`${proposePath()}?technology=${encodeURIComponent(technologyId)}&name=${encodeURIComponent(String(detail.topic["canonical_name"] ?? ""))}`}
           style={{
             display: "inline-block",
             padding: "4px 10px",

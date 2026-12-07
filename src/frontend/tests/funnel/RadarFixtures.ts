@@ -78,7 +78,7 @@ export function funnelAccessMock(state: { canView: boolean }) {
     useFunnelAccess: () => ({
       enabled: state.canView,
       canView: state.canView,
-      tabLabel: "Funnel",
+      tabLabel: "Projects",
       isLoading: false,
     }),
   };

@@ -1245,13 +1245,13 @@ export function Sidebar({
         <>
           <Hr />
           <SectionHeader
-            label="Funnel"
+            label="Projects"
             onReset={
               filters.hasActiveProjects === true
                 ? () => onFiltersChange({ ...filters, hasActiveProjects: null })
                 : undefined
             }
-            resetLabel="Reset funnel filter"
+            resetLabel="Reset projects filter"
           />
           <label
             style={{

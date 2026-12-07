@@ -31,6 +31,7 @@ import {
   updateProjectTechnology,
 } from "../api/funnel";
 import styles from "./ProjectPage.module.css";
+import { projectPath } from "./paths";
 
 function TechnologyRow({
   chip,
@@ -271,7 +272,7 @@ function Relations({
                   {RELATION_KIND_LABELS[r.kind]}
                   {r.direction === "incoming" ? " (incoming)" : ""}:{" "}
                 </span>
-                <Link to={`/funnel/${r.other.identifier}`}>
+                <Link to={projectPath(r.other.identifier)}>
                   {r.other.identifier} {r.other.title}
                 </Link>{" "}
                 <span className={styles.note}>{r.other.phase_label}</span>{" "}

@@ -15,6 +15,7 @@ import { ReviewForm } from "./ReviewForm";
 import { errorText, formatDate } from "./ProjectCommonSection";
 import type { AttemptView } from "./decisionTypes";
 import styles from "./Assessment.module.css";
+import { projectPath, projectsPath } from "./paths";
 
 type Diff = NonNullable<AttemptView["assessment"]>["diff"];
 
@@ -84,7 +85,7 @@ function previousOf(
   return question.changed ? { value: question.previous_answer } : null;
 }
 
-/** The review of a self-assessment at `/funnel/:identifier/review/:attemptId`. */
+/** The review of a self-assessment at `/projects/:identifier/review/:attemptId`. */
 export function ReviewPage() {
   const { identifier = "", attemptId = "" } = useParams<{
     identifier: string;
@@ -108,9 +109,9 @@ export function ReviewPage() {
 
   const breadcrumb = (
     <nav aria-label="Breadcrumb" className={styles.breadcrumb}>
-      <Link to="/funnel">Funnel</Link>
+      <Link to={projectsPath()}>Projects</Link>
       <span aria-hidden="true">›</span>
-      <Link to={`/funnel/${identifier}`}>{identifier}</Link>
+      <Link to={projectPath(identifier)}>{identifier}</Link>
       <span aria-hidden="true">›</span>
       <span>Review</span>
     </nav>
@@ -175,7 +176,7 @@ export function ReviewPage() {
           />
         )}
         <ReviewStatusChips authorities={attempt.authorities} />
-        <Link to={`/funnel/${attempt.project.identifier}`}>
+        <Link to={projectPath(attempt.project.identifier)}>
           Open the project
         </Link>
       </header>

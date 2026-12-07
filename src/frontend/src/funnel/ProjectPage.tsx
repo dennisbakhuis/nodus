@@ -19,6 +19,7 @@ import { ProjectTeamSection } from "./ProjectTeamSection";
 import type { MethodDefinition } from "./methodTypes";
 import type { ProjectDetail } from "./projectTypes";
 import styles from "./ProjectPage.module.css";
+import { projectsPath } from "./paths";
 
 type LoadState =
   | { kind: "loading" }
@@ -27,7 +28,7 @@ type LoadState =
   | { kind: "no_access" }
   | { kind: "error"; message: string };
 
-/** The project page at `/funnel/:identifier`. */
+/** The project page at `/projects/:identifier`. */
 export function ProjectPage() {
   const { identifier = "" } = useParams<{ identifier: string }>();
   const [state, setState] = useState<LoadState>({ kind: "loading" });
@@ -95,7 +96,7 @@ export function ProjectPage() {
 
   const breadcrumb = (
     <nav aria-label="Breadcrumb" className={styles.breadcrumb}>
-      <Link to="/funnel">Funnel</Link>
+      <Link to={projectsPath()}>Projects</Link>
       <span aria-hidden="true">›</span>
       <span>{identifier}</span>
     </nav>

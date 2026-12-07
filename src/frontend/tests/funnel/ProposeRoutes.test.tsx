@@ -53,24 +53,24 @@ function renderAt(url: string) {
 
 describe("funnel routes", () => {
   it("opens the proposal form, not a project called propose", async () => {
-    renderAt("/funnel/propose");
+    renderAt("/projects/propose");
     expect(await screen.findByText("propose page")).toBeInTheDocument();
     expect(screen.queryByText("project page")).toBeNull();
   });
 
   it("opens a proposal", async () => {
-    renderAt("/funnel/proposals/abc");
+    renderAt("/projects/proposals/abc");
     expect(await screen.findByText("propose page")).toBeInTheDocument();
   });
 
   it("opens a decision session, not a project", async () => {
-    renderAt("/funnel/sessions/s1");
+    renderAt("/projects/sessions/s1");
     expect(await screen.findByText("session page")).toBeInTheDocument();
     expect(screen.queryByText("project page")).toBeNull();
   });
 
   it("still opens projects by identifier", async () => {
-    renderAt("/funnel/INN-0001");
+    renderAt("/projects/INN-0001");
     expect(await screen.findByText("project page")).toBeInTheDocument();
   });
 });

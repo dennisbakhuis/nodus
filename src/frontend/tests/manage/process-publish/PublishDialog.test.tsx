@@ -97,7 +97,7 @@ describe("PublishDialog", () => {
       screen.getByText("2 running projects will be upgraded automatically."),
     ).toBeTruthy();
     const link = screen.getByRole("link", { name: "INN-3" });
-    expect(link.getAttribute("href")).toBe("/funnel/INN-3");
+    expect(link.getAttribute("href")).toBe("/projects/INN-3");
     fireEvent.change(screen.getByLabelText(/Change summary/), {
       target: { value: "Tidy" },
     });

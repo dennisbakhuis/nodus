@@ -38,7 +38,7 @@ describe("MyWork", () => {
     expect(within(section).getByText("(2)")).toBeInTheDocument();
     expect(
       within(section).getByRole("link", { name: "Alpha" }),
-    ).toHaveAttribute("href", "/funnel/INN-0001");
+    ).toHaveAttribute("href", "/projects/INN-0001");
     expect(within(section).getByText("Editor")).toBeInTheDocument();
   });
 
@@ -56,7 +56,7 @@ describe("MyWork", () => {
     expect(within(section).getByText("Overdue")).toBeInTheDocument();
     expect(
       within(section).getAllByRole("link", { name: /INN-0001/ })[0],
-    ).toHaveAttribute("href", "/funnel/INN-0001");
+    ).toHaveAttribute("href", "/projects/INN-0001");
   });
 
   it("explains why a project needs attention", () => {
@@ -97,7 +97,7 @@ describe("MyWork", () => {
     });
     expect(
       within(waiting).getByRole("link", { name: "Grid digital twin" }),
-    ).toHaveAttribute("href", "/funnel/INN-0001#checkpoint-board");
+    ).toHaveAttribute("href", "/projects/INN-0001#checkpoint-board");
     const mine = screen.getByRole("region", {
       name: "My submissions awaiting decision",
     });
@@ -143,7 +143,7 @@ describe("MyWork", () => {
     });
     expect(within(reviews).getByRole("link")).toHaveAttribute(
       "href",
-      "/funnel/INN-0001/review/r1",
+      "/projects/INN-0001/review/r1",
     );
     const awaiting = screen.getByRole("region", { name: "Awaiting review" });
     expect(within(awaiting).getByText("Awaiting Legal team")).toBeVisible();

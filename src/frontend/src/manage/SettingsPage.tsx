@@ -30,7 +30,7 @@ function parseGroupDepth(raw: string): number {
 const FUNNEL_ENABLED_KEY = "funnel.enabled";
 const FUNNEL_TAB_LABEL_KEY = "funnel.tab_label";
 const FUNNEL_TAB_LABEL_MAX = 24;
-const FUNNEL_TAB_LABEL_DEFAULT = "Funnel";
+const FUNNEL_TAB_LABEL_DEFAULT = "Projects";
 
 const DEMO_ENABLED_KEY = "demo.enabled";
 const DEMO_SECONDS_PER_STEP_KEY = "demo.seconds_per_step";
@@ -818,15 +818,16 @@ export function SettingsPage() {
       </section>
 
       <section className={styles.section}>
-        <h2 className={styles.sectionTitle}>Innovation funnel</h2>
+        <h2 className={styles.sectionTitle}>Projects</h2>
         <p className={styles.sectionDesc}>
-          Adds a Funnel tab where innovation projects move through your process.
-          Off by default; turning it off hides the tab and keeps all data.
+          Adds a Projects tab where innovation projects move through your
+          process. Off by default; turning it off hides the tab and keeps all
+          data.
         </p>
 
         <div className={styles.field}>
           <Field
-            label="Show the funnel"
+            label="Show the Projects tab"
             helper="Turning it off hides the tab and keeps all data."
           >
             {({ id, describedBy }) => (

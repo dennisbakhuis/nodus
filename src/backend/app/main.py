@@ -109,7 +109,7 @@ DEFAULT_SETTINGS = {
     "radar.title": "Technology Radar",
     "radar.center_logo_url": "nodus",
     "funnel.enabled": "false",
-    "funnel.tab_label": "Funnel",
+    "funnel.tab_label": "Projects",
 }
 
 

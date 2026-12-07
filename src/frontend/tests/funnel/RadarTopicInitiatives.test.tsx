@@ -81,7 +81,7 @@ function renderView() {
     <MemoryRouter initialEntries={["/radar"]}>
       <Routes>
         <Route path="/radar" element={<TopicView detail={detail()} />} />
-        <Route path="/funnel/:id" element={<div>Project page</div>} />
+        <Route path="/projects/:id" element={<div>Project page</div>} />
       </Routes>
     </MemoryRouter>,
   );
@@ -98,7 +98,7 @@ describe("TopicView initiatives and projects", () => {
     const link = await screen.findByRole("link", {
       name: /INN-0042 Grid twin/,
     });
-    expect(link).toHaveAttribute("href", "/funnel/INN-0042");
+    expect(link).toHaveAttribute("href", "/projects/INN-0042");
     expect(
       screen.getAllByRole("button", { name: /Convert initiative/ }),
     ).toHaveLength(1);

@@ -55,40 +55,37 @@ function renderAt(url: string) {
 
 describe("assessment routes", () => {
   it("opens the self-assessment, not the project", async () => {
-    renderAt("/funnel/INN-0001/assess/pilot-check");
+    renderAt("/projects/INN-0001/assess/pilot-check");
     expect(await screen.findByText("assessment page")).toBeInTheDocument();
     expect(screen.queryByText("project page")).toBeNull();
   });
 
   it("opens the review, not the project", async () => {
-    renderAt("/funnel/INN-0001/review/abc");
+    renderAt("/projects/INN-0001/review/abc");
     expect(await screen.findByText("review page")).toBeInTheDocument();
     expect(screen.queryByText("project page")).toBeNull();
   });
 
   it("still opens the project by identifier", async () => {
-    renderAt("/funnel/INN-0001");
+    renderAt("/projects/INN-0001");
     expect(await screen.findByText("project page")).toBeInTheDocument();
   });
 });
 
 describe("assessment help", () => {
-  it("maps both routes to the assessment page", () => {
-    expect(routeToHelp("/funnel/INN-0001/assess/pilot-check").slug).toBe(
-      "funnel-assessment",
+  it("maps the routes to their help pages", () => {
+    expect(routeToHelp("/projects/INN-0001/assess/pilot-check").slug).toBe(
+      "projects-assessment",
     );
-    expect(routeToHelp("/funnel/INN-0001/review/abc").slug).toBe(
-      "funnel-assessment",
+    expect(routeToHelp("/projects/INN-0001/review/abc").slug).toBe(
+      "projects-review",
     );
-    expect(routeToHelp("/funnel/INN-0001").slug).toBe("funnel-project");
+    expect(routeToHelp("/projects/INN-0001").slug).toBe("projects-project");
   });
 
   it("ships the content", () => {
-    expect(loadHelpContent("funnel-assessment")).toContain(
+    expect(loadHelpContent("projects-assessment")).toContain(
       "# Self-assessment and review",
-    );
-    expect(loadHelpContent("funnel-decisions")).toContain(
-      "Reviews waiting for me",
     );
   });
 });

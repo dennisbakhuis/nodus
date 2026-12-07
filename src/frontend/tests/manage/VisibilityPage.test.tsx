@@ -62,16 +62,16 @@ describe("VisibilityPage — view capabilities", () => {
       funnel_view: ["public_reader", "reader", "writer", "admin"],
     });
     render(<VisibilityPage />);
-    expect(await screen.findByText("View the funnel")).toBeInTheDocument();
+    expect(await screen.findByText("View projects")).toBeInTheDocument();
     const publicBox = screen.getByLabelText(
-      "Allow Public reader to use View the funnel",
+      "Allow Public reader to use View projects",
     ) as HTMLInputElement;
     expect(publicBox).toBeDisabled();
     expect(publicBox.checked).toBe(false);
     fireEvent.click(publicBox);
     expect(publicBox.checked).toBe(false);
     expect(
-      screen.getByLabelText("Allow Reader to use View the funnel"),
+      screen.getByLabelText("Allow Reader to use View projects"),
     ).not.toBeDisabled();
   });
 });

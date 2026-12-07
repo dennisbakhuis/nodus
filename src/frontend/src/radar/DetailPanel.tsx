@@ -16,6 +16,7 @@ import { useAuth } from "../shared/AuthContext";
 import { useFunnelAccess } from "../shared/CapabilityRoute";
 import { MovementIndicator } from "../shared/MovementIndicator";
 import { themeByKey } from "./segmentThemes";
+import { funnelViewPath } from "../funnel/paths";
 
 type Props = {
   entry: RadarEntry | null;
@@ -548,7 +549,7 @@ export function DetailPanel({
                 }}
               >
                 <Link
-                  to={`/funnel?view=all&technology=${encodeURIComponent(entry.technology_id)}`}
+                  to={`${funnelViewPath("all")}&technology=${encodeURIComponent(entry.technology_id)}`}
                 >
                   {detail?.linked_projects?.length} linked{" "}
                   {detail?.linked_projects?.length === 1

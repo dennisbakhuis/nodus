@@ -38,10 +38,13 @@ import { DecisionsView } from "../../src/funnel/DecisionsView";
 
 function renderView() {
   return render(
-    <MemoryRouter initialEntries={["/funnel"]}>
+    <MemoryRouter initialEntries={["/projects"]}>
       <Routes>
-        <Route path="/funnel" element={<DecisionsView />} />
-        <Route path="/funnel/sessions/:id" element={<div>Session page</div>} />
+        <Route path="/projects" element={<DecisionsView />} />
+        <Route
+          path="/projects/sessions/:id"
+          element={<div>Session page</div>}
+        />
       </Routes>
     </MemoryRouter>,
   );
@@ -93,7 +96,7 @@ describe("DecisionsView", () => {
     });
     expect(
       within(waitingSection).getByRole("link", { name: "Grid digital twin" }),
-    ).toHaveAttribute("href", "/funnel/INN-0001#checkpoint-board");
+    ).toHaveAttribute("href", "/projects/INN-0001#checkpoint-board");
     expect(
       within(waitingSection).getByText(/Excluded: You edit this project/),
     ).toBeVisible();
@@ -176,7 +179,7 @@ describe("DecisionsView", () => {
       "December board",
       "Old meeting",
     ]);
-    expect(links[0]).toHaveAttribute("href", "/funnel/sessions/s1");
+    expect(links[0]).toHaveAttribute("href", "/projects/sessions/s1");
     expect(within(sessions).getAllByText("Board team")).toHaveLength(2);
   });
 

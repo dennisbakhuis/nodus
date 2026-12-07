@@ -49,9 +49,9 @@ import ProjectPage, {
 
 function renderPage() {
   return render(
-    <MemoryRouter initialEntries={["/funnel/INN-0042"]}>
+    <MemoryRouter initialEntries={["/projects/INN-0042"]}>
       <Routes>
-        <Route path="/funnel/:identifier" element={<ProjectPage />} />
+        <Route path="/projects/:identifier" element={<ProjectPage />} />
       </Routes>
     </MemoryRouter>,
   );
@@ -75,7 +75,7 @@ describe("ProjectPage", () => {
     ).toBeInTheDocument();
     expect(
       screen.getByRole("navigation", { name: "Breadcrumb" }),
-    ).toHaveTextContent("Funnel›INN-0042");
+    ).toHaveTextContent("Projects›INN-0042");
     expect(screen.getByText("Track: Technical Services")).toBeInTheDocument();
     expect(screen.getByText("Way forward: Buy")).toBeInTheDocument();
     expect(screen.getByText("Needs review")).toBeInTheDocument();

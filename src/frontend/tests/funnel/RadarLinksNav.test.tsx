@@ -48,7 +48,7 @@ describe("Radar links view in the funnel", () => {
   });
 
   it("is the last view for writers and opens from the URL", async () => {
-    renderPage("/funnel?view=radar");
+    renderPage("/projects?view=radar");
     expect(await screen.findByText("Radar links view")).toBeInTheDocument();
     const views = screen.getByRole("group", { name: "View" });
     const labels = Array.from(views.querySelectorAll("button")).map(
@@ -60,7 +60,7 @@ describe("Radar links view in the funnel", () => {
 
   it("is not offered to readers and a direct link falls back to the table", async () => {
     isWriter = false;
-    renderPage("/funnel?view=radar");
+    renderPage("/projects?view=radar");
     await waitFor(() =>
       expect(screen.getByRole("group", { name: "View" })).toBeInTheDocument(),
     );

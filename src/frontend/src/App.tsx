@@ -32,6 +32,7 @@ import { TreePage } from "./tree/TreePage";
 import { FunnelPage } from "./funnel/FunnelPage";
 import { LoadingState } from "./shared/LoadingState";
 
+const MethodOverviewPage = lazy(() => import("./funnel/MethodOverviewPage"));
 const ProjectPage = lazy(() => import("./funnel/ProjectPage"));
 const AssessmentPage = lazy(() => import("./funnel/AssessmentPage"));
 const ReviewPage = lazy(() => import("./funnel/ReviewPage"));
@@ -46,6 +47,14 @@ const ProcessEditorPage = lazy(
  * if the user navigates away from a broken page, the new page renders fresh
  * instead of inheriting the old error.
  */
+function LegacyFunnelRedirect() {
+  const location = useLocation();
+  const target = location.pathname.replace(/^\/funnel/, "/projects");
+  return (
+    <Navigate to={`${target}${location.search}${location.hash}`} replace />
+  );
+}
+
 function RoutedContent() {
   const location = useLocation();
   return (
@@ -87,7 +96,7 @@ function RoutedContent() {
           }
         />
         <Route
-          path="/funnel"
+          path="/projects"
           element={
             <CapabilityRoute capability="canViewFunnel">
               <FunnelPage />
@@ -95,7 +104,7 @@ function RoutedContent() {
           }
         />
         <Route
-          path="/funnel/propose"
+          path="/projects/propose"
           element={
             <CapabilityRoute capability="canViewFunnel">
               <div style={{ height: "100%", overflowY: "auto" }}>
@@ -107,7 +116,7 @@ function RoutedContent() {
           }
         />
         <Route
-          path="/funnel/proposals/:id"
+          path="/projects/proposals/:id"
           element={
             <CapabilityRoute capability="canViewFunnel">
               <div style={{ height: "100%", overflowY: "auto" }}>
@@ -119,7 +128,7 @@ function RoutedContent() {
           }
         />
         <Route
-          path="/funnel/sessions/:id"
+          path="/projects/sessions/:id"
           element={
             <CapabilityRoute capability="canViewFunnel">
               <div style={{ height: "100%", overflowY: "auto" }}>
@@ -131,7 +140,7 @@ function RoutedContent() {
           }
         />
         <Route
-          path="/funnel/:identifier/assess/:checkpointKey"
+          path="/projects/:identifier/assess/:checkpointKey"
           element={
             <CapabilityRoute capability="canViewFunnel">
               <div style={{ height: "100%", overflowY: "auto" }}>
@@ -143,7 +152,7 @@ function RoutedContent() {
           }
         />
         <Route
-          path="/funnel/:identifier/review/:attemptId"
+          path="/projects/:identifier/review/:attemptId"
           element={
             <CapabilityRoute capability="canViewFunnel">
               <div style={{ height: "100%", overflowY: "auto" }}>
@@ -155,7 +164,19 @@ function RoutedContent() {
           }
         />
         <Route
-          path="/funnel/:identifier"
+          path="/projects/method"
+          element={
+            <CapabilityRoute capability="canViewFunnel">
+              <div style={{ height: "100%", overflowY: "auto" }}>
+                <Suspense fallback={<LoadingState block />}>
+                  <MethodOverviewPage />
+                </Suspense>
+              </div>
+            </CapabilityRoute>
+          }
+        />
+        <Route
+          path="/projects/:identifier"
           element={
             <CapabilityRoute capability="canViewFunnel">
               <div style={{ height: "100%", overflowY: "auto" }}>
@@ -166,6 +187,8 @@ function RoutedContent() {
             </CapabilityRoute>
           }
         />
+        <Route path="/funnel/*" element={<LegacyFunnelRedirect />} />
+        <Route path="/funnel" element={<LegacyFunnelRedirect />} />
         {/* /manage/technologies merged into /list. The redirect is kept on
             the outer path too so any deep link "/manage/technologies?..."
             forwards cleanly. */}

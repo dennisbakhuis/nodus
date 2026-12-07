@@ -42,7 +42,7 @@ function renderPanel(historyMode?: "push" | "replace") {
 
 describe("DetailPanel history mode", () => {
   beforeEach(() => {
-    window.history.replaceState({}, "", "/funnel?cycle=abc");
+    window.history.replaceState({}, "", "/projects?cycle=abc");
   });
 
   it("replaces the history entry by default", async () => {

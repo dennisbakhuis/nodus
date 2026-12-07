@@ -29,14 +29,14 @@ describe("SettingsPage — innovation funnel", () => {
 
   it("renders the section with the switch off and the label disabled", async () => {
     render(<SettingsPage />);
-    expect(await screen.findByText("Innovation funnel")).toBeInTheDocument();
-    expect(screen.getByLabelText("Show the funnel")).not.toBeChecked();
+    expect(await screen.findByText("Projects")).toBeInTheDocument();
+    expect(screen.getByLabelText("Show the Projects tab")).not.toBeChecked();
     expect(screen.getByLabelText("Tab label")).toBeDisabled();
   });
 
   it("enables the label input when the switch is on", async () => {
     render(<SettingsPage />);
-    fireEvent.click(await screen.findByLabelText("Show the funnel"));
+    fireEvent.click(await screen.findByLabelText("Show the Projects tab"));
     const label = screen.getByLabelText("Tab label") as HTMLInputElement;
     expect(label).not.toBeDisabled();
     expect(label.maxLength).toBe(24);
@@ -44,12 +44,12 @@ describe("SettingsPage — innovation funnel", () => {
 
   it("saves the enabled flag and label through the settings API", async () => {
     render(<SettingsPage />);
-    fireEvent.click(await screen.findByLabelText("Show the funnel"));
+    fireEvent.click(await screen.findByLabelText("Show the Projects tab"));
     fireEvent.change(screen.getByLabelText("Tab label"), {
       target: { value: "  Pipeline " },
     });
     const section = screen
-      .getByText("Innovation funnel")
+      .getByText("Projects")
       .closest("section") as HTMLElement;
     const save = section.querySelector("button") as HTMLButtonElement;
     fireEvent.click(save);
@@ -64,9 +64,9 @@ describe("SettingsPage — innovation funnel", () => {
   it("shows the error when saving fails", async () => {
     upsertSetting.mockRejectedValue(new Error("Admin only"));
     render(<SettingsPage />);
-    fireEvent.click(await screen.findByLabelText("Show the funnel"));
+    fireEvent.click(await screen.findByLabelText("Show the Projects tab"));
     const section = screen
-      .getByText("Innovation funnel")
+      .getByText("Projects")
       .closest("section") as HTMLElement;
     fireEvent.click(section.querySelector("button") as HTMLButtonElement);
     expect(await screen.findByText("Admin only")).toBeInTheDocument();
@@ -75,7 +75,7 @@ describe("SettingsPage — innovation funnel", () => {
   it("loads stored values", async () => {
     seed({ "funnel.enabled": "true", "funnel.tab_label": "Ideas" });
     render(<SettingsPage />);
-    expect(await screen.findByLabelText("Show the funnel")).toBeChecked();
+    expect(await screen.findByLabelText("Show the Projects tab")).toBeChecked();
     expect(screen.getByLabelText("Tab label")).toHaveValue("Ideas");
   });
 });

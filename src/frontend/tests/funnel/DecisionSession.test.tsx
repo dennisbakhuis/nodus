@@ -30,9 +30,12 @@ import DecisionSessionPage, {
 
 function renderPage() {
   return render(
-    <MemoryRouter initialEntries={["/funnel/sessions/s1"]}>
+    <MemoryRouter initialEntries={["/projects/sessions/s1"]}>
       <Routes>
-        <Route path="/funnel/sessions/:id" element={<DecisionSessionPage />} />
+        <Route
+          path="/projects/sessions/:id"
+          element={<DecisionSessionPage />}
+        />
       </Routes>
     </MemoryRouter>,
   );

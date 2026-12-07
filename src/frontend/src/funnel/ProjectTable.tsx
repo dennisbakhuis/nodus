@@ -12,6 +12,7 @@ import type {
   ProjectSort,
   ProjectSortField,
 } from "./projectTypes";
+import { projectPath } from "./paths";
 
 type Props = {
   filters: FunnelFilters;
@@ -163,7 +164,7 @@ export function ProjectTable({ filters, onSortChange }: Props) {
       case "title":
         return (
           <Link
-            to={`/funnel/${item.identifier}`}
+            to={projectPath(item.identifier)}
             style={{
               color: "var(--color-brand-dark-blue)",
               fontWeight: "var(--font-weight-medium)",

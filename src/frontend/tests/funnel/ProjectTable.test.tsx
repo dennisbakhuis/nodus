@@ -51,7 +51,7 @@ describe("ProjectTable", () => {
     renderTable();
     expect(
       await screen.findByRole("link", { name: "Grid digital twin" }),
-    ).toHaveAttribute("href", "/funnel/INN-0001");
+    ).toHaveAttribute("href", "/projects/INN-0001");
     expect(screen.getByText("2 projects")).toBeInTheDocument();
     expect(screen.getAllByText("2 · Exploration")).toHaveLength(2);
     expect(screen.getByText("On hold")).toBeInTheDocument();

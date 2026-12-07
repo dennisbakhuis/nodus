@@ -14,6 +14,7 @@ import { NewSessionDialog } from "./NewSessionDialog";
 import { formatDate } from "./ProjectCommonSection";
 import type { DecisionSession } from "./decisionTypes";
 import styles from "./Decisions.module.css";
+import { sessionPath } from "./paths";
 
 function Section({
   title,
@@ -153,10 +154,7 @@ export function DecisionsView() {
       >
         {sessionRows.map((s) => (
           <li key={s.id} className={styles.sessionRow}>
-            <Link
-              to={`/funnel/sessions/${s.id}`}
-              className={styles.sessionLink}
-            >
+            <Link to={sessionPath(s.id)} className={styles.sessionLink}>
               {s.title}
             </Link>
             <span>{formatDate(s.held_on)}</span>
@@ -178,7 +176,7 @@ export function DecisionsView() {
           onClose={() => setCreating(false)}
           onCreated={(session) => {
             setCreating(false);
-            navigate(`/funnel/sessions/${session.id}`);
+            navigate(sessionPath(session.id));
           }}
         />
       )}

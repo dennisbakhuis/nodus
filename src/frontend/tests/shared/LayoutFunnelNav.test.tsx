@@ -89,7 +89,7 @@ describe("Layout header with the funnel off", () => {
     mockAuth.canViewFunnel = false;
     renderLayout();
     await new Promise((r) => setTimeout(r, 0));
-    expect(screen.queryByRole("link", { name: "Funnel" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Projects" })).toBeNull();
   });
 });
 
@@ -107,17 +107,17 @@ describe("Layout header with the funnel on", () => {
 
   it("places Funnel after List and before Manage with a divider", async () => {
     renderLayout();
-    await screen.findByRole("link", { name: "Funnel" });
+    await screen.findByRole("link", { name: "Projects" });
     expect(navLinks()).toEqual([
       ["Radar", "/radar"],
       ["Tree", "/tree"],
       ["List", "/list"],
-      ["Funnel", "/funnel"],
+      ["Projects", "/projects"],
       ["Manage", "/manage"],
       ["Guide", "/guide"],
     ]);
     expect(screen.getAllByRole("separator")).toHaveLength(1);
-    const funnel = screen.getByRole("link", { name: "Funnel" });
+    const funnel = screen.getByRole("link", { name: "Projects" });
     expect(funnel.previousElementSibling).toBe(screen.getByRole("separator"));
   });
 
@@ -126,6 +126,6 @@ describe("Layout header with the funnel on", () => {
     renderLayout();
     expect(
       await screen.findByRole("link", { name: "Pipeline" }),
-    ).toHaveAttribute("href", "/funnel");
+    ).toHaveAttribute("href", "/projects");
   });
 });

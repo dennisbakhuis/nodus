@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { projectPath } from "../../funnel/paths";
 
 type Props = { identifiers: string[] };
 
@@ -9,7 +10,7 @@ export function ProjectLinks({ identifiers }: Props) {
       {identifiers.map((id, i) => (
         <span key={id}>
           {i > 0 && ", "}
-          <Link to={`/funnel/${encodeURIComponent(id)}`}>{id}</Link>
+          <Link to={projectPath(id)}>{id}</Link>
         </span>
       ))}
     </>

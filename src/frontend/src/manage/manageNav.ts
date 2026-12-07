@@ -4,7 +4,7 @@ export type ManageNavGroup = "radar" | "funnel" | "access" | "system";
 
 export const MANAGE_NAV_GROUPS: { id: ManageNavGroup; heading: string }[] = [
   { id: "radar", heading: "Radar" },
-  { id: "funnel", heading: "Funnel" },
+  { id: "funnel", heading: "Projects" },
   { id: "access", heading: "Access" },
   { id: "system", heading: "System" },
 ];

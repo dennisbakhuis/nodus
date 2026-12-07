@@ -7,6 +7,7 @@ import { TopicDetailModal } from "../topic-detail/TopicDetailModal";
 import { PROJECT_STATUS_LABELS } from "./projectTypes";
 import type { RadarMismatch } from "./radarTypes";
 import styles from "./RadarLinks.module.css";
+import { projectPath } from "./paths";
 
 /**
  * Advisory list of places where the radar and the funnel disagree.
@@ -79,7 +80,7 @@ export function RadarLinksView() {
                   {m.projects.map((p, index) => (
                     <span key={p.identifier}>
                       {index > 0 ? ", " : ""}
-                      <Link to={`/funnel/${encodeURIComponent(p.identifier)}`}>
+                      <Link to={projectPath(p.identifier)}>
                         {p.identifier}
                       </Link>{" "}
                       {p.title} ({p.phase_label},{" "}

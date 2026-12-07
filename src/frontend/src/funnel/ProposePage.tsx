@@ -35,6 +35,12 @@ import type {
 import type { PersonOption } from "./projectTypes";
 import { TriageForm } from "./TriageForm";
 import styles from "./Proposals.module.css";
+import {
+  funnelViewPath,
+  projectPath,
+  projectsPath,
+  proposalPath,
+} from "./paths";
 
 const TRIAGE_DELAY_MS = 300;
 const SEARCH_DELAY_MS = 200;
@@ -202,7 +208,7 @@ function ProposeForm({ methods, proposal, technology, notice }: FormProps) {
         setInfo("Draft saved");
         setBusy(false);
       } else {
-        navigate(`/funnel/proposals/${saved.id}`, {
+        navigate(proposalPath(saved.id), {
           replace: true,
           state: { notice: "Draft saved" },
         });
@@ -251,7 +257,7 @@ function ProposeForm({ methods, proposal, technology, notice }: FormProps) {
           withdraw the proposal while it waits, under My proposals.
         </p>
         <div>
-          <Link to="/funnel?view=proposals">My proposals</Link>
+          <Link to={funnelViewPath("proposals")}>My proposals</Link>
         </div>
       </div>
     );
@@ -450,7 +456,7 @@ function ProposalState({
               {accepted.map((id, i) => (
                 <span key={id}>
                   {i > 0 ? ", " : ""}
-                  <Link to={`/funnel/${id}`}>{id}</Link>
+                  <Link to={projectPath(id)}>{id}</Link>
                 </span>
               ))}
             </span>
@@ -467,9 +473,7 @@ function ProposalState({
       />
       <div className={styles.actions}>
         {p.status === "declined" && p.next_id && (
-          <Link to={`/funnel/proposals/${p.next_id}`}>
-            View the resubmission
-          </Link>
+          <Link to={proposalPath(p.next_id)}>View the resubmission</Link>
         )}
         {p.permissions.can_withdraw && (
           <Button
@@ -486,7 +490,7 @@ function ProposalState({
             onClick={() =>
               run(
                 () => resubmitProposal(p.id, { draft: true }),
-                (draft) => navigate(`/funnel/proposals/${draft.id}`),
+                (draft) => navigate(proposalPath(draft.id)),
               )
             }
           >
@@ -504,8 +508,8 @@ type Loaded = {
 };
 
 /**
- * Propose a project (`/funnel/propose`) or show one proposal
- * (`/funnel/proposals/:id`): an editable draft or a read-only status view.
+ * Propose a project (`/projects/propose`) or show one proposal
+ * (`/projects/proposals/:id`): an editable draft or a read-only status view.
  */
 export function ProposePage() {
   const { id } = useParams<{ id: string }>();
@@ -585,11 +589,11 @@ export function ProposePage() {
   return (
     <div className={styles.page}>
       <nav className={styles.breadcrumb} aria-label="Breadcrumb">
-        <Link to="/funnel">Funnel</Link>
+        <Link to={projectsPath()}>Projects</Link>
         <span>/</span>
         {id && (
           <>
-            <Link to="/funnel?view=proposals">Proposals</Link>
+            <Link to={funnelViewPath("proposals")}>Proposals</Link>
             <span>/</span>
           </>
         )}

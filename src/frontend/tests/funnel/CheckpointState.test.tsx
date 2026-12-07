@@ -109,7 +109,7 @@ describe("CheckpointStateBanner", () => {
     decisions.getAttemptEmail.mockResolvedValue({
       subject: "INN-0042 Grid digital twin: Board decision for decision",
       body: "Please decide.",
-      link_path: "/funnel/INN-0042",
+      link_path: "/projects/INN-0042",
     });
     render(
       <MemoryRouter>

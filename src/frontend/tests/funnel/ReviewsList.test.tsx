@@ -55,7 +55,7 @@ describe("ReviewsList", () => {
     ]);
     expect(within(rows[0]!).getByRole("link")).toHaveAttribute(
       "href",
-      "/funnel/INN-a/review/a",
+      "/projects/INN-a/review/a",
     );
     expect(
       within(rows[0]!).getByText("Overdue", { selector: "span[class*=mark]" }),
@@ -97,7 +97,7 @@ describe("ReviewsList", () => {
     expect(screen.getByText("Awaiting Security team")).toBeVisible();
     expect(screen.getByRole("link")).toHaveAttribute(
       "href",
-      "/funnel/INN-a#checkpoint-pilot-check",
+      "/projects/INN-a#checkpoint-pilot-check",
     );
   });
 });

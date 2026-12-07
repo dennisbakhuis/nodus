@@ -25,6 +25,7 @@ import { ProjectTable } from "./ProjectTable";
 import { ProposalsView } from "./ProposalsView";
 import { RadarLinksView } from "./RadarLinksView";
 import type { MyWork as MyWorkData, ProjectSort } from "./projectTypes";
+import { projectPath, proposePath } from "./paths";
 
 /** The funnel tab: sidebar with view switch and filters, and the chosen view. */
 export function FunnelPage() {
@@ -121,7 +122,7 @@ export function FunnelPage() {
       isWriter
         ? { onClick: () => setCreateOpen(true), label: "Add a project" }
         : {
-            onClick: () => navigate("/funnel/propose"),
+            onClick: () => navigate(proposePath()),
             label: "Propose a project",
           },
     );
@@ -199,7 +200,7 @@ export function FunnelPage() {
         defaultMethod={filters.method}
         onCreated={(identifier) => {
           setCreateOpen(false);
-          navigate(`/funnel/${identifier}`);
+          navigate(projectPath(identifier));
         }}
       />
     </div>

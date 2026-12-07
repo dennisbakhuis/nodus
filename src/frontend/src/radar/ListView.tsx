@@ -7,6 +7,7 @@ import { MovementIndicator } from "../shared/MovementIndicator";
 import { useFunnelAccess } from "../shared/CapabilityRoute";
 import { listGroupsTree } from "../api/topics";
 import type { GroupTreeNode } from "../manage/types";
+import { funnelViewPath } from "../funnel/paths";
 
 const UNGROUPED_KEY = "__ungrouped__";
 
@@ -487,7 +488,7 @@ export function ListView({
           >
             {(entry.active_project_count ?? 0) > 0 && entry.technology_id ? (
               <Link
-                to={`/funnel?view=all&technology=${encodeURIComponent(entry.technology_id)}`}
+                to={`${funnelViewPath("all")}&technology=${encodeURIComponent(entry.technology_id)}`}
                 onClick={(e) => e.stopPropagation()}
                 aria-label={`${entry.active_project_count} active projects for ${entry.canonical_name}`}
               >

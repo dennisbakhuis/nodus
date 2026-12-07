@@ -8,6 +8,7 @@ import { ProposalCard } from "./ProposalCard";
 import { ProposalValidateDialog } from "./ProposalValidateDialog";
 import type { IntakeMethod, Proposal } from "./proposalTypes";
 import styles from "./Proposals.module.css";
+import { proposePath } from "./paths";
 
 type Validation = { proposal: Proposal; mode: "accept" | "decline" } | null;
 
@@ -121,7 +122,7 @@ export function ProposalsView() {
         {mine.length === 0 ? (
           <p className={styles.help}>
             You have not proposed anything yet.{" "}
-            <Link to="/funnel/propose">Propose a project</Link>
+            <Link to={proposePath()}>Propose a project</Link>
           </p>
         ) : (
           mine.map((p) => (

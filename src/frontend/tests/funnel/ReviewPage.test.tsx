@@ -20,10 +20,10 @@ import { ReviewPage } from "../../src/funnel/ReviewPage";
 
 function renderPage() {
   return render(
-    <MemoryRouter initialEntries={["/funnel/INN-0001/review/rev1"]}>
+    <MemoryRouter initialEntries={["/projects/INN-0001/review/rev1"]}>
       <Routes>
         <Route
-          path="/funnel/:identifier/review/:attemptId"
+          path="/projects/:identifier/review/:attemptId"
           element={<ReviewPage />}
         />
       </Routes>

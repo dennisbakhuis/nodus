@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { formatDate } from "./ProjectCommonSection";
 import styles from "./Board.module.css";
 import type { ProjectListItem } from "./projectTypes";
+import { projectPath } from "./paths";
 
 function waitingText(attempt: NonNullable<ProjectListItem["open_attempt"]>) {
   const awaiting = attempt.awaiting ?? [];
@@ -26,7 +27,7 @@ export function BoardCard({ item }: { item: ProjectListItem }) {
   return (
     <article className={styles.card} data-identifier={item.identifier}>
       <span className={styles.cardId}>{item.identifier}</span>
-      <Link to={`/funnel/${item.identifier}`} className={styles.cardTitle}>
+      <Link to={projectPath(item.identifier)} className={styles.cardTitle}>
         {item.title}
       </Link>
       <div className={styles.cardMeta}>
@@ -59,7 +60,7 @@ export function BoardCard({ item }: { item: ProjectListItem }) {
       {item.can_record && (
         <Link
           to={{
-            pathname: `/funnel/${item.identifier}`,
+            pathname: projectPath(item.identifier),
             hash: "#phase",
           }}
           className={styles.recordButton}
@@ -79,7 +80,7 @@ export function BoardCompactRow({ item }: { item: ProjectListItem }) {
     <div className={styles.compactRow}>
       <span>
         <span className={styles.cardId}>{item.identifier}</span>{" "}
-        <Link to={`/funnel/${item.identifier}`} className={styles.cardTitle}>
+        <Link to={projectPath(item.identifier)} className={styles.cardTitle}>
           {item.title}
         </Link>
       </span>

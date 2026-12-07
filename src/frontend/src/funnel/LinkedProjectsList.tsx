@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { ProjectStatusChip } from "./ProjectStatusChip";
 import type { LinkedProject } from "./projectTypes";
+import { projectPath } from "./paths";
 
 export type LinkedProjectBrief = Pick<
   LinkedProject,
@@ -50,7 +51,7 @@ export function LinkedProjectsList({ projects }: Props) {
             }}
           >
             <Link
-              to={`/funnel/${encodeURIComponent(p.identifier)}`}
+              to={projectPath(p.identifier)}
               style={{ fontWeight: "var(--font-weight-medium)" }}
             >
               {p.identifier} {p.title}

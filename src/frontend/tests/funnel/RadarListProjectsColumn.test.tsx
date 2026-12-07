@@ -61,7 +61,10 @@ describe("ListView projects column", () => {
     const link = screen.getByRole("link", {
       name: `3 active projects for ${first.canonical_name}`,
     });
-    expect(link).toHaveAttribute("href", "/funnel?view=all&technology=tech-a");
+    expect(link).toHaveAttribute(
+      "href",
+      "/projects?view=all&technology=tech-a",
+    );
   });
 
   it("has no column without funnel access", () => {

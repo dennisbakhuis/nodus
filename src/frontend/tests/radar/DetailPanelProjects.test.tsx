@@ -9,7 +9,7 @@ vi.mock("../../src/shared/CapabilityRoute", () => ({
   useFunnelAccess: () => ({
     enabled: access.canView,
     canView: access.canView,
-    tabLabel: "Funnel",
+    tabLabel: "Projects",
     isLoading: false,
   }),
 }));
@@ -71,7 +71,10 @@ describe("DetailPanel linked projects line", () => {
     access.canView = true;
     renderPanel();
     const link = await screen.findByRole("link", { name: "2 linked projects" });
-    expect(link).toHaveAttribute("href", "/funnel?view=all&technology=tech-0");
+    expect(link).toHaveAttribute(
+      "href",
+      "/projects?view=all&technology=tech-0",
+    );
   });
 
   it("is hidden without funnel access", async () => {

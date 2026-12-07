@@ -12,6 +12,7 @@ import {
   type MyWork as MyWorkData,
   type ProjectListItem,
 } from "./projectTypes";
+import { projectPath } from "./paths";
 
 type Props = {
   data: MyWorkData | null;
@@ -99,7 +100,7 @@ function ProjectRow({
       <span style={{ color: "var(--color-muted-text)" }}>
         {project.identifier}
       </span>
-      <Link to={`/funnel/${project.identifier}`} style={linkStyle}>
+      <Link to={projectPath(project.identifier)} style={linkStyle}>
         {project.title}
       </Link>
       <PhaseChip index={project.phase_index} label={project.phase_label} />
@@ -237,7 +238,7 @@ export function MyWork({ data, loading, error }: Props) {
             <span style={{ color: "var(--color-muted-text)", fontSize: 12 }}>
               {ACTION_KIND_LABELS[action.kind]}
             </span>
-            <Link to={`/funnel/${action.project_identifier}`} style={linkStyle}>
+            <Link to={projectPath(action.project_identifier)} style={linkStyle}>
               {action.project_identifier} {action.project_title}
             </Link>
             {action.due_date && (

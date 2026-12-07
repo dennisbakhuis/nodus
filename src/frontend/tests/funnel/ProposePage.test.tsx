@@ -36,8 +36,8 @@ function renderAt(url: string) {
   render(
     <MemoryRouter initialEntries={[url]}>
       <Routes>
-        <Route path="/funnel/propose" element={<ProposePage />} />
-        <Route path="/funnel/proposals/:id" element={<ProposePage />} />
+        <Route path="/projects/propose" element={<ProposePage />} />
+        <Route path="/projects/proposals/:id" element={<ProposePage />} />
       </Routes>
       <Where />
     </MemoryRouter>,
@@ -79,7 +79,7 @@ describe("ProposePage", () => {
   });
 
   it("computes the triage result as answers change and prefills the track", async () => {
-    renderAt("/funnel/propose");
+    renderAt("/projects/propose");
     await answerAndWait(
       triage({
         kind: "track",
@@ -98,7 +98,7 @@ describe("ProposePage", () => {
   });
 
   it("requires a justification after a stop result", async () => {
-    renderAt("/funnel/propose");
+    renderAt("/projects/propose");
     await answerAndWait(
       triage({ kind: "stop", advice: "Use the normal route." }),
     );
@@ -125,14 +125,14 @@ describe("ProposePage", () => {
   });
 
   it("saves a draft and opens it", async () => {
-    renderAt("/funnel/propose");
+    renderAt("/projects/propose");
     fireEvent.change(await screen.findByLabelText("Title"), {
       target: { value: "Twin" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
     await waitFor(() =>
       expect(screen.getByTestId("where")).toHaveTextContent(
-        "/funnel/proposals/new1",
+        "/projects/proposals/new1",
       ),
     );
     expect(createProposal).toHaveBeenCalledWith(
@@ -142,7 +142,7 @@ describe("ProposePage", () => {
   });
 
   it("needs a title and a summary to submit", async () => {
-    renderAt("/funnel/propose");
+    renderAt("/projects/propose");
     await screen.findByLabelText("Title");
     fireEvent.click(screen.getByRole("button", { name: "Submit proposal" }));
     expect(await screen.findByText("Title is required")).toBeInTheDocument();
@@ -151,7 +151,7 @@ describe("ProposePage", () => {
   });
 
   it("submits and explains what happens next", async () => {
-    renderAt("/funnel/propose");
+    renderAt("/projects/propose");
     fireEvent.change(await screen.findByLabelText("Title"), {
       target: { value: "Twin" },
     });
@@ -166,7 +166,7 @@ describe("ProposePage", () => {
     expect(screen.getByText(/you become its owner/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "My proposals" })).toHaveAttribute(
       "href",
-      "/funnel?view=proposals",
+      "/projects?view=proposals",
     );
     expect(createProposal).toHaveBeenCalledWith(
       expect.objectContaining({ division: "Ops", summary: "A twin" }),
@@ -178,7 +178,7 @@ describe("ProposePage", () => {
     getIntake.mockResolvedValue({
       methods: [{ ...INTAKE_METHODS[0]!, intake: null }],
     });
-    renderAt("/funnel/propose");
+    renderAt("/projects/propose");
     await screen.findByLabelText("Title");
     expect(screen.queryByText("Is this an innovation?")).toBeNull();
   });
@@ -195,13 +195,13 @@ describe("ProposePage", () => {
         },
       ],
     });
-    renderAt("/funnel/propose");
+    renderAt("/projects/propose");
     expect(await screen.findByLabelText("Method")).toBeInTheDocument();
     expect(screen.queryByText("Is this an innovation?")).toBeNull();
   });
 
   it("requires a relevance line when proposing from a technology", async () => {
-    renderAt("/funnel/propose?technology=tech-1&name=Graph%20database");
+    renderAt("/projects/propose?technology=tech-1&name=Graph%20database");
     fireEvent.change(await screen.findByLabelText("Title"), {
       target: { value: "Twin" },
     });
@@ -229,7 +229,7 @@ describe("ProposePage", () => {
 
   it("edits an existing draft with a patch", async () => {
     getProposal.mockResolvedValue(draft());
-    renderAt("/funnel/proposals/pr1");
+    renderAt("/projects/proposals/pr1");
     const title = await screen.findByLabelText("Title");
     expect(title).toHaveValue("Digital twin of the grid");
     fireEvent.change(title, { target: { value: "Renamed" } });
@@ -267,7 +267,7 @@ describe("ProposePage status banners", () => {
       }),
     );
     withdrawProposal.mockResolvedValue(proposal({ status: "withdrawn" }));
-    renderAt("/funnel/proposals/pr1");
+    renderAt("/projects/proposals/pr1");
     expect(await findBanner("Waiting for validation")).toBeInTheDocument();
     expect(screen.queryByLabelText("Title")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Withdraw" }));
@@ -284,7 +284,7 @@ describe("ProposePage status banners", () => {
       }),
     );
     resubmitProposal.mockResolvedValue(draft({ id: "pr2" }));
-    renderAt("/funnel/proposals/pr1");
+    renderAt("/projects/proposals/pr1");
     expect(
       (await screen.findAllByText(/Already covered/)).length,
     ).toBeGreaterThan(0);
@@ -293,7 +293,7 @@ describe("ProposePage status banners", () => {
     );
     await waitFor(() =>
       expect(screen.getByTestId("where")).toHaveTextContent(
-        "/funnel/proposals/pr2",
+        "/projects/proposals/pr2",
       ),
     );
     expect(resubmitProposal).toHaveBeenCalledWith("pr1", { draft: true });
@@ -307,23 +307,23 @@ describe("ProposePage status banners", () => {
         second_project_identifier: "INN-0008",
       }),
     );
-    renderAt("/funnel/proposals/pr1");
+    renderAt("/projects/proposals/pr1");
     expect(
       await screen.findByRole("link", { name: "INN-0007" }),
-    ).toHaveAttribute("href", "/funnel/INN-0007");
+    ).toHaveAttribute("href", "/projects/INN-0007");
     expect(screen.getByRole("link", { name: "INN-0008" })).toBeInTheDocument();
   });
 
   it("shows a withdrawn proposal", async () => {
     getProposal.mockResolvedValue(proposal({ status: "withdrawn" }));
-    renderAt("/funnel/proposals/pr1");
+    renderAt("/projects/proposals/pr1");
     expect(await findBanner("Withdrawn")).toBeInTheDocument();
   });
 
   it("says when the proposal is not visible", async () => {
     const { ApiError } = await import("../../src/api/client");
     getProposal.mockRejectedValue(new ApiError(404, "nope"));
-    renderAt("/funnel/proposals/pr1");
+    renderAt("/projects/proposals/pr1");
     expect(
       await screen.findByText(/does not exist or is not visible/),
     ).toBeInTheDocument();

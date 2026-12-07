@@ -20,7 +20,7 @@ vi.mock("../../src/shared/CapabilityRoute", () => ({
   useFunnelAccess: () => ({
     enabled: canViewFunnel,
     canView: canViewFunnel,
-    tabLabel: "Funnel",
+    tabLabel: "Projects",
     isLoading: false,
   }),
 }));
@@ -66,18 +66,18 @@ describe("Funnel nav badge", () => {
     canViewFunnel = true;
   });
 
-  it("shows the my-work badge count on the Funnel item", async () => {
+  it("shows the my-work badge count on the Projects item", async () => {
     getMyWork.mockResolvedValue(badgeData(5));
     renderLayout();
-    const link = screen.getByRole("link", { name: /^Funnel/ });
-    await waitFor(() => expect(link).toHaveTextContent("Funnel5"));
+    const link = screen.getByRole("link", { name: /^Projects/ });
+    await waitFor(() => expect(link).toHaveTextContent("Projects5"));
   });
 
   it("hides the badge at zero", async () => {
     getMyWork.mockResolvedValue(badgeData(0));
     renderLayout();
     await waitFor(() => expect(getMyWork).toHaveBeenCalledTimes(1));
-    expect(screen.getByRole("link", { name: "Funnel" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Projects" })).toBeInTheDocument();
   });
 
   it("refreshes when the window regains focus", async () => {
@@ -85,12 +85,12 @@ describe("Funnel nav badge", () => {
       .mockResolvedValueOnce(badgeData(1))
       .mockResolvedValue(badgeData(3));
     renderLayout();
-    const link = screen.getByRole("link", { name: /^Funnel/ });
-    await waitFor(() => expect(link).toHaveTextContent("Funnel1"));
+    const link = screen.getByRole("link", { name: /^Projects/ });
+    await waitFor(() => expect(link).toHaveTextContent("Projects1"));
     act(() => {
       window.dispatchEvent(new Event("focus"));
     });
-    await waitFor(() => expect(link).toHaveTextContent("Funnel3"));
+    await waitFor(() => expect(link).toHaveTextContent("Projects3"));
   });
 
   it("makes no request when the funnel is off", async () => {

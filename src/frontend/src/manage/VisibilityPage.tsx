@@ -124,9 +124,9 @@ const CAPABILITIES: FieldDef[] = [
   },
   {
     path: "funnel_view",
-    label: "View the funnel",
+    label: "View projects",
     description:
-      "See innovation projects and the process. Public readers can never see the funnel.",
+      "See innovation projects and the process. Public readers can never see projects.",
   },
 ];
 

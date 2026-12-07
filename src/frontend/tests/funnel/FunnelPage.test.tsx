@@ -47,7 +47,7 @@ function Search() {
   return <div data-testid="search">{useLocation().search}</div>;
 }
 
-function renderPage(url = "/funnel") {
+function renderPage(url = "/projects") {
   render(
     <MemoryRouter initialEntries={[url]}>
       <FunnelPage />
@@ -126,7 +126,7 @@ describe("FunnelPage", () => {
   });
 
   it("opens the board from the URL with the filters applied", async () => {
-    renderPage("/funnel?view=board&stale=1");
+    renderPage("/projects?view=board&stale=1");
     await screen.findByText("Grid digital twin");
     expect(listProjects).toHaveBeenCalledWith(
       expect.objectContaining({ stale: true }),
@@ -135,7 +135,7 @@ describe("FunnelPage", () => {
 
   it("reads filters from the URL into the query and the sidebar", async () => {
     renderPage(
-      "/funnel?status=active&status=on_hold&mine=1&sort=-title&q=grid",
+      "/projects?status=active&status=on_hold&mine=1&sort=-title&q=grid",
     );
     await screen.findByText("1 project");
     expect(listProjects).toHaveBeenLastCalledWith({
@@ -150,7 +150,7 @@ describe("FunnelPage", () => {
   });
 
   it("writes a toggled filter to the URL and refetches", async () => {
-    renderPage("/funnel?view=all");
+    renderPage("/projects?view=all");
     await screen.findByText("1 project");
     fireEvent.click(screen.getByLabelText("On hold"));
     await waitFor(() => expect(search()).toContain("status=on_hold"));
@@ -160,7 +160,7 @@ describe("FunnelPage", () => {
   });
 
   it("offers phases and tracks from the published method", async () => {
-    renderPage("/funnel?view=all");
+    renderPage("/projects?view=all");
     expect(await screen.findByLabelText("1 · Ideation")).toBeInTheDocument();
     fireEvent.click(screen.getByLabelText("2 · Exploration"));
     await waitFor(() => expect(search()).toContain("phase=exploration"));
@@ -169,7 +169,7 @@ describe("FunnelPage", () => {
   });
 
   it("debounces the search into the URL", async () => {
-    renderPage("/funnel?view=all");
+    renderPage("/projects?view=all");
     await screen.findByText("1 project");
     fireEvent.change(screen.getByLabelText("Search projects"), {
       target: { value: "twin" },
@@ -178,7 +178,7 @@ describe("FunnelPage", () => {
   });
 
   it("resets the filters", async () => {
-    renderPage("/funnel?view=all&status=active&mine=1");
+    renderPage("/projects?view=all&status=active&mine=1");
     await screen.findByText("1 project");
     fireEvent.click(screen.getByRole("button", { name: "Reset all filters" }));
     await waitFor(() => expect(search()).toBe("?view=all"));
@@ -236,7 +236,7 @@ describe("FunnelPage", () => {
   });
 
   it("opens the decisions and proposals views without the filter block", async () => {
-    renderPage("/funnel?view=decisions");
+    renderPage("/projects?view=decisions");
     expect(await screen.findByText("Decisions view")).toBeInTheDocument();
     expect(screen.queryByLabelText("Search projects")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Proposals" }));
@@ -253,7 +253,7 @@ describe("FunnelPage", () => {
       { key: "b", name: "Method B", published_version: { version: 1 } },
       { key: "c", name: "Draft only", published_version: null },
     ]);
-    renderPage("/funnel?view=all");
+    renderPage("/projects?view=all");
     const picker = await screen.findByLabelText("Method");
     expect(picker.querySelectorAll("option")).toHaveLength(3);
   });

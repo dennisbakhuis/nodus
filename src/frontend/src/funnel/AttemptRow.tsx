@@ -2,6 +2,7 @@ import type { CSSProperties } from "react";
 import { Link } from "react-router-dom";
 import { formatDate } from "./ProjectCommonSection";
 import { authorityNames, type AttemptView } from "./decisionTypes";
+import { projectPath } from "./paths";
 
 const rowStyle: CSSProperties = {
   display: "flex",
@@ -25,7 +26,7 @@ const mutedStyle: CSSProperties = {
  */
 export function attemptLink(attempt: AttemptView) {
   return {
-    pathname: `/funnel/${attempt.project.identifier}`,
+    pathname: projectPath(attempt.project.identifier),
     hash: `#checkpoint-${attempt.checkpoint_key}`,
   };
 }

@@ -3,6 +3,7 @@ import { ObjectionClock } from "./ObjectionClock";
 import { questionCount, workingDaysLeft } from "./assessmentTypes";
 import { authorityNames, type AttemptView } from "./decisionTypes";
 import styles from "./Assessment.module.css";
+import { projectPath, reviewPath } from "./paths";
 
 type Props = {
   items: AttemptView[];
@@ -60,9 +61,9 @@ export function ReviewsList({ items, audience = "reviewer", now }: Props) {
         const count = flaggedForMe(attempt);
         const to =
           audience === "reviewer"
-            ? `/funnel/${attempt.project.identifier}/review/${attempt.id}`
+            ? reviewPath(attempt.project.identifier, attempt.id)
             : {
-                pathname: `/funnel/${attempt.project.identifier}`,
+                pathname: projectPath(attempt.project.identifier),
                 hash: `#checkpoint-${attempt.checkpoint_key}`,
               };
         return (

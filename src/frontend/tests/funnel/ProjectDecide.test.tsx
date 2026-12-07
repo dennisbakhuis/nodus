@@ -206,9 +206,9 @@ describe("Project page decisions", () => {
 
   function renderPage() {
     return render(
-      <MemoryRouter initialEntries={["/funnel/INN-0042"]}>
+      <MemoryRouter initialEntries={["/projects/INN-0042"]}>
         <Routes>
-          <Route path="/funnel/:identifier" element={<ProjectPage />} />
+          <Route path="/projects/:identifier" element={<ProjectPage />} />
         </Routes>
       </MemoryRouter>,
     );

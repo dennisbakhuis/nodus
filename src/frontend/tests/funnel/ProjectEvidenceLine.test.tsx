@@ -31,7 +31,7 @@ describe("ProjectEvidenceLine", () => {
       await screen.findByRole("button", { name: "Show projects" }),
     );
     const link = screen.getByRole("link", { name: "INN-0001" });
-    expect(link).toHaveAttribute("href", "/funnel/INN-0001");
+    expect(link).toHaveAttribute("href", "/projects/INN-0001");
     expect(link).toHaveAttribute("target", "_blank");
     expect(
       screen.getByText(/Last decision: Go at Board decision/),

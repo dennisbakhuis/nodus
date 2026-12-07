@@ -32,7 +32,7 @@ describe("RadarLinksView", () => {
     ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "INN-0003" })).toHaveAttribute(
       "href",
-      "/funnel/INN-0003",
+      "/projects/INN-0003",
     );
     expect(screen.getByText(/Exploration, Stopped/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Digital twin" }));

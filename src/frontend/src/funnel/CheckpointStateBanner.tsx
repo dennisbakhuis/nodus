@@ -19,6 +19,7 @@ import { authorityNames, type AuthorityState } from "./decisionTypes";
 import type { CheckpointAttempt, CheckpointView } from "./projectTypes";
 import assessmentStyles from "./Assessment.module.css";
 import styles from "./CheckpointStateBanner.module.css";
+import { assessPath } from "./paths";
 
 const REVIEW_STATUS_TEXT: Record<AuthorityState["status"], string> = {
   pending: "Waiting",
@@ -63,7 +64,7 @@ export function ReviewStatusChips({
 }
 
 function assessmentPath(identifier: string, key: string): string {
-  return `/funnel/${identifier}/assess/${key}`;
+  return assessPath(identifier, key);
 }
 
 type OpenProps = SectionProps & {

@@ -62,7 +62,7 @@ def test_funnel_view_defaults_to_internal_roles(session: Session) -> None:
 
 def test_funnel_settings_are_seeded_once(session: Session) -> None:
     assert DEFAULT_SETTINGS["funnel.enabled"] == "false"
-    assert DEFAULT_SETTINGS["funnel.tab_label"] == "Funnel"
+    assert DEFAULT_SETTINGS["funnel.tab_label"] == "Projects"
     seed_settings(session)
     _set(session, "funnel.tab_label", "Pipeline")
     seed_settings(session)
@@ -120,7 +120,7 @@ def test_internal_users_read_funnel_settings(
     enabled = anon_client.get("/api/settings/funnel.enabled", headers=headers)
     label = anon_client.get("/api/settings/funnel.tab_label", headers=headers)
     assert enabled.json() == {"key": "funnel.enabled", "value": "false"}
-    assert label.json() == {"key": "funnel.tab_label", "value": "Funnel"}
+    assert label.json() == {"key": "funnel.tab_label", "value": "Projects"}
 
 
 @pytest.mark.parametrize(

@@ -23,13 +23,13 @@ import { AssessmentPage } from "../../src/funnel/AssessmentPage";
 
 function renderPage() {
   return render(
-    <MemoryRouter initialEntries={["/funnel/INN-0042/assess/pilot-check"]}>
+    <MemoryRouter initialEntries={["/projects/INN-0042/assess/pilot-check"]}>
       <Routes>
         <Route
-          path="/funnel/:identifier/assess/:checkpointKey"
+          path="/projects/:identifier/assess/:checkpointKey"
           element={<AssessmentPage />}
         />
-        <Route path="/funnel/:identifier" element={<div>project page</div>} />
+        <Route path="/projects/:identifier" element={<div>project page</div>} />
       </Routes>
     </MemoryRouter>,
   );
@@ -97,7 +97,9 @@ describe("AssessmentPage", () => {
       await screen.findByText("Answer for the pilot environment."),
     ).toBeVisible();
     const crumbs = screen.getByRole("navigation", { name: "Breadcrumb" });
-    expect(within(crumbs).getByRole("link", { name: "Funnel" })).toBeVisible();
+    expect(
+      within(crumbs).getByRole("link", { name: "Projects" }),
+    ).toBeVisible();
     expect(
       within(crumbs).getByRole("link", { name: "INN-0042" }),
     ).toBeVisible();

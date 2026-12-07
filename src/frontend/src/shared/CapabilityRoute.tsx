@@ -11,14 +11,14 @@ type Props = {
   children: ReactNode;
 };
 
-export const DEFAULT_FUNNEL_TAB_LABEL = "Funnel";
+export const DEFAULT_FUNNEL_TAB_LABEL = "Projects";
 
 export type FunnelAccess = {
   /** The `funnel.enabled` setting; false until read, and while the caller lacks `funnel_view`. */
   enabled: boolean;
   /** Caller holds the `funnel_view` capability AND `funnel.enabled` is true. */
   canView: boolean;
-  /** Value of `funnel.tab_label`, default "Funnel". */
+  /** Value of `funnel.tab_label`, default "Projects". */
   tabLabel: string;
   /** True while the settings are still being read. */
   isLoading: boolean;

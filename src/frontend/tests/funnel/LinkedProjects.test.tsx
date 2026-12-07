@@ -7,7 +7,7 @@ vi.mock("../../src/shared/CapabilityRoute", () => ({
   useFunnelAccess: () => ({
     enabled: access.canView,
     canView: access.canView,
-    tabLabel: "Funnel",
+    tabLabel: "Projects",
     isLoading: false,
   }),
 }));
@@ -66,7 +66,7 @@ describe("LinkedProjectsList", () => {
     );
     expect(
       screen.getByRole("link", { name: "INN-0042 Grid digital twin" }),
-    ).toHaveAttribute("href", "/funnel/INN-0042");
+    ).toHaveAttribute("href", "/projects/INN-0042");
     expect(screen.getByText("Demonstration")).toBeInTheDocument();
     expect(screen.getByText("Active")).toBeInTheDocument();
     expect(screen.getByText("Core enabler")).toBeInTheDocument();

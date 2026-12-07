@@ -9,6 +9,7 @@ import {
   type Proposal,
 } from "./proposalTypes";
 import styles from "./Proposals.module.css";
+import { proposalPath } from "./paths";
 
 type Props = {
   proposal: Proposal;
@@ -59,9 +60,7 @@ export function ProposalCard({
       <div className={styles.cardHead}>
         <span className={styles.cardName}>
           {linkTitle ? (
-            <Link to={`/funnel/proposals/${proposal.id}`}>
-              {proposal.title}
-            </Link>
+            <Link to={proposalPath(proposal.id)}>{proposal.title}</Link>
           ) : (
             proposal.title
           )}

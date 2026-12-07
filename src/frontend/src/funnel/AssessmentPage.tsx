@@ -28,6 +28,7 @@ import {
 } from "./assessmentTypes";
 import { ErrorNote, errorText, formatDate } from "./ProjectCommonSection";
 import styles from "./Assessment.module.css";
+import { projectPath, projectsPath } from "./paths";
 
 const AUTOSAVE_DELAY_MS = 800;
 const DEFAULT_WAIT_DAYS = 5;
@@ -106,7 +107,7 @@ function SubmitSummary({ view }: { view: AssessmentView }) {
   );
 }
 
-/** The self-assessment form of a checkpoint at `/funnel/:identifier/assess/:checkpointKey`. */
+/** The self-assessment form of a checkpoint at `/projects/:identifier/assess/:checkpointKey`. */
 export function AssessmentPage() {
   const { identifier = "", checkpointKey = "" } = useParams<{
     identifier: string;
@@ -229,7 +230,7 @@ export function AssessmentPage() {
         recommendation: recommendation.trim() || undefined,
       });
       navigate({
-        pathname: `/funnel/${identifier}`,
+        pathname: projectPath(identifier),
         hash: `#checkpoint-${checkpointKey}`,
       });
     } catch (e) {
@@ -248,9 +249,9 @@ export function AssessmentPage() {
 
   const breadcrumb = (
     <nav aria-label="Breadcrumb" className={styles.breadcrumb}>
-      <Link to="/funnel">Funnel</Link>
+      <Link to={projectsPath()}>Projects</Link>
       <span aria-hidden="true">›</span>
-      <Link to={`/funnel/${identifier}`}>{identifier}</Link>
+      <Link to={projectPath(identifier)}>{identifier}</Link>
       <span aria-hidden="true">›</span>
       <span>Self-assessment</span>
     </nav>
@@ -300,7 +301,7 @@ export function AssessmentPage() {
             : view.status === "decided" || view.status === "withdrawn"
               ? "This self-assessment is closed and read-only."
               : "You can read this self-assessment but not change it."}{" "}
-          <Link to={`/funnel/${identifier}#checkpoint-${checkpointKey}`}>
+          <Link to={`${projectPath(identifier)}#checkpoint-${checkpointKey}`}>
             Back to the project
           </Link>
         </p>
@@ -397,7 +398,7 @@ export function AssessmentPage() {
             Submit self-assessment
           </Button>
           <Link
-            to={`/funnel/${identifier}#checkpoint-${checkpointKey}`}
+            to={`${projectPath(identifier)}#checkpoint-${checkpointKey}`}
             className={`${styles.linkButton} ${styles.linkSecondary}`}
           >
             Back to the project

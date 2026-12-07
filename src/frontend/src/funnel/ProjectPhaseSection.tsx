@@ -26,6 +26,7 @@ import {
 } from "../api/funnel";
 import assessmentStyles from "./Assessment.module.css";
 import styles from "./ProjectPage.module.css";
+import { assessPath, reviewPath } from "./paths";
 
 type Props = SectionProps & { definition?: MethodDefinition | null };
 
@@ -265,7 +266,7 @@ function CheckpointBlock({
       <div className={styles.row}>
         {canAssess && (
           <Link
-            to={`/funnel/${detail.identifier}/assess/${checkpoint.key}`}
+            to={assessPath(detail.identifier, checkpoint.key)}
             className={assessmentStyles.linkButton}
           >
             {assessLabel}
@@ -283,7 +284,7 @@ function CheckpointBlock({
         )}
         {canReview && openAttempt && (
           <Link
-            to={`/funnel/${detail.identifier}/review/${openAttempt.id}`}
+            to={reviewPath(detail.identifier, openAttempt.id)}
             className={assessmentStyles.linkButton}
           >
             Review this self-assessment

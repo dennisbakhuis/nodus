@@ -7,7 +7,7 @@ vi.mock("../../src/shared/CapabilityRoute", () => ({
   useFunnelAccess: () => ({
     enabled: access.canView,
     canView: access.canView,
-    tabLabel: "Funnel",
+    tabLabel: "Projects",
     isLoading: false,
   }),
 }));
@@ -57,7 +57,7 @@ describe("Propose from a technology", () => {
       name: "Propose a project from this technology",
     });
     expect(link.getAttribute("href")).toMatch(
-      /^\/funnel\/propose\?technology=t1(&|$)/,
+      /^\/projects\/propose\?technology=t1(&|$)/,
     );
     expect(
       link.compareDocumentPosition(screen.getByText("Initiatives block")) &

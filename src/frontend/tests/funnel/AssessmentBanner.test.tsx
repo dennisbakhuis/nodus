@@ -140,7 +140,7 @@ describe("CheckpointStateBanner for self-assessments", () => {
     expect(screen.getByText(/Paused: waiting for your answer/)).toBeVisible();
     expect(
       screen.getByRole("link", { name: "Revise your answers" }),
-    ).toHaveAttribute("href", "/funnel/INN-0042/assess/pilot-check");
+    ).toHaveAttribute("href", "/projects/INN-0042/assess/pilot-check");
     const send = screen.getByRole("button", { name: "Send reply" });
     expect(send).toBeDisabled();
     fireEvent.change(screen.getByLabelText("Your reply"), {
@@ -287,6 +287,6 @@ describe("results of self-assessments", () => {
     expect(screen.getByText("Security team: Unsafe storage")).toBeVisible();
     expect(
       screen.getByRole("link", { name: "Revise and resubmit" }),
-    ).toHaveAttribute("href", "/funnel/INN-0042/assess/pilot-check");
+    ).toHaveAttribute("href", "/projects/INN-0042/assess/pilot-check");
   });
 });

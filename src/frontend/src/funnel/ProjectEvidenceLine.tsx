@@ -4,6 +4,7 @@ import { useFunnelAccess } from "../shared/CapabilityRoute";
 import { PROJECT_STATUS_LABELS } from "./projectTypes";
 import type { TechnologyEvidence } from "./radarTypes";
 import styles from "./RadarLinks.module.css";
+import { projectPath } from "./paths";
 
 type Props = {
   technologyId: string | null | undefined;
@@ -59,7 +60,7 @@ export function ProjectEvidenceLine({ technologyId }: Props) {
           {evidence.projects.map((p) => (
             <li key={p.identifier} className={styles.project}>
               <a
-                href={`/funnel/${encodeURIComponent(p.identifier)}`}
+                href={projectPath(p.identifier)}
                 target="_blank"
                 rel="noreferrer"
               >

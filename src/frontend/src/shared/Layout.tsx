@@ -16,6 +16,7 @@ import { ProfileCompletionModal } from "./ProfileCompletionModal";
 import { useFunnelAccess } from "./CapabilityRoute";
 import { downloadProjectsCsv } from "../funnel/projectRowsCsv";
 import { useFunnelBadge } from "../funnel/useFunnelBadge";
+import { projectsPath } from "../funnel/paths";
 
 export type NavGroup = "radar" | "funnel" | "manage";
 
@@ -80,7 +81,7 @@ export function Layout({ children }: Props) {
     { label: "List", to: "/list", group: "radar", visible: canViewList },
     {
       label: funnel.tabLabel,
-      to: "/funnel",
+      to: projectsPath(),
       group: "funnel",
       visible: funnel.canView,
       count: funnelBadge > 0 ? funnelBadge : undefined,
