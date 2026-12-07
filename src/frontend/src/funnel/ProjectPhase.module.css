@@ -1,0 +1,248 @@
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.blockTitle {
+  margin: 0;
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-brand-dark-blue);
+}
+
+.progressLine {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--font-size-sm);
+  color: var(--color-muted-text);
+}
+
+.bar {
+  flex: 0 1 220px;
+  height: 6px;
+  border-radius: var(--radius-full);
+  background: var(--color-neutral-bg);
+  border: 1px solid var(--color-neutral-border);
+  overflow: hidden;
+}
+
+.barFill {
+  display: block;
+  height: 100%;
+  background: var(--color-brand-bright-blue);
+}
+
+.steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.step {
+  border-top: 1px solid var(--color-border);
+  padding: var(--space-1) 0;
+}
+
+.step:first-child {
+  border-top: none;
+}
+
+.stepRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-2);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  font-size: var(--font-size-body);
+}
+
+.stepRow:hover {
+  background: var(--color-hover-bg);
+}
+
+.stepRow input {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  margin: 0;
+}
+
+.stepDetail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 0 var(--space-2) var(--space-2) 38px;
+}
+
+.slot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--font-size-sm);
+}
+
+.slotForm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-2);
+  max-width: 560px;
+}
+
+.slotForm label {
+  flex: 1;
+  min-width: 220px;
+}
+
+.addChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 10px;
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-full);
+  background: var(--color-white);
+  color: var(--color-brand-dark-blue);
+  font: inherit;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+}
+
+.addChip:hover {
+  background: var(--color-hover-bg);
+}
+
+.capped {
+  max-width: 560px;
+}
+
+.disclosure {
+  font-size: var(--font-size-sm);
+}
+
+.disclosure summary {
+  cursor: pointer;
+  color: var(--color-brand-dark-blue);
+  padding: 2px 0;
+}
+
+.disclosureBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2) 0 var(--space-1);
+  max-width: 640px;
+}
+
+.chipRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.cardTitleRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.collapsed {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  font-size: var(--font-size-sm);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-brand-near-white);
+}
+
+.textButton {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  color: var(--color-brand-dark-blue);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.moreMenu {
+  position: relative;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.checklist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: var(--font-size-sm);
+}
+
+.checklist li {
+  display: flex;
+  gap: var(--space-2);
+  align-items: baseline;
+}
+
+.tick {
+  flex: none;
+  width: 1.1em;
+  text-align: center;
+  color: var(--color-success-text);
+}
+
+.open {
+  flex: none;
+  width: 1.1em;
+  text-align: center;
+  color: var(--color-muted-text);
+}
+
+.hint {
+  margin: 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-muted-text);
+}
+
+.choice {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-body);
+  cursor: pointer;
+}
+
+.choice:hover {
+  background: var(--color-hover-bg);
+}
+
+.choice input {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  margin: 0;
+}

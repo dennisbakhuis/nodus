@@ -9,14 +9,26 @@ import {
   type SectionProps,
 } from "./ProjectCommonSection";
 import { ProjectCheckpointDialog } from "./ProjectCheckpointDialog";
-import { ProjectFieldsSection } from "./ProjectFieldsSection";
-import { deciderText } from "./PhaseBar";
+import { ProjectFieldsSection, countFields } from "./ProjectFieldsSection";
 import { CheckpointStateBanner } from "./CheckpointStateBanner";
 import { DeciderList } from "./DeciderList";
+import { Chip } from "./Chip";
+import { CheckpointGlyph } from "./CheckpointGlyph";
+import {
+  CheckpointHelp,
+  HelpDisclosure,
+  StepHelp,
+  deciderNames,
+} from "./CheckpointHelp";
+import { HelpMarkdown } from "../help/HelpMarkdown";
 import { ProjectDecideDialog } from "./ProjectDecideDialog";
 import { ProjectSubmitDialog } from "./ProjectSubmitDialog";
 import type { MethodDefinition } from "./methodTypes";
-import type { CheckpointView, CurrentStepView } from "./projectTypes";
+import {
+  pluralise,
+  type CheckpointView,
+  type CurrentStepView,
+} from "./projectTypes";
 import { submitCheckpoint } from "../api/decisions";
 import {
   advanceProject,
@@ -26,9 +38,12 @@ import {
 } from "../api/funnel";
 import assessmentStyles from "./Assessment.module.css";
 import styles from "./ProjectPage.module.css";
+import phaseStyles from "./ProjectPhase.module.css";
 import { assessPath, reviewPath } from "./paths";
 
 type Props = SectionProps & { definition?: MethodDefinition | null };
+
+const STEP_COUNT_WARNING = /step\(s\) of this phase are not done yet/;
 
 function DeliverableSlot({
   step,
@@ -43,57 +58,89 @@ function DeliverableSlot({
 } & SectionProps) {
   const saved = step.deliverable_values[deliverable.key] ?? "";
   const [value, setValue] = useState(saved);
+  const [editing, setEditing] = useState(false);
   const { busy, error, run } = useAction();
-  const dirty = value.trim() !== saved;
+  const isLink = deliverable.kind === "link";
+  const isUrl = /^https?:\/\//.test(saved);
 
   async function save(event: FormEvent) {
     event.preventDefault();
-    await run(() =>
+    const ok = await run(() =>
       apply(
         updateProjectStep(detail.identifier, step.key, {
           deliverables: { [deliverable.key]: value.trim() || null },
         }),
       ),
     );
+    if (ok) setEditing(false);
   }
 
+  const shown = saved ? (
+    isUrl ? (
+      <a href={saved} target="_blank" rel="noreferrer">
+        {saved}
+      </a>
+    ) : (
+      saved
+    )
+  ) : (
+    "not provided"
+  );
+
   if (readOnly) {
-    const isUrl = /^https?:\/\//.test(saved);
     return (
       <div className={styles.note}>
-        {deliverable.label}:{" "}
-        {saved ? (
-          isUrl ? (
-            <a href={saved} target="_blank" rel="noreferrer">
-              {saved}
-            </a>
-          ) : (
-            saved
-          )
-        ) : (
-          "not provided"
-        )}
+        {deliverable.label}: {shown}
       </div>
     );
   }
-  return (
-    <form className={styles.row} onSubmit={save}>
-      <label className={styles.label} style={{ flex: 1, minWidth: 220 }}>
-        {deliverable.label} ({deliverable.kind === "link" ? "link" : "text"})
-        <input
-          className={styles.input}
-          type={deliverable.kind === "link" ? "url" : "text"}
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-        />
-      </label>
-      {dirty && (
+  if (editing) {
+    return (
+      <form className={phaseStyles.slotForm} onSubmit={save}>
+        <label className={styles.label}>
+          {deliverable.label} ({isLink ? "link" : "text"})
+          <input
+            className={styles.input}
+            type={isLink ? "url" : "text"}
+            value={value}
+            autoFocus
+            onChange={(e) => setValue(e.target.value)}
+          />
+        </label>
         <Button type="submit" size="xs" disabled={busy}>
           Save {deliverable.label}
         </Button>
-      )}
-      <ErrorNote message={error} />
-    </form>
+        <Button
+          type="button"
+          size="xs"
+          variant="ghost"
+          onClick={() => {
+            setValue(saved);
+            setEditing(false);
+          }}
+        >
+          Cancel
+        </Button>
+        <ErrorNote message={error} />
+      </form>
+    );
+  }
+  return (
+    <div className={phaseStyles.slot}>
+      <span className={styles.note}>
+        {deliverable.label}
+        {saved ? ":" : ""}
+      </span>
+      {saved && <span>{shown}</span>}
+      <button
+        type="button"
+        className={phaseStyles.addChip}
+        aria-label={`${saved ? "Change" : "Add"} ${deliverable.label}`}
+        onClick={() => setEditing(true)}
+      >
+        {saved ? "Change" : isLink ? "Add link" : "Add text"}
+      </button>
+    </div>
   );
 }
 
@@ -105,27 +152,27 @@ function StepRow({
 }: { step: CurrentStepView; readOnly: boolean } & SectionProps) {
   const { busy, error, run } = useAction();
   return (
-    <li className={styles.item}>
-      <div className={styles.grow}>
-        <label className={styles.outcome}>
-          <input
-            type="checkbox"
-            checked={step.done}
-            disabled={readOnly || busy}
-            onChange={(e) =>
-              void run(() =>
-                apply(
-                  updateProjectStep(detail.identifier, step.key, {
-                    done: e.target.checked,
-                  }),
-                ),
-              )
-            }
-          />
-          <span className={step.done ? styles.done : undefined}>
-            {step.label}
-          </span>
-        </label>
+    <li className={phaseStyles.step}>
+      <label className={phaseStyles.stepRow}>
+        <input
+          type="checkbox"
+          checked={step.done}
+          disabled={readOnly || busy}
+          onChange={(e) =>
+            void run(() =>
+              apply(
+                updateProjectStep(detail.identifier, step.key, {
+                  done: e.target.checked,
+                }),
+              ),
+            )
+          }
+        />
+        <span className={step.done ? styles.done : undefined}>
+          {step.label}
+        </span>
+      </label>
+      <div className={phaseStyles.stepDetail}>
         {step.description && <p className={styles.note}>{step.description}</p>}
         {step.done && step.done_by_name && (
           <p className={styles.note}>
@@ -143,10 +190,55 @@ function StepRow({
             apply={apply}
           />
         ))}
+        <StepHelp help={step.help} />
         <ErrorNote message={error} />
       </div>
     </li>
   );
+}
+
+function StatusChip({ checkpoint }: { checkpoint: CheckpointView }) {
+  const attempt = checkpoint.open_attempt;
+  if (checkpoint.passed) {
+    const date = checkpoint.latest_decision?.decision_date;
+    return (
+      <Chip tone="success" icon={"\u2713"}>
+        Passed{date ? ` ${formatDate(date)}` : ""}
+      </Chip>
+    );
+  }
+  if (attempt) {
+    const reviewing =
+      attempt.review_mode === "window" || attempt.review_mode === "decide";
+    return (
+      <Chip tone="info">
+        {reviewing ? "Under review" : "Waiting for decision"}
+      </Chip>
+    );
+  }
+  if (checkpoint.state === "not_passed") {
+    return (
+      <Chip tone="warning" icon={"\u21A9"}>
+        Returned
+      </Chip>
+    );
+  }
+  return (
+    <Chip tone="neutral">{checkpoint.required ? "To do" : "Optional"}</Chip>
+  );
+}
+
+function DeciderChip({ checkpoint }: { checkpoint: CheckpointView }) {
+  switch (checkpoint.rule) {
+    case "team_records":
+      return <Chip tone="neutral">Your team checks this itself</Chip>;
+    case "auto_if_safe":
+      return <Chip tone="neutral">Automatic when no review is needed</Chip>;
+    case "objection_window":
+      return <Chip tone="neutral">Can object: {deciderNames(checkpoint)}</Chip>;
+    default:
+      return <Chip tone="neutral">Decides: {deciderNames(checkpoint)}</Chip>;
+  }
 }
 
 function CheckpointBlock({
@@ -154,7 +246,10 @@ function CheckpointBlock({
   detail,
   apply,
   definition,
-}: { checkpoint: CheckpointView } & Props) {
+  isNext,
+}: { checkpoint: CheckpointView; isNext: boolean } & Props) {
+  const [expanded, setExpanded] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [mode, setMode] = useState<
     "team" | "behalf" | "submit" | "decide" | null
   >(null);
@@ -209,40 +304,74 @@ function CheckpointBlock({
     !checkpoint.can_decide &&
     checkpoint.excluded_reason;
 
+  const emptyTeam = checkpoint.deciders.find(
+    (d) => d.kind === "team" && d.bound && d.team && d.members.length === 0,
+  );
+  const primary = isNext ? "primary" : "secondary";
+
+  if (checkpoint.passed && !expanded) {
+    return (
+      <div
+        className={phaseStyles.collapsed}
+        id={`checkpoint-${checkpoint.key}`}
+      >
+        <CheckpointGlyph rule={checkpoint.rule} />
+        <strong>{checkpoint.label}</strong>
+        <StatusChip checkpoint={checkpoint} />
+        {latest?.outcome_label && (
+          <span className={styles.note}>{latest.outcome_label}</span>
+        )}
+        <button
+          type="button"
+          className={phaseStyles.textButton}
+          aria-expanded={false}
+          aria-label={`Show ${checkpoint.label}`}
+          onClick={() => setExpanded(true)}
+        >
+          Show
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className={styles.checkpoint} id={`checkpoint-${checkpoint.key}`}>
-      <div className={styles.cardHeader}>
+      <div className={phaseStyles.cardTitleRow}>
+        <CheckpointGlyph rule={checkpoint.rule} />
         <strong>{checkpoint.label}</strong>
-        <span className={styles.note}>
-          {checkpoint.passed
-            ? "Passed"
-            : openAttempt
-              ? reviewing
-                ? "Under review"
-                : "Waiting for decision"
-              : checkpoint.required
-                ? "Required"
-                : "Optional"}
-        </span>
+        <StatusChip checkpoint={checkpoint} />
+        <DeciderChip checkpoint={checkpoint} />
+        {checkpoint.passed && (
+          <button
+            type="button"
+            className={phaseStyles.textButton}
+            aria-expanded
+            aria-label={`Hide ${checkpoint.label}`}
+            onClick={() => setExpanded(false)}
+          >
+            Hide
+          </button>
+        )}
       </div>
       {checkpoint.description && (
         <p className={styles.note}>{checkpoint.description}</p>
       )}
-      {checkpoint.rule === "authority_decides" &&
-      checkpoint.deciders.length > 0 ? (
-        <DeciderList authorities={checkpoint.deciders} showStatus />
+      {openAttempt ? (
+        <DeciderList
+          authorities={checkpoint.deciders}
+          showStatus
+          isAdmin={p.is_admin}
+        />
       ) : (
-        <p className={styles.note}>{deciderText(checkpoint)}</p>
-      )}
-      {checkpoint.rule !== "team_records" &&
-        !(
-          checkpoint.rule === "authority_decides" &&
-          checkpoint.deciders.length > 0
-        ) && (
-          <p className={styles.note}>
-            The decision is recorded by that authority.
+        emptyTeam &&
+        p.is_admin && (
+          <p className={styles.warning}>
+            {emptyTeam.team?.name} has no members, so only an administrator can
+            decide. <Link to="/manage/teams">Add members in Manage, Teams</Link>
+            .
           </p>
-        )}
+        )
+      )}
       {openAttempt && (
         <CheckpointStateBanner
           detail={detail}
@@ -257,7 +386,7 @@ function CheckpointBlock({
         </p>
       )}
       {excluded && <p className={styles.note}>{checkpoint.excluded_reason}</p>}
-      {latest && (
+      {latest && !checkpoint.passed && (
         <p className={styles.note}>
           Latest result: {latest.outcome_label ?? "recorded"} on{" "}
           {formatDate(latest.decision_date)}
@@ -273,12 +402,12 @@ function CheckpointBlock({
           </Link>
         )}
         {canTeam && (
-          <Button size="sm" onClick={() => setMode("team")}>
+          <Button size="sm" variant={primary} onClick={() => setMode("team")}>
             Record result
           </Button>
         )}
         {canSubmit && (
-          <Button size="sm" onClick={() => setMode("submit")}>
+          <Button size="sm" variant={primary} onClick={() => setMode("submit")}>
             Submit for decision
           </Button>
         )}
@@ -291,20 +420,49 @@ function CheckpointBlock({
           </Link>
         )}
         {canDecide && (
-          <Button size="sm" onClick={() => setMode("decide")}>
+          <Button size="sm" variant={primary} onClick={() => setMode("decide")}>
             Record decision
           </Button>
         )}
         {canBehalf && !openAttempt && (
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={() => setMode("behalf")}
+          <div
+            className={phaseStyles.moreMenu}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") setMoreOpen(false);
+            }}
           >
-            Record on behalf…
-          </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-haspopup="menu"
+              aria-expanded={moreOpen}
+              onClick={() => setMoreOpen((v) => !v)}
+            >
+              More
+            </Button>
+            {moreOpen && (
+              <div role="menu" className={styles.menuList}>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className={styles.menuItem}
+                  onClick={() => {
+                    setMoreOpen(false);
+                    setMode("behalf");
+                  }}
+                >
+                  Record a decision taken elsewhere
+                </button>
+              </div>
+            )}
+          </div>
         )}
       </div>
+      <CheckpointHelp
+        checkpoint={checkpoint}
+        detail={detail}
+        definition={definition}
+      />
       {mode === "submit" && (
         <ProjectSubmitDialog
           open
@@ -354,7 +512,33 @@ function CheckpointBlock({
   );
 }
 
-/** The current phase: steps, deliverables, fields and checkpoints. */
+function Progress({ done, total }: { done: number; total: number }) {
+  const left = total - done;
+  return (
+    <div className={phaseStyles.progressLine}>
+      <span
+        className={phaseStyles.bar}
+        role="progressbar"
+        aria-label="Steps done"
+        aria-valuemin={0}
+        aria-valuemax={total}
+        aria-valuenow={done}
+      >
+        <span
+          className={phaseStyles.barFill}
+          style={{ width: `${total === 0 ? 0 : (done / total) * 100}%` }}
+        />
+      </span>
+      <span>
+        {left === 0
+          ? `All ${total} ${total === 1 ? "step" : "steps"} done`
+          : `${left} ${left === 1 ? "step" : "steps"} still to do`}
+      </span>
+    </div>
+  );
+}
+
+/** The current phase: steps, deliverables, fields and checkpoints in three blocks. */
 export function ProjectPhaseSection({ detail, apply, definition }: Props) {
   const phase = detail.current_phase;
   const { busy, error, run } = useAction();
@@ -371,60 +555,114 @@ export function ProjectPhaseSection({ detail, apply, definition }: Props) {
     phase.can_advance_without_checkpoint &&
     detail.permissions.can_advance &&
     !archived;
+  const problems = detail.warnings.filter((w) => !STEP_COUNT_WARNING.test(w));
+  const stepsDone = phase.steps.filter((s) => s.done).length;
+  const fieldCount = countFields(detail, fieldKeys);
+  const passed = phase.checkpoints.filter((c) => c.passed).length;
+  const nextKey = phase.checkpoints.find((c) => !c.passed)?.key ?? null;
+  const hasFields = fieldCount.total > 0;
+  const hasCheckpoints = phase.checkpoints.length > 0;
+  const fieldsNumber = 2;
+  const decisionNumber = hasFields ? 3 : 2;
 
   return (
     <SectionCard id="project-phase" title={`Current phase: ${phase.label}`}>
       {phase.description && <p style={{ margin: 0 }}>{phase.description}</p>}
-      {detail.warnings.length > 0 && (
+      {phase.help?.trim() && (
+        <HelpDisclosure summary="About this phase">
+          <HelpMarkdown source={phase.help} variant="compact" />
+        </HelpDisclosure>
+      )}
+      {problems.length > 0 && (
         <div className={styles.warnings}>
-          {detail.warnings.map((w) => (
+          {problems.map((w) => (
             <p key={w} className={styles.warning}>
               {w}
             </p>
           ))}
         </div>
       )}
-      {phase.steps.length > 0 ? (
-        <ul className={styles.list} aria-label="Steps">
-          {phase.steps.map((step) => (
-            <StepRow
-              key={step.key}
-              step={step}
-              readOnly={readOnly}
+      <section className={phaseStyles.block} aria-labelledby="phase-block-work">
+        {phase.steps.length > 0 ? (
+          <>
+            <h3 id="phase-block-work" className={phaseStyles.blockTitle}>
+              1. Do the work ({stepsDone} of{" "}
+              {pluralise(phase.steps.length, "step")})
+            </h3>
+            <Progress done={stepsDone} total={phase.steps.length} />
+            <ul className={phaseStyles.steps} aria-label="Steps">
+              {phase.steps.map((step) => (
+                <StepRow
+                  key={step.key}
+                  step={step}
+                  readOnly={readOnly}
+                  detail={detail}
+                  apply={apply}
+                />
+              ))}
+            </ul>
+          </>
+        ) : (
+          <>
+            <h3 id="phase-block-work" className={phaseStyles.blockTitle}>
+              1. Do the work
+            </h3>
+            <p className={styles.note}>No steps apply in this phase.</p>
+          </>
+        )}
+      </section>
+      {hasFields && (
+        <section
+          className={phaseStyles.block}
+          aria-labelledby="phase-block-details"
+        >
+          <h3 id="phase-block-details" className={phaseStyles.blockTitle}>
+            {fieldsNumber}. Fill in the details ({fieldCount.filled} of{" "}
+            {fieldCount.total})
+          </h3>
+          <ProjectFieldsSection
+            detail={detail}
+            apply={apply}
+            fieldKeys={fieldKeys}
+            readOnly={readOnly}
+            showTitle={false}
+          />
+        </section>
+      )}
+      {(hasCheckpoints || canAdvance) && (
+        <section
+          className={phaseStyles.block}
+          aria-labelledby="phase-block-decision"
+        >
+          <h3 id="phase-block-decision" className={phaseStyles.blockTitle}>
+            {decisionNumber}. Get the decision
+            {hasCheckpoints
+              ? ` (${passed} of ${pluralise(phase.checkpoints.length, "checkpoint")})`
+              : ""}
+          </h3>
+          {phase.checkpoints.map((checkpoint) => (
+            <CheckpointBlock
+              key={checkpoint.key}
+              checkpoint={checkpoint}
+              isNext={checkpoint.key === nextKey}
               detail={detail}
               apply={apply}
+              definition={definition}
             />
           ))}
-        </ul>
-      ) : (
-        <p className={styles.note}>No steps apply in this phase.</p>
-      )}
-      <ProjectFieldsSection
-        detail={detail}
-        apply={apply}
-        fieldKeys={fieldKeys}
-        readOnly={readOnly}
-      />
-      {phase.checkpoints.map((checkpoint) => (
-        <CheckpointBlock
-          key={checkpoint.key}
-          checkpoint={checkpoint}
-          detail={detail}
-          apply={apply}
-          definition={definition}
-        />
-      ))}
-      {canAdvance && (
-        <div>
-          <Button
-            disabled={busy}
-            onClick={() =>
-              void run(() => apply(advanceProject(detail.identifier)))
-            }
-          >
-            Move to next phase
-          </Button>
-        </div>
+          {canAdvance && (
+            <div>
+              <Button
+                disabled={busy}
+                onClick={() =>
+                  void run(() => apply(advanceProject(detail.identifier)))
+                }
+              >
+                Move to next phase
+              </Button>
+            </div>
+          )}
+        </section>
       )}
       <ErrorNote message={error} />
     </SectionCard>

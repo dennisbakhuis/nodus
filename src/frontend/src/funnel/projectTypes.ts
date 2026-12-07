@@ -222,8 +222,10 @@ export type CheckpointView = {
   key: string;
   label: string;
   description: string;
+  help?: string | null;
   position: CheckpointPosition;
   rule: CheckpointRule;
+  wait_days?: number | null;
   authorities: CheckpointAuthority[];
   outcomes: ProjectOutcome[];
   criteria: { key: string; label: string }[];
@@ -362,6 +364,7 @@ export type CurrentStepView = {
   key: string;
   label: string;
   description: string;
+  help?: string | null;
   deliverables: { key: string; label: string; kind: DeliverableKind }[];
   fields: string[];
   done: boolean;
@@ -376,6 +379,7 @@ export type CurrentPhaseView = {
   group: string | null;
   index: number;
   description: string;
+  help?: string | null;
   steps: CurrentStepView[];
   checkpoints: CheckpointView[];
   phase_end_checkpoint_key: string | null;
@@ -642,3 +646,18 @@ export type PersonOption = {
 };
 
 export type FunnelErrorBody = { detail: string | unknown[] };
+
+/**
+ * Count with a noun, pluralised.
+ *
+ * @param count - The number.
+ * @param noun - Singular noun.
+ * @param plural - Plural form; defaults to the noun with an s.
+ */
+export function pluralise(
+  count: number,
+  noun: string,
+  plural = `${noun}s`,
+): string {
+  return `${count} ${count === 1 ? noun : plural}`;
+}

@@ -646,8 +646,10 @@ def _checkpoint_view(
         "key": checkpoint.key,
         "label": checkpoint.label,
         "description": checkpoint.description,
+        "help": checkpoint.help,
         "position": position,
         "rule": checkpoint.rule,
+        "wait_days": checkpoint.wait_days,
         "authorities": [
             {
                 "key": key,
@@ -704,6 +706,7 @@ def _current_phase(
                 "group": None,
                 "index": phase_index(definition, project.phase_key),
                 "description": "",
+                "help": None,
                 "steps": [],
                 "checkpoints": [],
                 "phase_end_checkpoint_key": None,
@@ -723,6 +726,7 @@ def _current_phase(
                 "key": step.key,
                 "label": step.label,
                 "description": step.description,
+                "help": step.help,
                 "deliverables": [
                     {"key": d.key, "label": d.label, "kind": d.kind} for d in step.deliverables
                 ],
@@ -756,6 +760,7 @@ def _current_phase(
         "group": phase.group,
         "index": phase_index(definition, phase.key),
         "description": phase.description,
+        "help": phase.help,
         "steps": steps,
         "checkpoints": views,
         "phase_end_checkpoint_key": closing,

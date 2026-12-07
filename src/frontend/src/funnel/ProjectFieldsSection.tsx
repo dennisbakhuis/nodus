@@ -8,8 +8,41 @@ import {
 import type { ProjectFieldView } from "./projectTypes";
 import { patchProject } from "../api/funnel";
 import styles from "./ProjectPage.module.css";
+import phaseStyles from "./ProjectPhase.module.css";
 
-type Props = SectionProps & { fieldKeys: string[]; readOnly: boolean };
+type Props = SectionProps & {
+  fieldKeys: string[];
+  readOnly: boolean;
+  showTitle?: boolean;
+};
+
+/**
+ * Count how many of the given fields have a value.
+ *
+ * Parameters
+ * ----------
+ * detail
+ *     The project detail.
+ * fieldKeys
+ *     Keys of the fields to count.
+ *
+ * Returns
+ * -------
+ * object
+ *     `filled` and `total` of the fields that exist on the project.
+ */
+export function countFields(
+  detail: SectionProps["detail"],
+  fieldKeys: string[],
+): { filled: number; total: number } {
+  const fields = detail.fields.filter((f) => fieldKeys.includes(f.key));
+  const filled = fields.filter((f) => {
+    const value = detail.field_values[f.key];
+    if (Array.isArray(value)) return value.length > 0;
+    return value !== null && value !== undefined && value !== "";
+  }).length;
+  return { filled, total: fields.length };
+}
 
 function asText(value: unknown): string {
   return value === null || value === undefined ? "" : String(value);
@@ -151,6 +184,7 @@ export function ProjectFieldsSection({
   apply,
   fieldKeys,
   readOnly,
+  showTitle = true,
 }: Props) {
   const [draft, setDraft] = useState<Record<string, unknown>>({});
   const { busy, error, run } = useAction();
@@ -174,10 +208,10 @@ export function ProjectFieldsSection({
 
   return (
     <form className={styles.form} style={{ maxWidth: "none" }} onSubmit={save}>
-      <strong>Fields for this phase</strong>
+      {showTitle && <strong>Fields for this phase</strong>}
       <div className={styles.formGrid}>
         {fields.map((field) => (
-          <div key={field.key}>
+          <div key={field.key} className={phaseStyles.capped}>
             <FieldInput
               field={field}
               disabled={readOnly}

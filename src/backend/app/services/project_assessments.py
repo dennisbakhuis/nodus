@@ -473,6 +473,7 @@ def _questionnaire_dict(
         "key": questionnaire.key,
         "label": questionnaire.label,
         "intro": questionnaire.intro,
+        "help": questionnaire.help,
         "sections": [
             {"key": s.key, "label": s.label, "description": s.description}
             for s in questionnaire.sections

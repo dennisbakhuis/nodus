@@ -1,6 +1,8 @@
 import { formatDate } from "./ProjectCommonSection";
 import type { AttemptBase } from "./decisionTypes";
+import { submissionWording } from "./assessmentTypes";
 import styles from "./ProjectPage.module.css";
+import phaseStyles from "./ProjectPhase.module.css";
 
 /**
  * Show a field value as text.
@@ -13,6 +15,53 @@ export function displayValue(value: unknown): string {
   if (Array.isArray(value)) return value.map(displayValue).join(", ");
   if (typeof value === "object") return JSON.stringify(value);
   return String(value);
+}
+
+export type ChecklistStep = {
+  key: string;
+  label: string;
+  done: boolean;
+  deliverables: { key: string; label: string; value: string | null }[];
+};
+
+/** Steps as a tick or open-circle checklist, with each deliverable under its step. */
+export function StepChecklist({
+  steps,
+  label,
+}: {
+  steps: ChecklistStep[];
+  label: string;
+}) {
+  return (
+    <ul className={phaseStyles.checklist} aria-label={label}>
+      {steps.map((step) => (
+        <li key={step.key}>
+          <span
+            className={step.done ? phaseStyles.tick : phaseStyles.open}
+            aria-hidden="true"
+          >
+            {step.done ? "\u2713" : "\u25CB"}
+          </span>
+          <span>
+            <span className={phaseStyles.srOnly}>
+              {step.done ? "Done: " : "Not done: "}
+            </span>
+            {step.label}
+            {step.deliverables.map((d) => (
+              <span
+                key={d.key}
+                className={styles.note}
+                style={{ display: "block" }}
+              >
+                {d.label}:{" "}
+                {d.value ? <Linkish value={d.value} /> : "not provided"}
+              </span>
+            ))}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 function Linkish({ value }: { value: string }) {
@@ -34,7 +83,9 @@ export function AttemptEvidence({ attempt }: { attempt: AttemptBase }) {
         <strong>{attempt.ask}</strong>
       </p>
       <p className={styles.note}>
-        Submitted
+        {submissionWording(attempt.attempt_no)
+          ? `${submissionWording(attempt.attempt_no)?.replace(/^./, (c) => c.toUpperCase())}`
+          : "Submitted"}
         {attempt.submitted_by_name ? ` by ${attempt.submitted_by_name}` : ""}
         {attempt.submitted_at ? ` on ${formatDate(attempt.submitted_at)}` : ""}
         {attempt.target_date
@@ -67,19 +118,7 @@ export function AttemptEvidence({ attempt }: { attempt: AttemptBase }) {
             {snapshot.phase_label} as submitted on{" "}
             {formatDate(snapshot.taken_at)}
           </strong>
-          <ul className={styles.list} aria-label="Steps at submission">
-            {snapshot.steps.map((step) => (
-              <li key={step.key} className={styles.note}>
-                {step.done ? "Done" : "Not done"}: {step.label}
-                {step.deliverables.map((d) => (
-                  <div key={d.key}>
-                    {d.label}:{" "}
-                    {d.value ? <Linkish value={d.value} /> : "not provided"}
-                  </div>
-                ))}
-              </li>
-            ))}
-          </ul>
+          <StepChecklist steps={snapshot.steps} label="Steps at submission" />
           {snapshot.fields.length > 0 && (
             <dl className={styles.meta} aria-label="Fields at submission">
               {snapshot.fields.map((f) => (

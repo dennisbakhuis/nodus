@@ -37,7 +37,7 @@ export function ProjectDecideDialog({
     checkpoint.decide_as.length > 0 &&
     checkpoint.decide_as.every((d) => d.mode === "admin_override");
   const warning = overrideOnly
-    ? "You are not one of the deciders for this authority. This is recorded as an administrative override and is logged."
+    ? "You are not one of the deciders. This is recorded as an override by an administrator and is logged."
     : null;
 
   return (

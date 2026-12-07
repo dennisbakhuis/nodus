@@ -18,6 +18,7 @@ import type {
 } from "./projectTypes";
 import { describeOutcomeEffect } from "./outcomeText";
 import styles from "./ProjectPage.module.css";
+import phaseStyles from "./ProjectPhase.module.css";
 
 type Props = {
   open: boolean;
@@ -130,7 +131,7 @@ export function ProjectCheckpointDialog({
       onClose={onClose}
       title={
         onBehalf
-          ? `Record on behalf: ${checkpoint.label}`
+          ? `Record a decision taken elsewhere: ${checkpoint.label}`
           : `Record result: ${checkpoint.label}`
       }
     >
@@ -141,11 +142,11 @@ export function ProjectCheckpointDialog({
         {onBehalf && (
           <>
             <p className={styles.warning}>
-              This is an administrative record on behalf of the authority. It is
-              logged and marked as such in the decisions.
+              This is recorded by an administrator for a decision taken
+              elsewhere. It is logged and marked as such in the decisions.
             </p>
             <label className={styles.label}>
-              Recorded on behalf of (required)
+              Who took the decision (required)
               <input
                 className={styles.input}
                 value={behalfText}
@@ -155,7 +156,7 @@ export function ProjectCheckpointDialog({
             </label>
             {checkpoint.authorities.length > 1 && (
               <label className={styles.label}>
-                Authority
+                Decision-maker
                 <select
                   className={styles.input}
                   value={authorityKey}
@@ -176,7 +177,7 @@ export function ProjectCheckpointDialog({
           <fieldset className={styles.outcomes}>
             <legend>Criteria</legend>
             {checkpoint.criteria.map((c) => (
-              <label key={c.key} className={styles.outcome}>
+              <label key={c.key} className={phaseStyles.choice}>
                 <input
                   type="checkbox"
                   checked={Boolean(ticked[c.key])}
@@ -199,7 +200,7 @@ export function ProjectCheckpointDialog({
         <fieldset className={styles.outcomes}>
           <legend>Outcome (required)</legend>
           {checkpoint.outcomes.map((o) => (
-            <label key={o.key} className={styles.outcome}>
+            <label key={o.key} className={phaseStyles.choice}>
               <input
                 type="radio"
                 name="outcome"
@@ -316,7 +317,7 @@ export function ProjectCheckpointDialog({
         <ErrorNote message={error} />
         <div className={styles.row}>
           <Button type="submit" disabled={!valid || busy}>
-            {onBehalf ? "Record on behalf" : "Record result"}
+            {onBehalf ? "Record the decision" : "Record result"}
           </Button>
           <Button type="button" variant="secondary" onClick={onClose}>
             Cancel

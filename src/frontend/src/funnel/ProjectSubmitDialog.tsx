@@ -2,12 +2,17 @@ import { useState, type FormEvent } from "react";
 import { Button } from "../shared/Button";
 import { Modal } from "../shared/Modal";
 import { Textarea } from "../shared/Textarea";
-import { displayValue } from "./AttemptEvidence";
+import { StepChecklist, displayValue } from "./AttemptEvidence";
 import { ErrorNote, useAction } from "./ProjectCommonSection";
-import { authorityNames } from "./decisionTypes";
+import { deciderNames } from "./CheckpointHelp";
 import type { EvidenceLink, SubmitBody } from "./decisionTypes";
-import type { CheckpointView, ProjectDetail } from "./projectTypes";
+import {
+  pluralise,
+  type CheckpointView,
+  type ProjectDetail,
+} from "./projectTypes";
 import styles from "./ProjectPage.module.css";
+import phaseStyles from "./ProjectPhase.module.css";
 
 type Props = {
   open: boolean;
@@ -18,34 +23,31 @@ type Props = {
 };
 
 /**
- * List what is incomplete in the phase, as hints that never block a submission.
+ * One summary line of what is incomplete in the phase; never blocks a submission.
  *
  * @param detail - The project detail.
  */
-export function submissionWarnings(detail: ProjectDetail): string[] {
+export function submissionSummary(detail: ProjectDetail): string {
   const phase = detail.current_phase;
-  const warnings: string[] = [];
-  const open = phase.steps.filter((s) => !s.done);
-  if (open.length > 0) {
-    warnings.push(
-      `${open.length} of ${phase.steps.length} steps are not done yet.`,
-    );
-  }
-  const emptySlots = phase.steps.flatMap((s) =>
+  const done = phase.steps.filter((s) => s.done).length;
+  const missingDeliverables = phase.steps.flatMap((s) =>
     s.deliverables.filter((d) => !s.deliverable_values[d.key]),
-  );
-  if (emptySlots.length > 0) {
-    warnings.push(
-      `Deliverables not provided: ${emptySlots.map((d) => d.label).join(", ")}.`,
-    );
+  ).length;
+  const emptyFields = detail.fields.filter((f) => f.missing).length;
+  const parts = [`${done} of ${pluralise(phase.steps.length, "step")} done`];
+  if (missingDeliverables > 0) {
+    parts.push(`${pluralise(missingDeliverables, "deliverable")} missing`);
   }
-  const missingFields = detail.fields.filter((f) => f.missing);
-  if (missingFields.length > 0) {
-    warnings.push(
-      `Fields still empty: ${missingFields.map((f) => f.label).join(", ")}.`,
-    );
+  if (emptyFields > 0) {
+    parts.push(`${pluralise(emptyFields, "field")} still empty`);
   }
-  return warnings;
+  const complete =
+    done === phase.steps.length &&
+    missingDeliverables === 0 &&
+    emptyFields === 0;
+  return complete
+    ? "Everything in this phase is done."
+    : `${parts.join(", ")}. You can still submit.`;
 }
 
 /** Submit a checkpoint for a decision by its authority, showing what gets frozen. */
@@ -61,7 +63,7 @@ export function ProjectSubmitDialog({
   const [targetDate, setTargetDate] = useState("");
   const { busy, error, run } = useAction();
   const phase = detail.current_phase;
-  const warnings = submissionWarnings(detail);
+  const summary = submissionSummary(detail);
   const filledFields = detail.fields.filter(
     (f) => !f.missing && detail.field_values[f.key] != null,
   );
@@ -97,24 +99,26 @@ export function ProjectSubmitDialog({
     >
       <form className={styles.form} onSubmit={submit}>
         <p className={styles.note}>
-          {authorityNames({ authorities: checkpoint.authorities })} will decide.
-          What follows is frozen when you submit; later changes to the project
-          do not alter what they see.
+          {deciderNames(checkpoint)}{" "}
+          {checkpoint.deciders.length > 1 ? "decide" : "decides"}. They see the
+          project as it is at the moment you submit.
         </p>
-        <section aria-label="What will be frozen" className={styles.form}>
+        <section aria-label="What they will see" className={styles.form}>
           <strong>{phase.label} as it stands</strong>
-          <ul className={styles.list} aria-label="Steps">
-            {phase.steps.map((s) => (
-              <li key={s.key} className={styles.note}>
-                {s.done ? "Done" : "Not done"}: {s.label}
-                {s.deliverables.map((d) => (
-                  <div key={d.key}>
-                    {d.label}: {s.deliverable_values[d.key] || "not provided"}
-                  </div>
-                ))}
-              </li>
-            ))}
-          </ul>
+          <StepChecklist
+            label="Steps"
+            steps={phase.steps.map((s) => ({
+              key: s.key,
+              label: s.label,
+              done: s.done,
+              deliverables: s.deliverables.map((d) => ({
+                key: d.key,
+                label: d.label,
+                value: s.deliverable_values[d.key] || null,
+              })),
+            }))}
+          />
+          <p className={styles.note}>{summary}</p>
           {filledFields.length > 0 && (
             <dl className={styles.meta} aria-label="Fields">
               {filledFields.map((f) => (
@@ -126,22 +130,19 @@ export function ProjectSubmitDialog({
             </dl>
           )}
         </section>
-        {warnings.length > 0 && (
-          <div className={styles.warnings} aria-label="Gentle warnings">
-            {warnings.map((w) => (
-              <p key={w} className={styles.warning}>
-                {w} You can still submit.
-              </p>
-            ))}
-          </div>
-        )}
-        <Textarea
-          label="Recommendation (required)"
-          rows={4}
-          value={recommendation}
-          maxLength={4000}
-          onChange={(e) => setRecommendation(e.target.value)}
-        />
+        <div className={styles.form}>
+          <Textarea
+            label="Recommendation (required)"
+            rows={4}
+            value={recommendation}
+            maxLength={4000}
+            aria-describedby="recommendation-hint"
+            onChange={(e) => setRecommendation(e.target.value)}
+          />
+          <p id="recommendation-hint" className={phaseStyles.hint}>
+            What do you ask them to decide, and why?
+          </p>
+        </div>
         <div className={styles.form}>
           <strong>Evidence links</strong>
           {evidence.map((e, i) => (

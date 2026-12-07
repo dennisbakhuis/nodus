@@ -1,13 +1,18 @@
+import { Link } from "react-router-dom";
 import { formatDate } from "./ProjectCommonSection";
 import type { AuthorityState } from "./decisionTypes";
 import styles from "./ProjectPage.module.css";
 
-type Props = { authorities: AuthorityState[]; showStatus?: boolean };
+type Props = {
+  authorities: AuthorityState[];
+  showStatus?: boolean;
+  isAdmin?: boolean;
+};
 
 function statusText(authority: AuthorityState): string | null {
   if (authority.status === "pending") return null;
   const who = authority.admin_override
-    ? `${authority.decided_by_name ?? "An administrator"} (administrative record)`
+    ? `${authority.decided_by_name ?? "An administrator"} (recorded by an administrator)`
     : (authority.decided_by_name ?? "recorded");
   const on = authority.decided_at
     ? ` on ${formatDate(authority.decided_at)}`
@@ -15,16 +20,30 @@ function statusText(authority: AuthorityState): string | null {
   return `${authority.outcome_label ?? "Recorded"} by ${who}${on}`;
 }
 
-function Holders({ authority }: { authority: AuthorityState }) {
+function Holders({
+  authority,
+  isAdmin,
+}: {
+  authority: AuthorityState;
+  isAdmin: boolean;
+}) {
   if (authority.kind === "team") {
     if (!authority.bound || !authority.team) {
       return (
         <span className={styles.note}>
-          No team is bound to this authority yet; ask an administrator.
+          No team is linked yet; ask an administrator.
         </span>
       );
     }
     const count = authority.members.length;
+    if (count === 0) {
+      return isAdmin ? (
+        <span className={styles.warning}>
+          {authority.team.name} has no members, so only an administrator can
+          decide. <Link to="/manage/teams">Add members in Manage, Teams</Link>.
+        </span>
+      ) : null;
+    }
     return (
       <details>
         <summary>
@@ -61,8 +80,16 @@ function Holders({ authority }: { authority: AuthorityState }) {
   );
 }
 
-/** Who decides at a checkpoint: the bound team and its members, or the role holders. */
-export function DeciderList({ authorities, showStatus = false }: Props) {
+/**
+ * Who decides at a checkpoint: the bound team and its members, or the role holders.
+ *
+ * The empty-team warning is shown to administrators only.
+ */
+export function DeciderList({
+  authorities,
+  showStatus = false,
+  isAdmin = false,
+}: Props) {
   if (authorities.length === 0) return null;
   return (
     <ul className={styles.list} aria-label="Deciders">
@@ -71,8 +98,12 @@ export function DeciderList({ authorities, showStatus = false }: Props) {
         return (
           <li key={authority.key} className={styles.note}>
             <strong>Decided by {authority.label}</strong>{" "}
-            <Holders authority={authority} />
-            {authority.note && authority.bound && <div>{authority.note}</div>}
+            <Holders authority={authority} isAdmin={isAdmin} />
+            {authority.note &&
+              authority.bound &&
+              !(
+                authority.kind === "team" && authority.members.length === 0
+              ) && <div>{authority.note}</div>}
             {status && <div>{status}</div>}
           </li>
         );
