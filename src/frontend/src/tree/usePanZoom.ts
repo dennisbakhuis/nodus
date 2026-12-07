@@ -24,6 +24,7 @@ import {
 
 export type TreeViewControls = {
   setZoom: (absolute: number) => void;
+  zoomBy: (factor: number) => void;
   reset: () => void;
 };
 
@@ -31,9 +32,15 @@ type Options = {
   /** Re-fits whenever this changes — pass something derived from the laid-out content. */
   fitKey: string;
   onZoomChange?: (zoom: number, fitZoom: number) => void;
+  /** Zoom with the wheel only while Ctrl or Cmd is held; a plain wheel scrolls the page. */
+  wheelNeedsModifier?: boolean;
 };
 
-export function usePanZoom({ fitKey, onZoomChange }: Options) {
+export function usePanZoom({
+  fitKey,
+  onZoomChange,
+  wheelNeedsModifier = false,
+}: Options) {
   const wrapperRef = useRef<HTMLDivElement>(null);
   const rootGRef = useRef<SVGGElement>(null);
   const contentGRef = useRef<SVGGElement>(null);
@@ -45,12 +52,14 @@ export function usePanZoom({ fitKey, onZoomChange }: Options) {
 
   const zoomRef = useRef(zoom);
   const translateRef = useRef(translate);
+  const wheelNeedsModifierRef = useRef(wheelNeedsModifier);
   const draggingRef = useRef(false);
   const dragStartRef = useRef({ x: 0, y: 0 });
   const dragStartTransRef = useRef({ x: 0, y: 0 });
 
   zoomRef.current = zoom;
   translateRef.current = translate;
+  wheelNeedsModifierRef.current = wheelNeedsModifier;
 
   useEffect(() => {
     onZoomChange?.(zoom, fitZoom);
@@ -131,6 +140,7 @@ export function usePanZoom({ fitKey, onZoomChange }: Options) {
     const wrapper = wrapperRef.current;
     if (!wrapper) return;
     const handler = (e: WheelEvent) => {
+      if (wheelNeedsModifierRef.current && !e.ctrlKey && !e.metaKey) return;
       e.preventDefault();
       const rect = wrapper.getBoundingClientRect();
       const cx = e.clientX - rect.left;
@@ -195,6 +205,19 @@ export function usePanZoom({ fitKey, onZoomChange }: Options) {
   const controls: TreeViewControls = {
     setZoom: (absolute) =>
       setZoomState(Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, absolute))),
+    zoomBy: (factor) => {
+      const wrapper = wrapperRef.current;
+      if (!wrapper) return;
+      const rect = wrapper.getBoundingClientRect();
+      const cx = rect.width / 2;
+      const cy = rect.height / 2;
+      const current = zoomRef.current;
+      const t = translateRef.current;
+      const next = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, current * factor));
+      const k = next / current;
+      setZoomState(next);
+      setTranslate({ x: cx - k * (cx - t.x), y: cy - k * (cy - t.y) });
+    },
     reset: applyFit,
   };
 

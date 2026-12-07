@@ -124,8 +124,8 @@ export type MethodLayout = {
 
 const PHASE_WIDTH = 196;
 const HEADER_HEIGHT = 46;
-const ROW_HEIGHT = 32;
-const BADGE_ROW_HEIGHT = 46;
+const ROW_HEIGHT = 38;
+const BADGE_ROW_HEIGHT = 54;
 const PHASE_PADDING = 12;
 const DIAMOND = 30;
 const GROUP_BAND = 28;

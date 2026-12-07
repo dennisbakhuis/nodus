@@ -107,8 +107,8 @@
 
 .warning {
   font-size: var(--font-size-sm);
-  background: #fff8e6;
-  border: 1px solid #f0d58a;
+  background: var(--color-warning-bg);
+  border: 1px solid var(--color-warning-border);
   border-radius: var(--radius-md);
   padding: var(--space-2) var(--space-3);
   margin: 0;
@@ -122,7 +122,7 @@
 
 .error {
   margin: 0;
-  color: #8a1c1c;
+  color: var(--color-danger-text);
   font-size: var(--font-size-sm);
 }
 
@@ -236,7 +236,7 @@
 }
 
 .overdue {
-  color: #8a1c1c;
+  color: var(--color-danger-text);
   font-weight: var(--font-weight-bold);
   font-size: var(--font-size-xs);
 }
@@ -334,7 +334,7 @@
 }
 
 .phasePast {
-  background: #eceff3;
+  background: var(--color-neutral-bg);
   color: var(--color-muted-text);
 }
 

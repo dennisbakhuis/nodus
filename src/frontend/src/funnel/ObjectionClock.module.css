@@ -17,17 +17,17 @@
 }
 
 .soon {
-  background: #fdf1d6;
-  color: #7a5200;
+  background: var(--color-warning-bg);
+  color: var(--color-warning-text);
 }
 
 .overdue {
-  background: #f8e0dc;
-  color: #8a2a1b;
+  background: var(--color-danger-bg);
+  color: var(--color-danger-text);
 }
 
 .paused {
-  background: #ececec;
+  background: var(--color-neutral-bg);
   color: var(--color-dark-text);
 }
 

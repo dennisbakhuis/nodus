@@ -59,7 +59,7 @@
 }
 
 .saveError {
-  color: #8a1c1c;
+  color: var(--color-danger-text);
 }
 
 .group {
@@ -85,8 +85,8 @@
 }
 
 .questionFlagged {
-  border-color: #f0d58a;
-  background: #fffdf5;
+  border-color: var(--color-warning-border);
+  background: var(--color-warning-bg);
 }
 
 .questionHeader {
@@ -146,14 +146,14 @@
 }
 
 .safe {
-  color: #2e6b3a;
+  color: var(--color-success-text);
 }
 
 .flagNote {
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-md);
-  background: #fdf1d6;
-  color: #5c4000;
+  background: var(--color-warning-bg);
+  color: var(--color-warning-text);
 }
 
 .changed {
@@ -238,18 +238,18 @@
 }
 
 .chipPassed {
-  background: #e1f1e4;
-  color: #2e6b3a;
+  background: var(--color-success-bg);
+  color: var(--color-success-text);
 }
 
 .chipNotPassed {
-  background: #f8e0dc;
-  color: #8a2a1b;
+  background: var(--color-danger-bg);
+  color: var(--color-danger-text);
 }
 
 .chipMoreInfo {
-  background: #fdf1d6;
-  color: #7a5200;
+  background: var(--color-warning-bg);
+  color: var(--color-warning-text);
 }
 
 .reviewRow {
@@ -275,16 +275,16 @@
 .mark {
   padding: 0 6px;
   border-radius: 999px;
-  background: #ececec;
+  background: var(--color-neutral-bg);
   font-size: 11px;
 }
 
 .markOverdue {
-  background: #f8e0dc;
-  color: #8a2a1b;
+  background: var(--color-danger-bg);
+  color: var(--color-danger-text);
 }
 
 .markSoon {
-  background: #fdf1d6;
-  color: #7a5200;
+  background: var(--color-warning-bg);
+  color: var(--color-warning-text);
 }

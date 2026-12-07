@@ -125,7 +125,7 @@
 }
 
 .error {
-  color: #c23b22;
+  color: var(--color-danger);
   margin: 0;
 }
 

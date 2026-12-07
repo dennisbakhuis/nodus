@@ -59,6 +59,37 @@
   --color-warning: var(--color-ring-assess);
   --color-danger: var(--color-ring-watch);
 
+  /* Tinted surfaces for chips, banners and notes. Pair each -bg with its -text
+   * and -border; the text colours meet 4.5:1 on the matching surface. */
+  --color-success-bg: #e1f1e4;
+  --color-success-border: #bfe0c9;
+  --color-success-text: #1f5a2c;
+  --color-warning-bg: #fdf1d6;
+  --color-warning-border: #f0d58a;
+  --color-warning-text: #7a5200;
+  --color-danger-bg: #f8e0dc;
+  --color-danger-border: #ecb7ae;
+  --color-danger-text: #8a2a1b;
+  --color-info-bg: #e1eefb;
+  --color-info-border: #b6d3f0;
+  --color-info-text: #1a4f80;
+  --color-neutral-bg: #eef1f5;
+  --color-neutral-border: #c9d4e4;
+  --color-neutral-border-strong: #9fb3cf;
+  --color-neutral-text: #26405f;
+
+  /* Funnel phases: a stepped tint of the brand blue, light to deep. */
+  --color-funnel-phase-1: #dbe9fb;
+  --color-funnel-phase-2: #a9ccf8;
+  --color-funnel-phase-3: #2f6fd0;
+  --color-funnel-phase-4: #1a54ab;
+  --color-funnel-phase-5: #003584;
+  --color-funnel-phase-1-text: #003584;
+  --color-funnel-phase-2-text: #002a69;
+  --color-funnel-phase-3-text: #ffffff;
+  --color-funnel-phase-4-text: #ffffff;
+  --color-funnel-phase-5-text: #ffffff;
+
   /* Dot movement colors */
   --color-dot-no-change: var(--color-brand-dark-blue);
   --color-dot-new: var(--color-brand-green);

@@ -97,6 +97,13 @@ export function MethodDetailPanel({
   const trackLabel = (key: string) =>
     definition.tracks?.find((t) => t.key === key)?.label ?? key;
   const pathLabel = (key: string) => paths.get(key)?.label ?? key;
+  const deliverableLabel = (key: string) => {
+    for (const phase of definition.phases)
+      for (const step of phase.steps ?? [])
+        for (const d of step.deliverables ?? [])
+          if (d.key === key) return d.label;
+    return key;
+  };
 
   function authorityText(key: string): string {
     const authority = definition.authorities?.find((a) => a.key === key);
@@ -268,7 +275,7 @@ export function MethodDetailPanel({
           <Section title="Deliverables">
             <ul style={list}>
               {(form.deliverables ?? []).map((d) => (
-                <li key={d}>{d}</li>
+                <li key={d}>{deliverableLabel(d)}</li>
               ))}
             </ul>
           </Section>
