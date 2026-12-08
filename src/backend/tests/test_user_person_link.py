@@ -357,7 +357,9 @@ def test_link_my_profile_replaces_blank_stub(
     assert resp.status_code == 200, resp.text
     session.expire_all()
     assert session.get(Person, stub_id) is None
-    assert session.get(Person, twin_id).user_id == user.id
+    twin = session.get(Person, twin_id)
+    assert twin is not None
+    assert twin.user_id == user.id
 
 
 def test_link_my_profile_rejects_already_linked(
@@ -465,7 +467,9 @@ def test_get_my_profile_adopts_existing_unlinked_record(
     assert resp.json()["id"] == str(twin_id)  # adopted, not a fresh stub
 
     session.expire_all()
-    assert session.get(Person, twin_id).user_id == user.id
+    twin = session.get(Person, twin_id)
+    assert twin is not None
+    assert twin.user_id == user.id
     matches = session.exec(select(Person).where(Person.full_name == "Existing Person")).all()
     assert len(matches) == 1  # no duplicate created
 

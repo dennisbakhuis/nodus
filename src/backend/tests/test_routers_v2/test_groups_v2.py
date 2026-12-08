@@ -15,6 +15,7 @@ from app.services.grouping import DEFAULT_GROUP_DEPTH, GROUP_DEPTH_HARD_LIMIT
 def _on_radar(session: Session, name: str, parent: Topic | None = None) -> Topic:
     slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
     seg = session.exec(select(Segment)).first()
+    assert seg is not None
     topic = Topic(
         canonical_name=name,
         slug=slug,

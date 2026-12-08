@@ -1,5 +1,6 @@
 from collections.abc import Callable, Generator
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
@@ -43,7 +44,7 @@ def session_fixture() -> Generator[Session]:
     )
 
     @event.listens_for(engine, "connect")
-    def _enable_sqlite_fks(dbapi_conn: object, _: object) -> None:
+    def _enable_sqlite_fks(dbapi_conn: Any, _: object) -> None:
         cursor = dbapi_conn.cursor()
         cursor.execute("PRAGMA foreign_keys=ON")
         cursor.close()

@@ -48,7 +48,7 @@ def drop_outcome(d: dict, cp_key: str, key: str) -> None:
     cp["outcomes"] = [o for o in cp["outcomes"] if o["key"] != key]
 
 
-def issues_for(mutate: Callable[[dict], None], known_methods=None) -> list[Issue]:
+def issues_for(mutate: Callable[[dict], object], known_methods=None) -> list[Issue]:
     raw = copy.deepcopy(RAW)
     mutate(raw)
     return validate_definition(MethodDefinition.model_validate(raw), known_methods)
@@ -150,7 +150,7 @@ def _second_phase_end(d: dict, key: str, paths: list[str] | None) -> dict:
     return extra
 
 
-ERROR_CASES: list[tuple[str, str, Callable[[dict], None]]] = [
+ERROR_CASES: list[tuple[str, str, Callable[[dict], object]]] = [
     ("duplicate_key", "roles.4.key", lambda d: d["roles"].append(dict(d["roles"][0]))),
     (
         "duplicate_key",
@@ -421,7 +421,7 @@ def test_every_error_code_has_a_case():
     assert {code for code, _, _ in ERROR_CASES} == set(ERROR_CODES)
 
 
-WARNING_CASES: list[tuple[str, str, Callable[[dict], None]]] = [
+WARNING_CASES: list[tuple[str, str, Callable[[dict], object]]] = [
     (
         "phase_without_steps",
         "phases.2.steps",

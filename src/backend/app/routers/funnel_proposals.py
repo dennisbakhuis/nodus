@@ -29,11 +29,10 @@ class TriageBody(BaseModel):
     answers: dict[str, bool | None] = Field(default_factory=dict, max_length=50)
 
 
-class ProposalPatch(BaseModel):
-    """Fields of a proposal; omitted fields stay as they are."""
+class _ProposalFields(BaseModel):
+    """Fields every proposal body shares, apart from the title."""
 
     method_key: str | None = Field(default=None, max_length=64)
-    title: str | None = Field(default=None, min_length=1, max_length=200)
     summary: str | None = Field(default=None, max_length=2000)
     division: str | None = Field(default=None, max_length=120)
     business_owner_person_id: uuid.UUID | None = None
@@ -44,7 +43,13 @@ class ProposalPatch(BaseModel):
     relevance: str | None = Field(default=None, max_length=500)
 
 
-class ProposalBody(ProposalPatch):
+class ProposalPatch(_ProposalFields):
+    """Fields of a proposal; omitted fields stay as they are."""
+
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+
+
+class ProposalBody(_ProposalFields):
     """A new proposal; a title is required."""
 
     title: str = Field(min_length=1, max_length=200)
@@ -99,7 +104,7 @@ _FIELDS = (
 )
 
 
-def _input(payload: ProposalPatch) -> ProposalInput:
+def _input(payload: ProposalPatch | ProposalBody) -> ProposalInput:
     given = payload.model_fields_set
     values = {key: getattr(payload, key) if key in given else UNSET for key in _FIELDS}
     return ProposalInput(**values)

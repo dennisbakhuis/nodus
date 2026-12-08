@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import uuid
 from datetime import UTC, datetime
 from typing import Any
 
@@ -228,7 +229,7 @@ def test_set_bindings_validates_and_unbinds(session: Session) -> None:
     with pytest.raises(svc.MethodInputError):
         svc.set_bindings(session, method, [("nobody", team.id)])
     with pytest.raises(svc.MethodInputError):
-        svc.set_bindings(session, method, [("board", Team().id)])
+        svc.set_bindings(session, method, [("board", uuid.uuid4())])
 
     svc.set_bindings(session, method, [("board", team.id)])
     views = svc.set_bindings(session, method, [("board", None)])

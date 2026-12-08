@@ -213,7 +213,9 @@ def test_accept_creates_the_project_with_the_proposer_as_owner(pw: PW, session: 
     assert project.division == "Grid"
     assert project.business_owner_name == "Bea Owner"
     assert project.created_by_name == "Reader Tester"
-    assert svc.owner_grant(session, project).user_id == pw.users["reader"].id
+    grant = svc.owner_grant(session, project)
+    assert grant is not None
+    assert grant.user_id == pw.users["reader"].id
     assert not svc.can_edit(session, project, pw.users["writer"])
     events = session.exec(select(ProjectEvent).where(ProjectEvent.project_id == project.id)).all()
     origin = next(e for e in events if e.kind == "created_from_proposal")
@@ -233,7 +235,9 @@ def test_paired_result_creates_two_related_projects(pw: PW, session: Session) ->
     second = _project(session, body["second_project_identifier"])
     assert {first.track_key, second.track_key} == {"alpha", "beta"}
     for project in (first, second):
-        assert svc.owner_grant(session, project).user_id == pw.users["reader"].id
+        grant = svc.owner_grant(session, project)
+        assert grant is not None
+        assert grant.user_id == pw.users["reader"].id
     relation = session.exec(select(ProjectRelation)).one()
     assert (relation.from_project_id, relation.to_project_id, relation.kind) == (
         first.id,

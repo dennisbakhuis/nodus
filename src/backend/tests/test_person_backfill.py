@@ -1,6 +1,7 @@
 """Tests for dialect-agnostic People-profile backfill + unique index + CLI wiring."""
 
 import argparse
+from typing import Any
 
 from sqlalchemy import event, inspect
 from sqlmodel import Session, SQLModel, create_engine, select
@@ -21,7 +22,7 @@ def _fresh_engine() -> object:
     )
 
     @event.listens_for(engine, "connect")
-    def _enable_fks(dbapi_conn: object, _: object) -> None:
+    def _enable_fks(dbapi_conn: Any, _: object) -> None:
         cursor = dbapi_conn.cursor()
         cursor.execute("PRAGMA foreign_keys=ON")
         cursor.close()
@@ -63,7 +64,9 @@ def test_ensure_person_profiles_backfills_all_users() -> None:
 def test_ensure_person_profiles_creates_unique_index() -> None:
     engine = _fresh_engine()
     _ensure_person_profiles(engine)
-    index_names = {ix["name"] for ix in inspect(engine).get_indexes("person")}
+    inspector = inspect(engine)
+    assert inspector is not None
+    index_names = {ix["name"] for ix in inspector.get_indexes("person")}
     assert "uq_person_user_id" in index_names
 
 
