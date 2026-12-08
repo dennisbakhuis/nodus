@@ -73,26 +73,14 @@ function Icon({ role }: { role: PersonLinkRole }) {
   }
 }
 
+/** A person's role on a technology or project: a small icon and the name. */
 export function RoleChip({ role, style }: Props) {
   return (
     <span
       data-role={role}
       aria-label={`Role: ${LABELS[role]}`}
-      style={{
-        display: "inline-flex",
-        alignItems: "center",
-        gap: "var(--space-1)",
-        padding: "2px var(--space-2)",
-        borderRadius: "var(--radius-full)",
-        fontSize: "var(--font-size-xs)",
-        fontWeight: "var(--font-weight-medium)",
-        lineHeight: 1.4,
-        backgroundColor: "var(--color-hover-bg)",
-        color: "var(--color-dark-text)",
-        border: "1px solid var(--color-border)",
-        whiteSpace: "nowrap",
-        ...style,
-      }}
+      className="nd-tag"
+      style={style}
     >
       <Icon role={role} />
       {LABELS[role]}

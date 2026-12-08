@@ -15,15 +15,7 @@ type Props = {
 
 export function EmptyState({ children }: Props) {
   return (
-    <div
-      role="status"
-      style={{
-        padding: "var(--space-8)",
-        textAlign: "center",
-        fontFamily: "var(--font-family)",
-        color: "var(--color-dark-text)",
-      }}
-    >
+    <div role="status" className="nd-empty">
       <p>{children}</p>
     </div>
   );

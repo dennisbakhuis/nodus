@@ -13,12 +13,16 @@ import { LoadingState } from "../shared/LoadingState";
 import { Modal } from "../shared/Modal";
 import { StatusBanner } from "../shared/StatusBanner";
 import { Table } from "../shared/Table";
+import { Button } from "../shared/Button";
+import { Icon } from "../shared/Icon";
+import { AboutThisPage } from "./AboutThisPage";
 import styles from "./ApiPage.module.css";
+import pageStyles from "./ManagePage.module.css";
 
 const API_BASE = "/api";
 
 function formatTs(value: string | null): string {
-  if (!value) return "—";
+  if (!value) return "";
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return value;
   return d.toLocaleString();
@@ -71,7 +75,7 @@ function buildEndpoints(origin: string): EndpointDoc[] {
       method: "GET",
       path: "/api/radar/current",
       description:
-        "Returns the current radar snapshot — topics grouped by segment and ring, with technology metadata, peer references, and persons attached.",
+        "Returns the current radar snapshot: topics grouped by segment and ring, with technology metadata, peer references, and persons attached.",
       params: [
         { name: "segment", desc: "Slug filter, e.g. 'digital-data'." },
         { name: "ring", desc: "Filter by ring (Adopt, Trial, Assess, Hold)." },
@@ -105,7 +109,10 @@ radar = resp.json()`,
       params: [
         { name: "segment_id", desc: "Filter by segment UUID." },
         { name: "ring", desc: "Filter by ring." },
-        { name: "registry_status", desc: "OnRadar, Candidate, Archived…" },
+        {
+          name: "registry_status",
+          desc: "OnRadar, Candidate, Archived and so on.",
+        },
         { name: "q", desc: "Search by name or alias (substring)." },
         { name: "limit", desc: "Page size (max 200, default 100)." },
         { name: "offset", desc: "Pagination offset." },
@@ -126,7 +133,7 @@ topics = resp.json()`,
       method: "GET",
       path: "/api/topics/{slug}",
       description:
-        "Full detail for a single topic — technology, factsheet, assessment, aliases, peer references, persons, hero image. Fields are filtered by your role.",
+        "Full detail for a single topic: technology, factsheet, assessment, aliases, peer references, persons, hero image. Fields are filtered by your role.",
       curl: `curl -H "Authorization: Bearer $NTR_TOKEN" \\
   "${base}/topics/digital-twin"`,
       python: `import os, requests
@@ -160,7 +167,7 @@ snapshot = resp.json()`,
       method: "GET",
       path: "/api/admin/backup",
       description:
-        "Pull a full database + media backup as a single zip. Requires an admin-scoped API key. The response is a binary stream — write it straight to disk. Use this from another instance or a scheduled job to sync state.",
+        "Pull a full database + media backup as a single zip. Requires an admin-scoped API key. The response is a binary stream, so write it straight to disk. Use this from another instance or a scheduled job to sync state.",
       curl: `curl -H "Authorization: Bearer $NTR_TOKEN" \\
   -o nodus-backup.zip \\
   "${base}/admin/backup"`,
@@ -330,14 +337,15 @@ export function ApiPage() {
   }
 
   return (
-    <div className={styles.page}>
-      <div className={styles.header}>
+    <div className={pageStyles.subPage}>
+      <div className={pageStyles.header}>
         <h1>API</h1>
-        <p>
+        <p>The REST API for agents and external tools, and its API keys.</p>
+        <AboutThisPage>
           The Technology Radar exposes a REST API for Agents and external tools.
           This page documents the most useful endpoints for read-only
           integration and lets you mint long-lived API keys.
-        </p>
+        </AboutThisPage>
       </div>
 
       <StatusBanner
@@ -346,9 +354,9 @@ export function ApiPage() {
         onDismiss={() => setError(null)}
       />
 
-      <section className={styles.section}>
-        <h2 className={styles.sectionTitle}>Quick start</h2>
-        <p className={styles.sectionDesc}>
+      <section className={pageStyles.section}>
+        <h2 className={pageStyles.sectionTitle}>Quick start</h2>
+        <p className={pageStyles.sectionDesc}>
           Base URL for all endpoints:{" "}
           <code className={styles.mono}>
             {origin}
@@ -366,7 +374,8 @@ export function ApiPage() {
             target="_blank"
             rel="noreferrer"
           >
-            Open Swagger UI →
+            Open Swagger UI
+            <Icon name="external-link" size={13} />
           </a>
           <a
             className={styles.link}
@@ -374,20 +383,21 @@ export function ApiPage() {
             target="_blank"
             rel="noreferrer"
           >
-            Open ReDoc →
+            Open ReDoc
+            <Icon name="external-link" size={13} />
           </a>
         </div>
       </section>
 
-      <section className={styles.section}>
-        <h2 className={styles.sectionTitle}>Authentication</h2>
-        <p className={styles.sectionDesc}>
+      <section className={pageStyles.section}>
+        <h2 className={pageStyles.sectionTitle}>Authentication</h2>
+        <p className={pageStyles.sectionDesc}>
           Pass an API key as a bearer token. Keys begin with{" "}
           <code className={styles.mono}>ntr_</code> and are tied to a specific
-          user — they inherit that user's role at request time. Tokens are shown{" "}
-          <em>once</em> at creation and never displayed again; if you lose one,
-          revoke it and mint a new key. MFA does not apply to API keys. Anchor
-          below:{" "}
+          user, so they inherit that user's role at request time. Tokens are
+          shown <em>once</em> at creation and never displayed again; if you lose
+          one, revoke it and mint a new key. MFA does not apply to API keys.
+          Anchor below:{" "}
           <a className={styles.link} href="#api-keys">
             Manage keys
           </a>
@@ -411,31 +421,27 @@ resp.raise_for_status()`}
         />
       </section>
 
-      <section id="api-keys" className={styles.section}>
-        <h2 className={styles.sectionTitle}>API keys</h2>
-        <p className={styles.sectionDesc}>
+      <section id="api-keys" className={pageStyles.section}>
+        <div className={pageStyles.sectionHead}>
+          <h2 className={pageStyles.sectionTitle}>API keys</h2>
+          <Button type="button" onClick={openCreate}>
+            Create new key
+          </Button>
+        </div>
+        <p className={pageStyles.sectionDesc}>
           Create keys for each Agent or integration. The token is the secret;
           everything else here is metadata. Revoke a key the moment it's no
           longer needed.
         </p>
-        <div className={styles.toolbar}>
-          <button
-            type="button"
-            className={styles.primaryBtn}
-            onClick={openCreate}
-          >
-            Create new key
-          </button>
-          <div className={styles.toolbarRight}>
-            <label className={styles.toggleRow}>
-              <input
-                type="checkbox"
-                checked={showRevoked}
-                onChange={(e) => setShowRevoked(e.target.checked)}
-              />
-              Show revoked
-            </label>
-          </div>
+        <div className={`${pageStyles.toolbar} ${styles.keysToolbar}`}>
+          <label className={styles.toggleRow}>
+            <input
+              type="checkbox"
+              checked={showRevoked}
+              onChange={(e) => setShowRevoked(e.target.checked)}
+            />
+            Show revoked
+          </label>
         </div>
 
         {loading ? (
@@ -459,14 +465,7 @@ resp.raise_for_status()`}
                   >
                     {k.name}
                     {k.description ? (
-                      <div
-                        style={{
-                          fontSize: 12,
-                          color: "var(--color-muted-text)",
-                        }}
-                      >
-                        {k.description}
-                      </div>
+                      <div className={styles.keyDesc}>{k.description}</div>
                     ) : null}
                   </span>
                 ),
@@ -505,9 +504,13 @@ resp.raise_for_status()`}
                 header: "Status",
                 render: (k) =>
                   k.revoked_at ? (
-                    <span className={styles.revokedTag}>Revoked</span>
+                    <span className="nd-status" data-tone="quiet">
+                      Revoked
+                    </span>
                   ) : (
-                    "Active"
+                    <span className="nd-status" data-tone="success">
+                      Active
+                    </span>
                   ),
               },
               {
@@ -517,7 +520,7 @@ resp.raise_for_status()`}
                   k.revoked_at ? null : (
                     <button
                       type="button"
-                      className={styles.dangerBtn}
+                      className={pageStyles.rowActionDanger}
                       onClick={() => void handleRevoke(k)}
                     >
                       Revoke
@@ -529,9 +532,9 @@ resp.raise_for_status()`}
         )}
       </section>
 
-      <section className={styles.section}>
-        <h2 className={styles.sectionTitle}>Endpoint reference</h2>
-        <p className={styles.sectionDesc}>
+      <section className={pageStyles.section}>
+        <h2 className={pageStyles.sectionTitle}>Endpoint reference</h2>
+        <p className={pageStyles.sectionDesc}>
           A curated subset of the API, chosen for typical Agent read-only use
           cases. The full catalog (including write endpoints) lives in the
           Swagger UI linked above.
@@ -542,15 +545,12 @@ resp.raise_for_status()`}
               <span className={styles.method}>{ep.method}</span>
               <span className={styles.path}>{ep.path}</span>
             </div>
-            <p className={styles.sectionDesc} style={{ margin: 0 }}>
-              {ep.description}
-            </p>
+            <p className={styles.endpointDesc}>{ep.description}</p>
             {ep.params && ep.params.length > 0 ? (
               <ul className={styles.paramsList}>
                 {ep.params.map((p) => (
                   <li key={p.name}>
-                    <span className={styles.paramName}>{p.name}</span> —{" "}
-                    {p.desc}
+                    <span className={styles.paramName}>{p.name}</span>: {p.desc}
                   </li>
                 ))}
               </ul>
@@ -561,31 +561,24 @@ resp.raise_for_status()`}
         ))}
       </section>
 
-      <section className={styles.section}>
-        <h2 className={styles.sectionTitle}>Notes</h2>
-        <ul
-          style={{
-            margin: 0,
-            paddingLeft: "1.2em",
-            color: "var(--color-muted-text)",
-            fontSize: "var(--font-size-sm)",
-          }}
-        >
+      <section className={pageStyles.section}>
+        <h2 className={pageStyles.sectionTitle}>Notes</h2>
+        <ul className={styles.notes}>
           <li>
             An API key inherits the role of the user it was minted for. A key
             for a reader can read; a key for a writer can also create/update.
           </li>
           <li>
-            There is no formal rate limit yet — be reasonable. Cache
+            There is no formal rate limit yet, so be reasonable. Cache
             aggressively on the client side.
           </li>
           <li>
             Always send the token in the{" "}
             <code className={styles.mono}>Authorization</code> header, never as
-            a query string — query strings leak into proxy and browser logs.
+            a query string: query strings leak into proxy and browser logs.
           </li>
           <li>
-            Lost a token? You cannot recover it — revoke and mint a new one.
+            Lost a token? You cannot recover it: revoke and mint a new one.
           </li>
         </ul>
       </section>
@@ -598,23 +591,24 @@ resp.raise_for_status()`}
         }
       >
         {modal.kind === "revealed" ? (
-          <div className={styles.modalBody}>
-            <div className={styles.tokenReveal}>
-              <p className={styles.tokenRevealWarn}>
+          <div>
+            <div className="nd-banner" data-tone="warning">
+              <Icon name="warning" size={16} />
+              <span className="nd-banner__text">
                 This is the only time the plaintext token will be shown. Copy it
                 now and store it somewhere secure (a password manager, a secret
                 store, an Agent's env). Closing this dialog discards it.
-              </p>
-              <div className={styles.tokenRow}>
-                <code className={styles.tokenValue}>{modal.token}</code>
-                <button
-                  type="button"
-                  className={styles.tokenCopyBtn}
-                  onClick={() => void copyToken(modal.token)}
-                >
-                  {tokenCopied ? "Copied" : "Copy"}
-                </button>
-              </div>
+              </span>
+            </div>
+            <div className={styles.tokenRow}>
+              <code className={styles.tokenValue}>{modal.token}</code>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => void copyToken(modal.token)}
+              >
+                {tokenCopied ? "Copied" : "Copy"}
+              </Button>
             </div>
             <label className={styles.ackRow}>
               <input
@@ -624,26 +618,21 @@ resp.raise_for_status()`}
               />
               I have saved this token. I understand it cannot be recovered.
             </label>
-            <div className={styles.modalActions}>
-              <button
-                type="button"
-                className={styles.primaryBtn}
-                disabled={!ack}
-                onClick={closeModal}
-              >
+            <div className="nd-dialog__actions">
+              <Button type="button" disabled={!ack} onClick={closeModal}>
                 Done
-              </button>
+              </Button>
             </div>
           </div>
         ) : (
-          <form className={styles.modalBody} onSubmit={handleSubmitCreate}>
+          <form onSubmit={handleSubmitCreate}>
             <div className={styles.field}>
               <label className={styles.label} htmlFor="api-key-name">
                 Name
               </label>
               <input
                 id="api-key-name"
-                className={styles.input}
+                className={styles.control}
                 value={form.name}
                 placeholder="e.g. weekly digest agent"
                 autoFocus
@@ -659,7 +648,7 @@ resp.raise_for_status()`}
               </label>
               <textarea
                 id="api-key-desc"
-                className={styles.textarea}
+                className={styles.control}
                 value={form.description ?? ""}
                 placeholder="What is this key for? Who owns the integration?"
                 onChange={(e) =>
@@ -673,7 +662,7 @@ resp.raise_for_status()`}
               </label>
               <select
                 id="api-key-user"
-                className={styles.select}
+                className={styles.control}
                 value={form.user_id ?? ""}
                 onChange={(e) =>
                   setForm((f) => ({ ...f, user_id: e.target.value }))
@@ -695,7 +684,7 @@ resp.raise_for_status()`}
               <input
                 id="api-key-exp"
                 type="date"
-                className={styles.input}
+                className={styles.control}
                 value={form.expires_at ? form.expires_at.slice(0, 10) : ""}
                 onChange={(e) =>
                   setForm((f) => ({
@@ -707,21 +696,16 @@ resp.raise_for_status()`}
                 }
               />
             </div>
-            <div className={styles.modalActions}>
-              <button
-                type="button"
-                className={styles.cancelBtn}
-                onClick={closeModal}
-              >
+            <div className="nd-dialog__actions">
+              <Button type="button" variant="secondary" onClick={closeModal}>
                 Cancel
-              </button>
-              <button
+              </Button>
+              <Button
                 type="submit"
-                className={styles.primaryBtn}
                 disabled={modal.kind === "submitting" || !form.name.trim()}
               >
                 {modal.kind === "submitting" ? "Creating…" : "Create"}
-              </button>
+              </Button>
             </div>
           </form>
         )}

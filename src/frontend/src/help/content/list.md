@@ -1,27 +1,27 @@
 # Technology list
 
 The list shows the same technologies as the radar in a sortable, filterable
-table — the fastest way to scan many at once, compare them, or export a subset.
+table: the fastest way to scan many at once, compare them, or export a subset.
 
 ## Filtering
 
 The sidebar carries the same **Filters** as the radar, plus a few writer tools.
 The **↺** by the Filters heading clears everything.
 
-- **Search** — free text over names and peer references.
-- **Registry Status** — On Radar, Backlog, Adopted, Archive (multi-select; On Radar by
+- **Search**: free text over names and peer references.
+- **Registry Status**: On Radar, Backlog, Adopted, Archive (multi-select; On Radar by
   default).
-- **Visibility** *(writers)* — All, Public, or Private topics.
-- **Segment**, **Rings**, **Movement** — multi-select chips.
-- **Strategic relevance** — High / Medium / Low.
-- **Person** — technologies linked to chosen people.
-- **Completeness** — for **Factsheet** and **Peer references**, cycle each
-  through *Any → Has → Missing*.
-- **TRL range** and **Time to mainstream** — two-handle range sliders; the
+- **Visibility** _(writers)_: All, Public, or Private topics.
+- **Segment**, **Rings**, **Movement**: multi-select chips.
+- **Strategic relevance**: High / Medium / Low.
+- **Person**: technologies linked to chosen people.
+- **Completeness**: for **Factsheet** and **Peer references**, cycle each
+  through _Any → Has → Missing_.
+- **TRL range** and **Time to mainstream**: two-handle range sliders; the
   selected range is shown in the section label.
-- **Group** — collapsible group tree; selecting a group narrows to its members.
+- **Group**: collapsible group tree; selecting a group narrows to its members.
 
-Filters are mirrored in the URL — copy the link to share a filtered view.
+Filters are mirrored in the URL: copy the link to share a filtered view.
 
 ## Sorting and columns
 
@@ -37,7 +37,7 @@ collapsible; anything ungrouped sits under "Ungrouped".
 
 ## Selecting and exporting
 
-Tick rows to build a selection — the header box selects all, and **Shift-click**
+Tick rows to build a selection: the header box selects all, and **Shift-click**
 selects a range. The toolbar shows the count and a **Clear**. Use **Export** in
 the top bar to download every row or just the selected ones.
 
@@ -45,3 +45,10 @@ the top bar to download every row or just the selected ones.
 
 Writers get a **+ Add** button in the top bar to create a new technology and
 fill in its details.
+
+## Projects (when Projects is on)
+
+With Projects access the list ends with a **Projects** column showing how many
+active projects are linked to each technology; the number opens those projects
+in Projects. The **Projects** section of the sidebar adds a **Has active
+projects** filter.

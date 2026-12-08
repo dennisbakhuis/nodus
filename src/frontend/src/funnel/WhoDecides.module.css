@@ -1,0 +1,127 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  font-family: var(--font-family);
+}
+
+.scroll {
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  min-width: 640px;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: var(--font-size-sm);
+  color: var(--neutral-ink);
+}
+
+.caption {
+  text-align: left;
+  font-weight: var(--font-weight-semibold);
+  font-size: var(--font-size-body);
+  padding-bottom: var(--space-2);
+}
+
+.table th,
+.table td {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.table thead th {
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  color: var(--neutral-ink-muted);
+  border-bottom: 2px solid var(--color-border-strong);
+  white-space: nowrap;
+}
+
+.partyHead {
+  width: 22%;
+}
+
+.party {
+  font-weight: var(--font-weight-medium);
+  white-space: nowrap;
+}
+
+.phaseNo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  margin-right: var(--space-1);
+  border-radius: var(--radius-full);
+  background: var(--color-neutral-bg);
+  color: var(--color-neutral-text);
+  font-size: 11px;
+}
+
+.current {
+  background: var(--color-info-bg);
+}
+
+.table thead th.current {
+  color: var(--neutral-ink);
+  border-bottom-color: var(--brand-primary);
+}
+
+.current .phaseNo {
+  background: var(--brand-primary);
+  color: var(--brand-on-primary);
+}
+
+.mark {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+  font-size: var(--font-size-xs);
+  line-height: 1.35;
+}
+
+.mark + .mark {
+  margin-top: var(--space-1);
+}
+
+.mark svg {
+  margin-top: 1px;
+}
+
+.empty {
+  color: var(--neutral-ink-muted);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: var(--font-size-xs);
+  color: var(--neutral-ink-muted);
+}
+
+.legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}

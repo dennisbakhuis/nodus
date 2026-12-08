@@ -30,6 +30,12 @@ export type ExportTarget =
        * menu uses these instead of ``filteredEntries`` so the user can
        * cherry-pick across filter changes. */
       selectedEntries: RadarEntry[];
+    }
+  | {
+      /** Funnel project lists; no page publishes this yet. */
+      mode: "projects";
+      fileBase: string;
+      rows: Record<string, unknown>[];
     };
 
 type ExportContextValue = {

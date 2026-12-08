@@ -21,6 +21,10 @@ import { useAuth } from "../shared/AuthContext";
 import { useReadOnlyRadar } from "../radar/ReadOnlyRadarContext";
 import { MovementIndicator } from "../shared/MovementIndicator";
 import { themeByKey } from "../radar/segmentThemes";
+import { Button } from "../shared/Button";
+import { Icon } from "../shared/Icon";
+import { RingBadge } from "../shared/RingBadge";
+import css from "./TopicDetail.module.css";
 import {
   addAlias,
   addUrlToPeerReference,
@@ -93,13 +97,6 @@ type Props = {
     onNavigate: (entry: RadarEntry) => void;
   };
   initialMode?: "view" | "edit";
-};
-
-const RING_BADGE_COLORS: Record<string, string> = {
-  Invest: "var(--color-ring-invest)",
-  Pilot: "var(--color-ring-trial)",
-  Explore: "var(--color-ring-assess)",
-  Monitor: "var(--color-ring-watch)",
 };
 
 const RING_OPTIONS: Ring[] = ["Invest", "Pilot", "Explore", "Monitor"];
@@ -346,8 +343,7 @@ export function TopicDetailModal({
       setEditRelations(
         radarContext.relations
           .filter(
-            (r) =>
-              r.from_topic_id === topic.id || r.to_topic_id === topic.id,
+            (r) => r.from_topic_id === topic.id || r.to_topic_id === topic.id,
           )
           .map((r) => ({
             id: r.id,
@@ -707,11 +703,7 @@ export function TopicDetailModal({
       }
       for (const r of editRelations) {
         if (r._new && !r._deleted) {
-          await createRelation(
-            r.from_topic_id,
-            r.to_topic_id,
-            r.relation_type,
-          );
+          await createRelation(r.from_topic_id, r.to_topic_id, r.relation_type);
         }
       }
 
@@ -742,37 +734,12 @@ export function TopicDetailModal({
     ? radarContext?.data.segments.find((s) => s.id === entry.segment_id)
     : null;
 
-  const overlayButtonStyle: React.CSSProperties = {
-    background: "rgba(0,0,0,0.5)",
-    border: "1px solid rgba(255,255,255,0.25)",
-    color: "var(--color-white)",
-    cursor: "pointer",
-    fontSize: 13,
-    lineHeight: 1,
-    padding: "6px 10px",
-    borderRadius: "6px",
-    fontWeight: "var(--font-weight-medium)",
-    fontFamily: "var(--font-family)",
-    backdropFilter: "blur(4px)",
-    transition: "background 150ms",
-  };
-  const overlayHover = (
-    e: React.MouseEvent<HTMLButtonElement>,
-    enter: boolean,
-  ) => {
-    (e.currentTarget as HTMLButtonElement).style.background = enter
-      ? "rgba(0,0,0,0.7)"
-      : "rgba(0,0,0,0.5)";
-  };
-
-  const headerSelectStyle: React.CSSProperties = {
-    background: "rgba(0,0,0,0.25)",
-    border: "1px solid rgba(255,255,255,0.3)",
-    borderRadius: "var(--radius-md)",
-    padding: "4px 8px",
-    color: "white",
-    fontFamily: "var(--font-family)",
-    fontSize: "12px",
+  const headerFieldStyle: React.CSSProperties = {
+    display: "flex",
+    alignItems: "center",
+    gap: "var(--space-2)",
+    fontSize: "var(--font-size-sm)",
+    color: "var(--neutral-ink-muted)",
   };
 
   const peerRefsContent = useMemo(
@@ -847,23 +814,15 @@ export function TopicDetailModal({
   return (
     <Modal open={open} onClose={onClose} title={title} size="full" hideHeader>
       {loading && (
-        <div
-          style={{
-            padding: "var(--space-8)",
-            textAlign: "center",
-            color: "var(--color-muted-text)",
-            fontFamily: "var(--font-family)",
-          }}
-        >
+        <div className="nd-empty" style={{ fontFamily: "var(--font-family)" }}>
           Loading…
         </div>
       )}
       {error && !loading && (
         <div
+          className="nd-empty"
           style={{
-            padding: "var(--space-8)",
-            textAlign: "center",
-            color: "var(--color-error, #c0392b)",
+            color: "var(--color-danger-text)",
             fontFamily: "var(--font-family)",
           }}
         >
@@ -874,28 +833,6 @@ export function TopicDetailModal({
         <>
           <div style={{ position: "relative", flexShrink: 0 }}>
             <HeroImage heroImageId={heroImageId} altText={title} height={260} />
-            {ring && (
-              <div
-                style={{ position: "absolute", top: 14, left: 14, zIndex: 1 }}
-              >
-                <span
-                  style={{
-                    background:
-                      RING_BADGE_COLORS[ring.name] ?? "var(--color-dark-blue)",
-                    color: "white",
-                    fontSize: "11px",
-                    padding: "3px 10px",
-                    borderRadius: "10px",
-                    fontWeight: "var(--font-weight-bold)",
-                    letterSpacing: "0.02em",
-                    textTransform: "uppercase",
-                    boxShadow: "0 2px 6px rgba(0,0,0,0.35)",
-                  }}
-                >
-                  {ring.name}
-                </span>
-              </div>
-            )}
             {editing && (
               <div
                 style={{
@@ -903,30 +840,31 @@ export function TopicDetailModal({
                   bottom: 14,
                   left: 14,
                   zIndex: 1,
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "var(--space-2)",
                 }}
               >
                 <button
                   type="button"
+                  className="nd-float-btn"
                   onClick={() => setCropperOpen(true)}
-                  style={overlayButtonStyle}
-                  onMouseEnter={(e) => overlayHover(e, true)}
-                  onMouseLeave={(e) => overlayHover(e, false)}
                 >
-                  📷 Replace image
+                  <Icon name="image" size={14} />
+                  Replace image
                 </button>
                 {pendingHeroImageId && (
                   <span
-                    style={{
-                      marginLeft: 8,
-                      fontSize: 12,
-                      color: "white",
-                      background: "rgba(20,140,80,0.8)",
-                      padding: "4px 8px",
-                      borderRadius: 6,
-                      backdropFilter: "blur(4px)",
-                    }}
+                    className="nd-float-btn"
+                    style={{ cursor: "default" }}
+                    role="status"
                   >
-                    New image ready — save to apply
+                    <Icon
+                      name="check"
+                      size={14}
+                      style={{ color: "var(--data-mark-success)" }}
+                    />
+                    New image ready, save to apply
                   </span>
                 )}
               </div>
@@ -947,32 +885,30 @@ export function TopicDetailModal({
                 isWriter ? (
                   <button
                     type="button"
+                    className="nd-float-btn"
                     onClick={() => setMode("edit")}
-                    style={overlayButtonStyle}
-                    onMouseEnter={(e) => overlayHover(e, true)}
-                    onMouseLeave={(e) => overlayHover(e, false)}
                   >
-                    ✎ Edit
+                    <Icon name="edit" size={14} />
+                    Edit
                   </button>
                 ) : null
               ) : (
                 <>
-                  <button
+                  <Button
                     type="button"
+                    size="sm"
                     onClick={handleInlineSave}
                     disabled={saving}
                     style={{
-                      ...overlayButtonStyle,
-                      background: saving
-                        ? "rgba(0,0,0,0.5)"
-                        : "rgba(20,140,80,0.85)",
+                      boxShadow: "var(--shadow-float)",
                       cursor: saving ? "wait" : "pointer",
                     }}
                   >
                     {saving ? "Saving…" : "Save"}
-                  </button>
+                  </Button>
                   <button
                     type="button"
+                    className="nd-float-btn"
                     onClick={() => {
                       setEditForm(
                         formFromDetail(nested.factsheet, nested.assessment),
@@ -1006,9 +942,6 @@ export function TopicDetailModal({
                       setSaveError(null);
                       setMode("view");
                     }}
-                    style={overlayButtonStyle}
-                    onMouseEnter={(e) => overlayHover(e, true)}
-                    onMouseLeave={(e) => overlayHover(e, false)}
                   >
                     Cancel
                   </button>
@@ -1016,72 +949,62 @@ export function TopicDetailModal({
               )}
               <button
                 type="button"
+                className="nd-float-btn"
                 onClick={() => setHelpOpen((v) => !v)}
                 aria-pressed={helpOpen}
                 aria-label="Toggle field help"
                 title="What can I edit here?"
-                style={{
-                  ...overlayButtonStyle,
-                  color: "var(--color-white)",
-                  background: helpOpen
-                    ? "rgba(255,255,255,0.28)"
-                    : overlayButtonStyle.background,
-                  borderColor: helpOpen
-                    ? "rgba(255,255,255,0.75)"
-                    : "rgba(255,255,255,0.25)",
-                }}
-                onMouseEnter={(e) => !helpOpen && overlayHover(e, true)}
-                onMouseLeave={(e) => !helpOpen && overlayHover(e, false)}
+                style={
+                  helpOpen
+                    ? {
+                        borderColor: "var(--brand-primary)",
+                        background: "var(--brand-primary-soft)",
+                      }
+                    : undefined
+                }
               >
-                ? Help
+                <Icon name="help" size={14} />
+                Help
               </button>
               <button
+                className="nd-float-btn"
                 onClick={onClose}
                 aria-label="Close modal"
                 style={{
-                  ...overlayButtonStyle,
-                  fontSize: 18,
-                  padding: "4px 9px",
+                  width: "var(--control-sm)",
+                  padding: 0,
+                  justifyContent: "center",
                 }}
-                onMouseEnter={(e) => overlayHover(e, true)}
-                onMouseLeave={(e) => overlayHover(e, false)}
               >
-                ×
+                <Icon name="close" />
               </button>
             </div>
           </div>
 
           <div
             style={{
-              background:
-                "linear-gradient(135deg, var(--color-brand-dark-blue) 0%, color-mix(in srgb, var(--color-brand-dark-blue) 65%, var(--color-brand-bright-blue)) 100%)",
-              color: "var(--color-white)",
-              padding: "var(--space-4) var(--space-6)",
+              background: "var(--neutral-page)",
+              color: "var(--neutral-ink)",
+              padding: "var(--space-5) var(--space-8) var(--space-4)",
               flexShrink: 0,
-              borderBottom: "3px solid rgba(255,255,255,0.15)",
+              borderBottom: "1px solid var(--neutral-hairline)",
+              fontFamily: "var(--font-family)",
             }}
           >
             {editing ? (
               <input
                 type="text"
+                className="nd-input"
                 value={titleEdit}
                 onChange={(e) => setTitleEdit(e.target.value)}
                 aria-label="Topic title"
-                title="One language, Title Case, singular. Use the acronym or the expansion, not both — put the other in Aliases. No vendor names, and avoid Advanced/Smart/New as the distinguishing word."
+                title="One language, Title Case, singular. Use the acronym or the expansion, not both; put the other in Aliases. No vendor names, and avoid Advanced/Smart/New as the distinguishing word."
                 style={{
-                  margin: 0,
-                  marginBottom: "var(--space-2)",
-                  fontSize: "1.4rem",
-                  fontWeight: "var(--font-weight-bold)",
-                  lineHeight: 1.25,
-                  letterSpacing: "-0.01em",
-                  color: "#ffffff",
-                  background: "rgba(0,0,0,0.25)",
-                  border: "1px solid rgba(255,255,255,0.3)",
-                  borderRadius: "var(--radius-md)",
-                  padding: "6px 12px",
                   width: "100%",
-                  fontFamily: "var(--font-family)",
+                  height: 44,
+                  marginBottom: "var(--space-3)",
+                  fontSize: "var(--font-size-2xl)",
+                  fontWeight: "var(--font-weight-semibold)",
                 }}
               />
             ) : (
@@ -1089,11 +1012,11 @@ export function TopicDetailModal({
                 style={{
                   margin: 0,
                   marginBottom: "var(--space-2)",
-                  fontSize: "1.4rem",
-                  fontWeight: "var(--font-weight-bold)",
-                  lineHeight: 1.25,
-                  letterSpacing: "-0.01em",
-                  color: "#ffffff",
+                  fontSize: "var(--font-size-2xl)",
+                  fontWeight: "var(--font-weight-semibold)",
+                  lineHeight: 1.2,
+                  letterSpacing: "-0.012em",
+                  color: "var(--neutral-ink)",
                 }}
               >
                 {title}
@@ -1105,22 +1028,15 @@ export function TopicDetailModal({
                 <div
                   style={{
                     display: "flex",
-                    gap: 8,
+                    gap: "var(--space-2) var(--space-4)",
                     flexWrap: "wrap",
-                    marginTop: 6,
-                    marginBottom: 8,
+                    marginBottom: "var(--space-3)",
                   }}
                 >
-                  <label
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 6,
-                      fontSize: 12,
-                    }}
-                  >
+                  <label style={headerFieldStyle}>
                     Ring
                     <select
+                      className="nd-input"
                       value={editRing}
                       onChange={(e) => {
                         const next = e.target.value as Ring | "";
@@ -1130,10 +1046,9 @@ export function TopicDetailModal({
                           setEditRegistry("On Radar");
                         }
                       }}
-                      style={headerSelectStyle}
                       aria-label="Ring"
                     >
-                      <option value="">—</option>
+                      <option value="">None</option>
                       {RING_OPTIONS.map((r) => (
                         <option key={r} value={r}>
                           {r}
@@ -1141,22 +1056,15 @@ export function TopicDetailModal({
                       ))}
                     </select>
                   </label>
-                  <label
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 6,
-                      fontSize: 12,
-                    }}
-                  >
+                  <label style={headerFieldStyle}>
                     Segment
                     <select
+                      className="nd-input"
                       value={editSegmentId}
                       onChange={(e) => setEditSegmentId(e.target.value)}
-                      style={headerSelectStyle}
                       aria-label="Segment"
                     >
-                      <option value="">—</option>
+                      <option value="">None</option>
                       {allSegments.map((s) => (
                         <option key={s.id} value={s.id}>
                           {s.name}
@@ -1164,16 +1072,10 @@ export function TopicDetailModal({
                       ))}
                     </select>
                   </label>
-                  <label
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 6,
-                      fontSize: 12,
-                    }}
-                  >
+                  <label style={headerFieldStyle}>
                     Registry
                     <select
+                      className="nd-input"
                       value={editRegistry}
                       onChange={(e) => {
                         const next = e.target.value as RegistryStatus;
@@ -1195,7 +1097,6 @@ export function TopicDetailModal({
                           setEditRing("");
                         }
                       }}
-                      style={headerSelectStyle}
                       aria-label="Registry status"
                     >
                       {REGISTRY_OPTIONS.map((s) => (
@@ -1206,33 +1107,19 @@ export function TopicDetailModal({
                     </select>
                   </label>
                   <label
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 6,
-                      fontSize: 12,
-                      cursor: "pointer",
-                    }}
-                    title="Public topics appear on the public radar AND in cycle deliverables (radar.json, summary, detailed report, delta document). Private topics are hidden from anonymous readers in every surface — sign in to see them."
+                    style={{ ...headerFieldStyle, cursor: "pointer" }}
+                    title="Public topics appear on the public radar AND in cycle deliverables (radar.json, summary, detailed report, delta document). Private topics are hidden from anonymous readers in every surface; sign in to see them."
                   >
                     Visibility
                     <button
                       type="button"
                       role="switch"
                       aria-checked={editIsPublic}
+                      className="nd-choice"
                       onClick={() => setEditIsPublic((v) => !v)}
-                      style={{
-                        ...headerSelectStyle,
-                        cursor: "pointer",
-                        background: editIsPublic
-                          ? "rgba(20,140,80,0.55)"
-                          : "rgba(0,0,0,0.35)",
-                        border: editIsPublic
-                          ? "1px solid rgba(120,220,160,0.55)"
-                          : "1px solid rgba(255,255,255,0.3)",
-                      }}
                     >
-                      {editIsPublic ? "🌐 Public" : "🔒 Private"}
+                      <Icon name={editIsPublic ? "globe" : "lock"} size={14} />
+                      {editIsPublic ? "Public" : "Private"}
                     </button>
                   </label>
                 </div>
@@ -1241,25 +1128,13 @@ export function TopicDetailModal({
                     display: "flex",
                     alignItems: "center",
                     gap: 6,
-                    marginBottom: 6,
-                    fontSize: 11,
-                    color: "rgba(255,255,255,0.7)",
+                    marginBottom: "var(--space-2)",
+                    fontSize: "var(--font-size-sm)",
+                    color: "var(--neutral-ink-muted)",
                   }}
                 >
-                  <span>Slug:</span>
-                  <code
-                    style={{
-                      background: "rgba(0,0,0,0.25)",
-                      padding: "2px 8px",
-                      borderRadius: 6,
-                      fontSize: 11,
-                      color: "rgba(255,255,255,0.95)",
-                      fontFamily:
-                        "ui-monospace, SFMono-Regular, Menlo, monospace",
-                    }}
-                  >
-                    {topic.slug}
-                  </code>
+                  <span>Slug</span>
+                  <code className="nd-mono">{topic.slug}</code>
                 </div>
                 <div
                   style={{
@@ -1270,34 +1145,23 @@ export function TopicDetailModal({
                   }}
                 >
                   <span
-                    style={{ fontSize: 11, color: "rgba(255,255,255,0.7)" }}
+                    style={{
+                      fontSize: "var(--font-size-sm)",
+                      color: "var(--neutral-ink-muted)",
+                    }}
                   >
-                    Aliases:
+                    Aliases
                   </span>
                   {editAliases.map((a, idx) => (
                     <span
                       key={`${a.id ?? "new"}-${idx}`}
-                      style={{
-                        background: "rgba(255,255,255,0.18)",
-                        color: "rgba(255,255,255,0.95)",
-                        fontSize: "11px",
-                        padding: "3px 6px 3px 10px",
-                        borderRadius: "10px",
-                        border: "1px solid rgba(255,255,255,0.2)",
-                        display: "inline-flex",
-                        alignItems: "center",
-                        gap: 4,
-                      }}
+                      className="nd-tag"
+                      style={{ paddingRight: 2 }}
                     >
                       {a.name}
                       {a.source && (
                         <span
-                          style={{
-                            fontSize: 10,
-                            color: "rgba(255,255,255,0.7)",
-                            fontStyle: "italic",
-                            marginLeft: 2,
-                          }}
+                          style={{ color: "var(--neutral-ink-muted)" }}
                           title={`Source: ${a.source}`}
                         >
                           ({a.source})
@@ -1313,22 +1177,16 @@ export function TopicDetailModal({
                             setRemovedAliasIds((cur) => [...cur, a.id!]);
                         }}
                         aria-label={`Remove alias ${a.name}`}
-                        style={{
-                          background: "transparent",
-                          border: "none",
-                          color: "rgba(255,255,255,0.8)",
-                          cursor: "pointer",
-                          fontSize: 14,
-                          lineHeight: 1,
-                          padding: 0,
-                        }}
+                        className="nd-icon-btn nd-icon-btn--bare"
+                        style={{ width: 18, height: 18 }}
                       >
-                        ×
+                        <Icon name="close" size={12} />
                       </button>
                     </span>
                   ))}
                   <input
                     type="text"
+                    className="nd-input"
                     value={newAliasInput}
                     onChange={(e) => setNewAliasInput(e.target.value)}
                     onKeyDown={(e) => {
@@ -1341,83 +1199,68 @@ export function TopicDetailModal({
                         setNewAliasInput("");
                       }
                     }}
-                    placeholder="+ add alias"
-                    style={{
-                      ...headerSelectStyle,
-                      width: 140,
-                      padding: "3px 8px",
-                    }}
+                    placeholder="Add alias"
+                    aria-label="Add alias"
+                    style={{ width: 140, height: 26 }}
                   />
                 </div>
               </>
             ) : (
-              <div
-                style={{
-                  display: "flex",
-                  gap: "6px",
-                  flexWrap: "wrap",
-                  marginTop: "var(--space-1)",
-                }}
-              >
-                {topic.not_for_external_publication && (
-                  <span
-                    title="Hidden from anonymous readers"
-                    style={{
-                      background: "rgba(0,0,0,0.35)",
-                      color: "rgba(255,255,255,0.95)",
-                      fontSize: "11px",
-                      padding: "3px 10px",
-                      borderRadius: "10px",
-                      border: "1px solid rgba(255,255,255,0.25)",
-                      fontWeight: "var(--font-weight-bold)",
-                      letterSpacing: "0.02em",
-                    }}
-                  >
-                    🔒 Private
-                  </span>
-                )}
-                {segment &&
-                  (() => {
-                    const theme = themeByKey(segment.theme_key);
-                    return (
-                      <span
-                        style={{
-                          background: theme.chipBg,
-                          color: theme.chipText,
-                          fontSize: "11px",
-                          padding: "3px 10px",
-                          borderRadius: "10px",
-                          border: `1px solid ${theme.sliceStroke}`,
-                          fontWeight: "var(--font-weight-medium)",
-                        }}
-                      >
-                        {segment.name}
-                      </span>
-                    );
-                  })()}
-                {entry?.movement && entry.movement !== "unchanged" && (
-                  <span
-                    style={{
-                      background: "rgba(255,255,255,0.85)",
-                      fontSize: "11px",
-                      padding: "3px 10px",
-                      borderRadius: "10px",
-                      border: "1px solid rgba(255,255,255,0.4)",
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: 6,
-                    }}
-                  >
+              <>
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "var(--space-1) var(--space-4)",
+                    flexWrap: "wrap",
+                  }}
+                >
+                  {ring ? (
+                    <RingBadge ring={ring.name} />
+                  ) : (
+                    <span className="nd-status" data-tone="quiet">
+                      {topic.registry_status}
+                    </span>
+                  )}
+                  {segment && (
+                    <span
+                      className="nd-status"
+                      data-tone="segment"
+                      style={
+                        {
+                          "--mark": themeByKey(segment.theme_key).dot,
+                        } as React.CSSProperties
+                      }
+                    >
+                      {segment.name}
+                    </span>
+                  )}
+                  {entry?.movement && entry.movement !== "unchanged" && (
                     <MovementIndicator
                       movement={entry.movement}
                       showLabel
-                      style={{ fontSize: "11px", gap: 4 }}
+                      style={{ fontSize: "var(--font-size-sm)", gap: 4 }}
                     />
-                  </span>
-                )}
+                  )}
+                  {topic.not_for_external_publication && (
+                    <span
+                      title="Hidden from anonymous readers"
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 6,
+                        fontSize: "var(--font-size-sm)",
+                        color: "var(--neutral-ink-muted)",
+                      }}
+                    >
+                      <Icon name="lock" size={14} />
+                      Private
+                    </span>
+                  )}
+                </div>
                 {(() => {
                   // Compare against whatever title is currently rendered in
-                  // the header — when editing, that's `titleEdit`, not the
+                  // the header: when editing, that's `titleEdit`, not the
                   // original canonical_name.
                   const titleForExclude = editing
                     ? titleEdit
@@ -1426,44 +1269,41 @@ export function TopicDetailModal({
                         | undefined) ?? topic.canonical_name);
                   const excluded = normaliseAlias(titleForExclude);
                   const seen = new Set<string>();
-                  return nested.aliases
-                    .filter((a) => {
-                      const n = normaliseAlias(a.alias_name);
-                      if (!n || n === excluded || seen.has(n)) return false;
-                      seen.add(n);
-                      return true;
-                    })
-                    .map((a) => (
-                      <span
-                        key={a.alias_name}
-                        style={{
-                          fontSize: "11px",
-                          padding: "3px 10px",
-                          borderRadius: "10px",
-                          background: "rgba(255,255,255,0.12)",
-                          color: "rgba(255,255,255,0.8)",
-                          border: "1px solid rgba(255,255,255,0.18)",
-                        }}
-                      >
-                        {a.alias_name}
-                      </span>
-                    ));
+                  const shown = nested.aliases.filter((a) => {
+                    const n = normaliseAlias(a.alias_name);
+                    if (!n || n === excluded || seen.has(n)) return false;
+                    seen.add(n);
+                    return true;
+                  });
+                  if (shown.length === 0) return null;
+                  return (
+                    <div
+                      style={{
+                        display: "flex",
+                        gap: "6px",
+                        flexWrap: "wrap",
+                        marginTop: "var(--space-2)",
+                      }}
+                    >
+                      {shown.map((a) => (
+                        <span key={a.alias_name} className="nd-tag">
+                          {a.alias_name}
+                        </span>
+                      ))}
+                    </div>
+                  );
                 })()}
-              </div>
+              </>
             )}
             {saveError && (
               <div
-                style={{
-                  marginTop: "var(--space-2)",
-                  padding: "var(--space-2) var(--space-3)",
-                  background: "rgba(255,80,80,0.2)",
-                  border: "1px solid rgba(255,200,200,0.4)",
-                  borderRadius: "var(--radius-md)",
-                  color: "#fff",
-                  fontSize: "12px",
-                }}
+                role="alert"
+                className="nd-banner"
+                data-tone="error"
+                style={{ margin: "var(--space-3) 0 0" }}
               >
-                {saveError}
+                <Icon name="warning" />
+                <span className="nd-banner__text">{saveError}</span>
               </div>
             )}
           </div>
@@ -1481,34 +1321,22 @@ export function TopicDetailModal({
                 style={{
                   display: "flex",
                   alignItems: "center",
-                  gap: 10,
-                  marginBottom: "var(--space-4)",
-                  padding: "8px 12px",
-                  background: "var(--color-page-background)",
-                  border: "1px solid var(--color-border)",
-                  borderRadius: "var(--radius-md)",
-                  fontSize: 12,
+                  flexWrap: "wrap",
+                  gap: "var(--space-2) var(--space-3)",
+                  marginBottom: "var(--space-5)",
+                  fontSize: "var(--font-size-sm)",
                 }}
               >
-                <label
-                  htmlFor="factsheet-version"
-                  style={{ color: "var(--color-muted-text)" }}
-                >
-                  Factsheet version:
+                <label htmlFor="factsheet-version" className="nd-label">
+                  Factsheet version
                 </label>
                 <select
                   id="factsheet-version"
+                  className="nd-input"
                   value={viewingVersion ?? 0}
                   onChange={(e) =>
                     void handleVersionChange(Number(e.target.value))
                   }
-                  style={{
-                    padding: "3px 6px",
-                    border: "1px solid var(--color-border)",
-                    borderRadius: "var(--radius-sm)",
-                    fontFamily: "var(--font-family)",
-                    fontSize: 12,
-                  }}
                 >
                   <option value={0}>
                     Current (v{factsheets[factsheets.length - 1]?.version ?? 1})
@@ -1518,18 +1346,18 @@ export function TopicDetailModal({
                     .slice(1)
                     .map((fs) => (
                       <option key={fs.id} value={fs.version}>
-                        v{fs.version} — {fs.last_updated}
+                        v{fs.version}, {fs.last_updated}
                       </option>
                     ))}
                 </select>
                 {viewingVersion !== null && (
-                  <span style={{ color: "var(--color-muted-text)" }}>
-                    Viewing historical version — saving creates a new current
+                  <span style={{ color: "var(--neutral-ink-muted)" }}>
+                    Viewing historical version. Saving creates a new current
                     version.
                   </span>
                 )}
                 {versionLoadError && (
-                  <span style={{ color: "var(--color-danger)" }}>
+                  <span style={{ color: "var(--color-danger-text)" }}>
                     {versionLoadError}
                   </span>
                 )}
@@ -1561,9 +1389,9 @@ export function TopicDetailModal({
             right: 0,
             bottom: 0,
             width: "min(420px, 100%)",
-            backgroundColor: "var(--color-white)",
-            borderLeft: "1px solid var(--color-border)",
-            boxShadow: "-8px 0 24px rgba(0,0,0,0.18)",
+            backgroundColor: "var(--surface-float)",
+            borderLeft: "1px solid var(--neutral-hairline)",
+            boxShadow: "var(--shadow-float)",
             display: "flex",
             flexDirection: "column",
             zIndex: 5,
@@ -1573,25 +1401,16 @@ export function TopicDetailModal({
           <header
             style={{
               display: "flex",
-              alignItems: "center",
-              // Leave room on the right for the modal's floating action buttons
+              alignItems: "flex-end",
+              minHeight: 60,
+              // Leave room at the top for the modal's floating action buttons
               // (Save / Cancel / Close / Help), which render above this drawer.
-              padding: "var(--space-4) 150px var(--space-4) var(--space-5)",
-              backgroundColor: "var(--color-brand-dark-blue)",
-              color: "var(--color-white)",
+              padding: "56px var(--space-5) var(--space-3)",
+              borderBottom: "1px solid var(--neutral-hairline)",
               flexShrink: 0,
             }}
           >
-            <h2
-              style={{
-                fontSize: "var(--font-size-md)",
-                fontWeight: "var(--font-weight-bold)",
-                color: "var(--color-white)",
-                margin: 0,
-              }}
-            >
-              Editing a technology
-            </h2>
+            <h2 className="nd-section-title">Editing a technology</h2>
           </header>
           <div
             style={{
@@ -1612,6 +1431,7 @@ export function TopicDetailModal({
       )}
       {pendingTransition && (
         <RingPlacementDialog
+          technologyId={topic?.technology_id ?? null}
           segments={allSegments}
           requireSegment={false}
           currentSegmentId={topic?.current_segment_id ?? null}
@@ -1648,26 +1468,6 @@ export function TopicDetailModal({
   );
 }
 
-
-const grSectionHeading: React.CSSProperties = {
-  margin: "0 0 var(--space-2) 0",
-  fontSize: 13,
-  fontWeight: "var(--font-weight-bold)",
-  color: "var(--color-dark-blue)",
-  textTransform: "uppercase",
-  letterSpacing: "0.05em",
-};
-
-const grControl: React.CSSProperties = {
-  padding: "4px 8px",
-  border: "1px solid var(--color-border)",
-  borderRadius: "var(--radius-sm)",
-  fontFamily: "var(--font-family)",
-  fontSize: 13,
-  background: "var(--color-white)",
-  color: "var(--color-dark-text)",
-};
-
 function GroupEditor({
   groupOptions,
   parentId,
@@ -1679,12 +1479,13 @@ function GroupEditor({
   onParentChange: (v: string) => void;
 }) {
   return (
-    <section style={{ marginBottom: "var(--space-5)" }}>
-      <h3 style={grSectionHeading}>Part of</h3>
+    <section className={css.section}>
+      <h3 className={css.heading}>Part of</h3>
       <select
+        className="nd-input"
         value={parentId}
         onChange={(e) => onParentChange(e.target.value)}
-        style={{ ...grControl, width: "100%", maxWidth: 360 }}
+        style={{ width: "100%", maxWidth: 360 }}
         aria-label="Parent group"
       >
         <ParentOptionGroups options={groupOptions} />
@@ -1757,19 +1558,10 @@ function RelationsEditor({
   }
 
   return (
-    <section style={{ marginBottom: "var(--space-5)" }}>
-      <h3 style={grSectionHeading}>Relations</h3>
+    <section className={css.section}>
+      <h3 className={css.heading}>Relations</h3>
       {visible.length > 0 && (
-        <ul
-          style={{
-            listStyle: "none",
-            margin: "0 0 var(--space-2) 0",
-            padding: 0,
-            display: "flex",
-            flexDirection: "column",
-            gap: 4,
-          }}
-        >
+        <ul className={css.rows} style={{ marginBottom: "var(--space-2)" }}>
           {visible.map((r, i) => {
             const outgoing = r.from_topic_id === topicId;
             const otherId = outgoing ? r.to_topic_id : r.from_topic_id;
@@ -1779,46 +1571,42 @@ function RelationsEditor({
             return (
               <li
                 key={r.id ?? `new-${i}`}
+                className={css.row}
                 style={{
                   display: "flex",
                   alignItems: "center",
-                  gap: 8,
-                  fontSize: 13,
-                  color: "var(--color-dark-text)",
+                  gap: "var(--space-2)",
+                  padding: "var(--space-1) 0",
                 }}
               >
                 <span
                   title={outgoing ? "outgoing" : "incoming"}
-                  style={{ color: "var(--color-muted-text)" }}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 4,
+                    color: "var(--neutral-ink-muted)",
+                  }}
                 >
-                  {outgoing ? "→" : "←"} {typeLabel}:
+                  <Icon
+                    name={outgoing ? "arrow-right" : "arrow-left"}
+                    size={12}
+                    label={outgoing ? "Outgoing" : "Incoming"}
+                  />
+                  {typeLabel}:
                 </span>
                 <span style={{ fontWeight: "var(--font-weight-medium)" }}>
                   {otherName}
                 </span>
-                {r._new && (
-                  <span
-                    style={{ fontSize: 11, color: "var(--color-muted-text)" }}
-                  >
-                    (new)
-                  </span>
-                )}
+                {r._new && <span className={css.rowMeta}>(new)</span>}
                 <button
                   type="button"
                   onClick={() => removeRelation(r)}
                   aria-label={`Remove relation to ${otherName}`}
-                  style={{
-                    marginLeft: "auto",
-                    background: "transparent",
-                    border: "none",
-                    color: "var(--color-danger)",
-                    cursor: "pointer",
-                    fontSize: 16,
-                    lineHeight: 1,
-                    padding: "0 4px",
-                  }}
+                  className={`nd-icon-btn nd-icon-btn--bare ${css.removeBtn}`}
+                  style={{ marginLeft: "auto" }}
                 >
-                  ×
+                  <Icon name="close" size={14} />
                 </button>
               </li>
             );
@@ -1834,9 +1622,9 @@ function RelationsEditor({
         }}
       >
         <select
+          className="nd-input"
           value={newRelType}
           onChange={(e) => onNewRelType(e.target.value)}
-          style={grControl}
           aria-label="Relation type"
         >
           {RELATION_TYPE_OPTIONS.map((o) => (
@@ -1846,6 +1634,7 @@ function RelationsEditor({
           ))}
         </select>
         <input
+          className="nd-input"
           list={RELATION_TARGET_LIST_ID}
           value={newRelTarget}
           onChange={(e) => onNewRelTarget(e.target.value)}
@@ -1857,32 +1646,22 @@ function RelationsEditor({
           }}
           placeholder="Type a technology…"
           aria-label="Relation target"
-          style={{ ...grControl, minWidth: 200, flex: 1 }}
+          style={{ minWidth: 200, flex: 1 }}
         />
         <datalist id={RELATION_TARGET_LIST_ID}>
           {targetOptions.map((e) => (
             <option key={e.topic_id} value={e.canonical_name} />
           ))}
         </datalist>
-        <button
+        <Button
           type="button"
+          variant="secondary"
+          size="sm"
           onClick={addRelation}
           disabled={!canAdd}
-          style={{
-            padding: "4px 12px",
-            border: "none",
-            borderRadius: "var(--radius-sm)",
-            background: canAdd
-              ? "var(--color-brand-dark-blue)"
-              : "var(--color-border)",
-            color: "var(--color-white)",
-            cursor: canAdd ? "pointer" : "default",
-            fontSize: 13,
-            fontFamily: "var(--font-family)",
-          }}
         >
           Add
-        </button>
+        </Button>
       </div>
     </section>
   );

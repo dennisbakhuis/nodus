@@ -1,0 +1,36 @@
+# Who can do what
+
+![Four separate layers decide who can do what](figure:role-layers)
+
+Four separate things decide what you can do in Projects. They do not depend on each other: a reader can be the editor of one project, and an administrator only decides a checkpoint when nobody else can.
+
+| Layer               | Set by                             | Examples                                  |
+| ------------------- | ---------------------------------- | ----------------------------------------- |
+| App role            | An administrator, under Users      | Reader, writer, administrator             |
+| Project access      | The project itself                 | Owner, editor, maintainer                 |
+| Role in the process | The process, filled in per project | Business owner                            |
+| Team                | An administrator, under Teams      | The decision board, the architecture team |
+
+## Who may do what
+
+| Task                                                   | Who                                            |
+| ------------------------------------------------------ | ---------------------------------------------- |
+| See projects and the process, propose a project        | Everyone signed in with access to Projects     |
+| Validate a proposal, add a project directly            | Writers, administrators                        |
+| Edit a project, submit it, fill in a self-assessment   | Owner, editors, administrators                 |
+| Record a result your team checks itself                | Owner, editors, administrators                 |
+| Decide a checkpoint or review flagged answers          | Members of the named team, or the named person |
+| Add or remove editors, archive a project               | Owner, administrators                          |
+| Reopen a stopped or completed project, use Radar check | Writers, administrators                        |
+| Change the process, bind teams                         | Administrators                                 |
+
+## Good to know
+
+- A team member who owns or edits a project cannot decide or review it, unless the process allows it. The page tells you when this applies.
+- When nobody can decide, an administrator can step in. The record then says **Recorded by an administrator**.
+- The **business owner** owns the problem and the business case. They are named on the project and decide the checkpoints the process gives them.
+- The **maintainer** looks after the project record. Projects you maintain appear in My work.
+- The **owner** can hand the project to someone else with **Transfer ownership** under **Team**.
+- Visitors who are not signed in never see projects.
+
+See also: [Checkpoints](help:projects-checkpoints), [Glossary](help:projects-glossary).

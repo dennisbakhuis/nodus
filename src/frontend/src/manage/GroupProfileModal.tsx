@@ -20,6 +20,7 @@ import {
   removePersonFromTopic,
 } from "../api/persons";
 import { updateTopic } from "../api/topics";
+import { Icon } from "../shared/Icon";
 import { Modal } from "../shared/Modal";
 import { PersonPicker } from "../shared/PersonPicker";
 import { StatusBanner } from "../shared/StatusBanner";
@@ -123,27 +124,13 @@ export function GroupProfileModal({ topic, onClose, onSaved }: Props) {
     <Modal
       open
       onClose={onClose}
-      title={`Group profile — ${topic.canonical_name}`}
+      title={`Group profile: ${topic.canonical_name}`}
     >
-      <div
-        style={{
-          display: "flex",
-          flexDirection: "column",
-          gap: "var(--space-4)",
-          minWidth: 0,
-          width: "100%",
-        }}
-      >
-        <p
-          style={{
-            margin: 0,
-            fontSize: "var(--font-size-sm)",
-            color: "var(--color-muted-text)",
-          }}
-        >
+      <div className={styles.dialogStack}>
+        <p className={styles.hint}>
           This describes the <strong>family</strong>, not a technology
           {topic.technology_id
-            ? " — the technology's own factsheet is edited from its detail page."
+            ? ". The technology's own factsheet is edited from its detail page."
             : "."}
         </p>
 
@@ -162,8 +149,7 @@ export function GroupProfileModal({ topic, onClose, onSaved }: Props) {
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             rows={3}
-            placeholder="e.g. Techniques that generate new content — text, image, audio, code."
-            style={{ width: "100%", resize: "vertical", font: "inherit" }}
+            placeholder="e.g. Techniques that generate new content: text, image, audio, code."
           />
         </Field>
 
@@ -176,41 +162,19 @@ export function GroupProfileModal({ topic, onClose, onSaved }: Props) {
             value={scope}
             onChange={(e) => setScope(e.target.value)}
             rows={3}
-            placeholder="e.g. Model families and the tooling around them. Not the applications built on top — those sit under their own business area."
-            style={{ width: "100%", resize: "vertical", font: "inherit" }}
+            placeholder="e.g. Model families and the tooling around them. Not the applications built on top; those sit under their own business area."
           />
         </Field>
 
         <Field label="People" hint="Who to ask about this family.">
-          <div
-            style={{
-              display: "flex",
-              flexWrap: "wrap",
-              gap: "var(--space-1)",
-              alignItems: "center",
-            }}
-          >
+          <div className={styles.tagRow}>
             {links.length === 0 && !pickerOpen && (
-              <span
-                style={{
-                  fontSize: "var(--font-size-sm)",
-                  color: "var(--color-muted-text)",
-                  fontStyle: "italic",
-                }}
-              >
-                Nobody linked yet.
-              </span>
+              <span className={styles.hint}>Nobody linked yet.</span>
             )}
             {links.map((link) => (
               <span key={link.id} className={styles.chip}>
                 {link.person.full_name}
-                <span
-                  style={{
-                    marginLeft: 6,
-                    color: "var(--color-muted-text)",
-                    fontSize: "var(--font-size-xs)",
-                  }}
-                >
+                <span className={styles.muted}>
                   {PERSON_LINK_ROLE_DISPLAY[link.link_role as PersonLinkRole] ??
                     link.link_role}
                 </span>
@@ -218,56 +182,30 @@ export function GroupProfileModal({ topic, onClose, onSaved }: Props) {
                   type="button"
                   onClick={() => void handleRemove(link.id)}
                   aria-label={`Remove ${link.person.full_name}`}
-                  style={{
-                    marginLeft: 6,
-                    border: "none",
-                    background: "none",
-                    cursor: "pointer",
-                    color: "var(--color-muted-text)",
-                    padding: 0,
-                    font: "inherit",
-                  }}
+                  className={styles.tagRemove}
                 >
-                  ×
+                  <Icon name="close" size={10} />
                 </button>
               </span>
             ))}
             {!pickerOpen && (
               <button
                 type="button"
-                className={styles.btnSecondary}
+                className={styles.rowAction}
                 onClick={() => setPickerOpen(true)}
               >
-                + Add person
+                <Icon name="plus" size={12} />
+                Add person
               </button>
             )}
           </div>
 
           {pickerOpen && (
-            <div
-              style={{
-                marginTop: "var(--space-2)",
-                padding: "var(--space-3)",
-                border: "1px solid var(--color-border)",
-                borderRadius: "var(--radius-md)",
-                background: "var(--color-page-background)",
-                display: "flex",
-                flexDirection: "column",
-                gap: "var(--space-2)",
-              }}
-            >
-              <label
-                style={{
-                  fontSize: "var(--font-size-xs)",
-                  color: "var(--color-muted-text)",
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "var(--space-2)",
-                }}
-              >
+            <div className={styles.pickerWell}>
+              <label className={styles.inlineLabel}>
                 Role
                 <select
-                  className={styles.input}
+                  className={styles.inputSm}
                   value={linkRole}
                   onChange={(e) =>
                     setLinkRole(e.target.value as PersonLinkRole)
@@ -292,14 +230,7 @@ export function GroupProfileModal({ topic, onClose, onSaved }: Props) {
           label="Visibility"
           hint="A private group is dropped from the public view; its public children are lifted to the nearest public ancestor rather than hidden with it."
         >
-          <label
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "var(--space-2)",
-              fontSize: "var(--font-size-body)",
-            }}
-          >
+          <label className={styles.checkRow}>
             <input
               type="checkbox"
               checked={priv}
@@ -309,13 +240,7 @@ export function GroupProfileModal({ topic, onClose, onSaved }: Props) {
           </label>
         </Field>
 
-        <div
-          style={{
-            display: "flex",
-            gap: "var(--space-2)",
-            justifyContent: "flex-end",
-          }}
-        >
+        <div className="nd-dialog__actions">
           <button
             type="button"
             className={styles.btnSecondary}
@@ -347,24 +272,9 @@ function Field({
   children: React.ReactNode;
 }) {
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-      <span
-        style={{
-          fontSize: "var(--font-size-sm)",
-          fontWeight: "var(--font-weight-bold)",
-          color: "var(--color-dark-text)",
-        }}
-      >
-        {label}
-      </span>
-      <span
-        style={{
-          fontSize: "var(--font-size-xs)",
-          color: "var(--color-muted-text)",
-        }}
-      >
-        {hint}
-      </span>
+    <div className="nd-field">
+      <span className="nd-field__label">{label}</span>
+      <span className="nd-field__help">{hint}</span>
       {children}
     </div>
   );

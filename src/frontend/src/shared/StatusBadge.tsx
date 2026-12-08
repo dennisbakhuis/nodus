@@ -7,67 +7,36 @@ type Props = {
   style?: CSSProperties;
 };
 
-type StyleDef = {
-  backgroundColor: string;
-  color: string;
+type StatusDef = {
+  tone: "on-radar" | "neutral" | "success" | "quiet";
   label: string;
 };
 
-function statusStyle(status: string): StyleDef {
+function statusDef(status: string): StatusDef {
   switch (status) {
     case "OnRadar":
-      return {
-        backgroundColor: "var(--color-brand-dark-blue)",
-        color: "var(--color-white)",
-        label: "On Radar",
-      };
+      return { tone: "on-radar", label: "On Radar" };
     case "Backlog":
-      return {
-        backgroundColor: "var(--color-hover-bg)",
-        color: "var(--color-muted-text)",
-        label: "Backlog",
-      };
+      return { tone: "neutral", label: "Backlog" };
     case "Adopted":
-      return {
-        backgroundColor: "var(--color-brand-green, #2e7d32)",
-        color: "var(--color-white)",
-        label: "Adopted",
-      };
+      return { tone: "success", label: "Adopted" };
     case "Archive":
-      return {
-        backgroundColor: "var(--color-border)",
-        color: "var(--color-muted-text)",
-        label: "Archive",
-      };
+      return { tone: "quiet", label: "Archive" };
     default:
-      return {
-        backgroundColor: "var(--color-border)",
-        color: "var(--color-muted-text)",
-        label: status,
-      };
+      return { tone: "quiet", label: status };
   }
 }
 
+/** Where a technology stands, as text behind a small mark. */
 export function StatusBadge({ status, style }: Props) {
-  const { backgroundColor, color, label } = statusStyle(status);
+  const { tone, label } = statusDef(status);
 
   return (
     <span
       aria-label={`Status: ${label}`}
-      style={{
-        display: "inline-flex",
-        alignItems: "center",
-        padding: "2px var(--space-3)",
-        borderRadius: "var(--radius-full)",
-        fontSize: "var(--font-size-xs)",
-        fontWeight: "var(--font-weight-bold)",
-        letterSpacing: "0.04em",
-        textTransform: "uppercase",
-        whiteSpace: "nowrap",
-        backgroundColor,
-        color,
-        ...style,
-      }}
+      className="nd-status"
+      data-tone={tone}
+      style={style}
     >
       {label}
     </span>

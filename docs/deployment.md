@@ -36,13 +36,15 @@ The backend hosts the API and the OpenAPI/Swagger UI under `/api/*`. The fronten
 
 Note: SQLite is convenient for proof-of-concept but unsuitable for multiple replicas or concurrent writes at scale. Switch to Postgres before exposing the app to a team.
 
-> **Schema upgrades are not automatic on PostgreSQL/MySQL.** The app creates
-> missing tables at startup but never alters an existing one, and the built-in
-> column-upgrade step runs on SQLite only. A release that adds a column will
-> therefore work on a new database and fail at query time on an existing
-> PostgreSQL/MySQL one. Until Alembic is adopted (see
-> [`../ARCHITECTURE.md`](../ARCHITECTURE.md)), take a backup and apply such
-> changes with your own DDL before deploying.
+> **Schema upgrades run through Alembic.** At start-up the app upgrades the
+> database to the latest revision (a database created before Alembic is first
+> stamped at the baseline). To migrate as a separate deploy step instead, run
+> `make migrate` (`python -m app.cli db migrate`). Take a backup before
+> upgrading. See the schema-evolution section in
+> [`../ARCHITECTURE.md`](../ARCHITECTURE.md) and
+> [`src/backend/app/migrations/README.md`](../src/backend/app/migrations/README.md).
+>
+> The innovation funnel adds tables through the revisions after the baseline and is off until an administrator switches it on (Settings → Innovation funnel); see [`funnel.md`](funnel.md). Backups are written as format version 2, which an older Nodus refuses, so keep a version 1 backup from before the upgrade as a way back.
 
 ### 3. Environment variables
 
@@ -93,7 +95,7 @@ After the database is initialised:
 ## Operations notes
 
 - **Backups**: scheduled snapshots of the database. See [`src/backend/README.md`](../src/backend/README.md) for the included backup/restore commands (SQLite only — for managed databases use the provider's snapshot tooling).
-- **Upgrades**: pull the new image / code. There is no migration runner yet — see the warning under **Database** above and the schema-evolution section in [`../ARCHITECTURE.md`](../ARCHITECTURE.md). On SQLite the app self-upgrades added columns at startup; on PostgreSQL/MySQL you must apply schema changes yourself before swapping traffic.
+- **Upgrades**: take a backup, then pull the new image / code. Schema migrations run at start-up; `make migrate` runs them on their own, e.g. before swapping traffic — see the note under **Database** above.
 - **Logs**: backend logs are stdout JSON; route them to your logging stack.
 - **Monitoring**: probe `GET /api/health`. The path may include the configured prefix (`NODUS_ROOT_PATH`).
 

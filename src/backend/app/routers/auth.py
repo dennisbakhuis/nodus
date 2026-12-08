@@ -260,9 +260,7 @@ def get_my_profile_candidates(
 
 
 @router.post("/me/profile/link", response_model=UserMe)
-def link_my_profile(
-    payload: SelfProfileLink, user: OptionalUserDep, session: SessionDep
-) -> UserMe:
+def link_my_profile(payload: SelfProfileLink, user: OptionalUserDep, session: SessionDep) -> UserMe:
     """Link the caller's account to an existing account-less People record.
 
     Discards the caller's current linked Person when it's an empty auto-created stub

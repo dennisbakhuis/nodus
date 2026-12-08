@@ -4,6 +4,9 @@
  * Pure data + a small bucket helper. Single home so the legend component
  * and any future encoding-picker UI can reach for these directly without
  * pulling in the radar visualisation as a whole.
+ *
+ * The palettes are literal colours, not tokens, because an exported image has
+ * to carry the colour itself.
  */
 
 export type RelationCategory = "drives" | "relates_to" | "hinders";
@@ -12,13 +15,17 @@ export const RELATION_STROKES: Record<
   RelationCategory,
   { color: string; dash?: string; label: string }
 > = {
-  drives: { color: "var(--color-brand-dark-blue)", label: "drives" },
-  relates_to: { color: "var(--color-brand-orange)", label: "relates to" },
-  hinders: { color: "#c0392b", dash: "5,3", label: "hinders" },
+  drives: { color: "var(--data-relation-drives)", label: "drives" },
+  relates_to: { color: "var(--data-relation-relates)", label: "relates to" },
+  hinders: {
+    color: "var(--data-relation-hinders)",
+    dash: "5,3",
+    label: "hinders",
+  },
 };
 
 /** Used when a dot has no value for the active color encoding. */
-export const NO_VALUE_COLOR = "var(--color-ring-boundary, #cbd5e1)";
+export const NO_VALUE_COLOR = "var(--data-radar-line, #cbd5e1)";
 
 /**
  * Ring → dot fill color. Methodology names are the canonical keys; legacy
@@ -32,7 +39,7 @@ export const RING_DOT_COLORS: Record<string, string> = {
 };
 
 /**
- * One color per TRL level. ColorBrewer RdYlGn-9 — vetted sequential
+ * One color per TRL level: a vetted nine-step sequential
  * stoplight from "concept / risky" (red) through "demonstrating" (yellow)
  * to "in service" (deep green). Each step is perceptibly distinct on a
  * white background and the ordering reads naturally as risk → readiness.

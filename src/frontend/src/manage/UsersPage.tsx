@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import {
   createUser,
   deleteUser,
@@ -40,6 +41,10 @@ const ROLE_LABEL: Record<string, string> = {
   writer: "Writer",
   admin: "Admin",
 };
+
+const MAX_TEAM_CHIPS = 3;
+const TEAM_FILTER_ALL = "";
+const TEAM_FILTER_NONE = "__none__";
 
 type EditForm = {
   username: string;
@@ -91,6 +96,7 @@ export function UsersPage() {
   const [deleteState, setDeleteState] = useState<DeleteState | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [entraConfig, setEntraConfig] = useState<EntraAdminConfig | null>(null);
+  const [teamFilter, setTeamFilter] = useState(TEAM_FILTER_ALL);
   const [hideBadge, setHideBadge] = useState(false);
   const [savedHideBadge, setSavedHideBadge] = useState(false);
   const [savingBadge, setSavingBadge] = useState(false);
@@ -148,6 +154,26 @@ export function UsersPage() {
       setSavingBadge(false);
     }
   }
+
+  const teamOptions = useMemo(() => {
+    const byId = new Map<string, string>();
+    for (const u of users) {
+      for (const t of u.teams ?? []) byId.set(t.id, t.name);
+    }
+    return [...byId.entries()]
+      .map(([id, name]) => ({ id, name }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [users]);
+
+  const visibleUsers = useMemo(() => {
+    if (teamFilter === TEAM_FILTER_ALL) return users;
+    if (teamFilter === TEAM_FILTER_NONE) {
+      return users.filter((u) => (u.teams ?? []).length === 0);
+    }
+    return users.filter((u) =>
+      (u.teams ?? []).some((t) => t.id === teamFilter),
+    );
+  }, [users, teamFilter]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -245,7 +271,9 @@ export function UsersPage() {
     });
     void getUserLinkedPerson(user.id)
       .then((info) =>
-        setDeleteState((s) => (s && s.user.id === user.id ? { ...s, info } : s)),
+        setDeleteState((s) =>
+          s && s.user.id === user.id ? { ...s, info } : s,
+        ),
       )
       .catch(() => undefined);
   }
@@ -321,8 +349,8 @@ export function UsersPage() {
       <div className={styles.header}>
         <h1>Users</h1>
         <p>
-          Create users, edit their details, change roles, reset passwords,
-          deactivate, or permanently delete accounts.
+          Create and edit users, change roles, reset passwords, deactivate or
+          delete accounts.
         </p>
       </div>
 
@@ -333,14 +361,7 @@ export function UsersPage() {
       />
 
       <section className={styles.section}>
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            marginBottom: "var(--space-3)",
-          }}
-        >
+        <div className={styles.sectionHead}>
           <h2 className={styles.sectionTitle}>All users</h2>
           {!showCreate && (
             <button
@@ -356,15 +377,7 @@ export function UsersPage() {
         {showCreate && (
           <form
             onSubmit={(e) => void handleCreate(e)}
-            style={{
-              display: "grid",
-              gridTemplateColumns: "1fr 1fr",
-              gap: "var(--space-3)",
-              marginBottom: "var(--space-4)",
-              padding: "var(--space-4)",
-              border: "1px dashed var(--color-ring-boundary)",
-              borderRadius: 6,
-            }}
+            className={`${styles.inlineForm} ${styles.formGrid}`}
           >
             <Field label="Username" required>
               {({ id, invalid, required }) => (
@@ -430,7 +443,7 @@ export function UsersPage() {
                 />
               )}
             </Field>
-            <div style={{ gridColumn: "1 / -1" }}>
+            <div className={styles.spanAll}>
               <Field label="Initial password" required>
                 {({ id, invalid, required }) => (
                   <input
@@ -452,14 +465,7 @@ export function UsersPage() {
                 )}
               </Field>
             </div>
-            <label
-              style={{
-                gridColumn: "1 / -1",
-                display: "flex",
-                alignItems: "center",
-                gap: 6,
-              }}
-            >
+            <label className={`${styles.checkRow} ${styles.spanAll}`}>
               <input
                 type="checkbox"
                 checked={form.must_change_password ?? true}
@@ -472,14 +478,7 @@ export function UsersPage() {
               />
               Force password change on first login
             </label>
-            <div className={styles.actionsRow} style={{ gridColumn: "1 / -1" }}>
-              <button
-                type="submit"
-                className={styles.btnPrimary}
-                disabled={creating}
-              >
-                {creating ? "Creating…" : "Create user"}
-              </button>
+            <div className={`${styles.formActions} ${styles.spanAll}`}>
               <button
                 type="button"
                 className={styles.btnSecondary}
@@ -490,110 +489,169 @@ export function UsersPage() {
               >
                 Cancel
               </button>
+              <button
+                type="submit"
+                className={styles.btnPrimary}
+                disabled={creating}
+              >
+                {creating ? "Creating…" : "Create user"}
+              </button>
             </div>
           </form>
         )}
 
-        <table className={styles.table}>
-          <thead>
-            <tr>
-              <th>Username</th>
-              <th>Name</th>
-              <th>Role</th>
-              <th>Status</th>
-              <th>Flags</th>
-              <th aria-label="Actions" />
-            </tr>
-          </thead>
-          <tbody>
-            {users.map((u) => {
-              const isEntra = u.entra_oid != null;
-              return (
-                <tr key={u.id}>
-                  <td>{u.username}</td>
-                  <td>
-                    {u.first_name} {u.last_name}
-                  </td>
-                  <td>
-                    {isEntra ? (
-                      ROLE_LABEL[u.role] ?? u.role
-                    ) : (
-                      <select
-                        className={styles.input}
-                        value={u.role}
-                        aria-label={`Role for ${u.username}`}
-                        onChange={(e) =>
-                          void handleRoleChange(u, e.target.value)
-                        }
-                      >
-                        {ROLE_OPTIONS.map((r) => (
-                          <option key={r.value} value={r.value}>
-                            {ROLE_LABEL[r.value]}
-                          </option>
+        <div className={styles.toolbar}>
+          <label>
+            <span>Team </span>
+            <select
+              className={styles.inputSm}
+              aria-label="Filter by team"
+              value={teamFilter}
+              onChange={(e) => setTeamFilter(e.target.value)}
+            >
+              <option value={TEAM_FILTER_ALL}>All teams</option>
+              {teamOptions.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
+              <option value={TEAM_FILTER_NONE}>In no team</option>
+            </select>
+          </label>
+        </div>
+
+        <div className={styles.tableWrap}>
+          <table className={styles.table}>
+            <thead>
+              <tr>
+                <th>Username</th>
+                <th>Name</th>
+                <th>Role</th>
+                <th>Teams</th>
+                <th>Status</th>
+                <th>Flags</th>
+                <th aria-label="Actions" />
+              </tr>
+            </thead>
+            <tbody>
+              {visibleUsers.map((u) => {
+                const isEntra = u.entra_oid != null;
+                return (
+                  <tr key={u.id}>
+                    <td>{u.username}</td>
+                    <td>
+                      {u.first_name} {u.last_name}
+                    </td>
+                    <td>
+                      {isEntra ? (
+                        (ROLE_LABEL[u.role] ?? u.role)
+                      ) : (
+                        <select
+                          className={styles.inputSm}
+                          value={u.role}
+                          aria-label={`Role for ${u.username}`}
+                          onChange={(e) =>
+                            void handleRoleChange(u, e.target.value)
+                          }
+                        >
+                          {ROLE_OPTIONS.map((r) => (
+                            <option key={r.value} value={r.value}>
+                              {ROLE_LABEL[r.value]}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                    </td>
+                    <td>
+                      <div className={styles.linkList}>
+                        {(u.teams ?? []).slice(0, MAX_TEAM_CHIPS).map((t) => (
+                          <Link
+                            key={t.id}
+                            className={styles.rowAction}
+                            to={`/manage/teams?member=${encodeURIComponent(u.id)}`}
+                            title={`Teams of ${u.first_name} ${u.last_name}`}
+                          >
+                            {t.name}
+                          </Link>
                         ))}
-                      </select>
-                    )}
-                  </td>
-                  <td>
-                    <span
-                      className={`${styles.chip} ${u.is_active ? "" : styles.chipMuted}`}
-                    >
-                      {u.is_active ? "active" : "inactive"}
-                    </span>
-                  </td>
-                  <td>
-                    {isEntra && <span className={styles.chip}>Entra</span>}{" "}
-                    {u.mfa_enabled && <span className={styles.chip}>MFA</span>}{" "}
-                    {u.must_change_password && (
-                      <span className={styles.chip}>must-reset</span>
-                    )}
-                  </td>
-                  <td>
-                    {isEntra ? (
-                      <span className={styles.sectionDesc}>
-                        Managed in Entra
+                        {(u.teams ?? []).length > MAX_TEAM_CHIPS && (
+                          <Link
+                            className={styles.rowAction}
+                            to={`/manage/teams?member=${encodeURIComponent(u.id)}`}
+                            title={(u.teams ?? [])
+                              .slice(MAX_TEAM_CHIPS)
+                              .map((t) => t.name)
+                              .join(", ")}
+                          >
+                            +{(u.teams ?? []).length - MAX_TEAM_CHIPS}
+                          </Link>
+                        )}
+                      </div>
+                    </td>
+                    <td>
+                      <span
+                        className="nd-status"
+                        data-tone={u.is_active ? "success" : "quiet"}
+                      >
+                        {u.is_active ? "Active" : "Inactive"}
                       </span>
-                    ) : (
-                      <>
-                        <button
-                          type="button"
-                          className={styles.btnSecondary}
-                          onClick={() => openEdit(u)}
-                        >
-                          Edit
-                        </button>{" "}
-                        <button
-                          type="button"
-                          className={styles.btnSecondary}
-                          onClick={() => {
-                            setResetTarget(u);
-                            setResetPwd("");
-                          }}
-                        >
-                          Reset password
-                        </button>{" "}
-                        <button
-                          type="button"
-                          className={styles.btnSecondary}
-                          onClick={() => void handleToggleActive(u)}
-                        >
-                          {u.is_active ? "Deactivate" : "Reactivate"}
-                        </button>{" "}
-                        <button
-                          type="button"
-                          className={styles.btnDanger}
-                          onClick={() => openDelete(u)}
-                        >
-                          Delete
-                        </button>
-                      </>
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+                    </td>
+                    <td>
+                      {isEntra && <span className={styles.chip}>Entra</span>}{" "}
+                      {u.mfa_enabled && (
+                        <span className={styles.chip}>MFA</span>
+                      )}{" "}
+                      {u.must_change_password && (
+                        <span className={styles.chip}>Must reset</span>
+                      )}
+                    </td>
+                    <td>
+                      {isEntra ? (
+                        <div className={styles.rowActions}>
+                          <span className={styles.muted}>Managed in Entra</span>
+                        </div>
+                      ) : (
+                        <div className={styles.rowActions}>
+                          <button
+                            type="button"
+                            className={styles.rowAction}
+                            onClick={() => openEdit(u)}
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            className={styles.rowAction}
+                            onClick={() => {
+                              setResetTarget(u);
+                              setResetPwd("");
+                            }}
+                          >
+                            Reset password
+                          </button>
+                          <button
+                            type="button"
+                            className={styles.rowAction}
+                            onClick={() => void handleToggleActive(u)}
+                          >
+                            {u.is_active ? "Deactivate" : "Reactivate"}
+                          </button>
+                          <button
+                            type="button"
+                            className={styles.rowActionDanger}
+                            onClick={() => openDelete(u)}
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       </section>
 
       {entraEnabled && (
@@ -657,7 +715,7 @@ export function UsersPage() {
             </table>
           ) : (
             <p className={styles.sectionDesc}>
-              No Entra group→role mapping is configured.
+              No Entra group to role mapping is configured.
             </p>
           )}
         </section>
@@ -668,15 +726,15 @@ export function UsersPage() {
           <h2 className={styles.sectionTitle}>Auth-disabled banner</h2>
           <p className={styles.sectionDesc}>
             When the server runs with <code>NODUS_AUTH_DISABLED</code>, the
-            header shows an orange <em>Auth disabled — local admin</em> badge so
-            it's obvious every request is acting as the synthetic admin. Hiding
-            it is useful for clean screenshots and demos. The setting is
-            persisted and included in backup/restore.
+            header shows the note <em>Local admin, sign-in is off</em> so it's
+            obvious every request is acting as the synthetic admin. Hiding it is
+            useful for clean screenshots and demos. The setting is persisted and
+            included in backup/restore.
           </p>
 
-          <div style={{ marginBottom: "var(--space-3)" }}>
+          <div className={styles.fieldBlock}>
             <Field
-              label="Hide the 'Auth disabled — local admin' badge"
+              label="Hide the 'Local admin, sign-in is off' note"
               helper="Takes effect on the next page reload."
             >
               {({ id, describedBy }) => (
@@ -686,7 +744,7 @@ export function UsersPage() {
                   type="checkbox"
                   checked={hideBadge}
                   onChange={(e) => setHideBadge(e.target.checked)}
-                  style={{ width: 18, height: 18 }}
+                  className={styles.checkbox}
                 />
               )}
             </Field>
@@ -700,7 +758,7 @@ export function UsersPage() {
           <div className={styles.actionsRow}>
             <button
               type="button"
-              className={styles.btnPrimary}
+              className={styles.btnSecondary}
               onClick={() => void handleSaveBadge()}
               disabled={savingBadge || hideBadge === savedHideBadge}
             >
@@ -715,7 +773,10 @@ export function UsersPage() {
         onClose={() => setEditTarget(null)}
         title={editTarget ? `Edit ${editTarget.username}` : "Edit user"}
       >
-        <form onSubmit={(e) => void handleEditSubmit(e)}>
+        <form
+          onSubmit={(e) => void handleEditSubmit(e)}
+          className={styles.dialogForm}
+        >
           <Field label="Username" required>
             {({ id, invalid, required }) => (
               <input
@@ -762,14 +823,7 @@ export function UsersPage() {
               />
             )}
           </Field>
-          <div className={styles.actionsRow}>
-            <button
-              type="submit"
-              className={styles.btnPrimary}
-              disabled={editSaving}
-            >
-              {editSaving ? "Saving…" : "Save changes"}
-            </button>
+          <div className="nd-dialog__actions">
             <button
               type="button"
               className={styles.btnSecondary}
@@ -777,69 +831,57 @@ export function UsersPage() {
             >
               Cancel
             </button>
+            <button
+              type="submit"
+              className={styles.btnPrimary}
+              disabled={editSaving}
+            >
+              {editSaving ? "Saving…" : "Save changes"}
+            </button>
           </div>
         </form>
       </Modal>
 
-      {resetTarget && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          style={{
-            position: "fixed",
-            inset: 0,
-            background: "rgba(0,0,0,0.4)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            zIndex: 100,
-          }}
-          onClick={() => setResetTarget(null)}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            style={{
-              background: "var(--color-white)",
-              padding: "var(--space-6)",
-              borderRadius: 8,
-              minWidth: 360,
-            }}
+      <Modal
+        open={resetTarget !== null}
+        onClose={() => setResetTarget(null)}
+        title={
+          resetTarget
+            ? `Reset password for ${resetTarget.username}`
+            : "Reset password"
+        }
+      >
+        <p className={styles.sectionDesc}>
+          The user will be required to change this on their next login.
+        </p>
+        <input
+          className={styles.input}
+          type="password"
+          value={resetPwd}
+          onChange={(e) => setResetPwd(e.target.value)}
+          placeholder="New password (min 4 chars)"
+          aria-label="New password"
+          style={{ width: "100%" }}
+          autoFocus
+        />
+        <div className="nd-dialog__actions">
+          <button
+            type="button"
+            className={styles.btnSecondary}
+            onClick={() => setResetTarget(null)}
           >
-            <h2 className={styles.sectionTitle}>
-              Reset password for {resetTarget.username}
-            </h2>
-            <p className={styles.sectionDesc}>
-              The user will be required to change this on their next login.
-            </p>
-            <input
-              className={styles.input}
-              type="password"
-              value={resetPwd}
-              onChange={(e) => setResetPwd(e.target.value)}
-              placeholder="New password (min 4 chars)"
-              style={{ width: "100%" }}
-              autoFocus
-            />
-            <div className={styles.actionsRow}>
-              <button
-                type="button"
-                className={styles.btnPrimary}
-                disabled={resetSaving || resetPwd.length < 4}
-                onClick={() => void handleResetSubmit()}
-              >
-                {resetSaving ? "Saving…" : "Set password"}
-              </button>
-              <button
-                type="button"
-                className={styles.btnSecondary}
-                onClick={() => setResetTarget(null)}
-              >
-                Cancel
-              </button>
-            </div>
-          </div>
+            Cancel
+          </button>
+          <button
+            type="button"
+            className={styles.btnPrimary}
+            disabled={resetSaving || resetPwd.length < 4}
+            onClick={() => void handleResetSubmit()}
+          >
+            {resetSaving ? "Saving…" : "Set password"}
+          </button>
         </div>
-      )}
+      </Modal>
 
       <Modal
         open={candidatePrompt !== null}
@@ -854,27 +896,17 @@ export function UsersPage() {
           . Link the new account to an existing record, or create a fresh
           profile.
         </p>
-        <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>
+        <ul className={styles.pickList}>
           {candidatePrompt?.map((c) => (
-            <li
-              key={c.id}
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                gap: "var(--space-3)",
-                padding: "var(--space-2) 0",
-                borderBottom: "1px solid var(--color-border)",
-              }}
-            >
+            <li key={c.id}>
               <span>
                 <strong>{c.full_name}</strong>
-                {c.company ? ` — ${c.company}` : ""}
-                {c.email ? ` · ${c.email}` : ""}
+                {c.company ? `, ${c.company}` : ""}
+                {c.email ? `, ${c.email}` : ""}
               </span>
               <button
                 type="button"
-                className={styles.btnSecondary}
+                className={styles.rowAction}
                 disabled={creating}
                 onClick={() => void finalizeCreate({ person_id: c.id })}
               >
@@ -883,7 +915,14 @@ export function UsersPage() {
             </li>
           ))}
         </ul>
-        <div className={styles.actionsRow}>
+        <div className="nd-dialog__actions">
+          <button
+            type="button"
+            className={styles.btnSecondary}
+            onClick={() => setCandidatePrompt(null)}
+          >
+            Cancel
+          </button>
           <button
             type="button"
             className={styles.btnPrimary}
@@ -891,13 +930,6 @@ export function UsersPage() {
             onClick={() => void finalizeCreate({ create_new_person: true })}
           >
             Create new profile
-          </button>
-          <button
-            type="button"
-            className={styles.btnSecondary}
-            onClick={() => setCandidatePrompt(null)}
-          >
-            Cancel
           </button>
         </div>
       </Modal>
@@ -910,13 +942,7 @@ export function UsersPage() {
         }
       >
         {deleteState && (
-          <div
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              gap: "var(--space-3)",
-            }}
-          >
+          <div className={styles.dialogForm}>
             <p className={styles.sectionDesc}>
               This permanently removes the account and revokes its sessions and
               API keys. This cannot be undone.
@@ -926,23 +952,14 @@ export function UsersPage() {
                 Linked profile:{" "}
                 <strong>{deleteState.info.person.full_name}</strong>
                 {deleteState.info.topic_link_count > 0 && (
-                  <> · linked to {deleteState.info.topic_link_count} topic(s)</>
+                  <>, linked to {deleteState.info.topic_link_count} topic(s)</>
                 )}
               </div>
             ) : (
-              <div className={styles.sectionDesc}>No linked People profile.</div>
+              <div className={styles.muted}>No linked People profile.</div>
             )}
-            <fieldset
-              style={{
-                border: "none",
-                padding: 0,
-                margin: 0,
-                display: "flex",
-                flexDirection: "column",
-                gap: 6,
-              }}
-            >
-              <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
+            <fieldset className={styles.choiceList}>
+              <label className={styles.checkRow}>
                 <input
                   type="radio"
                   name="person_action"
@@ -953,7 +970,7 @@ export function UsersPage() {
                 />
                 Keep the People profile (unlink from the account)
               </label>
-              <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
+              <label className={styles.checkRow}>
                 <input
                   type="radio"
                   name="person_action"
@@ -983,7 +1000,7 @@ export function UsersPage() {
             )}
             {deleteState.action === "delete" &&
               (deleteState.info?.topic_link_count ?? 0) > 0 && (
-                <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                <label className={styles.checkRow}>
                   <input
                     type="checkbox"
                     checked={deleteState.forceUnlink}
@@ -997,10 +1014,17 @@ export function UsersPage() {
                   topic(s) first
                 </label>
               )}
-            <div className={styles.actionsRow}>
+            <div className="nd-dialog__actions">
               <button
                 type="button"
-                className={styles.btnDanger}
+                className={styles.btnSecondary}
+                onClick={() => setDeleteState(null)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className={styles.btnDangerFilled}
                 disabled={
                   deleting ||
                   (deleteState.action === "delete" &&
@@ -1010,13 +1034,6 @@ export function UsersPage() {
                 onClick={() => void submitDelete()}
               >
                 {deleting ? "Deleting…" : "Delete user"}
-              </button>
-              <button
-                type="button"
-                className={styles.btnSecondary}
-                onClick={() => setDeleteState(null)}
-              >
-                Cancel
               </button>
             </div>
           </div>

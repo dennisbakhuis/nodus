@@ -2,7 +2,7 @@
   "name": "nodus-frontend",
   "description": "Nodus Technology Radar frontend (React + Vite + TypeScript)",
   "private": true,
-  "version": "0.8.10",
+  "version": "0.9.0",
   "type": "module",
   "license": "Apache-2.0",
   "author": "Dennis Bakhuis",
@@ -26,6 +26,10 @@
     "gen:api": "openapi-ts"
   },
   "dependencies": {
+    "@dagrejs/dagre": "^3.1.4",
+    "@fontsource-variable/source-sans-3": "^5.3.2",
+    "@fontsource/barlow": "^5.3.1",
+    "@xyflow/react": "^13.0.3",
     "d3": "^7.9.0",
     "jspdf": "^4.2.1",
     "react": "^19.2.0",

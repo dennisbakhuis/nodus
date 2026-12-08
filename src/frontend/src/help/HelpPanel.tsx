@@ -1,13 +1,34 @@
-import { useEffect, useRef } from "react";
-import { useLocation } from "react-router-dom";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Link, useLocation } from "react-router-dom";
+import { useAuth } from "../shared/AuthContext";
+import { Icon } from "../shared/Icon";
 import { useHelp } from "./HelpContext";
 import { HelpMarkdown } from "./HelpMarkdown";
-import { loadHelpContent } from "./loadHelpContent";
-import { routeToHelp } from "./routeToHelp";
+import { useHelpPage } from "./useHelpPage";
+import { helpTitleForSlug, routeToHelp } from "./routeToHelp";
 
 const HEADER_HEIGHT = 56;
 const PANEL_WIDTH = 440;
-const MOBILE_BREAKPOINT = 640;
+const MOBILE_BREAKPOINT = 900;
+
+function headingOf(markdown: string): string {
+  const match = /^#\s+(.+)$/m.exec(markdown);
+  return match?.[1]?.trim() ?? "Help";
+}
+
+function editedLine(name: string | null, updatedAt: string | null): string {
+  const when = updatedAt
+    ? new Date(updatedAt).toLocaleDateString("en-GB", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      })
+    : null;
+  const parts = ["Edited"];
+  if (name) parts.push(`by ${name}`);
+  if (when) parts.push(`on ${when}`);
+  return parts.join(" ");
+}
 
 export function HelpPanel() {
   const { open, setOpen, triggerRef } = useHelp();
@@ -17,8 +38,28 @@ export function HelpPanel() {
   const openLocationKeyRef = useRef<string | null>(null);
   const wasOpenRef = useRef(false);
 
-  const { slug, title } = routeToHelp(location.pathname);
-  const source = loadHelpContent(slug);
+  const routed = routeToHelp(location.pathname, location.search);
+  const [trail, setTrail] = useState<string[]>([]);
+  const slug = trail[trail.length - 1] ?? routed.slug;
+  const { isAdmin } = useAuth();
+  const page = useHelpPage(slug);
+  const source = page.markdown;
+  const title =
+    trail.length === 0
+      ? routed.title
+      : (helpTitleForSlug(slug) ?? headingOf(source));
+  const backTitle =
+    trail.length > 1
+      ? (helpTitleForSlug(trail[trail.length - 2]!) ?? "previous page")
+      : routed.title;
+
+  const openHelpPage = useCallback((next: string) => {
+    setTrail((current) => [...current, next]);
+  }, []);
+
+  useEffect(() => {
+    setTrail([]);
+  }, [location.key, open]);
 
   useEffect(() => {
     if (open) {
@@ -70,7 +111,7 @@ export function HelpPanel() {
           left: 0,
           right: 0,
           bottom: 0,
-          backgroundColor: "rgba(0, 0, 0, 0.45)",
+          backgroundColor: "var(--neutral-scrim)",
           zIndex: "var(--z-modal, 1000)",
           display: "none",
         }}
@@ -88,9 +129,9 @@ export function HelpPanel() {
           height: `calc(100vh - ${HEADER_HEIGHT}px)`,
           width: PANEL_WIDTH,
           maxWidth: "100vw",
-          backgroundColor: "var(--color-white)",
-          boxShadow: "var(--shadow-panel)",
-          borderLeft: "1px solid var(--color-border, #e5e5e5)",
+          backgroundColor: "var(--surface-float)",
+          boxShadow: "var(--shadow-float)",
+          borderLeft: "1px solid var(--neutral-hairline)",
           display: "flex",
           flexDirection: "column",
           zIndex: "var(--z-modal, 1000)",
@@ -102,52 +143,47 @@ export function HelpPanel() {
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
-            padding: "var(--space-4) var(--space-5)",
-            backgroundColor: "var(--color-brand-dark-blue)",
-            color: "var(--color-white)",
+            gap: "var(--space-3)",
+            minHeight: 52,
+            padding:
+              "var(--space-2) var(--space-3) var(--space-2) var(--space-5)",
+            borderBottom: "1px solid var(--neutral-hairline)",
             flexShrink: 0,
           }}
         >
-          <h2
-            id="help-panel-title"
+          <div
             style={{
-              fontSize: "var(--font-size-md)",
-              fontWeight: "var(--font-weight-bold)",
-              color: "var(--color-white)",
-              margin: 0,
+              minWidth: 0,
+              display: "flex",
+              alignItems: "baseline",
+              flexWrap: "wrap",
+              gap: "0 var(--space-3)",
             }}
           >
-            {title}
-          </h2>
+            <h2
+              id="help-panel-title"
+              className="nd-label"
+              style={{ margin: 0 }}
+            >
+              {title}
+            </h2>
+            {isAdmin && (
+              <Link
+                to={`/manage/help/${encodeURIComponent(slug)}`}
+                className="nd-action"
+              >
+                Edit this page
+              </Link>
+            )}
+          </div>
           <button
             ref={closeBtnRef}
             type="button"
             onClick={() => setOpen(false)}
             aria-label="Close help"
-            style={{
-              background: "none",
-              border: "none",
-              color: "var(--color-white)",
-              fontSize: "var(--font-size-xl)",
-              cursor: "pointer",
-              lineHeight: 1,
-              width: 36,
-              height: 36,
-              display: "inline-flex",
-              alignItems: "center",
-              justifyContent: "center",
-              borderRadius: "var(--radius-md)",
-              transition: "background-color var(--transition-fast)",
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.backgroundColor =
-                "rgba(255, 255, 255, 0.15)";
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.backgroundColor = "transparent";
-            }}
+            className="nd-icon-btn nd-icon-btn--bare"
           >
-            ✕
+            <Icon name="close" />
           </button>
         </header>
         <div
@@ -157,7 +193,29 @@ export function HelpPanel() {
             padding: "var(--space-5) var(--space-5)",
           }}
         >
-          <HelpMarkdown source={source} />
+          {trail.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setTrail((current) => current.slice(0, -1))}
+              className="nd-action"
+              style={{ marginBottom: "var(--space-3)" }}
+            >
+              <Icon name="arrow-left" size={14} />
+              Back to {backTitle}
+            </button>
+          )}
+          <HelpMarkdown source={source} onHelpLink={openHelpPage} />
+          {page.source === "override" && (
+            <p
+              style={{
+                marginTop: "var(--space-5)",
+                color: "var(--neutral-ink-muted)",
+                fontSize: "var(--font-size-sm)",
+              }}
+            >
+              {editedLine(page.updatedByName, page.updatedAt)}
+            </p>
+          )}
         </div>
       </aside>
       <style>{`

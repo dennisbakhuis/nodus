@@ -13,6 +13,10 @@ Commands
 ``db init``
     Create all SQLModel tables if missing. Idempotent. Safe to run on a live
     database.
+``db migrate``
+    Bring the schema to the latest Alembic revision (``alembic upgrade head``).
+    A database created before Alembic was adopted is stamped at the baseline
+    revision first. Run on deploy, before traffic is switched to the release.
 ``db reset --confirm``
     Drop every table and recreate empty schema in place. The DB file (or
     backing Postgres database) is kept; only its contents are destroyed.
@@ -38,6 +42,16 @@ Commands
     same code path as ``POST /api/admin/backup/restore`` — runs against the
     DB the CLI is configured for. ``--mode fresh`` truncates every table
     first; ``--mode addon`` (default) merges per the conflict resolutions.
+``method validate <file>``
+    Check a method file and print its issues. Exit code 1 when it has errors.
+``method import <file> [--publish]``
+    Store a method file as the draft of its method (created when new);
+    ``--publish`` publishes it at once when it has no errors.
+``method export <key> [--version N] [--out <file>]``
+    Write a version (default: the published one, else the newest) as a method
+    file to ``--out`` or standard output.
+``method list``
+    List the methods with their published and draft version numbers.
 """
 
 from __future__ import annotations
@@ -47,10 +61,15 @@ import logging
 import os
 import sys
 from collections.abc import Iterable
+from typing import TYPE_CHECKING
 
 from sqlmodel import Session
 
 from app import config
+
+if TYPE_CHECKING:
+    from app.schemas.method import MethodDefinition
+    from app.services.method_validation import Issue
 
 logger = logging.getLogger("app.cli")
 
@@ -71,6 +90,26 @@ def _cmd_db_init(_args: argparse.Namespace) -> int:
 
     create_db_and_tables()
     logger.info("Database schema present (created if missing).")
+    return 0
+
+
+def _cmd_db_migrate(_args: argparse.Namespace) -> int:
+    from app import migrations
+    from app.db import V2_SENTINEL_TABLE, application_tables, engine, migrate_schema
+
+    present = application_tables(engine)
+    if present and V2_SENTINEL_TABLE not in present:
+        logger.error(
+            "Database at %s predates the v2 schema (no '%s' table). Run `db init` with "
+            "NODUS_RESET_DB=1 or `db reset --confirm` instead.",
+            _db_path(),
+            V2_SENTINEL_TABLE,
+        )
+        return 2
+    before = migrations.current_revision(engine)
+    migrate_schema(engine)
+    after = migrations.current_revision(engine)
+    logger.info("Database at %s migrated: %s -> %s.", _db_path(), before or "none", after)
     return 0
 
 
@@ -279,6 +318,117 @@ def _cmd_dedup_people(args: argparse.Namespace) -> int:
     return 0
 
 
+def _print_issues(issues: Iterable[Issue]) -> None:
+    for issue in issues:
+        print(f"{issue.severity:<7} {issue.path or '-'}: {issue.message}")
+
+
+def _read_method_file(path: str) -> MethodDefinition | None:
+    """Parse a method file; prints the schema problems and returns None when it does not parse."""
+    from app.services.methods import MethodSchemaError, parse_document
+
+    try:
+        with open(path, "rb") as fh:
+            return parse_document(fh.read())
+    except OSError as exc:
+        print(f"Cannot read {path}: {exc}", file=sys.stderr)
+    except MethodSchemaError as exc:
+        for problem in exc.problems:
+            print(f"error   {problem.path or '-'}: {problem.message}")
+    return None
+
+
+def _cmd_method_validate(args: argparse.Namespace) -> int:
+    from app.services.method_validation import has_errors, validate_definition
+
+    definition = _read_method_file(args.file)
+    if definition is None:
+        return 1
+    issues = validate_definition(definition)
+    _print_issues(issues)
+    errors = sum(1 for issue in issues if issue.severity == "error")
+    print(f"{definition.meta.key}: {errors} error(s), {len(issues) - errors} warning(s)")
+    return 1 if has_errors(issues) else 0
+
+
+def _cmd_method_import(args: argparse.Namespace) -> int:
+    from app.db import engine
+    from app.services.methods import MethodPublishBlockedError, import_definition
+
+    definition = _read_method_file(args.file)
+    if definition is None:
+        return 1
+    with Session(engine) as session:
+        try:
+            version = import_definition(session, definition, publish=args.publish)
+        except MethodPublishBlockedError as exc:
+            _print_issues(exc.issues)
+            print(
+                f"{definition.meta.key}: stored as draft version {exc.version.version}; "
+                "not published because it has errors",
+                file=sys.stderr,
+            )
+            return 1
+        print(f"{definition.meta.key}: version {version.version} stored as {version.status}")
+    return 0
+
+
+def _cmd_method_export(args: argparse.Namespace) -> int:
+    from app.db import engine
+    from app.main import APP_VERSION
+    from app.services.methods import (
+        MethodNotFoundError,
+        export_document,
+        get_method,
+        get_version,
+        published_of,
+        versions_of,
+    )
+
+    with Session(engine) as session:
+        try:
+            method = get_method(session, args.key)
+            if args.version is not None:
+                version = get_version(session, method, args.version)
+            else:
+                candidate = published_of(session, method) or next(
+                    iter(versions_of(session, method)), None
+                )
+                if candidate is None:
+                    raise MethodNotFoundError(f"Method '{args.key}' has no versions")
+                version = candidate
+        except MethodNotFoundError as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
+        document = export_document(version, APP_VERSION)
+    if args.out:
+        with open(args.out, "w", encoding="utf-8") as fh:
+            fh.write(document + "\n")
+        print(f"Wrote {args.key} version {version.version} to {args.out}")
+    else:
+        print(document)
+    return 0
+
+
+def _cmd_method_list(_args: argparse.Namespace) -> int:
+    from app.db import engine
+    from app.services.methods import draft_of, list_methods, published_of
+
+    with Session(engine) as session:
+        rows = list_methods(session)
+        if not rows:
+            print("No methods.")
+        for method in rows:
+            published = published_of(session, method)
+            draft = draft_of(session, method)
+            print(
+                f"{method.key}\t{method.name}\t"
+                f"published: {published.version if published else '-'}\t"
+                f"draft: {draft.version if draft else '-'}"
+            )
+    return 0
+
+
 def _resolve_seed_targets(args: argparse.Namespace) -> set[str]:
     if args.all:
         return {"settings", "users", "movements"}
@@ -328,6 +478,10 @@ def _build_parser() -> argparse.ArgumentParser:
     db_sub = db.add_subparsers(dest="db_command", required=True)
     db_init = db_sub.add_parser("init", help="Create tables if missing (idempotent)")
     db_init.set_defaults(func=_cmd_db_init)
+    db_migrate = db_sub.add_parser(
+        "migrate", help="Upgrade the schema to the latest Alembic revision"
+    )
+    db_migrate.set_defaults(func=_cmd_db_migrate)
     db_reset = db_sub.add_parser("reset", help="Drop the database and recreate empty schema")
     db_reset.add_argument(
         "--confirm", action="store_true", help="Required: confirms destructive intent"
@@ -401,6 +555,25 @@ def _build_parser() -> argparse.ArgumentParser:
         help='JSON object mapping "<table>:<key>" -> "skip"|"overwrite" (addon mode)',
     )
     restore.set_defaults(func=_cmd_restore)
+
+    method = sub.add_parser("method", help="Validate, import, export and list methods")
+    method_sub = method.add_subparsers(dest="method_command", required=True)
+    method_validate = method_sub.add_parser("validate", help="Check a method file")
+    method_validate.add_argument("file")
+    method_validate.set_defaults(func=_cmd_method_validate)
+    method_import = method_sub.add_parser("import", help="Import a method file as a draft")
+    method_import.add_argument("file")
+    method_import.add_argument(
+        "--publish", action="store_true", help="Publish at once when there are no errors"
+    )
+    method_import.set_defaults(func=_cmd_method_import)
+    method_export = method_sub.add_parser("export", help="Write a method version to a file")
+    method_export.add_argument("key")
+    method_export.add_argument("--version", type=int, default=None)
+    method_export.add_argument("--out", default=None, help="Output file (default: stdout)")
+    method_export.set_defaults(func=_cmd_method_export)
+    method_list = method_sub.add_parser("list", help="List methods and their versions")
+    method_list.set_defaults(func=_cmd_method_list)
 
     return parser
 

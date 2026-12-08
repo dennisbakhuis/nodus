@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { listPersons, createPerson } from "../api/client";
 import type { PersonCreate, PersonReadManagement } from "../api/client";
+import { Button } from "./Button";
+import { Icon } from "./Icon";
 
 type Props = {
   onSelect: (person: PersonReadManagement) => void;
@@ -75,14 +77,12 @@ export function PersonPicker({
       <div
         role="dialog"
         aria-label="Create new person"
+        className="nd-card"
         style={{
           display: "flex",
           flexDirection: "column",
           gap: "var(--space-2)",
           padding: "var(--space-3)",
-          border: "1px solid var(--color-border)",
-          borderRadius: "var(--radius-md)",
-          backgroundColor: "var(--color-white)",
         }}
       >
         <input
@@ -93,7 +93,7 @@ export function PersonPicker({
             setCreateForm({ ...createForm, full_name: e.target.value })
           }
           aria-label="Full name"
-          style={inputStyle()}
+          className="nd-input"
         />
         <input
           type="text"
@@ -103,7 +103,7 @@ export function PersonPicker({
             setCreateForm({ ...createForm, company: e.target.value })
           }
           aria-label="Company"
-          style={inputStyle()}
+          className="nd-input"
         />
         <input
           type="email"
@@ -116,7 +116,7 @@ export function PersonPicker({
             })
           }
           aria-label="Email"
-          style={inputStyle()}
+          className="nd-input"
         />
         <input
           type="text"
@@ -129,7 +129,7 @@ export function PersonPicker({
             })
           }
           aria-label="Department"
-          style={inputStyle()}
+          className="nd-input"
         />
         <input
           type="text"
@@ -142,40 +142,35 @@ export function PersonPicker({
             })
           }
           aria-label="Role"
-          style={inputStyle()}
+          className="nd-input"
         />
         {createError !== null && (
-          <span
-            role="alert"
-            style={{
-              color: "var(--color-danger)",
-              fontSize: "var(--font-size-xs)",
-            }}
-          >
+          <span role="alert" className="nd-field__error">
             {createError}
           </span>
         )}
         <div style={{ display: "flex", gap: "var(--space-2)" }}>
-          <button
+          <Button
             type="button"
+            size="sm"
             onClick={() => {
               void handleCreate();
             }}
             disabled={creating}
-            style={primaryButtonStyle(creating)}
           >
             {creating ? "Creating…" : "Create"}
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
+            size="sm"
+            variant="secondary"
             onClick={() => {
               setMode("search");
               setCreateError(null);
             }}
-            style={secondaryButtonStyle()}
           >
             Back to search
-          </button>
+          </Button>
         </div>
       </div>
     );
@@ -195,40 +190,17 @@ export function PersonPicker({
         onChange={(e) => setSearch(e.target.value)}
         placeholder="Search by name or company…"
         aria-label="Person search"
-        style={inputStyle()}
+        className="nd-input"
       />
       <div
         role="listbox"
         aria-label="Person results"
-        style={{
-          maxHeight: 200,
-          overflowY: "auto",
-          border: "1px solid var(--color-border)",
-          borderRadius: "var(--radius-sm)",
-          backgroundColor: "var(--color-white)",
-        }}
+        className="nd-listbox"
+        style={{ maxHeight: 200 }}
       >
-        {loading && (
-          <div
-            style={{
-              padding: "var(--space-2)",
-              color: "var(--color-muted-text)",
-              fontSize: "var(--font-size-sm)",
-            }}
-          >
-            Searching…
-          </div>
-        )}
+        {loading && <div className="nd-listbox__note">Searching…</div>}
         {!loading && results.length === 0 && (
-          <div
-            style={{
-              padding: "var(--space-2)",
-              color: "var(--color-muted-text)",
-              fontSize: "var(--font-size-sm)",
-            }}
-          >
-            No matches
-          </div>
+          <div className="nd-listbox__note">No matches</div>
         )}
         {!loading &&
           results.map((p) => (
@@ -238,18 +210,7 @@ export function PersonPicker({
               role="option"
               aria-selected="false"
               onClick={() => onSelect(p)}
-              style={{
-                display: "flex",
-                flexDirection: "column",
-                alignItems: "flex-start",
-                width: "100%",
-                padding: "var(--space-2)",
-                border: "none",
-                background: "none",
-                textAlign: "left",
-                cursor: "pointer",
-                borderBottom: "1px solid var(--color-border)",
-              }}
+              className="nd-listbox__option"
             >
               <span style={{ fontWeight: "var(--font-weight-medium)" }}>
                 {p.full_name}
@@ -257,67 +218,31 @@ export function PersonPicker({
               <span
                 style={{
                   fontSize: "var(--font-size-xs)",
-                  color: "var(--color-muted-text)",
+                  color: "var(--neutral-ink-muted)",
                 }}
               >
                 {p.company}
-                {p.role !== null && ` · ${p.role}`}
+                {p.role !== null && `, ${p.role}`}
               </span>
             </button>
           ))}
       </div>
       <div style={{ display: "flex", gap: "var(--space-2)" }}>
-        <button
+        <Button
           type="button"
+          size="sm"
+          variant="secondary"
           onClick={() => setMode("create")}
-          style={secondaryButtonStyle()}
         >
-          + Create new person
-        </button>
+          <Icon name="plus" size={14} />
+          Create new person
+        </Button>
         {onCancel != null && (
-          <button
-            type="button"
-            onClick={onCancel}
-            style={secondaryButtonStyle()}
-          >
+          <Button type="button" size="sm" variant="ghost" onClick={onCancel}>
             Cancel
-          </button>
+          </Button>
         )}
       </div>
     </div>
   );
-}
-
-function inputStyle() {
-  return {
-    padding: "var(--space-1) var(--space-2)",
-    border: "1px solid var(--color-border)",
-    borderRadius: "var(--radius-sm)",
-    fontSize: "var(--font-size-sm)",
-  } as const;
-}
-
-function primaryButtonStyle(disabled: boolean) {
-  return {
-    padding: "var(--space-1) var(--space-3)",
-    border: "1px solid var(--color-brand-dark-blue)",
-    backgroundColor: "var(--color-brand-dark-blue)",
-    color: "var(--color-white)",
-    borderRadius: "var(--radius-sm)",
-    fontSize: "var(--font-size-sm)",
-    cursor: disabled ? "not-allowed" : "pointer",
-    opacity: disabled ? 0.5 : 1,
-  } as const;
-}
-
-function secondaryButtonStyle() {
-  return {
-    padding: "var(--space-1) var(--space-3)",
-    border: "1px solid var(--color-border-strong)",
-    backgroundColor: "var(--color-white)",
-    color: "var(--color-dark-text)",
-    borderRadius: "var(--radius-sm)",
-    fontSize: "var(--font-size-sm)",
-    cursor: "pointer",
-  } as const;
 }

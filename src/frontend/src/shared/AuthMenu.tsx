@@ -61,28 +61,18 @@ export function AuthMenu() {
         style={{
           display: "inline-flex",
           alignItems: "center",
-          gap: 6,
+          alignSelf: "center",
+          height: 28,
           fontSize: "var(--font-size-sm)",
-          fontWeight: "var(--font-weight-medium)",
-          color: "var(--color-white)",
-          background: "rgba(255, 100, 40, 0.18)",
-          border: "1px solid rgba(255, 100, 40, 0.55)",
-          padding: "var(--space-1) var(--space-3)",
-          borderRadius: "var(--radius-md)",
+          color: "var(--color-header-muted)",
+          paddingLeft: "var(--space-3)",
+          marginLeft: "var(--space-1)",
+          borderLeft: "1px solid var(--color-header-rule)",
           fontFamily: "var(--font-family)",
-          letterSpacing: "0.02em",
+          whiteSpace: "nowrap",
         }}
       >
-        <span
-          aria-hidden
-          style={{
-            width: 6,
-            height: 6,
-            borderRadius: "50%",
-            background: "rgb(255, 140, 80)",
-          }}
-        />
-        Auth disabled — local admin
+        Local admin, sign-in is off
       </span>
     );
   }
@@ -124,8 +114,8 @@ export function AuthMenu() {
           height: 32,
           borderRadius: "50%",
           border: "none",
-          background: "var(--color-brand-bright-blue, #2d8bc9)",
-          color: "var(--color-white)",
+          background: "var(--brand-primary)",
+          color: "var(--brand-on-primary)",
           fontSize: "13px",
           fontWeight: "var(--font-weight-bold)",
           fontFamily: "var(--font-family)",
@@ -179,47 +169,21 @@ export function AuthMenu() {
           <div
             style={{
               display: "flex",
-              gap: 6,
+              gap: "var(--space-3)",
+              alignItems: "center",
               flexWrap: "wrap",
               marginBottom: "var(--space-3)",
             }}
           >
+            <span className="nd-tag">{ROLE_LABEL[user.role] ?? user.role}</span>
             <span
-              style={{
-                display: "inline-block",
-                fontSize: "10px",
-                fontWeight: "var(--font-weight-bold)",
-                textTransform: "uppercase",
-                letterSpacing: "0.05em",
-                padding: "2px 8px",
-                borderRadius: "10px",
-                background: "var(--color-page-background)",
-                color: "var(--color-brand-dark-blue)",
-              }}
-            >
-              {ROLE_LABEL[user.role] ?? user.role}
-            </span>
-            <span
+              className="nd-status"
+              data-tone={user.mfa_enabled ? "success" : "quiet"}
               title={
                 user.mfa_enabled
                   ? "Two-factor authentication is enabled"
                   : "Two-factor authentication is not enabled"
               }
-              style={{
-                display: "inline-block",
-                fontSize: "10px",
-                fontWeight: "var(--font-weight-bold)",
-                textTransform: "uppercase",
-                letterSpacing: "0.05em",
-                padding: "2px 8px",
-                borderRadius: "10px",
-                background: user.mfa_enabled
-                  ? "rgba(20,140,80,0.15)"
-                  : "var(--color-page-background)",
-                color: user.mfa_enabled
-                  ? "rgb(20,100,60)"
-                  : "var(--color-muted-text)",
-              }}
             >
               {user.mfa_enabled ? "2FA on" : "2FA off"}
             </span>

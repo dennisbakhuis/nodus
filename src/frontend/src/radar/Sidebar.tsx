@@ -13,11 +13,18 @@ import { COLOR_MODE_LABELS, SHAPE_MODE_LABELS } from "./types";
 import { SearchBox } from "./SearchBox";
 import { themeByKey, SEGMENT_THEMES } from "./segmentThemes";
 import { useAuth } from "../shared/AuthContext";
+import { useFunnelAccess } from "../shared/CapabilityRoute";
 import { Chip as SharedChip } from "../shared/Chip";
 import { altKeyLabel } from "../shared/platform";
 import { CyclePicker } from "../shared/CyclePicker";
-import { NodusFooterLink } from "../shared/NodusFooterLink";
-import { ResizeHandle, useResizableWidth } from "../shared/useResizableWidth";
+import {
+  FiltersHeader,
+  Hr,
+  ResetButton,
+  SectionHeader,
+  SectionLabel,
+  SidebarShell,
+} from "../shared/SidebarShell";
 import { useReadOnlyRadar } from "./ReadOnlyRadarContext";
 import { GroupDepthPicker } from "./GroupDepthPicker";
 // One ramp for the whole product. The sidebar used to keep a four-colour copy
@@ -25,6 +32,7 @@ import { GroupDepthPicker } from "./GroupDepthPicker";
 // tree view.
 import { groupDepthColor } from "../tree/treeEncodings";
 import { useConfirm } from "../shared/ConfirmDialog";
+import { Icon } from "../shared/Icon";
 import {
   createSegment,
   deleteSegment,
@@ -148,10 +156,10 @@ function timeRangeFromSelection(sel: string[]): [number, number] {
   return [Math.min(...idx), Math.max(...idx)];
 }
 
-/** "0-2 yr – 5-7 yr" readout for the current time-to-mainstream selection. */
+/** "0-2 yr to 5-7 yr" readout for the current time-to-mainstream selection. */
 function timeRangeLabel(sel: string[]): string {
   const [lo, hi] = timeRangeFromSelection(sel);
-  return `${TIME_TO_MAINSTREAM_OPTIONS[lo]} – ${TIME_TO_MAINSTREAM_OPTIONS[hi]}`;
+  return `${TIME_TO_MAINSTREAM_OPTIONS[lo]} to ${TIME_TO_MAINSTREAM_OPTIONS[hi]}`;
 }
 
 type Props = {
@@ -252,11 +260,8 @@ export function Sidebar({
   // only On Radar entries are ever plotted.
   const showRegistryFilters = isList || isTree;
   const { isAdmin, isWriter } = useAuth();
+  const funnelAccess = useFunnelAccess();
   const readOnly = useReadOnlyRadar();
-  const { width, onPointerDown, reset } = useResizableWidth(
-    "radar.sidebar.width",
-    { min: 180, max: 420, initial: 200 },
-  );
   const [segmentEditMode, setSegmentEditMode] = useState(false);
   const [groupTree, setGroupTree] = useState<GroupTreeNode[]>([]);
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(
@@ -375,7 +380,12 @@ export function Sidebar({
               justifyContent: "center",
             }}
           >
-            {hasChildren ? (expanded ? "▾" : "▸") : "•"}
+            {hasChildren ? (
+              <Icon
+                name={expanded ? "chevron-down" : "chevron-right"}
+                size={12}
+              />
+            ) : null}
           </button>
           <button
             type="button"
@@ -406,13 +416,13 @@ export function Sidebar({
                 ? "var(--font-weight-bold)"
                 : "var(--font-weight-medium)",
               color: active ? "var(--color-white)" : "var(--color-text)",
+              fontStyle: node.on_radar ? "normal" : "italic",
               whiteSpace: "nowrap",
               overflow: "hidden",
               textOverflow: "ellipsis",
             }}
           >
             {node.canonical_name}
-            {node.on_radar ? "" : " ·"}
           </button>
         </div>
         {hasChildren &&
@@ -526,6 +536,7 @@ export function Sidebar({
       personIds: [],
       visibility: showRegistryFilters && isWriter ? "public" : "all",
       groupIds: [],
+      hasActiveProjects: null,
     });
     onSearchChange("");
     if (showColorPicker && colorMode !== "segment") {
@@ -561,751 +572,718 @@ export function Sidebar({
     (showColorPicker && colorMode !== "segment") ||
     (showShapePicker && shapeMode !== "dot") ||
     filters.groupIds.length > 0 ||
+    (funnelAccess.canView && filters.hasActiveProjects === true) ||
     search.trim().length > 0;
 
   return (
-    <aside
-      style={{
-        width,
-        flexShrink: 0,
-        display: "flex",
-        flexDirection: "column",
-        background: "var(--color-white)",
-        borderRight: "1px solid var(--color-ring-boundary)",
-        // visible (not hidden) so the floating collapse bubble can straddle the
-        // right border; the inner scroll container handles its own overflow.
-        overflow: "visible",
-        fontFamily: "var(--font-family)",
-        position: "relative",
-      }}
-    >
-      {onCollapse && (
-        <button
-          type="button"
-          onClick={onCollapse}
-          aria-label="Hide sidebar"
-          title="Hide sidebar"
+    <SidebarShell widthStorageKey="radar.sidebar.width" onCollapse={onCollapse}>
+      <CyclePicker />
+      {readOnly && (
+        <div
           style={{
-            position: "absolute",
-            top: "var(--space-3)",
-            right: -12,
-            width: 24,
-            height: 24,
-            borderRadius: "50%",
-            background: "var(--color-white)",
-            border: "1px solid var(--color-ring-boundary)",
-            color: "var(--color-muted-text)",
-            cursor: "pointer",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            fontSize: "var(--font-size-sm)",
-            lineHeight: 1,
-            padding: 0,
-            zIndex: 2,
-            boxShadow: "var(--shadow-sm)",
+            fontSize: 11,
+            fontWeight: 600,
+            color: "var(--color-warning-text)",
+            background: "var(--color-warning-bg)",
+            padding: "4px 8px",
+            borderRadius: 4,
+            textAlign: "center",
           }}
         >
-          «
-        </button>
+          Read-only: closed cycle
+        </div>
       )}
-      <div
-        style={{
-          flex: 1,
-          minHeight: 0,
-          overflowY: "auto",
-          display: "flex",
-          flexDirection: "column",
-          gap: "var(--space-3)",
-          padding: "var(--space-3) var(--space-3)",
-        }}
-      >
-        <CyclePicker />
-        {readOnly && (
+
+      {showZoom && (
+        <ZoomRow
+          zoom={zoom}
+          fitZoom={fitZoom}
+          onZoomSet={onZoomSet}
+          onZoomReset={onZoomReset}
+        />
+      )}
+
+      {/* ── Search ── */}
+      <SearchBox
+        entries={entries}
+        value={search}
+        onChange={onSearchChange}
+        onSelect={onSearchSelect}
+      />
+
+      <Hr />
+      <FiltersHeader onReset={hasFilters ? clearAll : undefined} />
+
+      {isTree && (
+        <>
+          <SectionHeader label="Hierarchy" resetLabel="Reset hierarchy mode" />
           <div
             style={{
-              fontSize: 11,
-              fontWeight: 600,
-              color: "var(--color-brand-orange)",
-              background: "rgba(255, 165, 0, 0.08)",
-              padding: "4px 8px",
-              borderRadius: 4,
-              textAlign: "center",
+              display: "flex",
+              flexWrap: "wrap",
+              gap: "0 var(--space-4)",
             }}
           >
-            Read-only — closed cycle
-          </div>
-        )}
-
-        {showZoom && (
-          <ZoomRow
-            zoom={zoom}
-            fitZoom={fitZoom}
-            onZoomSet={onZoomSet}
-            onZoomReset={onZoomReset}
-          />
-        )}
-
-        {/* ── Search ── */}
-        <SearchBox
-          entries={entries}
-          value={search}
-          onChange={onSearchChange}
-          onSelect={onSearchSelect}
-        />
-
-        <Hr />
-        <FiltersHeader onReset={hasFilters ? clearAll : undefined} />
-
-        {isTree && (
-          <>
-            <SectionHeader
-              label="Hierarchy"
-              resetLabel="Reset hierarchy mode"
+            <Chip
+              active={treeMode === "groups"}
+              onClick={() => onTreeModeChange?.("groups")}
+              label="Groups"
             />
-            <div
-              style={{
-                display: "flex",
-                flexWrap: "wrap",
-                gap: "var(--space-1)",
-              }}
-            >
-              <Chip
-                active={treeMode === "groups"}
-                onClick={() => onTreeModeChange?.("groups")}
-                label="Groups"
-              />
-              <Chip
-                active={treeMode === "deps"}
-                onClick={() => onTreeModeChange?.("deps")}
-                label="Dependencies"
-              />
-            </div>
+            <Chip
+              active={treeMode === "deps"}
+              onClick={() => onTreeModeChange?.("deps")}
+              label="Dependencies"
+            />
+          </div>
 
-            {treeMode === "groups" && (
-              <>
-                <SectionHeader label="Layout" resetLabel="Reset layout" />
+          {treeMode === "groups" && (
+            <>
+              <SectionHeader label="Layout" resetLabel="Reset layout" />
+              <div
+                style={{
+                  display: "flex",
+                  flexWrap: "wrap",
+                  gap: "0 var(--space-4)",
+                }}
+              >
+                <Chip
+                  active={treeShape === "columns"}
+                  onClick={() => onTreeShapeChange?.("columns")}
+                  label="Columns"
+                />
+                <Chip
+                  active={treeShape === "radial"}
+                  onClick={() => onTreeShapeChange?.("radial")}
+                  label="Radial"
+                />
+              </div>
+
+              {treeMaxLevels > 1 && (
+                <>
+                  <SectionHeader label="Levels" resetLabel="Reset levels" />
+                  <LevelSlider
+                    max={treeMaxLevels}
+                    value={treeLevels}
+                    onChange={(v) => onTreeLevelsChange?.(v)}
+                  />
+                </>
+              )}
+
+              <SectionHeader
+                label="Focus"
+                onReset={focusName ? onFocusClear : undefined}
+                resetLabel="Clear focus"
+              />
+              {focusName ? (
+                <div
+                  style={{
+                    fontSize: "var(--font-size-xs)",
+                    color: "var(--neutral-ink)",
+                    padding: "2px 0",
+                  }}
+                >
+                  {focusName}
+                </div>
+              ) : (
+                /* The gesture used to be documented here and nowhere else,
+                     which asked the reader to already know it before they
+                     could find it. The button is the discoverable route; the
+                     shortcuts under it are for the second visit. */
+                <>
+                  <button
+                    type="button"
+                    onClick={() => onFocusPickingChange?.(!focusPicking)}
+                    aria-pressed={focusPicking}
+                    style={{
+                      width: "100%",
+                      marginTop: 2,
+                      padding: "4px 8px",
+                      border: `1px solid ${
+                        focusPicking
+                          ? "var(--brand-primary)"
+                          : "var(--neutral-control-border)"
+                      }`,
+                      borderRadius: "var(--radius-sm)",
+                      background: focusPicking
+                        ? "var(--brand-primary)"
+                        : "var(--neutral-page)",
+                      color: focusPicking
+                        ? "var(--color-white)"
+                        : "var(--neutral-ink)",
+                      fontFamily: "var(--font-family)",
+                      fontSize: "var(--font-size-xs)",
+                      cursor: "pointer",
+                    }}
+                  >
+                    {focusPicking ? "Pick a node… (Esc)" : "Focus on a node…"}
+                  </button>
+                  <div
+                    style={{
+                      fontSize: "var(--font-size-xs)",
+                      color: "var(--neutral-ink-muted)",
+                      padding: "3px 0 0",
+                      lineHeight: 1.4,
+                    }}
+                  >
+                    or {altKeyLabel()}-click a node, or press and hold it
+                  </div>
+                </>
+              )}
+              {focusName && (
                 <div
                   style={{
                     display: "flex",
                     flexWrap: "wrap",
-                    gap: "var(--space-1)",
+                    gap: "0 var(--space-4)",
+                    marginTop: "var(--space-1)",
                   }}
                 >
-                  <Chip
-                    active={treeShape === "columns"}
-                    onClick={() => onTreeShapeChange?.("columns")}
-                    label="Columns"
-                  />
-                  <Chip
-                    active={treeShape === "radial"}
-                    onClick={() => onTreeShapeChange?.("radial")}
-                    label="Radial"
-                  />
-                </div>
-
-                {treeMaxLevels > 1 && (
-                  <>
-                    <SectionHeader label="Levels" resetLabel="Reset levels" />
-                    <LevelSlider
-                      max={treeMaxLevels}
-                      value={treeLevels}
-                      onChange={(v) => onTreeLevelsChange?.(v)}
+                  {(
+                    [
+                      [
+                        "subtree",
+                        "Subtree",
+                        "This node and everything under it",
+                      ],
+                      [
+                        "siblings",
+                        "Siblings",
+                        "The row it sits in, peers included",
+                      ],
+                      [
+                        "lineage",
+                        "Lineage",
+                        "Its path from the root, plus its subtree",
+                      ],
+                    ] as const
+                  ).map(([scope, label, description]) => (
+                    <Chip
+                      key={scope}
+                      active={focusScope === scope}
+                      onClick={() => onFocusScopeChange?.(scope)}
+                      label={label}
+                      ariaLabel={description}
                     />
-                  </>
-                )}
+                  ))}
+                </div>
+              )}
 
-                <SectionHeader
-                  label="Focus"
-                  onReset={focusName ? onFocusClear : undefined}
-                  resetLabel="Clear focus"
-                />
-                {focusName ? (
-                  <div
-                    style={{
-                      fontSize: "var(--font-size-xs)",
-                      color: "var(--color-dark-text)",
-                      padding: "2px 0",
-                    }}
-                  >
-                    {focusName}
-                  </div>
-                ) : (
-                  /* The gesture used to be documented here and nowhere else,
-                     which asked the reader to already know it before they
-                     could find it. The button is the discoverable route; the
-                     shortcuts under it are for the second visit. */
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => onFocusPickingChange?.(!focusPicking)}
-                      aria-pressed={focusPicking}
-                      style={{
-                        width: "100%",
-                        marginTop: 2,
-                        padding: "4px 8px",
-                        border: `1px solid ${
-                          focusPicking
-                            ? "var(--color-brand-dark-blue)"
-                            : "var(--color-border-strong)"
-                        }`,
-                        borderRadius: "var(--radius-sm)",
-                        background: focusPicking
-                          ? "var(--color-brand-dark-blue)"
-                          : "var(--color-white)",
-                        color: focusPicking
-                          ? "var(--color-white)"
-                          : "var(--color-dark-text)",
-                        fontFamily: "var(--font-family)",
-                        fontSize: "var(--font-size-xs)",
-                        cursor: "pointer",
-                      }}
-                    >
-                      {focusPicking ? "Pick a node… (Esc)" : "Focus on a node…"}
-                    </button>
-                    <div
-                      style={{
-                        fontSize: "var(--font-size-xs)",
-                        color: "var(--color-muted-text)",
-                        padding: "3px 0 0",
-                        lineHeight: 1.4,
-                      }}
-                    >
-                      or {altKeyLabel()}-click a node, or press and hold it
-                    </div>
-                  </>
-                )}
-                {focusName && (
+              {ungroupedCount > 0 && (
+                <>
+                  <SectionHeader
+                    label={`Ungrouped (${ungroupedCount})`}
+                    resetLabel="Reset ungrouped"
+                  />
                   <div
                     style={{
                       display: "flex",
                       flexWrap: "wrap",
-                      gap: "var(--space-1)",
-                      marginTop: "var(--space-1)",
+                      gap: "0 var(--space-4)",
                     }}
                   >
-                    {(
-                      [
-                        [
-                          "subtree",
-                          "Subtree",
-                          "This node and everything under it",
-                        ],
-                        [
-                          "siblings",
-                          "Siblings",
-                          "The row it sits in, peers included",
-                        ],
-                        [
-                          "lineage",
-                          "Lineage",
-                          "Its path from the root, plus its subtree",
-                        ],
-                      ] as const
-                    ).map(([scope, label, description]) => (
-                      <Chip
-                        key={scope}
-                        active={focusScope === scope}
-                        onClick={() => onFocusScopeChange?.(scope)}
-                        label={label}
-                        ariaLabel={description}
-                      />
-                    ))}
-                  </div>
-                )}
-
-                {ungroupedCount > 0 && (
-                  <>
-                    <SectionHeader
-                      label={`Ungrouped (${ungroupedCount})`}
-                      resetLabel="Reset ungrouped"
+                    <Chip
+                      active={!ungroupedInTree}
+                      onClick={() => onUngroupedInTreeChange?.(false)}
+                      label="In tray"
                     />
-                    <div
+                    <Chip
+                      active={ungroupedInTree}
+                      onClick={() => onUngroupedInTreeChange?.(true)}
+                      label="As roots"
+                    />
+                  </div>
+                </>
+              )}
+            </>
+          )}
+
+          {treeMode === "deps" && (
+            <>
+              <SectionHeader label="Depth" resetLabel="Reset depth" />
+              <div style={{ display: "flex", gap: "var(--space-1)" }}>
+                {[1, 2, 3].map((level) => {
+                  const levelColor = groupDepthColor(level - 1);
+                  const levelActive = treeDepth === level;
+                  return (
+                    <button
+                      key={level}
+                      type="button"
+                      onClick={() => onTreeDepthChange?.(level as 1 | 2 | 3)}
+                      aria-label={`Depth plus or minus ${level}`}
+                      aria-pressed={levelActive}
+                      title={`Trace ${level} level(s) each way`}
                       style={{
-                        display: "flex",
-                        flexWrap: "wrap",
-                        gap: "var(--space-1)",
+                        width: 18,
+                        height: 18,
+                        padding: 0,
+                        border: `1px solid ${levelColor}`,
+                        borderRadius: 4,
+                        background: levelActive
+                          ? levelColor
+                          : "var(--color-white)",
+                        color: levelActive ? "var(--color-white)" : levelColor,
+                        fontSize: 10,
+                        fontWeight: "var(--font-weight-bold)",
+                        lineHeight: 1,
+                        cursor: "pointer",
+                        fontFamily: "var(--font-family)",
                       }}
                     >
-                      <Chip
-                        active={!ungroupedInTree}
-                        onClick={() => onUngroupedInTreeChange?.(false)}
-                        label="In tray"
-                      />
-                      <Chip
-                        active={ungroupedInTree}
-                        onClick={() => onUngroupedInTreeChange?.(true)}
-                        label="As roots"
-                      />
-                    </div>
-                  </>
-                )}
-              </>
-            )}
+                      {level}
+                    </button>
+                  );
+                })}
+              </div>
 
-            {treeMode === "deps" && (
-              <>
-                <SectionHeader label="Depth" resetLabel="Reset depth" />
-                <div style={{ display: "flex", gap: "var(--space-1)" }}>
-                  {[1, 2, 3].map((level) => {
-                    const levelColor = groupDepthColor(level - 1);
-                    const levelActive = treeDepth === level;
-                    return (
-                      <button
-                        key={level}
-                        type="button"
-                        onClick={() => onTreeDepthChange?.(level as 1 | 2 | 3)}
-                        aria-label={`Depth plus or minus ${level}`}
-                        aria-pressed={levelActive}
-                        title={`Trace ${level} level(s) each way`}
-                        style={{
-                          width: 18,
-                          height: 18,
-                          padding: 0,
-                          border: `1px solid ${levelColor}`,
-                          borderRadius: 4,
-                          background: levelActive
-                            ? levelColor
-                            : "var(--color-white)",
-                          color: levelActive
-                            ? "var(--color-white)"
-                            : levelColor,
-                          fontSize: 10,
-                          fontWeight: "var(--font-weight-bold)",
-                          lineHeight: 1,
-                          cursor: "pointer",
-                          fontFamily: "var(--font-family)",
-                        }}
-                      >
-                        {level}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <SectionHeader
-                  label="Anchor"
-                  onReset={anchorName ? onAnchorClear : undefined}
-                  resetLabel="Clear anchor"
-                />
-                <div
-                  style={{
-                    fontSize: "var(--font-size-xs)",
-                    color: anchorName
-                      ? "var(--color-dark-text)"
-                      : "var(--color-muted-text)",
-                    padding: "2px 0",
-                  }}
-                >
-                  {anchorName ?? "Search above to pick one"}
-                </div>
-              </>
-            )}
-          </>
-        )}
-
-        {showColorPicker && (
-          <>
-            <SectionHeader
-              label="Color dots by"
-              onReset={
-                colorMode !== "segment"
-                  ? () => onColorModeChange?.("segment")
-                  : undefined
-              }
-              resetLabel="Reset color encoding"
-            />
-            <div
-              style={{
-                display: "flex",
-                flexWrap: "wrap",
-                gap: "var(--space-1)",
-              }}
-            >
-              {(Object.keys(COLOR_MODE_LABELS) as ColorMode[]).map((m) => (
-                <Chip
-                  key={m}
-                  active={colorMode === m}
-                  onClick={() => onColorModeChange?.(m)}
-                  label={COLOR_MODE_LABELS[m]}
-                />
-              ))}
-            </div>
-          </>
-        )}
-
-        {showShapePicker && (
-          <>
-            <Hr />
-            <SectionHeader
-              label="Shape dots by"
-              onReset={
-                shapeMode !== "dot"
-                  ? () => onShapeModeChange?.("dot")
-                  : undefined
-              }
-              resetLabel="Reset shape encoding"
-            />
-            <div
-              style={{
-                display: "flex",
-                flexWrap: "wrap",
-                gap: "var(--space-1)",
-              }}
-            >
-              {(Object.keys(SHAPE_MODE_LABELS) as ShapeMode[]).map((m) => (
-                <Chip
-                  key={m}
-                  active={shapeMode === m}
-                  onClick={() => onShapeModeChange?.(m)}
-                  label={SHAPE_MODE_LABELS[m]}
-                />
-              ))}
-            </div>
-          </>
-        )}
-
-        {showRegistryFilters && (
-          <>
-            {/* ── Registry Status (first list filter — no divider directly
-                 under the Filters label) ── */}
-            <SectionHeader
-              label="Registry Status"
-              onReset={
-                filters.registryStatuses.length !== 1 ||
-                filters.registryStatuses[0] !== "On Radar"
-                  ? () =>
-                      onFiltersChange({
-                        ...filters,
-                        registryStatuses: ["On Radar"],
-                      })
-                  : undefined
-              }
-              resetLabel="Reset registry status filter"
-            />
-            <div
-              style={{
-                display: "flex",
-                flexWrap: "wrap",
-                gap: "var(--space-1)",
-              }}
-            >
-              {REGISTRY_STATUS_OPTIONS.map(({ value, label }) => (
-                <Chip
-                  key={value}
-                  active={filters.registryStatuses.includes(value)}
-                  onClick={() => toggleRegistryStatus(value)}
-                  label={label}
-                />
-              ))}
-            </div>
-          </>
-        )}
-
-        {/* Writer-only visibility filter — list and tree. */}
-        {showRegistryFilters && isWriter && (
-          <>
-            <Hr />
-            <SectionHeader
-              label="Visibility"
-              onReset={
-                filters.visibility !== "all"
-                  ? () => onFiltersChange({ ...filters, visibility: "all" })
-                  : undefined
-              }
-              resetLabel="Reset visibility filter"
-            />
-            <div
-              style={{
-                display: "flex",
-                flexWrap: "wrap",
-                gap: "var(--space-1)",
-              }}
-            >
-              {(["all", "public", "private"] as const).map((v) => (
-                <Chip
-                  key={v}
-                  active={filters.visibility === v}
-                  onClick={() => onFiltersChange({ ...filters, visibility: v })}
-                  label={
-                    v === "all"
-                      ? "All"
-                      : v === "public"
-                        ? "🌐 Public"
-                        : "🔒 Private"
-                  }
-                />
-              ))}
-            </div>
-          </>
-        )}
-
-        <Hr />
-
-        {/* ── Segment filter ── */}
-        <SectionHeader
-          label="Segment"
-          onReset={
-            filters.segments.length > 0
-              ? () => onFiltersChange({ ...filters, segments: [] })
-              : undefined
-          }
-          resetLabel="Reset segment filter"
-          rightAction={
-            isList && isAdmin
-              ? {
-                  label: segmentEditMode ? "Done" : "Edit",
-                  onClick: () => setSegmentEditMode((v) => !v),
-                }
-              : undefined
-          }
-        />
-        {segmentEditMode ? (
-          <SegmentAdminPanel
-            segments={sorted}
-            onChanged={() => {
-              onSegmentsChanged?.();
-            }}
-          />
-        ) : (
-          <div
-            style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-1)" }}
-          >
-            {sorted.map((seg) => {
-              const theme = themeByKey(seg.theme_key);
-              return (
-                <Chip
-                  key={seg.id}
-                  active={filters.segments.includes(seg.name)}
-                  onClick={() => toggleSegment(seg.name)}
-                  label={seg.name}
-                  inactiveBg={theme.chipBg}
-                  inactiveText={theme.chipText}
-                />
-              );
-            })}
-          </div>
-        )}
-
-        <Hr />
-
-        {/* ── Ring filter ── */}
-        <SectionHeader
-          label="Rings"
-          onReset={
-            filters.rings.length > 0
-              ? () => onFiltersChange({ ...filters, rings: [] })
-              : undefined
-          }
-          resetLabel="Reset ring filter"
-        />
-        <div
-          style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-1)" }}
-        >
-          {RING_NAMES.map((r) => (
-            <Chip
-              key={r}
-              active={filters.rings.includes(r)}
-              onClick={() => toggleRing(r)}
-              label={r}
-            />
-          ))}
-        </div>
-
-        <Hr />
-
-        {/* ── Movement filter ── */}
-        <SectionHeader
-          label="Movement"
-          onReset={
-            filters.movements.length > 0
-              ? () => onFiltersChange({ ...filters, movements: [] })
-              : undefined
-          }
-          resetLabel="Reset movement filter"
-        />
-        <div
-          style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-1)" }}
-        >
-          {MOVEMENT_OPTIONS.map(({ value, label }) => (
-            <Chip
-              key={value}
-              active={filters.movements.includes(value)}
-              onClick={() => toggleMovement(value)}
-              label={label}
-            />
-          ))}
-        </div>
-
-        <Hr />
-        {/* ── Strategic Relevance ── */}
-        <SectionHeader
-          label="Strategic Relevance"
-          onReset={
-            filters.strategicRelevance.length > 0
-              ? () => onFiltersChange({ ...filters, strategicRelevance: [] })
-              : undefined
-          }
-          resetLabel="Reset strategic relevance filter"
-        />
-        <div
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            gap: "var(--space-1)",
-          }}
-        >
-          {STRATEGIC_RELEVANCE_OPTIONS.map(({ value, label }) => (
-            <Chip
-              key={value}
-              active={filters.strategicRelevance.includes(value)}
-              onClick={() => toggleStrategicRelevance(value)}
-              label={label}
-            />
-          ))}
-        </div>
-
-        <Hr />
-        <PersonFilter
-          selectedIds={filters.personIds ?? []}
-          onToggle={togglePerson}
-          onClear={() => onFiltersChange({ ...filters, personIds: [] })}
-        />
-
-        {showRegistryFilters && (
-          <>
-            <Hr />
-            {/* ── Data completeness (tri-state toggles) ── */}
-            <SectionHeader
-              label="Completeness"
-              onReset={
-                filters.hasFactsheet !== null || filters.hasPeerRefs !== null
-                  ? () =>
-                      onFiltersChange({
-                        ...filters,
-                        hasFactsheet: null,
-                        hasPeerRefs: null,
-                      })
-                  : undefined
-              }
-              resetLabel="Reset completeness filters"
-            />
-            <div
-              style={{
-                display: "flex",
-                flexDirection: "column",
-                gap: "var(--space-1)",
-              }}
-            >
-              <TriStateChip
-                label="Factsheet"
-                value={filters.hasFactsheet}
-                onClick={toggleHasFactsheet}
+              <SectionHeader
+                label="Anchor"
+                onReset={anchorName ? onAnchorClear : undefined}
+                resetLabel="Clear anchor"
               />
-              <TriStateChip
-                label="Peer references"
-                value={filters.hasPeerRefs}
-                onClick={toggleHasPeerRefs}
-              />
-            </div>
-          </>
-        )}
-
-        <Hr />
-        {/* ── TRL range (dual-handle slider) ── */}
-        <SectionHeader
-          label={`TRL range (${filters.minTrl ?? TRL_MIN} – ${filters.maxTrl ?? TRL_MAX})`}
-          onReset={
-            filters.minTrl != null || filters.maxTrl != null
-              ? () =>
-                  onFiltersChange({ ...filters, minTrl: null, maxTrl: null })
-              : undefined
-          }
-          resetLabel="Reset TRL range filter"
-        />
-        <RangeSlider
-          min={TRL_MIN}
-          max={TRL_MAX}
-          lo={filters.minTrl ?? TRL_MIN}
-          hi={filters.maxTrl ?? TRL_MAX}
-          onChange={setTrlRange}
-          ariaLabel="TRL"
-        />
-
-        <Hr />
-        {/* ── Time to mainstream (dual-handle slider) ── */}
-        <SectionHeader
-          label={`Time to mainstream (${timeRangeLabel(filters.timeToMainstream)})`}
-          onReset={
-            filters.timeToMainstream.length > 0
-              ? () => onFiltersChange({ ...filters, timeToMainstream: [] })
-              : undefined
-          }
-          resetLabel="Reset time-to-mainstream filter"
-        />
-        <RangeSlider
-          min={0}
-          max={TIME_TO_MAINSTREAM_OPTIONS.length - 1}
-          lo={timeRangeFromSelection(filters.timeToMainstream)[0]}
-          hi={timeRangeFromSelection(filters.timeToMainstream)[1]}
-          onChange={setTimeRange}
-          ariaLabel="Time to mainstream"
-        />
-
-        <Hr />
-        {/* ── Group filter (collapsible tree) — kept last ── */}
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: "var(--space-2)",
-          }}
-        >
-          <SectionLabel>Group</SectionLabel>
-          {filters.groupIds.length > 0 && (
-            <ResetButton
-              onClick={() => onFiltersChange({ ...filters, groupIds: [] })}
-              aria-label="Reset group filter"
-            />
+              <div
+                style={{
+                  fontSize: "var(--font-size-xs)",
+                  color: anchorName
+                    ? "var(--neutral-ink)"
+                    : "var(--neutral-ink-muted)",
+                  padding: "2px 0",
+                }}
+              >
+                {anchorName ?? "Search above to pick one"}
+              </div>
+            </>
           )}
-        </div>
-        {maxGroupDepth > 0 && (
-          <GroupDepthPicker
-            levels={maxGroupDepth + 1}
-            active={activeExpandLevel}
-            onPick={expandGroupsToLevel}
+        </>
+      )}
+
+      {showColorPicker && (
+        <>
+          <SectionHeader
+            label="Colour dots by"
+            onReset={
+              colorMode !== "segment"
+                ? () => onColorModeChange?.("segment")
+                : undefined
+            }
+            resetLabel="Reset color encoding"
           />
-        )}
-        {groupTree.length === 0 ? (
           <div
             style={{
-              fontSize: "var(--font-size-sm)",
-              color: "var(--color-muted-text)",
-              fontStyle: "italic",
-              padding: "2px 0",
+              display: "flex",
+              flexWrap: "wrap",
+              gap: "0 var(--space-4)",
             }}
           >
-            No groups have been defined.
+            {(Object.keys(COLOR_MODE_LABELS) as ColorMode[]).map((m) => (
+              <Chip
+                key={m}
+                active={colorMode === m}
+                onClick={() => onColorModeChange?.(m)}
+                label={COLOR_MODE_LABELS[m]}
+              />
+            ))}
           </div>
-        ) : (
+        </>
+      )}
+
+      {showShapePicker && (
+        <>
+          <Hr />
+          <SectionHeader
+            label="Shape dots by"
+            onReset={
+              shapeMode !== "dot" ? () => onShapeModeChange?.("dot") : undefined
+            }
+            resetLabel="Reset shape encoding"
+          />
+          <div
+            style={{
+              display: "flex",
+              flexWrap: "wrap",
+              gap: "0 var(--space-4)",
+            }}
+          >
+            {(Object.keys(SHAPE_MODE_LABELS) as ShapeMode[]).map((m) => (
+              <Chip
+                key={m}
+                active={shapeMode === m}
+                onClick={() => onShapeModeChange?.(m)}
+                label={SHAPE_MODE_LABELS[m]}
+              />
+            ))}
+          </div>
+        </>
+      )}
+
+      {showRegistryFilters && (
+        <>
+          {/* ── Registry Status (first list filter — no divider directly
+                 under the Filters label) ── */}
+          <SectionHeader
+            label="Registry status"
+            onReset={
+              filters.registryStatuses.length !== 1 ||
+              filters.registryStatuses[0] !== "On Radar"
+                ? () =>
+                    onFiltersChange({
+                      ...filters,
+                      registryStatuses: ["On Radar"],
+                    })
+                : undefined
+            }
+            resetLabel="Reset registry status filter"
+          />
+          <div
+            style={{
+              display: "flex",
+              flexWrap: "wrap",
+              gap: "0 var(--space-4)",
+            }}
+          >
+            {REGISTRY_STATUS_OPTIONS.map(({ value, label }) => (
+              <Chip
+                key={value}
+                active={filters.registryStatuses.includes(value)}
+                onClick={() => toggleRegistryStatus(value)}
+                label={label}
+              />
+            ))}
+          </div>
+        </>
+      )}
+
+      {/* Writer-only visibility filter — list and tree. */}
+      {showRegistryFilters && isWriter && (
+        <>
+          <Hr />
+          <SectionHeader
+            label="Visibility"
+            onReset={
+              filters.visibility !== "all"
+                ? () => onFiltersChange({ ...filters, visibility: "all" })
+                : undefined
+            }
+            resetLabel="Reset visibility filter"
+          />
+          <div
+            style={{
+              display: "flex",
+              flexWrap: "wrap",
+              gap: "0 var(--space-4)",
+            }}
+          >
+            {(["all", "public", "private"] as const).map((v) => (
+              <Chip
+                key={v}
+                active={filters.visibility === v}
+                onClick={() => onFiltersChange({ ...filters, visibility: v })}
+                label={
+                  v === "all" ? "All" : v === "public" ? "Public" : "Private"
+                }
+              />
+            ))}
+          </div>
+        </>
+      )}
+
+      <Hr />
+
+      {/* ── Segment filter ── */}
+      <SectionHeader
+        label="Segment"
+        onReset={
+          filters.segments.length > 0
+            ? () => onFiltersChange({ ...filters, segments: [] })
+            : undefined
+        }
+        resetLabel="Reset segment filter"
+        rightAction={
+          isList && isAdmin
+            ? {
+                label: segmentEditMode ? "Done" : "Edit",
+                onClick: () => setSegmentEditMode((v) => !v),
+              }
+            : undefined
+        }
+      />
+      {segmentEditMode ? (
+        <SegmentAdminPanel
+          segments={sorted}
+          onChanged={() => {
+            onSegmentsChanged?.();
+          }}
+        />
+      ) : (
+        <div
+          style={{ display: "flex", flexWrap: "wrap", gap: "0 var(--space-4)" }}
+        >
+          {sorted.map((seg) => {
+            const theme = themeByKey(seg.theme_key);
+            return (
+              <Chip
+                key={seg.id}
+                active={filters.segments.includes(seg.name)}
+                onClick={() => toggleSegment(seg.name)}
+                label={seg.name}
+                inactiveBg={theme.chipBg}
+                inactiveText={theme.chipText}
+              />
+            );
+          })}
+        </div>
+      )}
+
+      <Hr />
+
+      {/* ── Ring filter ── */}
+      <SectionHeader
+        label="Rings"
+        onReset={
+          filters.rings.length > 0
+            ? () => onFiltersChange({ ...filters, rings: [] })
+            : undefined
+        }
+        resetLabel="Reset ring filter"
+      />
+      <div
+        style={{ display: "flex", flexWrap: "wrap", gap: "0 var(--space-4)" }}
+      >
+        {RING_NAMES.map((r) => (
+          <Chip
+            key={r}
+            active={filters.rings.includes(r)}
+            onClick={() => toggleRing(r)}
+            label={r}
+          />
+        ))}
+      </div>
+
+      <Hr />
+
+      {/* ── Movement filter ── */}
+      <SectionHeader
+        label="Movement"
+        onReset={
+          filters.movements.length > 0
+            ? () => onFiltersChange({ ...filters, movements: [] })
+            : undefined
+        }
+        resetLabel="Reset movement filter"
+      />
+      <div
+        style={{ display: "flex", flexWrap: "wrap", gap: "0 var(--space-4)" }}
+      >
+        {MOVEMENT_OPTIONS.map(({ value, label }) => (
+          <Chip
+            key={value}
+            active={filters.movements.includes(value)}
+            onClick={() => toggleMovement(value)}
+            label={label}
+          />
+        ))}
+      </div>
+
+      <Hr />
+      {/* ── Strategic Relevance ── */}
+      <SectionHeader
+        label="Strategic relevance"
+        onReset={
+          filters.strategicRelevance.length > 0
+            ? () => onFiltersChange({ ...filters, strategicRelevance: [] })
+            : undefined
+        }
+        resetLabel="Reset strategic relevance filter"
+      />
+      <div
+        style={{
+          display: "flex",
+          flexWrap: "wrap",
+          gap: "0 var(--space-4)",
+        }}
+      >
+        {STRATEGIC_RELEVANCE_OPTIONS.map(({ value, label }) => (
+          <Chip
+            key={value}
+            active={filters.strategicRelevance.includes(value)}
+            onClick={() => toggleStrategicRelevance(value)}
+            label={label}
+          />
+        ))}
+      </div>
+
+      <Hr />
+      <PersonFilter
+        selectedIds={filters.personIds ?? []}
+        onToggle={togglePerson}
+        onClear={() => onFiltersChange({ ...filters, personIds: [] })}
+      />
+
+      {showRegistryFilters && (
+        <>
+          <Hr />
+          {/* ── Data completeness (tri-state toggles) ── */}
+          <SectionHeader
+            label="Completeness"
+            onReset={
+              filters.hasFactsheet !== null || filters.hasPeerRefs !== null
+                ? () =>
+                    onFiltersChange({
+                      ...filters,
+                      hasFactsheet: null,
+                      hasPeerRefs: null,
+                    })
+                : undefined
+            }
+            resetLabel="Reset completeness filters"
+          />
           <div
             style={{
               display: "flex",
               flexDirection: "column",
-              marginTop: "var(--space-1)",
+              gap: "var(--space-1)",
             }}
           >
-            {groupTree.map((node, j) =>
-              renderGroupNode(node, 0, [], j === groupTree.length - 1),
-            )}
+            <TriStateChip
+              label="Factsheet"
+              value={filters.hasFactsheet}
+              onClick={toggleHasFactsheet}
+            />
+            <TriStateChip
+              label="Peer references"
+              value={filters.hasPeerRefs}
+              onClick={toggleHasPeerRefs}
+            />
           </div>
+        </>
+      )}
+
+      <Hr />
+      {/* ── TRL range (dual-handle slider) ── */}
+      <SectionHeader
+        label={`TRL range, ${filters.minTrl ?? TRL_MIN} to ${filters.maxTrl ?? TRL_MAX}`}
+        onReset={
+          filters.minTrl != null || filters.maxTrl != null
+            ? () => onFiltersChange({ ...filters, minTrl: null, maxTrl: null })
+            : undefined
+        }
+        resetLabel="Reset TRL range filter"
+      />
+      <RangeSlider
+        min={TRL_MIN}
+        max={TRL_MAX}
+        lo={filters.minTrl ?? TRL_MIN}
+        hi={filters.maxTrl ?? TRL_MAX}
+        onChange={setTrlRange}
+        ariaLabel="TRL"
+      />
+
+      <Hr />
+      {/* ── Time to mainstream (dual-handle slider) ── */}
+      <SectionHeader
+        label={`Time to mainstream (${timeRangeLabel(filters.timeToMainstream)})`}
+        onReset={
+          filters.timeToMainstream.length > 0
+            ? () => onFiltersChange({ ...filters, timeToMainstream: [] })
+            : undefined
+        }
+        resetLabel="Reset time-to-mainstream filter"
+      />
+      <RangeSlider
+        min={0}
+        max={TIME_TO_MAINSTREAM_OPTIONS.length - 1}
+        lo={timeRangeFromSelection(filters.timeToMainstream)[0]}
+        hi={timeRangeFromSelection(filters.timeToMainstream)[1]}
+        onChange={setTimeRange}
+        ariaLabel="Time to mainstream"
+      />
+
+      <Hr />
+      {/* ── Group filter (collapsible tree) — kept last ── */}
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: "var(--space-2)",
+        }}
+      >
+        <SectionLabel>Group</SectionLabel>
+        {filters.groupIds.length > 0 && (
+          <ResetButton
+            onClick={() => onFiltersChange({ ...filters, groupIds: [] })}
+            aria-label="Reset group filter"
+          />
         )}
       </div>
-      <NodusFooterLink />
+      {maxGroupDepth > 0 && (
+        <GroupDepthPicker
+          levels={maxGroupDepth + 1}
+          active={activeExpandLevel}
+          onPick={expandGroupsToLevel}
+        />
+      )}
+      {groupTree.length === 0 ? (
+        <div
+          style={{
+            fontSize: "var(--font-size-sm)",
+            color: "var(--neutral-ink-muted)",
+            fontStyle: "italic",
+            padding: "2px 0",
+          }}
+        >
+          No groups have been defined.
+        </div>
+      ) : (
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            marginTop: "var(--space-1)",
+          }}
+        >
+          {groupTree.map((node, j) =>
+            renderGroupNode(node, 0, [], j === groupTree.length - 1),
+          )}
+        </div>
+      )}
 
-      <ResizeHandle onPointerDown={onPointerDown} onDoubleClick={reset} />
-    </aside>
+      {funnelAccess.canView && (
+        <>
+          <Hr />
+          <SectionHeader
+            label="Projects"
+            onReset={
+              filters.hasActiveProjects === true
+                ? () => onFiltersChange({ ...filters, hasActiveProjects: null })
+                : undefined
+            }
+            resetLabel="Reset projects filter"
+          />
+          <label
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 6,
+              fontSize: "var(--font-size-sm)",
+              color: "var(--neutral-ink)",
+              cursor: "pointer",
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={filters.hasActiveProjects === true}
+              onChange={(e) =>
+                onFiltersChange({
+                  ...filters,
+                  hasActiveProjects: e.target.checked ? true : null,
+                })
+              }
+            />
+            Has active projects
+          </label>
+        </>
+      )}
+    </SidebarShell>
   );
 }
 
@@ -1360,156 +1338,18 @@ function RangeSlider({
       />
       <style>{`
         .nodus-range { position: relative; height: 20px; flex: 0 0 20px; padding: 0 1px; }
-        .nodus-range__rail { position: absolute; left: 0; right: 0; top: 8px; height: 4px; border-radius: 2px; background: var(--color-ring-boundary); }
-        .nodus-range__fill { position: absolute; top: 8px; height: 4px; border-radius: 2px; background: var(--color-brand-bright-blue); }
+        .nodus-range__rail { position: absolute; left: 0; right: 0; top: 9px; height: 2px; border-radius: 1px; background: var(--neutral-tint-strong); }
+        .nodus-range__fill { position: absolute; top: 9px; height: 2px; background: var(--brand-primary); }
         .nodus-range__input { position: absolute; left: 0; right: 0; top: 2px; width: 100%; height: 16px; margin: 0; background: transparent; -webkit-appearance: none; appearance: none; pointer-events: none; }
         .nodus-range__input:focus { outline: none; }
-        .nodus-range__input::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; pointer-events: auto; width: 14px; height: 14px; border-radius: 50%; background: var(--color-white); border: 2px solid var(--color-brand-bright-blue); cursor: pointer; box-shadow: 0 1px 3px rgba(0,0,0,0.3); }
-        .nodus-range__input::-moz-range-thumb { pointer-events: auto; width: 14px; height: 14px; border-radius: 50%; background: var(--color-white); border: 2px solid var(--color-brand-bright-blue); cursor: pointer; box-shadow: 0 1px 3px rgba(0,0,0,0.3); }
+        .nodus-range__input::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; pointer-events: auto; width: 14px; height: 14px; border-radius: 50%; box-shadow: 0 0 0 2px var(--neutral-page); background: var(--brand-primary); border: none; cursor: pointer; }
+        .nodus-range__input::-moz-range-thumb { pointer-events: auto; width: 14px; height: 14px; border-radius: 50%; box-shadow: 0 0 0 2px var(--neutral-page); background: var(--brand-primary); border: none; cursor: pointer; }
         .nodus-range__input::-webkit-slider-runnable-track { background: transparent; border: none; }
         .nodus-range__input::-moz-range-track { background: transparent; border: none; }
-        .nodus-range__input:focus::-webkit-slider-thumb { box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brand-bright-blue) 35%, transparent); }
+        .nodus-range__input:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--brand-link); outline-offset: 2px; }
+        .nodus-range__input:focus-visible::-moz-range-thumb { outline: 2px solid var(--brand-link); outline-offset: 2px; }
       `}</style>
     </div>
-  );
-}
-
-function FiltersHeader({ onReset }: { onReset?: () => void }) {
-  return (
-    <div
-      style={{
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "space-between",
-        gap: "var(--space-2)",
-        minHeight: 18,
-      }}
-    >
-      <span
-        style={{
-          fontSize: "13px",
-          fontWeight: "var(--font-weight-bold)",
-          color: "var(--color-dark-text)",
-          textTransform: "uppercase",
-          letterSpacing: "0.06em",
-        }}
-      >
-        Filters
-      </span>
-      {onReset && (
-        <ResetButton onClick={onReset} aria-label="Reset all filters" />
-      )}
-    </div>
-  );
-}
-
-function SectionHeader({
-  label,
-  onReset,
-  resetLabel,
-  rightAction,
-}: {
-  label: string;
-  onReset?: () => void;
-  resetLabel: string;
-  rightAction?: { label: string; onClick: () => void };
-}) {
-  return (
-    <div
-      style={{
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "space-between",
-        gap: "var(--space-2)",
-      }}
-    >
-      <SectionLabel>{label}</SectionLabel>
-      <div style={{ display: "flex", gap: 4, alignItems: "center" }}>
-        {rightAction && (
-          <button
-            onClick={rightAction.onClick}
-            type="button"
-            style={{
-              background: "transparent",
-              border: "1px solid var(--color-ring-boundary)",
-              borderRadius: 4,
-              padding: "1px 6px",
-              fontSize: 10,
-              color: "var(--color-muted-text)",
-              cursor: "pointer",
-              fontFamily: "var(--font-family)",
-            }}
-          >
-            {rightAction.label}
-          </button>
-        )}
-        {onReset && <ResetButton onClick={onReset} aria-label={resetLabel} />}
-      </div>
-    </div>
-  );
-}
-
-function ResetButton({
-  onClick,
-  "aria-label": ariaLabel,
-}: {
-  onClick: () => void;
-  "aria-label": string;
-}) {
-  return (
-    <button
-      onClick={onClick}
-      aria-label={ariaLabel}
-      title={ariaLabel}
-      style={{
-        background: "var(--color-white)",
-        border: "1px solid var(--color-ring-boundary)",
-        borderRadius: "6px",
-        width: 18,
-        height: 18,
-        padding: 0,
-        display: "inline-flex",
-        alignItems: "center",
-        justifyContent: "center",
-        fontSize: "11px",
-        lineHeight: 1,
-        color: "var(--color-muted-text)",
-        cursor: "pointer",
-        fontFamily: "var(--font-family)",
-        flexShrink: 0,
-      }}
-    >
-      ↺
-    </button>
-  );
-}
-
-function SectionLabel({ children }: { children: React.ReactNode }) {
-  return (
-    <span
-      style={{
-        fontSize: "10px",
-        fontWeight: "var(--font-weight-bold)",
-        color: "var(--color-muted-text)",
-        textTransform: "uppercase",
-        letterSpacing: "0.05em",
-      }}
-    >
-      {children}
-    </span>
-  );
-}
-
-function Hr() {
-  return (
-    <div
-      aria-hidden="true"
-      style={{
-        height: 1,
-        background: "var(--color-ring-boundary)",
-        flexShrink: 0,
-      }}
-    />
   );
 }
 
@@ -1524,14 +1364,6 @@ function TriStateChip({
 }) {
   const stateLabel =
     value === null ? "Any" : value === true ? "Has" : "Missing";
-  const symbol = value === null ? "•" : value === true ? "✓" : "✕";
-  const bg =
-    value === null
-      ? "var(--color-page-background)"
-      : value === true
-        ? "var(--color-active-filter)"
-        : "var(--color-ring-watch)";
-  const fg = value === null ? "var(--color-dark-text)" : "var(--color-white)";
   return (
     <button
       type="button"
@@ -1542,41 +1374,52 @@ function TriStateChip({
         alignItems: "center",
         justifyContent: "space-between",
         gap: 6,
-        padding: "4px 10px",
+        minHeight: 24,
+        padding: "3px 0",
         border: "none",
-        borderRadius: "12px",
-        background: bg,
-        color: fg,
+        background: "transparent",
+        color: value === null ? "var(--neutral-ink)" : "var(--neutral-ink)",
         fontFamily: "var(--font-family)",
-        fontSize: "11px",
-        fontWeight: "var(--font-weight-medium)",
+        fontSize: "var(--font-size-sm)",
+        fontWeight:
+          value === null
+            ? "var(--font-weight-regular)"
+            : "var(--font-weight-medium)",
         cursor: "pointer",
         textAlign: "left",
       }}
     >
       <span>{label}</span>
-      <span aria-hidden="true" style={{ fontSize: "10px" }}>
-        {symbol} {stateLabel}
+      <span
+        aria-hidden="true"
+        style={{
+          color:
+            value === null
+              ? "var(--neutral-ink-muted)"
+              : "var(--color-link-text)",
+        }}
+      >
+        {stateLabel}
       </span>
     </button>
   );
 }
 
-const ZOOM_CELL_HEIGHT = 26;
+const ZOOM_CELL_HEIGHT = 32;
 
 const zoomCellBaseStyle: React.CSSProperties = {
   flex: 1,
   minWidth: 0,
   height: ZOOM_CELL_HEIGHT,
   boxSizing: "border-box",
-  border: "1px solid var(--color-ring-boundary)",
-  borderRadius: "6px",
+  border: "1px solid var(--neutral-control-border)",
+  borderRadius: "var(--radius-md)",
   fontFamily: "var(--font-family)",
-  fontSize: "12px",
+  fontSize: "var(--font-size-sm)",
   lineHeight: 1,
   padding: 0,
-  background: "var(--color-white)",
-  color: "var(--color-dark-text)",
+  background: "var(--neutral-page)",
+  color: "var(--neutral-ink)",
 };
 
 function SideButton({
@@ -1595,21 +1438,8 @@ function SideButton({
       onClick={onClick}
       aria-label={ariaLabel}
       aria-pressed={active}
-      style={{
-        ...zoomCellBaseStyle,
-        // Fixed square so the buttons never stretch when the sidebar widens —
-        // they stay at the smallest size and the row stays left-aligned.
-        flex: "0 0 auto",
-        width: ZOOM_CELL_HEIGHT,
-        background: active
-          ? "var(--color-active-filter)"
-          : "var(--color-white)",
-        color: active ? "var(--color-white)" : "var(--color-dark-text)",
-        cursor: "pointer",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-      }}
+      className="nd-icon-btn"
+      style={{ width: ZOOM_CELL_HEIGHT, height: ZOOM_CELL_HEIGHT }}
     >
       {children}
     </button>
@@ -1648,18 +1478,23 @@ function ZoomRow({
 
   return (
     <div
-      style={{ display: "flex", alignItems: "center", gap: "var(--space-1)" }}
+      style={{
+        display: "flex",
+        alignItems: "center",
+        gap: "var(--space-1)",
+        marginBottom: "var(--space-1)",
+      }}
     >
       <SideButton
         onClick={() => onZoomSet?.(displayPercent - ZOOM_STEP_PERCENT)}
         aria-label="Zoom out"
       >
-        −
+        <Icon name="minus" size={14} />
       </SideButton>
       <div
         style={{
           ...zoomCellBaseStyle,
-          flex: "0 0 50px",
+          flex: "1 1 50px",
           position: "relative",
           padding: 0,
         }}
@@ -1700,7 +1535,7 @@ function ZoomRow({
             top: "50%",
             transform: "translateY(-50%)",
             fontSize: "11px",
-            color: "var(--color-muted-text)",
+            color: "var(--neutral-ink-muted)",
             pointerEvents: "none",
           }}
         >
@@ -1708,13 +1543,13 @@ function ZoomRow({
         </span>
       </div>
       <SideButton onClick={onZoomReset} aria-label="Reset zoom">
-        ⌂
+        <Icon name="home" size={14} />
       </SideButton>
       <SideButton
         onClick={() => onZoomSet?.(displayPercent + ZOOM_STEP_PERCENT)}
         aria-label="Zoom in"
       >
-        +
+        <Icon name="plus" size={14} />
       </SideButton>
     </div>
   );
@@ -1782,7 +1617,7 @@ function LevelSlider({
         style={{
           fontSize: "var(--font-size-xs)",
           fontWeight: "var(--font-weight-medium)",
-          color: "var(--color-dark-text)",
+          color: "var(--neutral-ink)",
         }}
       >
         {readout}
@@ -1802,7 +1637,7 @@ function LevelSlider({
         style={{
           width: "100%",
           minWidth: 0,
-          accentColor: "var(--color-active-filter)",
+          accentColor: "var(--brand-primary)",
         }}
       />
     </div>
@@ -1907,21 +1742,26 @@ function PersonFilter({
         placeholder="Search people…"
         style={{
           fontFamily: "var(--font-family)",
-          fontSize: 11,
-          padding: "4px 8px",
-          border: "1px solid var(--color-ring-boundary)",
-          borderRadius: 4,
+          fontSize: "var(--font-size-sm)",
+          height: "var(--control-sm)",
+          padding: "0 10px",
+          border: "1px solid var(--color-rule-control)",
+          borderRadius: "var(--radius-md)",
+          color: "var(--neutral-ink)",
         }}
       />
       {selected.length > 0 && (
         <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
           {selected.map((p) => (
-            <Chip
+            <SharedChip
               key={p.id}
+              variant="filter"
               active
               onClick={() => onToggle(p.id)}
-              label={`× ${p.full_name}`}
-            />
+            >
+              <Icon name="close" size={12} />
+              {p.full_name}
+            </SharedChip>
           ))}
         </div>
       )}
@@ -1946,18 +1786,18 @@ function PersonFilter({
                   fontSize: 11,
                   cursor: "pointer",
                   borderRadius: 4,
-                  color: "var(--color-dark-text)",
+                  color: "var(--neutral-ink)",
                 }}
               >
                 {p.full_name}
                 {p.company && (
                   <span
                     style={{
-                      color: "var(--color-muted-text)",
+                      color: "var(--neutral-ink-muted)",
                       marginLeft: 4,
                     }}
                   >
-                    · {p.company}
+                    ({p.company})
                   </span>
                 )}
               </button>
@@ -2042,7 +1882,7 @@ function SegmentAdminPanel({
   async function handleDelete(seg: SegmentAdmin) {
     if (seg.usage_count > 0) {
       setError(
-        `Cannot delete "${seg.name}" — still used by ${seg.usage_count} technologies.`,
+        `Cannot delete "${seg.name}" is still used by ${seg.usage_count} technologies.`,
       );
       return;
     }
@@ -2079,7 +1919,7 @@ function SegmentAdminPanel({
 
   if (loading) {
     return (
-      <div style={{ fontSize: 11, color: "var(--color-muted-text)" }}>
+      <div style={{ fontSize: 11, color: "var(--neutral-ink-muted)" }}>
         Loading…
       </div>
     );
@@ -2091,7 +1931,7 @@ function SegmentAdminPanel({
       {error && (
         <div
           style={{
-            color: "var(--color-brand-orange)",
+            color: "var(--brand-accent)",
             fontSize: 11,
           }}
         >
@@ -2122,7 +1962,7 @@ function SegmentAdminPanel({
               onClick={() => void move(seg.id, -1)}
               style={btnArrow}
             >
-              ↑
+              <Icon name="arrow-up" size={12} />
             </button>
             <button
               type="button"
@@ -2131,7 +1971,7 @@ function SegmentAdminPanel({
               onClick={() => void move(seg.id, 1)}
               style={btnArrow}
             >
-              ↓
+              <Icon name="arrow-down" size={12} />
             </button>
             {isRenaming ? (
               <input
@@ -2185,7 +2025,7 @@ function SegmentAdminPanel({
               onClick={() => void handleDelete(seg)}
               style={btnArrow}
             >
-              ×
+              <Icon name="close" size={12} />
             </button>
           </div>
         );
@@ -2270,6 +2110,9 @@ const btnArrow: React.CSSProperties = {
   padding: "1px 4px",
   fontSize: 11,
   cursor: "pointer",
-  color: "var(--color-dark-text)",
+  color: "var(--neutral-ink)",
+  display: "inline-flex",
+  alignItems: "center",
+  justifyContent: "center",
   fontFamily: "var(--font-family)",
 };

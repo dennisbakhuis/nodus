@@ -13,64 +13,46 @@ type Props = ButtonHTMLAttributes<HTMLButtonElement> & {
   active?: boolean;
 };
 
-function variantStyle(variant: Variant, active: boolean): CSSProperties {
-  switch (variant) {
-    case "primary":
-      return {
-        backgroundColor: "var(--color-brand-dark-blue)",
-        color: "var(--color-white)",
-        border: "2px solid var(--color-brand-dark-blue)",
-      };
-    case "secondary":
-      return {
-        backgroundColor: "var(--color-white)",
-        color: "var(--color-brand-dark-blue)",
-        border: "2px solid var(--color-brand-dark-blue)",
-      };
-    case "danger":
-      return {
-        backgroundColor: "var(--color-danger)",
-        color: "var(--color-white)",
-        border: "2px solid var(--color-danger)",
-      };
-    case "ghost":
-      return {
-        backgroundColor: "transparent",
-        color: "var(--color-brand-dark-blue)",
-        border: "2px solid transparent",
-      };
-    case "header":
-      return {
-        backgroundColor: active ? "rgba(255,255,255,0.18)" : "transparent",
-        color: "var(--color-white)",
-        border: "1px solid rgba(255,255,255,0.4)",
-        fontWeight: "var(--font-weight-medium)",
-        letterSpacing: "normal",
-      };
-  }
-}
+const VARIANT_WEIGHT: Record<Variant, string> = {
+  primary: "var(--font-weight-semibold)",
+  danger: "var(--font-weight-semibold)",
+  secondary: "var(--font-weight-medium)",
+  header: "var(--font-weight-medium)",
+  ghost: "var(--font-weight-regular)",
+};
 
-function sizeStyle(size: Size): CSSProperties {
+function sizeStyle(size: Size, variant: Variant): CSSProperties {
+  if (variant === "ghost") {
+    return {
+      minHeight: 24,
+      padding: 0,
+      fontSize: size === "lg" ? "var(--font-size-body)" : "var(--font-size-sm)",
+    };
+  }
   switch (size) {
     case "xs":
       return {
-        padding: "var(--space-1) var(--space-3)",
-        fontSize: "12px",
+        height: variant === "header" ? 28 : "var(--control-sm)",
+        padding: "0 var(--space-3)",
+        fontSize: "var(--font-size-sm)",
       };
     case "sm":
       return {
-        padding: "var(--space-1) var(--space-3)",
+        height: "var(--control-sm)",
+        padding: "0 var(--space-3)",
         fontSize: "var(--font-size-sm)",
       };
     case "md":
       return {
-        padding: "var(--space-2) var(--space-4)",
+        height: "var(--control-md)",
+        padding: "0 var(--space-4)",
         fontSize: "var(--font-size-body)",
       };
     case "lg":
       return {
-        padding: "var(--space-3) var(--space-6)",
-        fontSize: "var(--font-size-md)",
+        height: "var(--control-lg)",
+        padding: "0 var(--space-5)",
+        fontSize: "var(--font-size-body)",
       };
   }
 }
@@ -83,6 +65,7 @@ export const Button = forwardRef<HTMLButtonElement, Props>(function Button(
     children,
     disabled,
     style,
+    className,
     ...rest
   },
   ref,
@@ -93,22 +76,14 @@ export const Button = forwardRef<HTMLButtonElement, Props>(function Button(
       {...rest}
       disabled={disabled}
       aria-pressed={variant === "header" ? active : rest["aria-pressed"]}
+      className={
+        className
+          ? `nd-btn nd-btn--${variant} ${className}`
+          : `nd-btn nd-btn--${variant}`
+      }
       style={{
-        display: "inline-flex",
-        alignItems: "center",
-        justifyContent: "center",
-        gap: "var(--space-2)",
-        fontFamily: "var(--font-family)",
-        fontWeight: "var(--font-weight-bold)",
-        letterSpacing: "0.02em",
-        borderRadius: "var(--radius-md)",
-        cursor: disabled ? "not-allowed" : "pointer",
-        opacity: disabled ? 0.5 : 1,
-        transition: "background-color var(--transition-fast)",
-        lineHeight: 1,
-        whiteSpace: "nowrap",
-        ...variantStyle(variant, active),
-        ...sizeStyle(size),
+        fontWeight: VARIANT_WEIGHT[variant],
+        ...sizeStyle(size, variant),
         ...style,
       }}
     >

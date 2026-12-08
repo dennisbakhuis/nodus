@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Ring, Segment } from "./types";
 import { RING_VALUES } from "./types";
+import { ProjectEvidenceLine } from "../funnel/ProjectEvidenceLine";
 import styles from "./RingPlacementDialog.module.css";
 
 type Props = {
@@ -9,6 +10,7 @@ type Props = {
   segments?: Segment[];
   requireSegment?: boolean;
   currentSegmentId?: string | null;
+  technologyId?: string | null;
 };
 
 export function RingPlacementDialog({
@@ -17,6 +19,7 @@ export function RingPlacementDialog({
   segments = [],
   requireSegment = false,
   currentSegmentId = null,
+  technologyId = null,
 }: Props) {
   const [ring, setRing] = useState<Ring | "">("");
   const [rationale, setRationale] = useState("");
@@ -92,11 +95,13 @@ export function RingPlacementDialog({
     >
       <div className={styles.dialog} ref={dialogRef} tabIndex={-1}>
         <h2 className={styles.title} id="ring-dialog-title">
-          Assign Ring
+          Assign ring
         </h2>
         <p className={styles.subtitle}>
           Select the target ring and provide a rationale for this placement.
         </p>
+
+        <ProjectEvidenceLine technologyId={technologyId} />
 
         <div className={styles.field}>
           <label className={styles.label} htmlFor="ring-select">
@@ -171,7 +176,7 @@ export function RingPlacementDialog({
             type="button"
             disabled={!canConfirm}
           >
-            Confirm Placement
+            Confirm placement
           </button>
         </div>
       </div>

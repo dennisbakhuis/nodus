@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { Icon } from "../shared/Icon";
 import { useParams, useSearchParams } from "react-router-dom";
 import { fetchCurrentRadar, fetchRelations } from "./api";
 import { fetchHistoricalRadar } from "../api/radar-snapshot";
@@ -8,6 +9,7 @@ import { DetailPanel } from "./DetailPanel";
 import { RadarView, type RadarViewControls } from "./RadarView";
 import { ReadOnlyRadarProvider } from "./ReadOnlyRadarContext";
 import { useRadarCycle } from "../shared/RadarCycleContext";
+import { useFunnelAccess } from "../shared/CapabilityRoute";
 import { useExportTarget } from "../shared/ExportContext";
 import { useDemoMode } from "../shared/DemoModeContext";
 import { EmptyState } from "../shared/EmptyState";
@@ -45,6 +47,7 @@ function filtersFromParams(params: URLSearchParams): FilterState {
     personIds: [],
     visibility: "all",
     groupIds: params.getAll("group"),
+    hasActiveProjects: params.get("has_active_projects") === "1" ? true : null,
   };
 }
 
@@ -55,6 +58,7 @@ function filtersToParams(filters: FilterState): URLSearchParams {
   filters.movements.forEach((m) => p.append("movement", m));
   if (filters.search) p.set("search", filters.search);
   filters.groupIds.forEach((id) => p.append("group", id));
+  if (filters.hasActiveProjects === true) p.set("has_active_projects", "1");
   return p;
 }
 
@@ -80,18 +84,17 @@ function ShowSidebarTab({ onClick }: { onClick: () => void }) {
         flexShrink: 0,
         width: 28,
         border: "none",
-        borderRight: "1px solid var(--color-ring-boundary)",
+        borderRight: "var(--rule)",
         background: "var(--color-white)",
         cursor: "pointer",
-        color: "var(--color-muted-text)",
-        fontSize: "var(--font-size-lg)",
+        color: "var(--neutral-ink-muted)",
         display: "flex",
         alignItems: "flex-start",
         justifyContent: "center",
-        paddingTop: "var(--space-2)",
+        paddingTop: "var(--space-5)",
       }}
     >
-      »
+      <Icon name="chevron-right" size={14} />
     </button>
   );
 }
@@ -120,8 +123,16 @@ export function RadarPage() {
     }
   }, [sidebarCollapsed]);
 
-  const [filters, setFilters] = useState<FilterState>(() =>
+  const funnelAccess = useFunnelAccess();
+  const [rawFilters, setFilters] = useState<FilterState>(() =>
     filtersFromParams(searchParams),
+  );
+  const filters = useMemo<FilterState>(
+    () =>
+      funnelAccess.canView || rawFilters.hasActiveProjects == null
+        ? rawFilters
+        : { ...rawFilters, hasActiveProjects: null },
+    [rawFilters, funnelAccess.canView],
   );
   const [relations, setRelations] = useState<TechnologyRelation[]>([]);
   const [relationsLoading, setRelationsLoading] = useState(false);
@@ -261,9 +272,9 @@ export function RadarPage() {
   }, [data]);
 
   useEffect(() => {
-    const next = filtersToParams(filters);
+    const next = filtersToParams(rawFilters);
     setSearchParams(next, { replace: true });
-  }, [filters, setSearchParams]);
+  }, [rawFilters, setSearchParams]);
 
   const handleDotClick = useCallback((entry: RadarEntry) => {
     setSelectedEntry(entry);
@@ -360,7 +371,7 @@ export function RadarPage() {
   if (!data.cycle) {
     return (
       <EmptyState>
-        No active cycle. Create one in Manage → Cycles to start tracking
+        No active cycle. Create one in Manage, Cycles to start tracking
         technologies on the radar.
       </EmptyState>
     );
@@ -375,7 +386,7 @@ export function RadarPage() {
           minHeight: 0,
           height: "100%",
           overflow: "hidden",
-          background: "var(--color-page-background)",
+          background: "var(--neutral-page)",
           fontFamily: "var(--font-family)",
         }}
       >

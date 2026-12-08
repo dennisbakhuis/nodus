@@ -143,7 +143,7 @@ export function MediaUploader({ onUploaded, onCancel }: Props) {
           <p className={styles.dropzoneText}>
             Drop image here or click to select
           </p>
-          <p className={styles.dropzoneHint}>JPEG, PNG, or WebP — max 10 MB</p>
+          <p className={styles.dropzoneHint}>JPEG, PNG or WebP, max 10 MB</p>
           <input
             ref={inputRef}
             type="file"
@@ -203,7 +203,7 @@ export function MediaUploader({ onUploaded, onCancel }: Props) {
               onClick={() => void handleUpload()}
               disabled={uploading || !croppedAreaPixels}
             >
-              {uploading ? "Uploading…" : "Upload Hero Image"}
+              {uploading ? "Uploading…" : "Upload hero image"}
             </button>
           </div>
         </div>

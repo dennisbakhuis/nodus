@@ -1,4 +1,10 @@
-import { render, screen, waitFor, within, fireEvent } from "@testing-library/react";
+import {
+  render,
+  screen,
+  waitFor,
+  within,
+  fireEvent,
+} from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { PersonsPage } from "../../src/manage/PersonsPage";

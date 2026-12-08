@@ -50,7 +50,7 @@ describe("GroupProfileSection", () => {
     await waitFor(() =>
       expect(screen.getByText("Dennis Bakhuis")).toBeInTheDocument(),
     );
-    expect(screen.getByText(/Owner · Nodus/)).toBeInTheDocument();
+    expect(screen.getByText(/Owner, Nodus/)).toBeInTheDocument();
   });
 
   it("counts one member without pluralising", async () => {

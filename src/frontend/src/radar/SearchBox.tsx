@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from "react";
+import { Icon } from "../shared/Icon";
 import type { RadarEntry } from "./types";
 
 type Props = {
@@ -92,16 +93,18 @@ export function SearchBox({ entries, value, onChange, onSelect }: Props) {
         onFocus={() => setOpen(true)}
         onKeyDown={handleKeyDown}
         placeholder="Search technologies…"
+        className="nd-input"
+        style={{ width: "100%", padding: "0 4px 0 28px" }}
+      />
+      <Icon
+        name="search"
+        size={14}
         style={{
-          width: "100%",
-          padding: "6px 10px",
-          border: "1px solid var(--color-ring-boundary)",
-          borderRadius: "4px",
-          fontSize: "13px",
-          fontFamily: "var(--font-family)",
-          background: "var(--color-white)",
-          color: "var(--color-dark-text)",
-          boxSizing: "border-box",
+          position: "absolute",
+          left: 9,
+          top: 9,
+          color: "var(--neutral-ink-muted)",
+          pointerEvents: "none",
         }}
       />
       {open && matches.length > 0 && (
@@ -111,16 +114,15 @@ export function SearchBox({ entries, value, onChange, onSelect }: Props) {
           role="listbox"
           style={{
             position: "absolute",
-            top: "100%",
+            top: "calc(100% + 4px)",
             left: 0,
             right: 0,
-            background: "var(--color-white)",
-            border: "1px solid var(--color-ring-boundary)",
-            borderTop: "none",
-            borderRadius: "0 0 4px 4px",
-            boxShadow: "var(--shadow-md)",
+            background: "var(--neutral-page)",
+            border: "1px solid var(--neutral-hairline)",
+            borderRadius: "var(--radius-lg)",
+            boxShadow: "var(--shadow-float)",
             margin: 0,
-            padding: 0,
+            padding: "var(--space-1)",
             listStyle: "none",
             zIndex: 300,
             maxHeight: 240,
@@ -138,17 +140,15 @@ export function SearchBox({ entries, value, onChange, onSelect }: Props) {
                 handleSelect(entry);
               }}
               style={{
-                padding: "8px 12px",
+                padding: "6px 10px",
+                borderRadius: "var(--radius-sm)",
                 cursor: "pointer",
-                fontSize: "13px",
+                fontSize: "var(--font-size-sm)",
                 background:
                   i === activeIndex
-                    ? "var(--color-active-filter)"
+                    ? "var(--brand-primary-soft)"
                     : "transparent",
-                color:
-                  i === activeIndex
-                    ? "var(--color-white)"
-                    : "var(--color-dark-text)",
+                color: "var(--neutral-ink)",
               }}
             >
               <span style={{ fontWeight: "var(--font-weight-medium)" }}>

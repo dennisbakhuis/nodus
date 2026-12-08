@@ -72,7 +72,7 @@ export function DemoCursor({ x, y, visible, pulsing, modalOpen }: Props) {
           marginTop: -PULSE_SIZE / 2,
           marginLeft: -PULSE_SIZE / 2,
           borderRadius: "50%",
-          border: "3px solid var(--color-brand-orange)",
+          border: "3px solid var(--brand-accent)",
           opacity: pulsing ? 1 : 0,
           transform: pulsing ? "scale(1)" : "scale(0.25)",
           transition: pulsing
@@ -88,13 +88,13 @@ export function DemoCursor({ x, y, visible, pulsing, modalOpen }: Props) {
         style={{
           position: "absolute",
           inset: 0,
-          filter: "drop-shadow(0 1px 2px rgba(0,0,0,0.45))",
+          filter: "drop-shadow(0 1px 2px var(--neutral-scrim))",
         }}
       >
         <path
           d="M4 2 L4 18 L9 14 L12 21 L15 20 L12 13 L19 13 Z"
-          fill="var(--color-white)"
-          stroke="var(--color-brand-dark-blue)"
+          fill="var(--neutral-page)"
+          stroke="var(--neutral-ink)"
           strokeWidth={1.5}
           strokeLinejoin="round"
         />

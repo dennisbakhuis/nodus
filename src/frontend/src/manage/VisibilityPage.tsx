@@ -122,12 +122,23 @@ const CAPABILITIES: FieldDef[] = [
     description:
       "Reach the dense table view at /list. The radar is always available.",
   },
+  {
+    path: "funnel_view",
+    label: "View projects",
+    description:
+      "See innovation projects and the process. Public readers can never see projects.",
+  },
 ];
+
+const PUBLIC_BLOCKED_CAPABILITIES = new Set(["funnel_view"]);
 
 function mergeCapabilities(saved: CapabilityConfig): CapabilityConfig {
   const out: CapabilityConfig = { ...DEFAULT_CAPABILITIES };
   for (const [k, v] of Object.entries(saved)) {
     if (Array.isArray(v)) out[k] = v;
+  }
+  for (const k of PUBLIC_BLOCKED_CAPABILITIES) {
+    out[k] = (out[k] ?? []).filter((r) => r !== "public_reader");
   }
   return out;
 }
@@ -201,6 +212,9 @@ export function VisibilityPage() {
   }
 
   function toggleCapability(path: string, role: string) {
+    if (role === "public_reader" && PUBLIC_BLOCKED_CAPABILITIES.has(path)) {
+      return;
+    }
     setCapConfig((prev) => {
       const current = prev[path] ?? DEFAULT_CAPABILITIES[path] ?? [];
       const next = current.includes(role)
@@ -259,7 +273,7 @@ export function VisibilityPage() {
   return (
     <div className={styles.subPage}>
       <div className={styles.header}>
-        <h1>Data Visibility</h1>
+        <h1>Data visibility</h1>
         <p>
           Choose which roles can see each sensitive field on a technology card.
           Admins always see everything. Anonymous visitors are treated as
@@ -268,63 +282,52 @@ export function VisibilityPage() {
       </div>
 
       <section className={styles.section}>
-        <table className={styles.table}>
-          <thead>
-            <tr>
-              <th>Field</th>
-              {ROLES.map((r) => (
-                <th key={r.value} style={{ textAlign: "center" }}>
-                  {r.label}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {FIELDS.map((field) => {
-              const roles =
-                config[field.path] ?? DEFAULT_FIELD_ROLES[field.path] ?? [];
-              return (
-                <tr key={field.path}>
-                  <td>
-                    <strong>{field.label}</strong>
-                    <div
-                      style={{
-                        color: "var(--color-muted-text)",
-                        fontSize: 12,
-                        marginTop: 2,
-                      }}
-                    >
-                      {field.description}
-                    </div>
-                    <code
-                      style={{
-                        fontSize: 11,
-                        color: "var(--color-muted-text)",
-                      }}
-                    >
-                      {field.path}
-                    </code>
-                  </td>
-                  {ROLES.map((r) => {
-                    const checked = roles.includes(r.value);
-                    const isAdmin = r.value === "admin";
-                    return (
-                      <td key={r.value} style={{ textAlign: "center" }}>
-                        <input
-                          type="checkbox"
-                          checked={checked || isAdmin}
-                          disabled={isAdmin}
-                          onChange={() => toggle(field.path, r.value)}
-                          aria-label={`Allow ${r.label} to see ${field.label}`}
-                        />
-                      </td>
-                    );
-                  })}
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+        <div className={styles.tableWrap}>
+          <table className={styles.table}>
+            <thead>
+              <tr>
+                <th>Field</th>
+                {ROLES.map((r) => (
+                  <th key={r.value} className={styles.checkCell}>
+                    {r.label}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {FIELDS.map((field) => {
+                const roles =
+                  config[field.path] ?? DEFAULT_FIELD_ROLES[field.path] ?? [];
+                return (
+                  <tr key={field.path}>
+                    <td>
+                      <strong>{field.label}</strong>
+                      <div className={styles.hint}>{field.description}</div>
+                      <code className={`nd-mono ${styles.muted}`}>
+                        {field.path}
+                      </code>
+                    </td>
+                    {ROLES.map((r) => {
+                      const checked = roles.includes(r.value);
+                      const isAdmin = r.value === "admin";
+                      return (
+                        <td key={r.value} className={styles.checkCell}>
+                          <input
+                            type="checkbox"
+                            checked={checked || isAdmin}
+                            disabled={isAdmin}
+                            onChange={() => toggle(field.path, r.value)}
+                            aria-label={`Allow ${r.label} to see ${field.label}`}
+                          />
+                        </td>
+                      );
+                    })}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
 
         <div className={styles.actionsRow}>
           {status && (
@@ -337,7 +340,7 @@ export function VisibilityPage() {
             </span>
           )}
           <button
-            className={styles.btnPrimary}
+            className={dirty ? styles.btnPrimary : styles.btnSecondary}
             onClick={() => void handleSave()}
             disabled={saving || !dirty}
             type="button"
@@ -350,66 +353,60 @@ export function VisibilityPage() {
         </div>
       </section>
 
-      <div className={styles.header}>
-        <h2>View capabilities</h2>
-        <p>
+      <section className={styles.section}>
+        <h2 className={styles.sectionTitle}>View capabilities</h2>
+        <p className={styles.sectionDesc}>
           Choose which roles can use each part of the public surface. Anonymous
           visitors are treated as “public reader”, so unchecking that column
           hides the affordance from not-logged-in visitors. Admins always have
           access.
         </p>
-      </div>
-
-      <section className={styles.section}>
-        <table className={styles.table}>
-          <thead>
-            <tr>
-              <th>Capability</th>
-              {ROLES.map((r) => (
-                <th key={r.value} style={{ textAlign: "center" }}>
-                  {r.label}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {CAPABILITIES.map((cap) => {
-              const roles =
-                capConfig[cap.path] ?? DEFAULT_CAPABILITIES[cap.path] ?? [];
-              return (
-                <tr key={cap.path}>
-                  <td>
-                    <strong>{cap.label}</strong>
-                    <div
-                      style={{
-                        color: "var(--color-muted-text)",
-                        fontSize: 12,
-                        marginTop: 2,
-                      }}
-                    >
-                      {cap.description}
-                    </div>
-                  </td>
-                  {ROLES.map((r) => {
-                    const checked = roles.includes(r.value);
-                    const isAdmin = r.value === "admin";
-                    return (
-                      <td key={r.value} style={{ textAlign: "center" }}>
-                        <input
-                          type="checkbox"
-                          checked={checked || isAdmin}
-                          disabled={isAdmin}
-                          onChange={() => toggleCapability(cap.path, r.value)}
-                          aria-label={`Allow ${r.label} to use ${cap.label}`}
-                        />
-                      </td>
-                    );
-                  })}
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+        <div className={styles.tableWrap}>
+          <table className={styles.table}>
+            <thead>
+              <tr>
+                <th>Capability</th>
+                {ROLES.map((r) => (
+                  <th key={r.value} className={styles.checkCell}>
+                    {r.label}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {CAPABILITIES.map((cap) => {
+                const roles =
+                  capConfig[cap.path] ?? DEFAULT_CAPABILITIES[cap.path] ?? [];
+                return (
+                  <tr key={cap.path}>
+                    <td>
+                      <strong>{cap.label}</strong>
+                      <div className={styles.hint}>{cap.description}</div>
+                    </td>
+                    {ROLES.map((r) => {
+                      const checked = roles.includes(r.value);
+                      const isAdmin = r.value === "admin";
+                      const publicBlocked =
+                        r.value === "public_reader" &&
+                        PUBLIC_BLOCKED_CAPABILITIES.has(cap.path);
+                      return (
+                        <td key={r.value} className={styles.checkCell}>
+                          <input
+                            type="checkbox"
+                            checked={(checked && !publicBlocked) || isAdmin}
+                            disabled={isAdmin || publicBlocked}
+                            onChange={() => toggleCapability(cap.path, r.value)}
+                            aria-label={`Allow ${r.label} to use ${cap.label}`}
+                          />
+                        </td>
+                      );
+                    })}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
 
         <div className={styles.actionsRow}>
           {capStatus && (
@@ -422,7 +419,7 @@ export function VisibilityPage() {
             </span>
           )}
           <button
-            className={styles.btnPrimary}
+            className={capDirty ? styles.btnPrimary : styles.btnSecondary}
             onClick={() => void handleCapSave()}
             disabled={capSaving || !capDirty}
             type="button"

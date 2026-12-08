@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "./AuthContext";
+import { Button } from "./Button";
 import { Modal } from "./Modal";
 import { Field } from "./Field";
 import {
@@ -16,24 +17,6 @@ type Form = {
   email: string;
   department: string;
   role: string;
-};
-
-const inputStyle: React.CSSProperties = {
-  width: "100%",
-  padding: "var(--space-2)",
-  border: "1px solid var(--color-border)",
-  borderRadius: "var(--radius-md)",
-  fontSize: "var(--font-size-body)",
-};
-
-const primaryBtn: React.CSSProperties = {
-  padding: "var(--space-2) var(--space-4)",
-  backgroundColor: "var(--color-brand-orange)",
-  color: "var(--color-white)",
-  border: "none",
-  borderRadius: "var(--radius-md)",
-  fontWeight: "var(--font-weight-bold)",
-  cursor: "pointer",
 };
 
 /**
@@ -148,9 +131,9 @@ export function ProfileCompletionModal() {
             gap: "var(--space-3)",
           }}
         >
-          <p style={{ margin: 0, color: "var(--color-muted-text)" }}>
+          <p style={{ margin: 0, color: "var(--neutral-ink-muted)" }}>
             We found existing People records that match your name. Link the one
-            that's you so we don't create a duplicate — or create a new profile.
+            that's you so we don't create a duplicate, or create a new profile.
           </p>
           <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>
             {candidates.map((c) => (
@@ -162,44 +145,38 @@ export function ProfileCompletionModal() {
                   alignItems: "center",
                   gap: "var(--space-3)",
                   padding: "var(--space-2) 0",
-                  borderBottom: "1px solid var(--color-border)",
+                  borderBottom: "1px solid var(--neutral-hairline)",
                 }}
               >
                 <span>
                   <strong>{c.full_name}</strong>
-                  {c.company ? ` — ${c.company}` : ""}
-                  {c.email ? ` · ${c.email}` : ""}
+                  {c.company ? `, ${c.company}` : ""}
+                  {c.email ? `, ${c.email}` : ""}
                 </span>
-                <button
+                <Button
                   type="button"
-                  style={primaryBtn}
+                  variant="secondary"
+                  size="sm"
                   disabled={saving}
                   onClick={() => void handleLink(c.id)}
                 >
                   This is me
-                </button>
+                </Button>
               </li>
             ))}
           </ul>
           {error && (
-            <span role="alert" style={{ color: "var(--color-danger)" }}>
+            <span role="alert" className="nd-field__error">
               {error}
             </span>
           )}
           <button
             type="button"
             onClick={() => setShowForm(true)}
-            style={{
-              alignSelf: "flex-start",
-              background: "none",
-              border: "none",
-              color: "var(--color-brand-dark-blue)",
-              cursor: "pointer",
-              textDecoration: "underline",
-              padding: 0,
-            }}
+            className="nd-action"
+            style={{ alignSelf: "flex-start" }}
           >
-            None of these — create a new profile
+            None of these, create a new profile
           </button>
         </div>
       ) : (
@@ -211,7 +188,7 @@ export function ProfileCompletionModal() {
             gap: "var(--space-4)",
           }}
         >
-          <p style={{ margin: 0, color: "var(--color-muted-text)" }}>
+          <p style={{ margin: 0, color: "var(--neutral-ink-muted)" }}>
             Welcome! Add a few details so your People profile is complete.
             Company and email are required.
           </p>
@@ -219,7 +196,7 @@ export function ProfileCompletionModal() {
             {({ id }) => (
               <input
                 id={id}
-                style={inputStyle}
+                className="nd-input nd-input--md"
                 value={form.full_name}
                 onChange={set("full_name")}
               />
@@ -229,7 +206,7 @@ export function ProfileCompletionModal() {
             {({ id, required }) => (
               <input
                 id={id}
-                style={inputStyle}
+                className="nd-input nd-input--md"
                 value={form.company}
                 onChange={set("company")}
                 aria-required={required}
@@ -241,7 +218,7 @@ export function ProfileCompletionModal() {
               <input
                 id={id}
                 type="email"
-                style={inputStyle}
+                className="nd-input nd-input--md"
                 value={form.email}
                 onChange={set("email")}
                 aria-required={required}
@@ -252,7 +229,7 @@ export function ProfileCompletionModal() {
             {({ id }) => (
               <input
                 id={id}
-                style={inputStyle}
+                className="nd-input nd-input--md"
                 value={form.department}
                 onChange={set("department")}
               />
@@ -262,28 +239,22 @@ export function ProfileCompletionModal() {
             {({ id }) => (
               <input
                 id={id}
-                style={inputStyle}
+                className="nd-input nd-input--md"
                 value={form.role}
                 onChange={set("role")}
               />
             )}
           </Field>
           {error && (
-            <span role="alert" style={{ color: "var(--color-danger)" }}>
+            <span role="alert" className="nd-field__error">
               {error}
             </span>
           )}
-          <button
-            type="submit"
-            disabled={saving}
-            style={{
-              ...primaryBtn,
-              alignSelf: "flex-end",
-              cursor: saving ? "default" : "pointer",
-            }}
-          >
-            {saving ? "Saving…" : "Save profile"}
-          </button>
+          <div className="nd-actions" style={{ marginTop: 0 }}>
+            <Button type="submit" disabled={saving}>
+              {saving ? "Saving…" : "Save profile"}
+            </Button>
+          </div>
         </form>
       )}
     </Modal>

@@ -1,0 +1,20 @@
+# Proposals
+
+![How a proposal becomes a project](figure:proposal-flow)
+
+Proposals shows the ideas that wait to become projects. Everyone sees **My proposals**. Writers and administrators also see **To validate**: the submitted proposals of others. The number next to **Proposals** in the sidebar counts them.
+
+## Your own proposals
+
+The coloured line on each card gives its state: **Draft**, **Waiting for validation**, **Accepted**, **Declined** with the reason, or **Withdrawn**. An accepted card links to the project it became. Open a proposal to **Withdraw** it while it waits, or to **Revise and resubmit** it after a decline.
+
+## To validate a proposal
+
+1. Read the card. The line in bold is the advice from the intake questions; **Show answers** lists the answers.
+2. Choose **Accept** or **Decline**.
+3. To accept, choose what it becomes: **One project**, **One project on a track** or **Two linked projects**. Pick the process and the tracks. If you differ from the advice, give a reason.
+4. To decline, give a reason. The proposer sees it and can revise.
+
+When you accept, the project starts in the first phase and the proposer becomes its owner. You cannot validate your own proposal unless you are an administrator.
+
+See also: [Propose a project](help:projects-propose), [Who can do what](help:projects-roles).

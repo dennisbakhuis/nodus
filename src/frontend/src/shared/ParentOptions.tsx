@@ -11,7 +11,11 @@ import type { TopicRead } from "../manage/types";
 
 export type ParentOptionKind = "group" | "techGroup" | "tech";
 
-export type ParentOption = { id: string; label: string; kind: ParentOptionKind };
+export type ParentOption = {
+  id: string;
+  label: string;
+  kind: ParentOptionKind;
+};
 
 /**
  * Build sorted parent options. A topic with no ``technology_id`` is a label
@@ -44,7 +48,7 @@ export function topicsToParentOptions(
 /** Renders the <option>/<optgroup> children to place inside a parent <select>. */
 export function ParentOptionGroups({
   options,
-  noneLabel = "— None —",
+  noneLabel = "None",
 }: {
   options: ParentOption[];
   noneLabel?: string;

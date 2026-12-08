@@ -1,0 +1,25 @@
+.stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  vertical-align: middle;
+}
+
+.dot {
+  box-sizing: border-box;
+  width: 14px;
+  height: 6px;
+  border: 1px solid var(--neutral-rule-control);
+  background: var(--neutral-page);
+}
+
+.done {
+  border-color: var(--neutral-ink);
+  background: var(--neutral-ink);
+}
+
+.current {
+  height: 10px;
+  border-color: var(--brand-primary);
+  background: var(--brand-primary);
+}

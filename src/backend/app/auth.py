@@ -3,7 +3,9 @@
 Anonymous requests resolve to `current_user_optional() -> None`. Anonymous
 callers (and the explicit `public_reader` role) only see Topics flagged as
 public; authenticated readers and above see everything. Endpoints that mutate
-state declare `Depends(require_writer)` or `Depends(require_admin)`.
+state declare `Depends(require_writer)` or `Depends(require_admin)`. Endpoints
+for internal users only declare `ReaderDep`, which refuses anonymous callers
+and `public_reader` accounts regardless of the public-reader setting.
 
 The whole auth system can be turned off for local single-user use by setting
 `NODUS_AUTH_DISABLED=1` in the environment. When disabled, every request is
@@ -353,6 +355,40 @@ def require_admin(
     return user
 
 
+INTERNAL_ROLE_VALUES: frozenset[str] = frozenset(
+    {UserRole.Reader.value, UserRole.Writer.value, UserRole.Admin.value}
+)
+
+
+def is_synthetic_admin(user: User | None) -> bool:
+    """Whether ``user`` is the in-memory admin of auth mode ``disabled`` (no user row)."""
+    return user is not None and user.id == _SYNTHETIC_ADMIN_ID
+
+
+def is_internal_user(user: User | None) -> bool:
+    """Whether ``user`` is an active account with role reader, writer or admin.
+
+    Anonymous callers and ``public_reader`` accounts are never internal,
+    whatever ``NODUS_PUBLIC_READER_DISABLED`` says.
+    """
+    return user is not None and user.is_active and user.role in INTERNAL_ROLE_VALUES
+
+
+def require_reader(
+    user: Annotated[User | None, Depends(current_user_optional)],
+) -> User:
+    """Allow internal readers, writers and admins; 401 anonymous, 403 public readers."""
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Not authenticated")
+    if not is_internal_user(user):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Reader role required",
+        )
+    return user
+
+
 OptionalUserDep = Annotated[User | None, Depends(current_user_optional)]
+ReaderDep = Annotated[User, Depends(require_reader)]
 WriterDep = Annotated[User, Depends(require_writer)]
 AdminDep = Annotated[User, Depends(require_admin)]

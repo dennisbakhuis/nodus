@@ -1,5 +1,6 @@
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useRef } from "react";
 import { useLocation } from "react-router-dom";
+import { Icon } from "./Icon";
 
 type Size = "default" | "full";
 
@@ -49,7 +50,10 @@ export function Modal({
     }
   }, [open, location.key, onClose]);
 
-  useEffect(() => {
+  // A layout effect, so the dialog is open in the same commit that adds it.
+  // The stylesheet lays a dialog out even before it is open, and a passive
+  // effect would leave it in the page for a moment as a closed dialog.
+  useLayoutEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
     if (open) {
@@ -111,54 +115,21 @@ export function Modal({
 
   const dialogStyle: React.CSSProperties = isFull
     ? {
-        border: "none",
-        borderRadius: "var(--radius-lg)",
-        boxShadow: "var(--shadow-panel)",
-        padding: 0,
-        position: "fixed",
-        inset: 0,
         width: "min(1280px, calc(100vw - 96px))",
         height: "min(900px, calc(100vh - 96px))",
-        margin: "auto",
         maxWidth: "none",
         maxHeight: "none",
-        backgroundColor: "var(--color-white)",
-        display: "flex",
-        flexDirection: "column",
-        overflow: "hidden",
       }
     : {
-        border: "none",
-        borderRadius: "var(--radius-lg)",
-        boxShadow: "var(--shadow-panel)",
-        padding: 0,
-        position: "fixed",
-        inset: 0,
-        margin: "auto",
         maxWidth: "560px",
         width: "calc(100% - var(--space-8))",
         maxHeight: "calc(100vh - var(--space-8))",
         height: "fit-content",
-        backgroundColor: "var(--color-white)",
-        display: "flex",
-        flexDirection: "column",
-        overflow: "hidden",
       };
 
-  const headerStyle: React.CSSProperties = {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "space-between",
-    padding: "var(--space-4) var(--space-6)",
-    borderBottom: "1px solid var(--color-border)",
-    backgroundColor: "var(--color-brand-dark-blue)",
-    borderRadius: "var(--radius-lg) var(--radius-lg) 0 0",
-    flexShrink: 0,
-  };
-
-  const bodyStyle: React.CSSProperties = isFull
+  const bodyStyle: React.CSSProperties | undefined = isFull
     ? { padding: 0, flex: 1, overflow: "auto" }
-    : { padding: "var(--space-6)" };
+    : undefined;
 
   return (
     <dialog
@@ -166,6 +137,7 @@ export function Modal({
       aria-labelledby="modal-title"
       aria-describedby={ariaDescribedBy}
       tabIndex={-1}
+      className="nd-dialog"
       style={dialogStyle}
       onMouseDown={(e) => {
         // Backdrop dismiss: react on mousedown rather than click so the
@@ -189,67 +161,29 @@ export function Modal({
       }}
     >
       {!hideHeader && (
-        <div style={headerStyle}>
-          <h2
-            id="modal-title"
-            style={{
-              fontSize: "var(--font-size-lg)",
-              fontWeight: "var(--font-weight-bold)",
-              color: "var(--color-white)",
-              margin: 0,
-              flex: 1,
-              minWidth: 0,
-              overflow: "hidden",
-              textOverflow: "ellipsis",
-              whiteSpace: "nowrap",
-            }}
-          >
+        <div className="nd-dialog__header">
+          <h2 id="modal-title" className="nd-dialog__title">
             {title}
           </h2>
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "var(--space-3)",
-            }}
-          >
+          <div className="nd-dialog__tools">
             {headerActions}
             {dismissible && (
-            <button
-              ref={closeBtnRef}
-              onClick={onClose}
-              aria-label="Close modal"
-              style={{
-                background: "none",
-                border: "none",
-                color: "var(--color-white)",
-                fontSize: "var(--font-size-xl)",
-                cursor: "pointer",
-                lineHeight: 1,
-                // 36×36 hit target meets WCAG 2.5.5.
-                width: 36,
-                height: 36,
-                display: "inline-flex",
-                alignItems: "center",
-                justifyContent: "center",
-                borderRadius: "var(--radius-md)",
-                transition: "background-color var(--transition-fast)",
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.backgroundColor =
-                  "rgba(255, 255, 255, 0.15)";
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.backgroundColor = "transparent";
-              }}
-            >
-              ✕
-            </button>
+              <button
+                ref={closeBtnRef}
+                type="button"
+                onClick={onClose}
+                aria-label="Close modal"
+                className="nd-icon-btn nd-icon-btn--bare"
+              >
+                <Icon name="close" />
+              </button>
             )}
           </div>
         </div>
       )}
-      <div style={bodyStyle}>{children}</div>
+      <div className="nd-dialog__body" style={bodyStyle}>
+        {children}
+      </div>
     </dialog>
   );
 }

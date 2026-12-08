@@ -1,6 +1,7 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { NavLink } from "react-router-dom";
 import { Button } from "./Button";
+import { Icon } from "./Icon";
 import { useRadarCycle } from "./RadarCycleContext";
 import { useAuth } from "./AuthContext";
 import { AuthMenu } from "./AuthMenu";
@@ -13,6 +14,39 @@ import { prepareTreeExportSvg } from "../tree/treeExport";
 import { HelpButton } from "../help/HelpButton";
 import { HelpPanel } from "../help/HelpPanel";
 import { ProfileCompletionModal } from "./ProfileCompletionModal";
+import { useFunnelAccess } from "./CapabilityRoute";
+import { downloadProjectsCsv } from "../funnel/projectRowsCsv";
+import { useFunnelBadge } from "../funnel/useFunnelBadge";
+import { projectsPath } from "../funnel/paths";
+
+export type NavGroup = "radar" | "funnel" | "manage";
+
+export type NavItem = {
+  label: string;
+  to: string;
+  group: NavGroup;
+  /** When provided, the item is only shown while this is true. */
+  visible?: boolean;
+  /** Optional count badge rendered after the label. */
+  count?: number;
+};
+
+/** Keeps visible items and records where a divider belongs: between two
+ * adjacent items whose groups differ and are both radar/funnel. */
+export function buildNavEntries(
+  items: NavItem[],
+): Array<{ item: NavItem; dividerBefore: boolean }> {
+  const shown = items.filter((i) => i.visible !== false);
+  return shown.map((item, index) => {
+    const prev = shown[index - 1];
+    const dividerBefore =
+      !!prev &&
+      prev.group !== item.group &&
+      prev.group !== "manage" &&
+      item.group !== "manage";
+    return { item, dividerBefore };
+  });
+}
 
 function usePrefersReducedMotion(): boolean {
   const [prefers, setPrefers] = useState(false);
@@ -40,12 +74,23 @@ export function Layout({ children }: Props) {
   const { target: demoTarget } = useDemoMode();
   const reducedMotion = usePrefersReducedMotion();
   const showDemoBtn = !!demoTarget && !reducedMotion && isAuthenticated;
-  const navItems = [
-    "Radar",
-    ...(canViewList ? ["Tree", "List"] : []),
-    ...(isWriter ? ["Manage"] : []),
-    "Guide",
+  const funnel = useFunnelAccess();
+  const funnelBadge = useFunnelBadge(funnel.canView);
+  const navItems: NavItem[] = [
+    { label: "Radar", to: "/radar", group: "radar" },
+    { label: "Tree", to: "/tree", group: "radar", visible: canViewList },
+    { label: "List", to: "/list", group: "radar", visible: canViewList },
+    {
+      label: funnel.tabLabel,
+      to: projectsPath(),
+      group: "funnel",
+      visible: funnel.canView,
+      count: funnelBadge > 0 ? funnelBadge : undefined,
+    },
+    { label: "Manage", to: "/manage", group: "manage", visible: isWriter },
+    { label: "Guide", to: "/guide", group: "manage" },
   ];
+  const navEntries = buildNavEntries(navItems);
 
   return (
     <div
@@ -55,14 +100,15 @@ export function Layout({ children }: Props) {
       <header
         className="app-header"
         style={{
-          backgroundColor: "var(--color-brand-dark-blue)",
-          color: "var(--color-white)",
+          backgroundColor: "var(--header-bg)",
+          color: "var(--header-fg)",
+          borderBottom: "1px solid var(--header-border)",
           padding: "0 var(--space-6)",
           display: "flex",
           alignItems: "center",
-          justifyContent: "space-between",
+          gap: "var(--space-8)",
           height: "56px",
-          boxShadow: "var(--shadow-md)",
+          flexShrink: 0,
           position: "sticky",
           top: 0,
           zIndex: "var(--z-above)",
@@ -73,21 +119,21 @@ export function Layout({ children }: Props) {
           style={{
             display: "flex",
             alignItems: "center",
-            gap: "var(--space-1)",
+            gap: "var(--space-2)",
           }}
         >
           <img
             src="/nodus_mark.svg"
             alt=""
             aria-hidden="true"
-            style={{ height: "32px", width: "32px", display: "block" }}
+            style={{ height: "28px", width: "28px", display: "block" }}
           />
           <span
             style={{
-              fontSize: "var(--font-size-md)",
-              fontWeight: "var(--font-weight-bold)",
-              color: "var(--color-white)",
-              letterSpacing: "0.02em",
+              fontSize: "var(--font-size-lg)",
+              fontWeight: "var(--font-weight-semibold)",
+              letterSpacing: "-0.01em",
+              color: "var(--header-fg)",
             }}
           >
             Nodus
@@ -104,20 +150,26 @@ export function Layout({ children }: Props) {
             display: "none",
             background: "none",
             border: "none",
-            color: "var(--color-white)",
-            fontSize: "var(--font-size-xl)",
+            color: "var(--header-fg)",
             cursor: "pointer",
             padding: "var(--space-2)",
+            marginLeft: "auto",
+            borderRadius: "var(--radius-md)",
           }}
         >
-          {navOpen ? "✕" : "☰"}
+          <Icon name={navOpen ? "close" : "menu"} size={20} />
         </button>
 
         <div
+          className="app-header__panel"
           style={{
             display: "flex",
-            alignItems: "center",
-            gap: "var(--space-4)",
+            alignItems: "stretch",
+            alignSelf: "stretch",
+            justifyContent: "space-between",
+            flex: 1,
+            minWidth: 0,
+            gap: "var(--space-5)",
           }}
         >
           <nav
@@ -126,36 +178,56 @@ export function Layout({ children }: Props) {
             className="app-header__nav"
             style={{
               display: "flex",
+              alignItems: "stretch",
               gap: "var(--space-1)",
             }}
           >
-            {navItems.map((label) => (
-              <NavLink
-                key={label}
-                to={`/${label.toLowerCase()}`}
-                style={({ isActive }) => ({
-                  color: "var(--color-white)",
-                  textDecoration: "none",
-                  padding: "var(--space-2) var(--space-3)",
-                  borderRadius: "var(--radius-md)",
-                  fontWeight: isActive
-                    ? "var(--font-weight-bold)"
-                    : "var(--font-weight-regular)",
-                  borderBottom: isActive
-                    ? "2px solid var(--color-brand-orange)"
-                    : "2px solid transparent",
-                  fontSize: "var(--font-size-body)",
-                  transition: "background-color var(--transition-fast)",
-                  backgroundColor: isActive
-                    ? "rgba(255,255,255,0.1)"
-                    : "transparent",
-                })}
-              >
-                {label}
-              </NavLink>
+            {navEntries.map(({ item, dividerBefore }) => (
+              <Fragment key={item.to}>
+                {dividerBefore && (
+                  <span
+                    role="separator"
+                    aria-orientation="vertical"
+                    className="app-header__divider"
+                    style={{
+                      width: 1,
+                      alignSelf: "stretch",
+                      margin: "18px var(--space-2)",
+                      backgroundColor: "var(--header-rule)",
+                    }}
+                  />
+                )}
+                <NavLink
+                  to={item.to}
+                  className="nd-nav-link"
+                  onClick={() => setNavOpen(false)}
+                >
+                  {item.label}
+                  {item.count !== undefined && (
+                    <span
+                      className="app-header__count"
+                      style={{
+                        marginLeft: 6,
+                        minWidth: 18,
+                        padding: "0 5px",
+                        borderRadius: "var(--radius-round)",
+                        background: "var(--header-hover)",
+                        fontSize: "var(--font-size-xs)",
+                        lineHeight: "18px",
+                        textAlign: "center",
+                        fontWeight: "var(--font-weight-medium)",
+                        color: "var(--header-muted)",
+                      }}
+                    >
+                      {item.count}
+                    </span>
+                  )}
+                </NavLink>
+              </Fragment>
             ))}
           </nav>
           <div
+            className="app-header__actions"
             style={{
               minWidth: 150,
               display: "flex",
@@ -165,7 +237,10 @@ export function Layout({ children }: Props) {
             }}
           >
             {showDemoBtn && demoTarget && (
-              <div style={{ position: "relative", display: "inline-flex" }}>
+              <div
+                className="app-header__demo"
+                style={{ position: "relative", display: "inline-flex" }}
+              >
                 <Button
                   type="button"
                   variant="header"
@@ -183,7 +258,11 @@ export function Layout({ children }: Props) {
                       : "Start presentation mode"
                   }
                 >
-                  {demoTarget.running ? "⏸ Stop" : "▶ Demo"}
+                  <Icon
+                    name={demoTarget.running ? "pause" : "play"}
+                    size={14}
+                  />
+                  {demoTarget.running ? "Stop" : "Demo"}
                 </Button>
                 {demoTarget.dwell && (
                   <div
@@ -194,8 +273,7 @@ export function Layout({ children }: Props) {
                       right: 0,
                       bottom: -6,
                       height: 3,
-                      borderRadius: 2,
-                      background: "rgba(255,255,255,0.18)",
+                      background: "var(--header-hover)",
                       overflow: "hidden",
                       pointerEvents: "none",
                     }}
@@ -205,7 +283,7 @@ export function Layout({ children }: Props) {
                       style={{
                         height: "100%",
                         width: "100%",
-                        background: "var(--color-brand-orange)",
+                        background: "var(--brand-accent)",
                         transformOrigin: "left center",
                         animation: `nodus-demo-timer ${demoTarget.dwell.duration}ms linear forwards`,
                       }}
@@ -220,9 +298,9 @@ export function Layout({ children }: Props) {
                 variant="header"
                 size="xs"
                 onClick={addTarget.onClick}
-                title="Add a new technology"
+                title={addTarget.label ?? "Add a new technology"}
               >
-                + Add
+                Add
               </Button>
             )}
             {isAuthenticated && exportTarget?.mode === "radar" && (
@@ -249,6 +327,19 @@ export function Layout({ children }: Props) {
                 variant="header"
               />
             )}
+            {isAuthenticated && exportTarget?.mode === "projects" && (
+              <Button
+                type="button"
+                variant="header"
+                size="xs"
+                onClick={() =>
+                  downloadProjectsCsv(exportTarget.fileBase, exportTarget.rows)
+                }
+                title="Download the projects shown as CSV"
+              >
+                Export
+              </Button>
+            )}
             <HelpButton />
             <AuthMenu />
           </div>
@@ -258,6 +349,7 @@ export function Layout({ children }: Props) {
       <main
         className="app-main"
         style={{
+          position: "relative",
           flex: 1,
           minHeight: 0,
           display: "flex",
@@ -280,8 +372,18 @@ export function Layout({ children }: Props) {
           from { transform: scaleX(1); }
           to { transform: scaleX(0); }
         }
-        @media (max-width: 640px) {
-          .app-header__menu-toggle { display: block !important; }
+        @media (max-width: 900px) {
+          .app-header {
+            gap: var(--space-3) !important;
+            z-index: calc(var(--z-dropdown) - 1) !important;
+          }
+          .app-header__menu-toggle {
+            display: inline-flex !important;
+            order: 2;
+            margin-left: 0 !important;
+          }
+          .app-header__panel { order: 1; justify-content: flex-end !important; }
+          .app-header__divider { display: none !important; }
           #app-nav {
             display: ${navOpen ? "flex" : "none"} !important;
             flex-direction: column;
@@ -290,10 +392,51 @@ export function Layout({ children }: Props) {
             left: 0;
             right: 0;
             transform: none !important;
-            background-color: var(--color-brand-dark-blue);
-            padding: var(--space-4);
+            background-color: var(--header-bg);
+            border-bottom: 1px solid var(--header-border);
+            padding: var(--space-2) var(--space-3) var(--space-3);
             z-index: var(--z-dropdown);
             box-shadow: var(--shadow-lg);
+          }
+          #app-nav .nd-nav-link {
+            min-height: 40px;
+            border-radius: var(--radius-md);
+          }
+          #app-nav .nd-nav-link::after { display: none; }
+          #app-nav .nd-nav-link[aria-current="page"] {
+            background: var(--header-hover);
+          }
+        }
+        @media (max-width: 640px) {
+          .app-header { padding: 0 var(--space-4) !important; }
+          .app-header__menu-toggle { margin-left: auto !important; }
+          .app-header__panel {
+            display: ${navOpen ? "flex" : "none"} !important;
+            flex: none !important;
+            flex-direction: column;
+            align-items: stretch !important;
+            position: absolute;
+            top: 56px;
+            left: 0;
+            right: 0;
+            background-color: var(--header-bg);
+            border-bottom: 1px solid var(--header-border);
+            box-shadow: var(--shadow-lg);
+            z-index: var(--z-dropdown);
+          }
+          #app-nav {
+            position: static;
+            border-bottom: none;
+            box-shadow: none;
+          }
+          .app-header__actions {
+            position: relative;
+            flex-wrap: wrap;
+            padding: var(--space-3) var(--space-4) var(--space-4);
+            border-top: 1px solid var(--header-rule);
+          }
+          .app-header__actions > div:not(.app-header__demo) {
+            position: static !important;
           }
         }
       `}</style>

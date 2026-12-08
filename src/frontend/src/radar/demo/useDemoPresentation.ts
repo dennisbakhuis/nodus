@@ -337,16 +337,14 @@ export function useDemoPresentation(params: Params): Result {
         // mutually exclusive, and each fits entirely inside the N-second
         // dwell budget so the overall step duration stays predictable.
         const totalMs = p.secondsPerStep * 1000;
-        const wantScroll =
-          Math.random() < paramsRef.current.scrollProbability;
+        const wantScroll = Math.random() < paramsRef.current.scrollProbability;
         const scroller = wantScroll ? queryDemoScroll("detail-panel") : null;
         const overflow = scroller
           ? scroller.scrollHeight - scroller.clientHeight
           : 0;
         const willScroll = scroller != null && overflow > 40;
         const wantModal =
-          !willScroll &&
-          Math.random() < paramsRef.current.modalProbability;
+          !willScroll && Math.random() < paramsRef.current.modalProbability;
         const openBtn = wantModal
           ? queryByAriaLabel("Open full detail view")
           : null;

@@ -19,6 +19,7 @@ import { EmptyState } from "../shared/EmptyState";
 import { LoadingState } from "../shared/LoadingState";
 import { TopicDetailModal } from "../topic-detail";
 import { AddTopicModal } from "./AddTopicModal";
+import { useFunnelAccess } from "../shared/CapabilityRoute";
 import type {
   RadarData,
   FilterState,
@@ -40,6 +41,7 @@ export function ListPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const funnelAccess = useFunnelAccess();
   const [filters, setFilters] = useState<FilterState>(() =>
     filtersFromParams(searchParams, isWriter),
   );
@@ -55,7 +57,11 @@ export function ListPage() {
 
   useEffect(() => {
     if (!data) return;
-    const filteredEntries = applyListFilters(data.entries, filters, data);
+    const exportFilters =
+      funnelAccess.canView || filters.hasActiveProjects == null
+        ? filters
+        : { ...filters, hasActiveProjects: null };
+    const filteredEntries = applyListFilters(data.entries, exportFilters, data);
     const selectedEntries = data.entries.filter((e) => selectedIds.has(e.id));
     setExportTarget({
       mode: "data",
@@ -65,7 +71,7 @@ export function ListPage() {
       selectedEntries,
     });
     return () => setExportTarget(null);
-  }, [data, filters, selectedIds, setExportTarget]);
+  }, [data, filters, selectedIds, setExportTarget, funnelAccess.canView]);
 
   useEffect(() => {
     if (!isWriter || !data) return;
@@ -168,7 +174,7 @@ export function ListPage() {
   if (!data.cycle) {
     return (
       <EmptyState>
-        No active cycle. Create one in Manage → Cycles to start tracking
+        No active cycle. Create one in Manage, Cycles to start tracking
         technologies on the radar.
       </EmptyState>
     );
@@ -183,7 +189,7 @@ export function ListPage() {
           minHeight: 0,
           height: "100%",
           overflow: "hidden",
-          background: "var(--color-page-background)",
+          background: "var(--neutral-page)",
           fontFamily: "var(--font-family)",
         }}
       >

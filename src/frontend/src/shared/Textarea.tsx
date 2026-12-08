@@ -30,9 +30,7 @@ export function Textarea({
         style={{
           fontSize: "var(--font-size-sm)",
           fontWeight: "var(--font-weight-medium)",
-          color: disabled
-            ? "var(--color-muted-text)"
-            : "var(--color-dark-text)",
+          color: disabled ? "var(--neutral-ink-muted)" : "var(--neutral-ink)",
         }}
       >
         {label}
@@ -45,13 +43,13 @@ export function Textarea({
         aria-describedby={error != null ? errorId : undefined}
         style={{
           padding: "var(--space-2) var(--space-3)",
-          border: `1px solid ${error != null ? "var(--color-danger)" : "var(--color-border-strong)"}`,
+          border: `1px solid ${error != null ? "var(--color-danger)" : "var(--neutral-rule-control)"}`,
           borderRadius: "var(--radius-md)",
           fontSize: "var(--font-size-body)",
-          color: "var(--color-dark-text)",
+          color: "var(--neutral-ink)",
           backgroundColor: disabled
-            ? "var(--color-hover-bg)"
-            : "var(--color-white)",
+            ? "var(--neutral-disabled-bg)"
+            : "var(--neutral-page)",
           cursor: disabled ? "not-allowed" : "text",
           resize: "vertical",
           minHeight: "80px",
@@ -63,16 +61,14 @@ export function Textarea({
         }}
         onFocus={(e) => {
           e.currentTarget.style.borderColor =
-            error != null
-              ? "var(--color-danger)"
-              : "var(--color-brand-dark-blue)";
+            error != null ? "var(--color-danger)" : "var(--brand-link)";
           rest.onFocus?.(e);
         }}
         onBlur={(e) => {
           e.currentTarget.style.borderColor =
             error != null
               ? "var(--color-danger)"
-              : "var(--color-border-strong)";
+              : "var(--neutral-rule-control)";
           rest.onBlur?.(e);
         }}
       />

@@ -18,6 +18,8 @@
 
 import { useEffect, useState } from "react";
 import { getTopic } from "../api/client";
+import { Button } from "../shared/Button";
+import { Icon } from "../shared/Icon";
 
 /** Roles the group profile offers; the rest belong to a piece of work. */
 const ROLE_LABELS: Record<string, string> = {
@@ -59,7 +61,7 @@ function usePeople(slug: string | null): {
               role: ROLE_LABELS[link.link_role] ?? link.link_role,
               detail: [link.person.company, link.person.role]
                 .filter(Boolean)
-                .join(" · "),
+                .join(", "),
             })),
         );
       })
@@ -124,11 +126,13 @@ export function GroupProfileSection({
           >
             {people.map((p) => (
               <span key={`${p.name}-${p.role}`}>
-                <strong>{p.name}</strong>
-                <span style={{ color: "var(--color-muted-text)" }}>
-                  {" — "}
+                <strong style={{ fontWeight: "var(--font-weight-semibold)" }}>
+                  {p.name}
+                </strong>
+                <span style={{ color: "var(--neutral-ink-muted)" }}>
+                  {" "}
                   {p.role}
-                  {p.detail && ` · ${p.detail}`}
+                  {p.detail && `, ${p.detail}`}
                 </span>
               </span>
             ))}
@@ -141,12 +145,10 @@ export function GroupProfileSection({
           style={{
             margin: 0,
             fontSize: "var(--font-size-sm)",
-            color: "var(--color-muted-text)",
-            fontStyle: "italic",
+            color: "var(--neutral-ink-muted)",
           }}
         >
-          No profile yet. Writers can describe this family under Manage ▸
-          Groups.
+          No profile yet. Writers can describe this family under Manage, Groups.
         </p>
       )}
     </div>
@@ -162,22 +164,12 @@ function Row({
 }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-      <span
-        style={{
-          fontSize: "11px",
-          fontWeight: "var(--font-weight-bold)",
-          letterSpacing: "0.08em",
-          textTransform: "uppercase",
-          color: "var(--color-muted-text)",
-        }}
-      >
-        {label}
-      </span>
+      <span className="nd-label">{label}</span>
       <div
         style={{
-          fontSize: "var(--font-size-body)",
+          fontSize: "var(--type-body)",
           lineHeight: 1.5,
-          color: "var(--color-dark-text)",
+          color: "var(--neutral-ink)",
         }}
       >
         {children}
@@ -214,9 +206,9 @@ export function GroupPanel({
         bottom: 0,
         width: "min(380px, 90%)",
         zIndex: 3,
-        background: "var(--color-white)",
-        borderLeft: "1px solid var(--color-border)",
-        boxShadow: "var(--shadow-md)",
+        background: "var(--surface-float)",
+        borderLeft: "1px solid var(--neutral-hairline)",
+        boxShadow: "var(--shadow-float)",
         display: "flex",
         flexDirection: "column",
         fontFamily: "var(--font-family)",
@@ -227,31 +219,20 @@ export function GroupPanel({
           display: "flex",
           alignItems: "flex-start",
           gap: "var(--space-2)",
-          padding: "var(--space-4) var(--space-4) var(--space-3)",
-          background: "var(--color-brand-dark-blue)",
-          color: "var(--color-white)",
+          padding:
+            "var(--space-4) var(--space-3) var(--space-3) var(--space-4)",
+          borderBottom: "1px solid var(--neutral-hairline)",
         }}
       >
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div
-            style={{
-              fontSize: "11px",
-              letterSpacing: "0.08em",
-              textTransform: "uppercase",
-              opacity: 0.8,
-            }}
-          >
-            Group
-          </div>
+          <div className="nd-label">Group</div>
           <h2
             style={{
               margin: "2px 0 0",
-              fontSize: "1.15rem",
+              fontSize: "var(--type-section)",
               lineHeight: 1.25,
-              fontWeight: "var(--font-weight-bold)",
-              // The global heading rule paints every h2 brand blue, which on
-              // this header is the background colour.
-              color: "var(--color-white)",
+              fontWeight: "var(--font-weight-semibold)",
+              color: "var(--neutral-ink)",
             }}
           >
             {name}
@@ -261,18 +242,9 @@ export function GroupPanel({
           type="button"
           onClick={onClose}
           aria-label="Close group profile"
-          style={{
-            border: "none",
-            background: "transparent",
-            color: "inherit",
-            font: "inherit",
-            fontSize: 18,
-            lineHeight: 1,
-            cursor: "pointer",
-            padding: 2,
-          }}
+          className="nd-icon-btn nd-icon-btn--bare"
         >
-          ×
+          <Icon name="close" />
         </button>
       </header>
 
@@ -296,7 +268,7 @@ export function GroupPanel({
           display: "flex",
           gap: "var(--space-2)",
           padding: "var(--space-3) var(--space-4)",
-          borderTop: "1px solid var(--color-border)",
+          borderTop: "1px solid var(--neutral-hairline)",
         }}
       >
         <PanelButton onClick={onToggleBranch}>
@@ -316,22 +288,14 @@ function PanelButton({
   children: React.ReactNode;
 }) {
   return (
-    <button
+    <Button
       type="button"
+      variant="secondary"
+      size="sm"
       onClick={onClick}
-      style={{
-        flex: 1,
-        padding: "6px 10px",
-        border: "1px solid var(--color-border-strong)",
-        borderRadius: "var(--radius-sm)",
-        background: "var(--color-white)",
-        color: "var(--color-dark-text)",
-        fontFamily: "inherit",
-        fontSize: "var(--font-size-sm)",
-        cursor: "pointer",
-      }}
+      style={{ flex: 1 }}
     >
       {children}
-    </button>
+    </Button>
   );
 }

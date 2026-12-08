@@ -14,14 +14,25 @@ from app.db import SessionDep
 from app.models.cycle import Cycle
 from app.models.user import UserRole
 from app.schemas.cycle import CycleCreate, CycleRead, CycleUpdate
+from app.services import project_radar
 from app.services.deliverables import (
     delta_document_markdown,
     detailed_report_markdown,
     radar_snapshot_json,
     summary_brief_markdown,
 )
+from app.services.projects import funnel_viewer
 
 router = APIRouter(tags=["cycles"])
+
+
+def _read(cycle: Cycle, *, funnel: bool) -> CycleRead:
+    """Return a cycle for the API; stored project data is only shown to funnel viewers."""
+    read = CycleRead.model_validate(cycle)
+    if funnel:
+        return read
+    stripped = project_radar.strip_projects(read.snapshot_json)
+    return read.model_copy(update={"snapshot_json": stripped})
 
 
 class CycleCloseRequest(BaseModel):
@@ -36,10 +47,11 @@ class CycleCloseRequest(BaseModel):
 
 
 @router.get("/cycles", response_model=list[CycleRead])
-def list_cycles(session: SessionDep) -> list[CycleRead]:
+def list_cycles(session: SessionDep, user: OptionalUserDep) -> list[CycleRead]:
     """List all cycles ordered by start date descending."""
     cycles = session.exec(select(Cycle).order_by(Cycle.start_date.desc())).all()  # type: ignore[attr-defined]
-    return [CycleRead.model_validate(c) for c in cycles]
+    funnel = funnel_viewer(session, user)
+    return [_read(c, funnel=funnel) for c in cycles]
 
 
 @router.post("/cycles", response_model=CycleRead, status_code=201)
@@ -123,8 +135,9 @@ def update_cycle(
             detail="Editing a closed cycle requires the Admin role",
         )
 
+    funnel = funnel_viewer(session, user)
     if body.name is None and body.color is None:
-        return CycleRead.model_validate(cycle)
+        return _read(cycle, funnel=funnel)
 
     if body.name is not None and body.name != cycle.name:
         clash = session.exec(
@@ -146,11 +159,11 @@ def update_cycle(
             status_code=409, detail="A cycle with this name already exists"
         ) from exc
     session.refresh(cycle)
-    return CycleRead.model_validate(cycle)
+    return _read(cycle, funnel=funnel)
 
 
 @router.get("/cycles/{cycle_id}", response_model=CycleRead)
-def get_cycle(cycle_id: uuid.UUID, session: SessionDep) -> CycleRead:
+def get_cycle(cycle_id: uuid.UUID, session: SessionDep, user: OptionalUserDep) -> CycleRead:
     """Return cycle metadata and snapshot.
 
     Parameters
@@ -173,7 +186,7 @@ def get_cycle(cycle_id: uuid.UUID, session: SessionDep) -> CycleRead:
     cycle = session.get(Cycle, cycle_id)
     if cycle is None:
         raise HTTPException(status_code=404, detail="Cycle not found")
-    return CycleRead.model_validate(cycle)
+    return _read(cycle, funnel=funnel_viewer(session, user))
 
 
 @router.post("/cycles/{cycle_id}/close", response_model=CycleRead)
@@ -181,7 +194,7 @@ def close_cycle(
     cycle_id: uuid.UUID,
     body: CycleCloseRequest,
     session: SessionDep,
-    _user: AdminDep,
+    user: AdminDep,
 ) -> CycleRead:
     """Close a cycle: set end_date and freeze an On Radar snapshot.
 
@@ -216,12 +229,13 @@ def close_cycle(
     # /cycles/{id}/deliverables/radar.json endpoint serves, so historical
     # cycles can be replayed verbatim.
     snapshot = radar_snapshot_json(session, cycle.id)
+    project_radar.attach_snapshot_projects(session, snapshot)
     cycle.snapshot_json = json.dumps(snapshot)
 
     session.add(cycle)
     session.commit()
     session.refresh(cycle)
-    return CycleRead.model_validate(cycle)
+    return _read(cycle, funnel=funnel_viewer(session, user))
 
 
 # ---------------------------------------------------------------------------
@@ -280,7 +294,10 @@ def deliverable_delta_md(cycle_id: uuid.UUID, session: SessionDep, user: Optiona
     cycle = session.get(Cycle, cycle_id)
     if cycle is None:
         raise HTTPException(status_code=404, detail="Cycle not found")
-    return delta_document_markdown(session, cycle_id, public_only=is_public_only(user))
+    document = delta_document_markdown(session, cycle_id, public_only=is_public_only(user))
+    if funnel_viewer(session, user):
+        document += project_radar.project_activity_markdown(session, cycle)
+    return document
 
 
 def _resolve_current_cycle(session: SessionDep) -> Cycle | None:

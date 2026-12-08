@@ -1380,9 +1380,7 @@ def _seed_groups(session: Session) -> int:
     """
     for name, slug in LABEL_GROUPS:
         if session.exec(select(Topic).where(Topic.slug == slug)).first() is None:
-            session.add(
-                Topic(canonical_name=name, slug=slug, not_for_external_publication=False)
-            )
+            session.add(Topic(canonical_name=name, slug=slug, not_for_external_publication=False))
     session.flush()
 
     slugs = {s for pair in GROUP_PARENTS for s in pair}

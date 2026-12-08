@@ -8,9 +8,11 @@ import {
 } from "../api/topics";
 import { GroupProfileModal } from "./GroupProfileModal";
 import { useConfirm } from "../shared/ConfirmDialog";
+import { Icon } from "../shared/Icon";
 import { LoadingState } from "../shared/LoadingState";
 import { StatusBanner } from "../shared/StatusBanner";
 import type { GroupTreeNode, TopicRead } from "./types";
+import { AboutThisPage } from "./AboutThisPage";
 import styles from "./ManagePage.module.css";
 
 type FlatNode = { node: GroupTreeNode; depth: number };
@@ -118,7 +120,7 @@ export function GroupsPage() {
   async function handleDelete(node: GroupTreeNode) {
     const ok = await confirm({
       title: "Delete group",
-      body: `Delete "${node.canonical_name}"? Its subgroups will move up to its parent. Topics that are on the radar cannot be deleted here — archive them instead.`,
+      body: `Delete "${node.canonical_name}"? Its subgroups will move up to its parent. Topics that are on the radar cannot be deleted here; archive them instead.`,
       danger: true,
     });
     if (!ok) return;
@@ -165,14 +167,15 @@ export function GroupsPage() {
   return (
     <div className={styles.subPage}>
       <div className={styles.header}>
-        <h1>Groups</h1>
-        <p>
-          Organise technologies into a multi-level taxonomy (e.g. Generative AI
-          ▸ Agentic AI). Groups are a metadata layer distinct from segments —
+        <h1>Technology groups</h1>
+        <p>Organise technologies into a multi-level taxonomy.</p>
+        <AboutThisPage>
+          Organise technologies into a multi-level taxonomy (e.g. Generative AI,
+          then Agentic AI). Groups are a metadata layer distinct from segments:
           they never change a dot&apos;s radar position; selecting a group in
           the sidebar highlights its members. A group can be a pure label or an
           on-radar technology that also acts as a parent.
-        </p>
+        </AboutThisPage>
       </div>
 
       <StatusBanner
@@ -185,33 +188,25 @@ export function GroupsPage() {
         <h2 className={styles.sectionTitle}>Add a group</h2>
         <form
           onSubmit={(e) => void handleAddGroup(e)}
-          style={{
-            display: "grid",
-            gridTemplateColumns: "1fr 1fr auto",
-            gap: "var(--space-3)",
-            alignItems: "end",
-            marginBottom: "var(--space-4)",
-          }}
+          className={styles.formRow}
         >
-          <label>
+          <label className={styles.fieldLabel}>
             New group name
             <input
               className={styles.input}
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
               placeholder="e.g. Agentic AI"
-              style={{ width: "100%", marginTop: 4 }}
             />
           </label>
-          <label>
+          <label className={styles.fieldLabel}>
             Parent (optional)
             <select
               className={styles.input}
               value={newParent}
               onChange={(e) => setNewParent(e.target.value)}
-              style={{ width: "100%", marginTop: 4 }}
             >
-              <option value="">— Top level —</option>
+              <option value="">Top level</option>
               {topicsByName.map((t) => (
                 <option key={t.id} value={t.id}>
                   {t.canonical_name}
@@ -223,28 +218,24 @@ export function GroupsPage() {
             Add group
           </button>
         </form>
+      </section>
 
+      <section className={styles.section}>
         <h2 className={styles.sectionTitle}>
           Add an existing technology to a group
         </h2>
         <form
           onSubmit={(e) => void handleAddExisting(e)}
-          style={{
-            display: "grid",
-            gridTemplateColumns: "1fr 1fr auto",
-            gap: "var(--space-3)",
-            alignItems: "end",
-          }}
+          className={styles.formRow}
         >
-          <label>
+          <label className={styles.fieldLabel}>
             Technology
             <select
               className={styles.input}
               value={existingTopic}
               onChange={(e) => setExistingTopic(e.target.value)}
-              style={{ width: "100%", marginTop: 4 }}
             >
-              <option value="">— Select —</option>
+              <option value="">Select</option>
               {topicsByName.map((t) => (
                 <option key={t.id} value={t.id}>
                   {t.canonical_name}
@@ -252,15 +243,14 @@ export function GroupsPage() {
               ))}
             </select>
           </label>
-          <label>
+          <label className={styles.fieldLabel}>
             Parent group
             <select
               className={styles.input}
               value={existingParent}
               onChange={(e) => setExistingParent(e.target.value)}
-              style={{ width: "100%", marginTop: 4 }}
             >
-              <option value="">— Select —</option>
+              <option value="">Select</option>
               {topicsByName
                 .filter((t) => t.id !== existingTopic)
                 .map((t) => (
@@ -272,7 +262,7 @@ export function GroupsPage() {
           </label>
           <button
             type="submit"
-            className={styles.btnPrimary}
+            className={styles.btnSecondary}
             disabled={!existingTopic || !existingParent}
           >
             Assign
@@ -283,137 +273,130 @@ export function GroupsPage() {
       <section className={styles.section}>
         <h2 className={styles.sectionTitle}>Hierarchy</h2>
         {rows.length === 0 ? (
-          <p style={{ color: "var(--color-muted-text)" }}>
+          <p className="nd-empty nd-empty--inline">
             No groups yet. Create one above, or assign a parent to a technology.
           </p>
         ) : (
-          <table className={styles.table}>
-            <thead>
-              <tr>
-                <th>Group</th>
-                <th style={{ width: 240 }}>Move under</th>
-                <th aria-label="Actions" />
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map(({ node, depth }) => {
-                const isRenaming = renamingId === node.topic_id;
-                const excluded = selfAndDescendants(node);
-                return (
-                  <tr key={node.topic_id}>
-                    <td style={{ paddingLeft: `calc(${depth} * 20px + 8px)` }}>
-                      {isRenaming ? (
-                        <input
-                          className={styles.input}
-                          value={renameValue}
-                          onChange={(e) => setRenameValue(e.target.value)}
-                          onBlur={() => void handleRename(node.topic_id)}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter")
-                              void handleRename(node.topic_id);
-                            if (e.key === "Escape") setRenamingId(null);
+          <div className={styles.tableWrap}>
+            <table className={styles.table}>
+              <thead>
+                <tr>
+                  <th>Group</th>
+                  <th style={{ width: 240 }}>Move under</th>
+                  <th aria-label="Actions" />
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map(({ node, depth }) => {
+                  const isRenaming = renamingId === node.topic_id;
+                  const excluded = selfAndDescendants(node);
+                  return (
+                    <tr key={node.topic_id}>
+                      <td
+                        style={{ paddingLeft: `calc(${depth} * 20px + 8px)` }}
+                      >
+                        {isRenaming ? (
+                          <input
+                            className={styles.inputSm}
+                            value={renameValue}
+                            onChange={(e) => setRenameValue(e.target.value)}
+                            onBlur={() => void handleRename(node.topic_id)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter")
+                                void handleRename(node.topic_id);
+                              if (e.key === "Escape") setRenamingId(null);
+                            }}
+                            autoFocus
+                            style={{ width: "100%" }}
+                          />
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setRenamingId(node.topic_id);
+                              setRenameValue(node.canonical_name);
+                            }}
+                            title="Click to rename"
+                            className={styles.nameButton}
+                          >
+                            {node.canonical_name}
+                            {node.has_profile && (
+                              <span
+                                title="Has a group profile"
+                                className={styles.muted}
+                              >
+                                <Icon
+                                  name="edit"
+                                  size={12}
+                                  label="Has a group profile"
+                                />
+                              </span>
+                            )}
+                            {node.on_radar && (
+                              <span
+                                title="On radar"
+                                className="nd-status"
+                                data-tone="on-radar"
+                              >
+                                On radar
+                              </span>
+                            )}
+                          </button>
+                        )}
+                      </td>
+                      <td>
+                        <select
+                          className={styles.inputSm}
+                          value="__placeholder__"
+                          onChange={(e) => {
+                            const v = e.target.value;
+                            if (v === "__placeholder__") return;
+                            void reparent(
+                              node.topic_id,
+                              v === "__top__" ? "" : v,
+                            );
                           }}
-                          autoFocus
                           style={{ width: "100%" }}
-                        />
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setRenamingId(node.topic_id);
-                            setRenameValue(node.canonical_name);
-                          }}
-                          title="Click to rename"
-                          style={{
-                            background: "transparent",
-                            border: "none",
-                            padding: 0,
-                            color: "var(--color-dark-text)",
-                            fontSize: "var(--font-size-body)",
-                            cursor: "text",
-                            textAlign: "left",
-                            fontWeight: "var(--font-weight-bold)",
-                          }}
                         >
-                          {node.canonical_name}
-                          {node.has_profile && (
-                            <span
-                              title="Has a group profile"
-                              aria-label="Has a group profile"
-                              style={{
-                                marginLeft: 6,
-                                fontSize: 10,
-                                color: "var(--color-muted-text)",
-                              }}
-                            >
-                              ✎
-                            </span>
-                          )}
-                          {node.on_radar && (
-                            <span
-                              title="On radar"
-                              style={{
-                                marginLeft: 6,
-                                fontSize: 10,
-                                color: "var(--color-bright-blue)",
-                              }}
-                            >
-                              ● on radar
-                            </span>
-                          )}
-                        </button>
-                      )}
-                    </td>
-                    <td>
-                      <select
-                        className={styles.input}
-                        value="__placeholder__"
-                        onChange={(e) => {
-                          const v = e.target.value;
-                          if (v === "__placeholder__") return;
-                          void reparent(
-                            node.topic_id,
-                            v === "__top__" ? "" : v,
-                          );
-                        }}
-                        style={{ width: "100%" }}
-                      >
-                        <option value="__placeholder__" disabled>
-                          Move under…
-                        </option>
-                        <option value="__top__">— Top level —</option>
-                        {topicsByName
-                          .filter((t) => !excluded.has(t.id))
-                          .map((t) => (
-                            <option key={t.id} value={t.id}>
-                              {t.canonical_name}
-                            </option>
-                          ))}
-                      </select>
-                    </td>
-                    <td style={{ display: "flex", gap: "var(--space-2)" }}>
-                      <button
-                        type="button"
-                        className={styles.btnSecondary}
-                        onClick={() => setProfileTopicId(node.topic_id)}
-                        title="Describe this family, and say who looks after it"
-                      >
-                        Profile
-                      </button>
-                      <button
-                        type="button"
-                        className={styles.btnSecondary}
-                        onClick={() => void handleDelete(node)}
-                        title="Delete group (label topics only)"
-                      >
-                        Delete
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                          <option value="__placeholder__" disabled>
+                            Move under…
+                          </option>
+                          <option value="__top__">Top level</option>
+                          {topicsByName
+                            .filter((t) => !excluded.has(t.id))
+                            .map((t) => (
+                              <option key={t.id} value={t.id}>
+                                {t.canonical_name}
+                              </option>
+                            ))}
+                        </select>
+                      </td>
+                      <td>
+                        <div className={styles.rowActions}>
+                          <button
+                            type="button"
+                            className={styles.rowAction}
+                            onClick={() => setProfileTopicId(node.topic_id)}
+                            title="Describe this family, and say who looks after it"
+                          >
+                            Profile
+                          </button>
+                          <button
+                            type="button"
+                            className={styles.rowActionDanger}
+                            onClick={() => void handleDelete(node)}
+                            title="Delete group (label topics only)"
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         )}
       </section>
 

@@ -1,6 +1,6 @@
 # Backup & Restore
 
-Export and re-import the entire database — topics, technologies, factsheets,
+Export and re-import the entire database: topics, technologies, factsheets,
 people, settings, and media.
 
 ## Downloading a backup
@@ -16,17 +16,17 @@ another instance, or as an offline archive.
 
 Three steps:
 
-1. **Choose file** — pick the `.zip`/`.bin`, enter its **password** if encrypted,
+1. **Choose file**: pick the `.zip`/`.bin`, enter its **password** if encrypted,
    and choose a **mode**:
-   - **Add-on (merge)** *(default)* — merges into the current data. Rows that
+   - **Add-on (merge)** _(default)_: merges into the current data. Rows that
      already exist become **conflicts** to resolve.
-   - **Fresh install (wipe first)** — wipes every table, then loads the backup
+   - **Fresh install (wipe first)**: wipes every table, then loads the backup
      (a confirm step lists exactly what will be cleared).
-2. **Inspect** — reads the file and reports the format version, export date,
+2. **Inspect**: reads the file and reports the format version, export date,
    whether it's encrypted, per-table row counts, and any conflicts. Nothing is
    written yet.
-3. **Apply** — for add-on conflicts, set each to **Skip** (keep current) or
-   **Overwrite** (take the backup's), with *Set all skip / overwrite* shortcuts.
+3. **Apply**: for add-on conflicts, set each to **Skip** (keep current) or
+   **Overwrite** (take the backup's), with _Set all skip / overwrite_ shortcuts.
    The result shows how many rows were inserted, overwritten, and skipped.
 
-> Restoring can't be undone — download a fresh backup first.
+> Restoring can't be undone: download a fresh backup first.

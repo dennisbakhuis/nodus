@@ -1,0 +1,366 @@
+/* Projects per phase: a label, a bar that scales with the count, the count.
+ * A phase without projects draws no bar. */
+.funnel {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) max-content;
+  column-gap: var(--space-4);
+  row-gap: 2px;
+  align-items: center;
+  max-width: 560px;
+  margin: 0 0 var(--space-6);
+  padding: 0;
+  list-style: none;
+}
+
+.funnelRow {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  font-size: var(--font-size-sm);
+  line-height: 20px;
+  color: var(--neutral-ink);
+}
+
+.funnelLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.funnelTrack {
+  display: block;
+  height: 6px;
+}
+
+.funnelBar {
+  display: block;
+  height: 100%;
+  min-width: 6px;
+  border-radius: var(--radius-sm);
+}
+
+.barPhase {
+  background: var(--color-funnel-phase-4);
+}
+
+.barStopped {
+  background: var(--color-danger);
+}
+
+.barCompleted {
+  background: var(--color-success);
+}
+
+.funnelCount {
+  min-width: 2ch;
+  text-align: right;
+  font-weight: var(--font-weight-semibold);
+  color: var(--neutral-ink);
+}
+
+.funnelRowEmpty,
+.funnelRowEmpty .funnelCount {
+  color: var(--neutral-ink-faint);
+  font-weight: var(--font-weight-regular);
+}
+
+.note {
+  margin-bottom: var(--space-2);
+  font-size: var(--font-size-xs);
+  color: var(--neutral-ink-muted);
+}
+
+.scroller {
+  overflow-x: auto;
+  padding-bottom: var(--space-2);
+  border-radius: var(--radius-lg);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(190px, 1fr));
+  gap: var(--space-3);
+  align-items: start;
+}
+
+.band {
+  display: block;
+  margin-bottom: 2px;
+  font-size: var(--font-size-xs);
+  line-height: 16px;
+  color: var(--neutral-ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* A column is a container that holds cards: a tinted well. */
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: 132px;
+  padding: var(--space-2);
+  background: var(--neutral-tint);
+  border-radius: var(--radius-lg);
+}
+
+.colHead {
+  padding: var(--space-1) var(--space-2) var(--space-2);
+}
+
+.colTitleRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.colTitle {
+  margin: 0;
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-semibold);
+  color: var(--neutral-ink);
+}
+
+.colCount {
+  flex: none;
+  font-size: var(--font-size-sm);
+  color: var(--neutral-ink-muted);
+}
+
+/* A card is an object you open: the one container recipe. */
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: var(--neutral-page);
+  border: 1px solid var(--neutral-hairline);
+  border-radius: var(--radius-md);
+  padding: var(--space-3);
+  font-size: var(--font-size-sm);
+  line-height: 1.4;
+  transition: border-color var(--transition-fast);
+}
+
+.card:hover {
+  border-color: var(--neutral-control-border);
+}
+
+.cardId {
+  font-size: var(--font-size-xs);
+  line-height: 16px;
+  white-space: nowrap;
+  color: var(--neutral-ink-muted);
+}
+
+.cardTitle {
+  margin-top: -4px;
+  color: var(--neutral-ink);
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.3;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.cardTitle:hover {
+  color: var(--brand-link);
+  text-decoration: underline;
+}
+
+.statusLine {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  color: var(--neutral-ink);
+}
+
+.statusLine svg {
+  margin-top: 2px;
+}
+
+.waiting {
+  color: var(--color-warning-text);
+}
+
+.hold {
+  color: var(--color-warning-text);
+}
+
+.cardMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: center;
+  padding-top: 6px;
+  border-top: 1px solid var(--neutral-hairline);
+  font-size: var(--font-size-xs);
+  color: var(--neutral-ink-muted);
+}
+
+.chip {
+  padding: 0 6px;
+  border-radius: var(--radius-sm);
+  background: var(--neutral-tint);
+  color: var(--color-neutral-text);
+  white-space: nowrap;
+}
+
+.chipWarn {
+  padding: 0 6px;
+  border-radius: var(--radius-sm);
+  background: var(--color-warning-bg);
+  color: var(--color-warning-text);
+  white-space: nowrap;
+}
+
+.recordButton {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--neutral-control-border);
+  background: var(--neutral-page);
+  color: var(--neutral-ink);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  text-decoration: none;
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast);
+}
+
+.recordButton:hover {
+  background: var(--neutral-tint);
+  border-color: var(--neutral-rule-control);
+  text-decoration: none;
+}
+
+.recordButton:active {
+  background: var(--neutral-tint-strong);
+}
+
+.recordButton:focus-visible,
+.stripToggle:focus-visible,
+.scroller:focus-visible {
+  outline: 2px solid var(--brand-link);
+  outline-offset: 2px;
+}
+
+.strip {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.lane {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: var(--space-6);
+  padding-top: var(--space-3);
+  border-top: var(--rule);
+}
+
+.stripToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  min-height: 28px;
+  padding: 0 var(--space-2) 0 var(--space-1);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  font: inherit;
+  font-size: var(--font-size-sm);
+  color: var(--neutral-ink-muted);
+  text-align: left;
+  cursor: pointer;
+}
+
+.stripToggle:hover {
+  background: var(--neutral-hover);
+  color: var(--neutral-ink);
+}
+
+.compactRow {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px var(--space-2);
+  font-size: var(--font-size-sm);
+  border-top: 1px solid var(--neutral-hairline);
+}
+
+.compactRow .cardTitle {
+  font-size: var(--font-size-sm);
+}
+
+.compactMain {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.compactReason {
+  color: var(--neutral-ink-muted);
+}
+
+.empty {
+  padding: var(--space-8) 0;
+  color: var(--neutral-ink-muted);
+}
+
+.versionStrip {
+  margin-bottom: var(--space-4);
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--font-size-sm);
+  color: var(--neutral-ink-muted);
+  background: var(--neutral-tint);
+  border-radius: var(--radius-md);
+}
+
+@media (max-width: 900px) {
+  .scroller {
+    scroll-snap-type: x mandatory;
+  }
+
+  .grid {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(240px, 80%);
+  }
+
+  .column {
+    scroll-snap-align: start;
+  }
+}
+
+.decisionLine {
+  margin: 0;
+  color: var(--neutral-ink-muted);
+}
+
+.colNumber {
+  margin-right: 6px;
+  font-weight: var(--font-weight-regular);
+  color: var(--neutral-ink-muted);
+}
+
+/* The separator stays in the text for assistive tech and copy, not for the eye. */
+.colSep {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

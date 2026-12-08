@@ -71,8 +71,8 @@ export function FilterBar({ data, filters, onChange }: Props) {
         gap: "var(--space-2)",
         alignItems: "center",
         padding: "var(--space-3) var(--space-4)",
-        background: "var(--color-white)",
-        borderBottom: "1px solid var(--color-ring-boundary)",
+        background: "var(--neutral-page)",
+        borderBottom: "1px solid var(--neutral-hairline)",
         fontFamily: "var(--font-family)",
       }}
       role="group"
@@ -123,18 +123,9 @@ export function FilterBar({ data, filters, onChange }: Props) {
 
       {hasFilters && (
         <button
+          className="nd-action"
           onClick={clearAll}
-          style={{
-            marginLeft: "auto",
-            background: "none",
-            border: "1px solid var(--color-ring-boundary)",
-            borderRadius: "4px",
-            padding: "4px 10px",
-            cursor: "pointer",
-            fontSize: "12px",
-            color: "var(--color-muted-text)",
-            fontFamily: "var(--font-family)",
-          }}
+          style={{ marginLeft: "auto" }}
         >
           Clear all
         </button>
@@ -155,15 +146,8 @@ function FilterGroup({
       style={{ display: "flex", alignItems: "center", gap: "var(--space-1)" }}
     >
       <span
-        style={{
-          fontSize: "11px",
-          fontWeight: "var(--font-weight-bold)",
-          color: "var(--color-muted-text)",
-          textTransform: "uppercase",
-          letterSpacing: "0.04em",
-          whiteSpace: "nowrap",
-          marginRight: "var(--space-1)",
-        }}
+        className="nd-label"
+        style={{ whiteSpace: "nowrap", marginRight: "var(--space-1)" }}
       >
         {label}
       </span>
@@ -178,7 +162,7 @@ function Divider() {
       style={{
         width: 1,
         height: 24,
-        background: "var(--color-ring-boundary)",
+        background: "var(--neutral-hairline)",
         flexShrink: 0,
       }}
       aria-hidden="true"

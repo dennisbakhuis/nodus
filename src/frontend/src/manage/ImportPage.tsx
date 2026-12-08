@@ -10,7 +10,9 @@ import type {
 import type { TopicRead } from "./types";
 import { LoadingState } from "../shared/LoadingState";
 import { StatusBanner } from "../shared/StatusBanner";
+import { Button } from "../shared/Button";
 import styles from "./ImportPage.module.css";
+import pageStyles from "./ManagePage.module.css";
 
 const EXPECTED_FORMAT = "nodus-peer-reference";
 
@@ -347,9 +349,9 @@ export function ImportPage() {
     parsed !== null && includedCount > 0 && sourceValid && !commitBusy;
 
   return (
-    <div className={styles.page}>
-      <div className={styles.header}>
-        <h1>Import References</h1>
+    <div className={pageStyles.subPage}>
+      <div className={pageStyles.header}>
+        <h1>Import references</h1>
         <p>
           Bring peer references in from a JSON file exported by another Nodus
           instance. Review each row, pick the local topic it should link to,
@@ -357,36 +359,24 @@ export function ImportPage() {
         </p>
       </div>
 
-      <section className={styles.section}>
-        <h2 className={styles.sectionTitle}>1. Upload file</h2>
-        <p className={styles.sectionDesc}>
+      <section className={pageStyles.section}>
+        <h2 className={pageStyles.sectionTitle}>1. Upload file</h2>
+        <p className={pageStyles.sectionDesc}>
           Select a peer-reference JSON file produced by another Nodus radar.
         </p>
         <div className={styles.fileRow}>
-          <button
+          <Button
             type="button"
-            className={styles.fileButton}
+            variant="secondary"
             onClick={() => fileInputRef.current?.click()}
           >
             {parsed ? "Replace file…" : "Choose file…"}
-          </button>
-          {parsed && (
-            <button
-              type="button"
-              className={styles.fileButton}
-              onClick={() => {
-                resetState();
-                if (fileInputRef.current) fileInputRef.current.value = "";
-              }}
-            >
-              Clear
-            </button>
-          )}
+          </Button>
           <input
             ref={fileInputRef}
             type="file"
             accept="application/json,.json"
-            style={{ display: "none" }}
+            className={styles.hiddenInput}
             onChange={(e) => {
               const file = e.target.files?.[0] ?? null;
               e.target.value = "";
@@ -396,26 +386,38 @@ export function ImportPage() {
           />
           {parsed && (
             <span className={styles.fileMeta}>
-              <strong>{parsed.filename}</strong> ·{" "}
+              <strong>{parsed.filename}</strong>,{" "}
               {parsed.envelope.topics.length} reference
               {parsed.envelope.topics.length === 1 ? "" : "s"} from{" "}
               <strong>{parsed.envelope.source.party_name}</strong> (
               <code>{parsed.envelope.source.source_name}</code>)
             </span>
           )}
+          {parsed && (
+            <button
+              type="button"
+              className={pageStyles.rowAction}
+              onClick={() => {
+                resetState();
+                if (fileInputRef.current) fileInputRef.current.value = "";
+              }}
+            >
+              Clear
+            </button>
+          )}
         </div>
         {parseError && (
-          <div style={{ marginTop: "var(--space-3)" }}>
+          <div className={styles.banner}>
             <StatusBanner variant="error" message={parseError} />
           </div>
         )}
       </section>
 
-      <section className={styles.section}>
-        <h2 className={styles.sectionTitle}>2. Review & link</h2>
-        <p className={styles.sectionDesc}>
+      <section className={pageStyles.section}>
+        <h2 className={pageStyles.sectionTitle}>2. Review & link</h2>
+        <p className={pageStyles.sectionDesc}>
           Each row links one incoming reference to a local topic. Slug or name
-          matches are pre-selected; rows without a match are unticked — pick a
+          matches are pre-selected; rows without a match are unticked. Pick a
           target topic to include them.
         </p>
 
@@ -424,24 +426,26 @@ export function ImportPage() {
         ) : topicsError ? (
           <StatusBanner variant="error" message={topicsError} />
         ) : !parsed || !editedSource ? (
-          <p className={styles.empty}>Upload a file to see references here.</p>
+          <p className={pageStyles.hint}>
+            Upload a file to see references here.
+          </p>
         ) : (
           <>
-            <div className={styles.peerCard}>
-              <div className={styles.peerCardHead}>
-                <h3 className={styles.peerCardTitle}>Peer organization</h3>
-                <span className={styles.peerCardMeta}>
+            <div className={styles.peer}>
+              <div className={styles.peerHead}>
+                <h3 className={styles.subTitle}>Peer organization</h3>
+                <span className={styles.peerMeta}>
                   {resolvedParty ? (
                     <>
                       Matches existing party{" "}
                       <strong>{resolvedParty.name}</strong>
                     </>
                   ) : (
-                    <>No matching party — will be created on import</>
+                    <>No matching party, will be created on import</>
                   )}
                 </span>
               </div>
-              <div className={styles.peerCardGrid}>
+              <div className={styles.peerGrid}>
                 <label className={styles.peerField}>
                   <span className={styles.peerLabel}>Name *</span>
                   <input
@@ -510,43 +514,31 @@ export function ImportPage() {
                 <span>
                   <strong>{includedCount}</strong> of {totalRows} selected
                 </span>
-                <span>·</span>
                 <span>{matchedCount} auto-matched</span>
                 {unmatchedCount > 0 && (
                   <>
-                    <span>·</span>
-                    <span
-                      className={styles.chipWarn}
-                      style={{ padding: "2px 8px", borderRadius: 999 }}
-                    >
+                    <span className="nd-status" data-tone="warning">
                       {unmatchedCount} unmatched
                     </span>
                   </>
                 )}
                 {resolvedParty && overwriteCount > 0 && (
                   <>
-                    <span>·</span>
-                    <span
-                      className={styles.chipWarn}
-                      style={{ padding: "2px 8px", borderRadius: 999 }}
-                    >
+                    <span className="nd-status" data-tone="warning">
                       {overwriteCount} will overwrite
                     </span>
                   </>
                 )}
                 {existingLoading && (
                   <>
-                    <span>·</span>
-                    <span className={styles.fileMeta}>
-                      checking overwrites…
-                    </span>
+                    <span>checking overwrites…</span>
                   </>
                 )}
               </div>
               <div className={styles.toolbarLeft}>
                 <button
                   type="button"
-                  className={styles.toolbarLink}
+                  className={pageStyles.rowAction}
                   onClick={selectAllMatched}
                   disabled={matchedCount === 0}
                 >
@@ -554,7 +546,7 @@ export function ImportPage() {
                 </button>
                 <button
                   type="button"
-                  className={styles.toolbarLink}
+                  className={pageStyles.rowAction}
                   onClick={selectNone}
                   disabled={includedCount === 0}
                 >
@@ -563,11 +555,11 @@ export function ImportPage() {
               </div>
             </div>
 
-            <div className={styles.tableWrap}>
-              <table className={styles.table}>
+            <div className={pageStyles.tableWrap}>
+              <table className={pageStyles.table}>
                 <thead>
                   <tr>
-                    <th style={{ width: 36 }}>
+                    <th className={styles.checkCol}>
                       <input
                         type="checkbox"
                         className={styles.checkbox}
@@ -598,24 +590,18 @@ export function ImportPage() {
                     <th>Ring</th>
                     <th>Segment</th>
                     <th>Links to local topic</th>
-                    <th style={{ width: 90 }}>Match</th>
-                    <th style={{ width: 110 }}>Action</th>
+                    <th className={styles.matchCol}>Match</th>
+                    <th className={styles.matchCol}>Action</th>
                   </tr>
                 </thead>
                 <tbody>
                   {parsed.envelope.topics.map((src, i) => {
                     const row = rows[i];
                     if (!row) return null;
-                    const unmatched = row.targetTopicId === null;
                     const willOverwrite =
                       row.targetTopicId !== null &&
                       existingTopicIds.has(row.targetTopicId);
-                    const trClass = [
-                      !row.include && styles.rowMuted,
-                      unmatched && styles.rowUnmatched,
-                    ]
-                      .filter(Boolean)
-                      .join(" ");
+                    const trClass = row.include ? undefined : styles.rowMuted;
                     return (
                       <tr key={`${src.slug}-${i}`} className={trClass}>
                         <td>
@@ -636,33 +622,11 @@ export function ImportPage() {
                           </span>
                           <span className={styles.sourceSlug}>{src.slug}</span>
                         </td>
-                        <td>
-                          {src.peer_ring_label ? (
-                            <span className={styles.chip}>
-                              {src.peer_ring_label}
-                            </span>
-                          ) : (
-                            <span
-                              className={styles.chip + " " + styles.chipMuted}
-                            >
-                              —
-                            </span>
-                          )}
+                        <td className={styles.cellSm}>
+                          {src.peer_ring_label ?? ""}
                         </td>
-                        <td>
-                          {src.peer_segment_label ? (
-                            <span
-                              className={styles.chip + " " + styles.chipMuted}
-                            >
-                              {src.peer_segment_label}
-                            </span>
-                          ) : (
-                            <span
-                              className={styles.chip + " " + styles.chipMuted}
-                            >
-                              —
-                            </span>
-                          )}
+                        <td className={styles.cellSm}>
+                          {src.peer_segment_label ?? ""}
                         </td>
                         <td>
                           <select
@@ -678,7 +642,7 @@ export function ImportPage() {
                             }}
                             aria-label={`Target topic for ${src.peer_title}`}
                           >
-                            <option value="">— skip (no link) —</option>
+                            <option value="">Skip (no link)</option>
                             {sortedTopics.map((t) => (
                               <option key={t.id} value={t.id}>
                                 {t.canonical_name}
@@ -688,36 +652,31 @@ export function ImportPage() {
                         </td>
                         <td>
                           {row.targetTopicId === null ? (
-                            <span
-                              className={styles.chip + " " + styles.chipWarn}
-                            >
+                            <span className="nd-status" data-tone="warning">
                               unmatched
                             </span>
                           ) : row.autoMatched ? (
-                            <span className={styles.chip + " " + styles.chipOk}>
+                            <span className="nd-status" data-tone="success">
                               auto
                             </span>
                           ) : (
-                            <span className={styles.chip}>manual</span>
+                            <span className="nd-status" data-tone="neutral">
+                              manual
+                            </span>
                           )}
                         </td>
                         <td>
-                          {row.targetTopicId === null ? (
+                          {row.targetTopicId === null ? null : willOverwrite ? (
                             <span
-                              className={styles.chip + " " + styles.chipMuted}
+                              className="nd-status"
+                              data-tone="warning"
+                              title="A peer reference for this peer already exists on this topic. Running import will overwrite it."
                             >
-                              —
-                            </span>
-                          ) : willOverwrite ? (
-                            <span
-                              className={styles.chip + " " + styles.chipWarn}
-                              title="A peer reference for this peer already exists on this topic — running import will overwrite it."
-                            >
-                              ↻ overwrite
+                              overwrite
                             </span>
                           ) : (
-                            <span className={styles.chip + " " + styles.chipOk}>
-                              + new
+                            <span className="nd-status" data-tone="info">
+                              new
                             </span>
                           )}
                         </td>
@@ -731,15 +690,15 @@ export function ImportPage() {
         )}
       </section>
 
-      <section className={styles.section}>
-        <h2 className={styles.sectionTitle}>3. Import</h2>
-        <p className={styles.sectionDesc}>
+      <section className={pageStyles.section}>
+        <h2 className={pageStyles.sectionTitle}>3. Import</h2>
+        <p className={pageStyles.sectionDesc}>
           Run a preview first to see exactly what will change, then confirm to
           write. The party and source rows are created on first import.
         </p>
 
         {serverError && (
-          <div style={{ marginBottom: "var(--space-3)" }}>
+          <div>
             <StatusBanner variant="error" message={serverError} />
           </div>
         )}
@@ -755,18 +714,17 @@ export function ImportPage() {
           />
         )}
 
-        <div className={styles.actions}>
-          <button
+        <div className={pageStyles.actionsRow}>
+          <Button
             type="button"
-            className={styles.secondaryBtn}
+            variant="secondary"
             onClick={() => void runPreview()}
             disabled={!canImport || previewBusy}
           >
             {previewBusy ? "Previewing…" : "Run preview"}
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
-            className={styles.saveBtn}
             onClick={() => void runCommit()}
             disabled={
               !canImport || !preview || commitBusy || committed !== null
@@ -777,7 +735,7 @@ export function ImportPage() {
               : committed
                 ? "Imported"
                 : `Import ${includedCount} reference${includedCount === 1 ? "" : "s"}`}
-          </button>
+          </Button>
         </div>
       </section>
     </div>
@@ -795,17 +753,7 @@ function SummaryGrid({
 }) {
   return (
     <div>
-      <h3
-        style={{
-          fontSize: 13,
-          fontWeight: 700,
-          margin: "0 0 var(--space-2) 0",
-          color:
-            variant === "committed"
-              ? "var(--color-dark-blue)"
-              : "var(--color-dark-text)",
-        }}
-      >
+      <h3 className={styles.subTitle} data-variant={variant}>
         {label}
       </h3>
       <div className={styles.summary}>
@@ -829,27 +777,15 @@ function SummaryGrid({
         <Cell label="URLs already present" value={summary.urls_skipped} />
       </div>
       {summary.topics_unmatched.length > 0 && (
-        <details style={{ marginTop: "var(--space-3)" }}>
-          <summary
-            style={{
-              cursor: "pointer",
-              fontSize: 12,
-              color: "var(--color-muted-text)",
-            }}
-          >
-            Unmatched on server ({summary.topics_unmatched.length}) — check why
+        <details className={styles.unmatched}>
+          <summary>
+            Unmatched on server ({summary.topics_unmatched.length}), check why
             mapping was rejected
           </summary>
-          <ul
-            style={{
-              marginTop: 6,
-              fontSize: 12,
-              color: "var(--color-muted-text)",
-            }}
-          >
+          <ul>
             {summary.topics_unmatched.map((t) => (
               <li key={t.slug}>
-                <code>{t.slug}</code> — {t.canonical_name}
+                <code>{t.slug}</code>: {t.canonical_name}
               </li>
             ))}
           </ul>

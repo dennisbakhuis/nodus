@@ -4,8 +4,8 @@ The table CHECK is wider so databases holding rows imported against an extended
 range still load, but request validation is the gate for every write.
 """
 
-from fastapi.testclient import TestClient
 import pytest
+from fastapi.testclient import TestClient
 
 
 def _technology_id(client: TestClient, name: str) -> str:

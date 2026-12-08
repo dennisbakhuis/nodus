@@ -1,3 +1,5 @@
+import { Icon } from "../shared/Icon";
+
 type Props = {
   heroImageId: string | null | undefined;
   altText?: string;
@@ -15,8 +17,7 @@ export function HeroImage({
         style={{
           width: "100%",
           height,
-          background:
-            "linear-gradient(135deg, var(--color-brand-dark-blue) 0%, color-mix(in srgb, var(--color-brand-dark-blue) 60%, var(--color-brand-bright-blue)) 100%)",
+          background: "var(--neutral-tint-strong)",
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
@@ -26,30 +27,11 @@ export function HeroImage({
         role="img"
         data-testid="hero-image-placeholder"
       >
-        <svg
-          width="48"
-          height="48"
-          viewBox="0 0 48 48"
-          fill="none"
-          aria-hidden="true"
-        >
-          <rect
-            x="4"
-            y="4"
-            width="40"
-            height="40"
-            rx="4"
-            stroke="rgba(255,255,255,0.3)"
-            strokeWidth="2"
-          />
-          <circle cx="18" cy="18" r="5" fill="rgba(255,255,255,0.25)" />
-          <path
-            d="M4 34 L16 22 L24 30 L32 20 L44 34"
-            stroke="rgba(255,255,255,0.35)"
-            strokeWidth="2"
-            fill="none"
-          />
-        </svg>
+        <Icon
+          name="image"
+          size={32}
+          style={{ color: "var(--neutral-rule-control)" }}
+        />
       </div>
     );
   }
@@ -70,7 +52,7 @@ export function HeroImage({
         target.style.display = "none";
         const placeholder = document.createElement("div");
         placeholder.style.cssText =
-          "width:100%;height:140px;background:var(--color-brand-dark-blue);";
+          "width:100%;height:140px;background:var(--neutral-tint-strong);";
         target.parentElement?.appendChild(placeholder);
       }}
       data-testid="hero-image"

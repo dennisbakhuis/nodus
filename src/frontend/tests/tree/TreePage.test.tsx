@@ -134,8 +134,8 @@ describe("TreePage", () => {
     await waitFor(() =>
       expect(screen.getByLabelText("Technology tree")).toBeInTheDocument(),
     );
-    expect(screen.getByText("ANCHOR")).toBeInTheDocument();
-    expect(screen.getByText("DOWNSTREAM · LEVEL -1")).toBeInTheDocument();
+    expect(screen.getByText("Anchor")).toBeInTheDocument();
+    expect(screen.getByText("Downstream, level -1")).toBeInTheDocument();
   });
 
   // Folded by default: the canvas is what the reader came for, so the key
@@ -148,16 +148,16 @@ describe("TreePage", () => {
     );
     expect(screen.getByText("Legend")).toBeInTheDocument();
     expect(
-      screen.queryByText("Group — never on the radar"),
+      screen.queryByText("Group, never on the radar"),
     ).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /Legend/ }));
-    expect(screen.getByText("Group — never on the radar")).toBeInTheDocument();
+    expect(screen.getByText("Group, never on the radar")).toBeInTheDocument();
     expect(screen.getByText("Data & AI")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /Legend/ }));
     expect(
-      screen.queryByText("Group — never on the radar"),
+      screen.queryByText("Group, never on the radar"),
     ).not.toBeInTheDocument();
   });
 
@@ -170,7 +170,7 @@ describe("TreePage", () => {
       expect(screen.getByLabelText("Technology tree")).toBeInTheDocument(),
     );
     await user.click(screen.getByRole("button", { name: /Legend/ }));
-    expect(screen.getByText(/Column — level/)).toBeInTheDocument();
+    expect(screen.getByText(/Level per column/)).toBeInTheDocument();
     expect(screen.queryByText("hinders")).not.toBeInTheDocument();
 
     fetchRelations.mockResolvedValue([

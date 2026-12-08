@@ -49,11 +49,11 @@ export const RELATION_GROUP_ORDER: RelationGroupKey[] = [
 ];
 
 export const RELATION_GROUP_COLORS: Record<RelationGroupKey, string> = {
-  Drives: "var(--color-brand-dark-blue)",
-  "Driven By": "var(--color-brand-dark-blue)",
-  "Relates To": "var(--color-brand-orange)",
-  Hinders: "#c0392b",
-  "Hindered By": "#c0392b",
+  Drives: "var(--data-relation-drives)",
+  "Driven By": "var(--data-relation-drives)",
+  "Relates To": "var(--data-relation-relates)",
+  Hinders: "var(--data-relation-hinders)",
+  "Hindered By": "var(--data-relation-hinders)",
 };
 
 export function relationGroupLabel(

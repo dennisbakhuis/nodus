@@ -62,12 +62,18 @@ test.describe("Tree E2E", () => {
     test.skip((await parent.count()) === 0, "no technology group seeded");
 
     await parent.dblclick();
-    await expect(page.getByText("ANCHOR", { exact: true })).toBeVisible({
+    await expect(
+      page.getByRole("separator", { name: "Resize column Anchor" }),
+    ).toBeVisible({
       timeout: 10_000,
     });
     expect(page.url()).toContain("anchor=");
     // A technology group that is also a relation source has downstream nodes.
-    await expect(page.getByText(/DOWNSTREAM · LEVEL -1/)).toBeVisible({
+    await expect(
+      page.getByRole("separator", {
+        name: "Resize column Downstream, level -1",
+      }),
+    ).toBeVisible({
       timeout: 5_000,
     });
   });
@@ -82,13 +88,17 @@ test.describe("Tree E2E", () => {
     test.skip((await parent.count()) === 0, "no technology group seeded");
 
     await parent.dblclick();
-    await expect(page.getByText("ANCHOR", { exact: true })).toBeVisible({
+    await expect(
+      page.getByRole("separator", { name: "Resize column Anchor" }),
+    ).toBeVisible({
       timeout: 10_000,
     });
     const anchored = page.url();
 
     await page.reload();
-    await expect(page.getByText("ANCHOR", { exact: true })).toBeVisible({
+    await expect(
+      page.getByRole("separator", { name: "Resize column Anchor" }),
+    ).toBeVisible({
       timeout: 10_000,
     });
     expect(page.url()).toBe(anchored);

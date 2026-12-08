@@ -1,4 +1,5 @@
 import { type CSSProperties } from "react";
+import { Icon, type IconName } from "./Icon";
 
 type Movement =
   | "up"
@@ -16,7 +17,7 @@ type Props = {
 };
 
 type IndicatorDef = {
-  symbol: string;
+  icon: IconName;
   color: string;
   label: string;
   ariaLabel: string;
@@ -27,7 +28,7 @@ function indicatorFor(movement: string | null | undefined): IndicatorDef {
     case "up":
     case "promoted":
       return {
-        symbol: "▲",
+        icon: "arrow-up",
         color: "var(--color-movement-up)",
         label: "Promoted",
         ariaLabel: "Promoted (moved inward)",
@@ -35,28 +36,28 @@ function indicatorFor(movement: string | null | undefined): IndicatorDef {
     case "down":
     case "demoted":
       return {
-        symbol: "▼",
+        icon: "arrow-down",
         color: "var(--color-movement-down)",
         label: "Demoted",
         ariaLabel: "Demoted (moved outward)",
       };
     case "new":
       return {
-        symbol: "★",
+        icon: "star",
         color: "var(--color-movement-new)",
         label: "New",
         ariaLabel: "New this cycle",
       };
     case "removed":
       return {
-        symbol: "✕",
+        icon: "close",
         color: "var(--color-danger)",
         label: "Removed",
         ariaLabel: "Removed from radar",
       };
     default:
       return {
-        symbol: "●",
+        icon: "minus",
         color: "var(--color-movement-unchanged)",
         label: "No change",
         ariaLabel: "No change this cycle",
@@ -69,7 +70,7 @@ export function MovementIndicator({
   showLabel = false,
   style,
 }: Props) {
-  const { symbol, color, label, ariaLabel } = indicatorFor(movement);
+  const { icon, color, label, ariaLabel } = indicatorFor(movement);
 
   return (
     <span
@@ -79,17 +80,14 @@ export function MovementIndicator({
         display: "inline-flex",
         alignItems: "center",
         gap: "var(--space-1)",
-        color,
-        fontSize: "var(--font-size-sm)",
-        fontWeight: "var(--font-weight-bold)",
+        color: "var(--neutral-ink)",
+        fontSize: "var(--font-size-xs)",
         whiteSpace: "nowrap",
         ...style,
       }}
     >
-      <span aria-hidden="true">{symbol}</span>
-      {showLabel && (
-        <span style={{ fontSize: "var(--font-size-xs)" }}>{label}</span>
-      )}
+      <Icon name={icon} size={14} style={{ color, strokeWidth: 2 }} />
+      {showLabel && <span>{label}</span>}
     </span>
   );
 }

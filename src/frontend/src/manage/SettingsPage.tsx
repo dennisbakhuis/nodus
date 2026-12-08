@@ -3,6 +3,7 @@ import { getSetting, upsertSetting } from "./api";
 import { Field } from "../shared/Field";
 import { LoadingState } from "../shared/LoadingState";
 import { StatusBanner } from "../shared/StatusBanner";
+import { notifyFunnelSettingsChanged } from "../shared/CapabilityRoute";
 import styles from "./SettingsPage.module.css";
 
 const RADAR_LOGO_KEY = "radar.center_logo_url";
@@ -25,6 +26,11 @@ function parseGroupDepth(raw: string): number {
   if (!Number.isFinite(n)) return GROUP_DEPTH_DEFAULT;
   return Math.min(GROUP_DEPTH_HARD_LIMIT, Math.max(GROUP_DEPTH_MIN, n));
 }
+
+const FUNNEL_ENABLED_KEY = "funnel.enabled";
+const FUNNEL_TAB_LABEL_KEY = "funnel.tab_label";
+const FUNNEL_TAB_LABEL_MAX = 24;
+const FUNNEL_TAB_LABEL_DEFAULT = "Projects";
 
 const DEMO_ENABLED_KEY = "demo.enabled";
 const DEMO_SECONDS_PER_STEP_KEY = "demo.seconds_per_step";
@@ -112,6 +118,15 @@ export function SettingsPage() {
   const [savedDemoModalPct, setSavedDemoModalPct] = useState<number>(
     DEMO_MODAL_PCT_DEFAULT,
   );
+  const [funnelEnabled, setFunnelEnabled] = useState<boolean>(false);
+  const [savedFunnelEnabled, setSavedFunnelEnabled] = useState<boolean>(false);
+  const [funnelLabel, setFunnelLabel] = useState<string>("");
+  const [savedFunnelLabel, setSavedFunnelLabel] = useState<string>("");
+  const [savingFunnel, setSavingFunnel] = useState(false);
+  const [funnelStatus, setFunnelStatus] = useState<{
+    kind: "ok" | "err";
+    msg: string;
+  } | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [savingOrg, setSavingOrg] = useState(false);
@@ -175,6 +190,14 @@ export function SettingsPage() {
         key: GROUP_MAX_DEPTH_KEY,
         value: String(GROUP_DEPTH_DEFAULT),
       })),
+      getSetting(FUNNEL_ENABLED_KEY).catch(() => ({
+        key: FUNNEL_ENABLED_KEY,
+        value: "false",
+      })),
+      getSetting(FUNNEL_TAB_LABEL_KEY).catch(() => ({
+        key: FUNNEL_TAB_LABEL_KEY,
+        value: "",
+      })),
     ])
       .then(
         ([
@@ -189,6 +212,8 @@ export function SettingsPage() {
           demoScroll,
           demoModal,
           groupDepth,
+          funnelOn,
+          funnelTabLabel,
         ]) => {
           if (cancelled) return;
           if (logo.value === NODUS_LOGO_SENTINEL) {
@@ -232,6 +257,11 @@ export function SettingsPage() {
           const depth = parseGroupDepth(groupDepth.value);
           setGroupMaxDepth(depth);
           setSavedGroupMaxDepth(depth);
+          const funnelIsOn = funnelOn.value === "true";
+          setFunnelEnabled(funnelIsOn);
+          setSavedFunnelEnabled(funnelIsOn);
+          setFunnelLabel(funnelTabLabel.value);
+          setSavedFunnelLabel(funnelTabLabel.value);
         },
       )
       .catch((e) => {
@@ -362,6 +392,38 @@ export function SettingsPage() {
     }
   }
 
+  const funnelDirty =
+    funnelEnabled !== savedFunnelEnabled ||
+    funnelLabel.trim() !== savedFunnelLabel;
+
+  async function handleSaveFunnel() {
+    setSavingFunnel(true);
+    setFunnelStatus(null);
+    try {
+      const [enabledRow, labelRow] = await Promise.all([
+        upsertSetting(FUNNEL_ENABLED_KEY, funnelEnabled ? "true" : "false"),
+        upsertSetting(
+          FUNNEL_TAB_LABEL_KEY,
+          funnelLabel.trim().slice(0, FUNNEL_TAB_LABEL_MAX),
+        ),
+      ]);
+      const enabled = enabledRow.value === "true";
+      setFunnelEnabled(enabled);
+      setSavedFunnelEnabled(enabled);
+      setFunnelLabel(labelRow.value);
+      setSavedFunnelLabel(labelRow.value);
+      setFunnelStatus({ kind: "ok", msg: "Saved." });
+      notifyFunnelSettingsChanged();
+    } catch (e) {
+      setFunnelStatus({
+        kind: "err",
+        msg: e instanceof Error ? e.message : "Save failed",
+      });
+    } finally {
+      setSavingFunnel(false);
+    }
+  }
+
   const demoDirty =
     demoEnabled !== savedDemoEnabled ||
     demoSeconds !== savedDemoSeconds ||
@@ -438,16 +500,16 @@ export function SettingsPage() {
       </div>
 
       <section className={styles.section}>
-        <h2 className={styles.sectionTitle}>Organization details</h2>
+        <h2 className={styles.sectionTitle}>Organisation details</h2>
         <p className={styles.sectionDesc}>
-          Identity of this radar's owning organization. Used as default values
+          Identity of this radar's owning organisation. Used as default values
           for peer-reference exports and shown on other surfaces (e.g. exports,
-          shared payloads) where an authoritative organization identity is
+          shared payloads) where an authoritative organisation identity is
           needed.
         </p>
 
         <div className={styles.field}>
-          <Field label="Organization name" helper="Display name, e.g. Acme Co.">
+          <Field label="Organisation name" helper="Display name, e.g. Acme Co.">
             {({ id, describedBy }) => (
               <input
                 id={id}
@@ -480,7 +542,7 @@ export function SettingsPage() {
         </div>
 
         <div className={styles.field}>
-          <Field label="Website" helper="Public organization URL.">
+          <Field label="Website" helper="Public organisation URL.">
             {({ id, describedBy }) => (
               <input
                 id={id}
@@ -540,7 +602,7 @@ export function SettingsPage() {
         />
         <div className={styles.actions}>
           <button
-            className={styles.saveBtn}
+            className={orgDirty ? styles.saveBtnDirty : styles.saveBtn}
             onClick={handleSaveOrg}
             disabled={savingOrg || !orgDirty}
           >
@@ -618,7 +680,7 @@ export function SettingsPage() {
                 ref={fileInputRef}
                 type="file"
                 accept={LOGO_ACCEPTED_TYPES.join(",")}
-                style={{ display: "none" }}
+                className={styles.fileInput}
                 onChange={(e) => {
                   const file = e.target.files?.[0];
                   // Clear the input so re-selecting the same file fires
@@ -630,7 +692,7 @@ export function SettingsPage() {
               />
             </div>
             <p className={styles.uploadHint}>
-              PNG, JPEG, WebP, or SVG — max {LOGO_MAX_BYTES / 1024} KB.
+              PNG, JPEG, WebP or SVG, max {LOGO_MAX_BYTES / 1024} KB.
             </p>
             {fileError && <p className={styles.uploadError}>{fileError}</p>}
           </div>
@@ -640,28 +702,9 @@ export function SettingsPage() {
           <span className={styles.label}>Preview</span>
           <div className={styles.previewBox}>
             {logoMode === "nodus" ? (
-              <div
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 6,
-                }}
-              >
-                <img
-                  src="/nodus_mark.svg"
-                  alt=""
-                  style={{ width: 32, height: 32 }}
-                />
-                <span
-                  style={{
-                    fontFamily: "system-ui, -apple-system, sans-serif",
-                    fontSize: 16,
-                    fontWeight: 700,
-                    color: "#161616",
-                  }}
-                >
-                  Nodus
-                </span>
+              <div className={styles.previewMark}>
+                <img src="/nodus_mark.svg" alt="" />
+                <span>Nodus</span>
               </div>
             ) : customLogo ? (
               <img
@@ -671,7 +714,7 @@ export function SettingsPage() {
               />
             ) : (
               <span className={styles.previewEmpty}>
-                No custom image yet — choose a file above.
+                No custom image yet. Choose a file above.
               </span>
             )}
           </div>
@@ -684,7 +727,7 @@ export function SettingsPage() {
         />
         <div className={styles.actions}>
           <button
-            className={styles.saveBtn}
+            className={dirty ? styles.saveBtnDirty : styles.saveBtn}
             onClick={handleSave}
             disabled={saving || !dirty}
           >
@@ -697,7 +740,7 @@ export function SettingsPage() {
         <h2 className={styles.sectionTitle}>Group hierarchy</h2>
         <p className={styles.sectionDesc}>
           Technologies can be nested under group topics, which is what the Tree
-          view draws. This caps how deep that nesting may go — the limit is
+          view draws. This caps how deep that nesting may go. The limit is
           checked when a parent is assigned, so lowering it leaves existing
           deeper branches in place and only blocks new ones.
         </p>
@@ -705,16 +748,10 @@ export function SettingsPage() {
         <div className={styles.field}>
           <Field
             label="Maximum nesting depth"
-            helper={`How many generations a group chain may have, ${GROUP_DEPTH_MIN}–${GROUP_DEPTH_HARD_LIMIT}. Past ${GROUP_DEPTH_HARD_LIMIT} the tree runs out of distinct level colours and the layout stops being readable, so that is a hard ceiling.`}
+            helper={`How many generations a group chain may have, ${GROUP_DEPTH_MIN} to ${GROUP_DEPTH_HARD_LIMIT}. Past ${GROUP_DEPTH_HARD_LIMIT} the tree runs out of distinct level colours and the layout stops being readable, so that is a hard ceiling.`}
           >
             {({ id, describedBy }) => (
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "var(--space-3)",
-                }}
-              >
+              <div className={styles.rangeRow}>
                 <input
                   id={id}
                   aria-describedby={describedBy}
@@ -724,14 +761,8 @@ export function SettingsPage() {
                   step={1}
                   value={groupMaxDepth}
                   onChange={(e) => setGroupMaxDepth(Number(e.target.value))}
-                  style={{ flex: 1, accentColor: "var(--color-active-filter)" }}
                 />
-                <span
-                  style={{
-                    minWidth: 64,
-                    fontWeight: "var(--font-weight-medium)",
-                  }}
-                >
+                <span className={styles.rangeValue}>
                   {groupMaxDepth} level{groupMaxDepth === 1 ? "" : "s"}
                 </span>
               </div>
@@ -746,7 +777,7 @@ export function SettingsPage() {
         />
         <div className={styles.actions}>
           <button
-            className={styles.saveBtn}
+            className={groupsDirty ? styles.saveBtnDirty : styles.saveBtn}
             onClick={handleSaveGroups}
             disabled={savingGroups || !groupsDirty}
           >
@@ -756,12 +787,75 @@ export function SettingsPage() {
       </section>
 
       <section className={styles.section}>
+        <h2 className={styles.sectionTitle}>Projects</h2>
+        <p className={styles.sectionDesc}>
+          Adds a Projects tab where innovation projects move through your
+          process. Off by default; turning it off hides the tab and keeps all
+          data.
+        </p>
+
+        <div className={styles.field}>
+          <Field
+            label="Show the Projects tab"
+            helper="Turning it off hides the tab and keeps all data."
+          >
+            {({ id, describedBy }) => (
+              <input
+                id={id}
+                aria-describedby={describedBy}
+                type="checkbox"
+                role="switch"
+                checked={funnelEnabled}
+                onChange={(e) => setFunnelEnabled(e.target.checked)}
+                className={styles.check}
+              />
+            )}
+          </Field>
+        </div>
+
+        <div className={styles.field}>
+          <Field
+            label="Tab label"
+            helper={`Name shown on the tab, up to ${FUNNEL_TAB_LABEL_MAX} characters. Leave empty to use "${FUNNEL_TAB_LABEL_DEFAULT}".`}
+          >
+            {({ id, describedBy }) => (
+              <input
+                id={id}
+                aria-describedby={describedBy}
+                className={styles.input}
+                value={funnelLabel}
+                maxLength={FUNNEL_TAB_LABEL_MAX}
+                disabled={!funnelEnabled}
+                placeholder={FUNNEL_TAB_LABEL_DEFAULT}
+                onChange={(e) => setFunnelLabel(e.target.value)}
+              />
+            )}
+          </Field>
+        </div>
+
+        <StatusBanner
+          variant={funnelStatus?.kind === "ok" ? "success" : "error"}
+          message={funnelStatus ? funnelStatus.msg : null}
+          onDismiss={() => setFunnelStatus(null)}
+        />
+        <div className={styles.actions}>
+          <button
+            className={funnelDirty ? styles.saveBtnDirty : styles.saveBtn}
+            onClick={handleSaveFunnel}
+            disabled={savingFunnel || !funnelDirty}
+          >
+            {savingFunnel ? "Saving…" : "Save"}
+          </button>
+        </div>
+      </section>
+
+      <section className={styles.section}>
         <h2 className={styles.sectionTitle}>Presentation mode</h2>
         <p className={styles.sectionDesc}>
-          Self-running tour of the radar — a simulated cursor visits dots and
+          Self-running tour of the radar. A simulated cursor visits dots and
           labels at random, opens their detail panels, and may also scroll
           through the panel or expand the full detail modal. Useful for demos
-          and unattended displays. When enabled, a ▶ button appears in the
+          and unattended displays. When enabled, a play button appears in the
           top-right of the radar. Any real mouse or keyboard activity stops the
           tour.
         </p>
@@ -769,7 +863,7 @@ export function SettingsPage() {
         <div className={styles.field}>
           <Field
             label="Enable presentation mode"
-            helper="Shows the ▶ button on the radar so anyone can start the tour."
+            helper="Shows the play button on the radar so anyone can start the tour."
           >
             {({ id, describedBy }) => (
               <input
@@ -778,7 +872,7 @@ export function SettingsPage() {
                 type="checkbox"
                 checked={demoEnabled}
                 onChange={(e) => setDemoEnabled(e.target.checked)}
-                style={{ width: 18, height: 18 }}
+                className={styles.check}
               />
             )}
           </Field>
@@ -787,7 +881,7 @@ export function SettingsPage() {
         <div className={styles.field}>
           <Field
             label="Seconds per step"
-            helper={`How long each detail panel stays open before moving on. ${DEMO_SECONDS_MIN}–${DEMO_SECONDS_MAX} seconds.`}
+            helper={`How long each detail panel stays open before moving on. ${DEMO_SECONDS_MIN} to ${DEMO_SECONDS_MAX} seconds.`}
           >
             {({ id, describedBy }) => (
               <input
@@ -882,7 +976,7 @@ export function SettingsPage() {
         />
         <div className={styles.actions}>
           <button
-            className={styles.saveBtn}
+            className={demoDirty ? styles.saveBtnDirty : styles.saveBtn}
             onClick={handleSaveDemo}
             disabled={savingDemo || !demoDirty}
           >

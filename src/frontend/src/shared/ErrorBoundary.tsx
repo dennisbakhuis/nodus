@@ -1,4 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
+import { Button } from "./Button";
+import { Icon } from "./Icon";
 
 type Props = {
   children: ReactNode;
@@ -84,49 +86,49 @@ function DefaultFallback({
     <div
       role="alert"
       style={{
-        margin: "var(--space-6) auto",
+        margin: "var(--space-8) auto",
         maxWidth: 560,
-        padding: "var(--space-6)",
-        background: "var(--color-white)",
-        border: "1px solid var(--color-danger)",
-        borderRadius: "var(--radius-lg)",
-        boxShadow: "var(--shadow-md)",
+        padding: "0 var(--space-4)",
       }}
     >
-      <h2
-        style={{
-          marginTop: 0,
-          color: "var(--color-danger)",
-          fontSize: "var(--font-size-md)",
-        }}
-      >
-        Something went wrong
-      </h2>
+      <h2 className="nd-section-title">Something went wrong</h2>
       <p
         style={{
-          color: "var(--color-dark-text)",
-          fontSize: "var(--font-size-body)",
+          margin: "var(--space-2) 0 var(--space-3)",
+          color: "var(--neutral-ink)",
+          fontSize: "var(--type-body)",
         }}
       >
         The page couldn't render. Try the button below; if it keeps happening,
         reload the browser tab and report the error to the radar team.
       </p>
       <details
+        className="nd-disclosure"
         style={{
           marginBottom: "var(--space-4)",
-          fontSize: "var(--font-size-sm)",
-          color: "var(--color-muted-text)",
+          fontSize: "var(--type-label)",
+          color: "var(--neutral-ink-muted)",
         }}
       >
-        <summary style={{ cursor: "pointer" }}>Technical details</summary>
+        <summary
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            gap: "var(--space-1)",
+            borderRadius: "var(--radius-sm)",
+          }}
+        >
+          <Icon name="chevron-right" size={12} className="nd-chevron" />
+          Technical details
+        </summary>
         <pre
+          className="nd-mono"
           style={{
             marginTop: "var(--space-2)",
-            padding: "var(--space-2)",
-            background: "var(--color-page-background)",
-            borderRadius: "var(--radius-sm)",
+            padding: "var(--space-3)",
+            background: "var(--surface-code)",
+            borderRadius: "var(--radius-md)",
             overflow: "auto",
-            fontSize: "var(--font-size-xs)",
             whiteSpace: "pre-wrap",
             wordBreak: "break-word",
           }}
@@ -136,38 +138,18 @@ function DefaultFallback({
         </pre>
       </details>
       <div style={{ display: "flex", gap: "var(--space-2)" }}>
-        <button
-          type="button"
-          onClick={onReset}
-          style={{
-            padding: "var(--space-2) var(--space-4)",
-            background: "var(--color-brand-dark-blue)",
-            color: "var(--color-white)",
-            border: "2px solid var(--color-brand-dark-blue)",
-            borderRadius: "var(--radius-md)",
-            cursor: "pointer",
-            fontWeight: "var(--font-weight-bold)",
-          }}
-        >
+        <Button type="button" onClick={onReset}>
           Try again
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
+          variant="secondary"
           onClick={() => {
             window.location.reload();
           }}
-          style={{
-            padding: "var(--space-2) var(--space-4)",
-            background: "var(--color-white)",
-            color: "var(--color-brand-dark-blue)",
-            border: "2px solid var(--color-brand-dark-blue)",
-            borderRadius: "var(--radius-md)",
-            cursor: "pointer",
-            fontWeight: "var(--font-weight-bold)",
-          }}
         >
           Reload page
-        </button>
+        </Button>
       </div>
     </div>
   );

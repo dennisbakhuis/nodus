@@ -419,9 +419,7 @@ class TestFreshRestoreWithFkReferents:
     to delete. The fix wipes every mapped table, not just the ones in
     `_TABLE_ORDER`. These tests pin that behavior."""
 
-    def test_fresh_restore_with_active_auth_session_succeeds(
-        self, session: Session
-    ) -> None:
+    def test_fresh_restore_with_active_auth_session_succeeds(self, session: Session) -> None:
         _make_admin_with_session(session)
         payload = export_backup(session)
 
@@ -458,9 +456,7 @@ class TestFullRoundTrip:
     (`api_key`, `initiative`). Catches future drift between the model
     layer and `_TABLE_ORDER`."""
 
-    def test_round_trip_preserves_user_apikey_and_initiative(
-        self, session: Session
-    ) -> None:
+    def test_round_trip_preserves_user_apikey_and_initiative(self, session: Session) -> None:
         # Wipe seed segments so per-table counts are deterministic.
         for seg in session.exec(select(Segment)).all():
             session.delete(seg)

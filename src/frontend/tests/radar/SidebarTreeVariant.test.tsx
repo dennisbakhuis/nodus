@@ -81,7 +81,7 @@ describe("Sidebar tree variant", () => {
   // to be list-only must come along; the radar still must not get them.
   it("shows the registry-scoped filters", () => {
     renderSidebar();
-    expect(screen.getByText("Registry Status")).toBeInTheDocument();
+    expect(screen.getByText("Registry status")).toBeInTheDocument();
     expect(screen.getByText("Visibility")).toBeInTheDocument();
     expect(screen.getByText("Completeness")).toBeInTheDocument();
   });

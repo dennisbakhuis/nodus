@@ -9,7 +9,7 @@
 
 A self-hosted **Technology Radar** webapp. Curate technologies into rings (Invest / Pilot / Explore / Monitor) and segments, map how they group and depend on each other, track movement across cycles, attach peer references and people, and export the result for stakeholder communication.
 
-Nodus is for teams who have outgrown a spreadsheet of "things we're watching" but don't want a third-party SaaS to own their scouting data. You get the ThoughtWorks-style visual radar, plus a structured catalog (factsheets, immutable assessments, peer references, people), role-based access, and reproducible exports — all running on your own infrastructure.
+Nodus is for teams who have outgrown a spreadsheet of "things we're watching" but don't want a third-party SaaS to own their scouting data. You get the familiar visual radar, plus a structured catalog (factsheets, immutable assessments, peer references, people), role-based access, and reproducible exports — all running on your own infrastructure.
 
 ![Nodus radar overview](assets/screenshots/radar-overview.png)
 
@@ -41,6 +41,16 @@ Nodus is for teams who have outgrown a spreadsheet of "things we're watching" bu
 - **Relations** — typed directed edges between topics (`drives`, `driven_by`, `hinders`, `hindered_by`, `relates_to`), traced transitively in the tree view
 - **Cycles** — review-period containers; one open cycle at a time, history preserved for snapshots
 - **Strategic Innovation Fields** — optional cross-segment grouping for portfolio reporting
+
+### Projects (optional)
+- **Projects as evidence** — an admin can switch on Projects, which tracks pilots and proofs of concept through the phases of a method, with checkpoints that decide, hold, return or stop each project. Projects link to technologies and never move a ring
+- **Process-agnostic** — the method is a versioned file the organisation edits (outline editor and visual canvas) or imports; Nodus ships one generic five-phase example. Methods support tracks and decision paths, and a new version upgrades or migrates running projects
+- **Teams and decisions** — teams decide or review at checkpoints, individually or in decision sessions; self-assessments pass by themselves when no answer needs review and otherwise go to specialist teams, with an objection window in working days
+- **Proposals** — any internal user can propose a project; a writer validates it, guided by the method's intake questions
+- **Help that shows the process** — a generated "How the process works" page at `/projects/method`, help per phase, step and checkpoint written in the method, short illustrated help pages per screen, and help pages administrators can override
+- **Radar links** — project evidence in the ring dialog, a Radar check of where radar and projects disagree, a "has active projects" filter, project activity in cycle reports, and converting an initiative into a project
+
+Off by default, and invisible to public readers. See [`docs/funnel.md`](docs/funnel.md) and [`docs/method-format.md`](docs/method-format.md).
 
 ### Authentication & roles
 - **Four roles** — PublicReader, Reader, Writer, Admin — gated at the route level
@@ -104,7 +114,7 @@ See [`docs/methodology.md`](docs/methodology.md) for the underlying tech-radar m
 ## Setup
 
 ### Prerequisites
-- **Python 3.14+** with [`uv`](https://github.com/astral-sh/uv) — install via `curl -LsSf https://astral.sh/uv/install.sh | sh` (or your package manager). `uv` will fetch a matching Python toolchain automatically if your system doesn't have one.
+- **Python 3.14** (not 3.15 yet: a dependency has no 3.15 build, so set `UV_PYTHON=3.14`) with [`uv`](https://github.com/astral-sh/uv) — install via `curl -LsSf https://astral.sh/uv/install.sh | sh` (or your package manager). `uv` will fetch a matching Python toolchain automatically if your system doesn't have one.
 - **Node.js 20+** and **npm 9+** — install via [nvm](https://github.com/nvm-sh/nvm), [fnm](https://github.com/Schniz/fnm), or [nodejs.org](https://nodejs.org/)
 - **GNU Make** — preinstalled on macOS / most Linux distros; on Windows use WSL or `choco install make`
 - **pre-commit** (optional but recommended) — `uv tool install pre-commit`, then `pre-commit install` after cloning
@@ -221,6 +231,11 @@ The command prompts for the password via stdin; it never appears in argv, env va
 - [`deployment.md`](docs/deployment.md) — deployment checklist and operations guide
 - [`docker.md`](docs/docker.md) — Dockerfiles, docker-compose, and the bundled single-container image
 
+**Projects** (`docs/`)
+
+- [`funnel.md`](docs/funnel.md) — the optional Projects capability: enabling, help, methods and versions, teams, permissions, backup
+- [`method-format.md`](docs/method-format.md) — method file format, decision paths, compatible and breaking changes
+
 **Per-module setup**
 
 - [`src/backend/README.md`](src/backend/README.md) — backend setup, env vars, CLI commands
@@ -266,7 +281,7 @@ This project is licensed under the Apache License, Version 2.0 — see [LICENSE]
 
 **Why was this app built?**
 
-For visualization of innovations at TenneT we wanted a tech radar, similar to commercial tools like [Itonics](https://www.itonics-innovation.com/) and others. For this Nodus was built, which is open source and free to use by all.
+We wanted a technology radar that we could run ourselves and adapt to our own way of working. Nodus is the result: open source and free to use by all. TenneT is experimenting with it.
 
 **Was this application [vibe-coded](https://en.wikipedia.org/wiki/Vibe_coding)?**
 

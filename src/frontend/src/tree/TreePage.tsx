@@ -507,7 +507,7 @@ export function TreePage() {
         minHeight: 0,
         height: "100%",
         overflow: "hidden",
-        background: "var(--color-page-background)",
+        background: "var(--neutral-page)",
         fontFamily: "var(--font-family)",
       }}
     >
@@ -564,70 +564,84 @@ export function TreePage() {
       />
 
       <div
-        style={{ flex: 1, minWidth: 0, display: "flex", position: "relative" }}
+        style={{
+          flex: 1,
+          minWidth: 0,
+          display: "flex",
+          flexDirection: "column",
+        }}
       >
-        {mode === "deps" && !anchorTopicId ? (
-          <EmptyState>
-            Pick an anchor technology to trace its dependencies — search for one
-            in the sidebar, or double-click a node in the Groups view.
-          </EmptyState>
-        ) : layout && layout.nodes.length > 0 ? (
-          <TreeView
-            layout={layout}
-            data={data}
-            columnWidths={columnWidths}
-            onColumnWidthChange={handleColumnWidth}
-            selectedTopicId={selected?.topic_id ?? null}
-            anchorTopicId={anchorTopicId}
-            onSelect={handleSelect}
-            onAnchor={handleAnchor}
-            onFocus={handleFocus}
-            onToggleBranch={toggleBranch}
-            picking={pickingFocus}
-            onPickingChange={setPickingFocus}
-            onZoomChange={handleZoom}
-            controlsRef={controlsRef}
-            svgRef={svgRef}
-          />
-        ) : (
-          <EmptyState>
-            Nothing matches the current filters. Reset them in the sidebar to
-            see the full tree.
-          </EmptyState>
-        )}
-
         {layout && layout.nodes.length > 0 && (
           <TreeLegend layout={layout} data={data} />
         )}
+        <div
+          style={{
+            flex: 1,
+            minWidth: 0,
+            minHeight: 0,
+            display: "flex",
+            position: "relative",
+          }}
+        >
+          {mode === "deps" && !anchorTopicId ? (
+            <EmptyState>
+              Pick an anchor technology to trace its dependencies: search for
+              one in the sidebar, or double-click a node in the Groups view.
+            </EmptyState>
+          ) : layout && layout.nodes.length > 0 ? (
+            <TreeView
+              layout={layout}
+              data={data}
+              columnWidths={columnWidths}
+              onColumnWidthChange={handleColumnWidth}
+              selectedTopicId={selected?.topic_id ?? null}
+              anchorTopicId={anchorTopicId}
+              onSelect={handleSelect}
+              onAnchor={handleAnchor}
+              onFocus={handleFocus}
+              onToggleBranch={toggleBranch}
+              picking={pickingFocus}
+              onPickingChange={setPickingFocus}
+              onZoomChange={handleZoom}
+              controlsRef={controlsRef}
+              svgRef={svgRef}
+            />
+          ) : (
+            <EmptyState>
+              Nothing matches the current filters. Reset them in the sidebar to
+              see the full tree.
+            </EmptyState>
+          )}
 
-        {openGroup && (
-          <GroupPanel
-            name={openGroup.name}
-            slug={openGroup.slug}
-            description={openGroup.description}
-            scope={openGroup.scope}
-            memberCount={memberCount(openGroup.topicId)}
-            collapsed={!expanded.has(openGroup.topicId)}
-            onToggleBranch={() =>
-              toggleBranch({ topicId: openGroup.topicId } as PositionedNode)
-            }
-            onFocus={() => {
-              setFocusSlug(openGroup.slug || openGroup.topicId);
-              setFocusScope("subtree");
-              setExpanded((prev) => new Set(prev).add(openGroup.topicId));
-              setOpenGroupId(null);
-            }}
-            onClose={() => setOpenGroupId(null)}
-          />
-        )}
+          {openGroup && (
+            <GroupPanel
+              name={openGroup.name}
+              slug={openGroup.slug}
+              description={openGroup.description}
+              scope={openGroup.scope}
+              memberCount={memberCount(openGroup.topicId)}
+              collapsed={!expanded.has(openGroup.topicId)}
+              onToggleBranch={() =>
+                toggleBranch({ topicId: openGroup.topicId } as PositionedNode)
+              }
+              onFocus={() => {
+                setFocusSlug(openGroup.slug || openGroup.topicId);
+                setFocusScope("subtree");
+                setExpanded((prev) => new Set(prev).add(openGroup.topicId));
+                setOpenGroupId(null);
+              }}
+              onClose={() => setOpenGroupId(null)}
+            />
+          )}
 
-        {mode === "groups" && !ungroupedAsRoots && (
-          <UngroupedTray
-            nodes={ungrouped}
-            data={data}
-            onSelect={(entry) => setSelected(entry)}
-          />
-        )}
+          {mode === "groups" && !ungroupedAsRoots && (
+            <UngroupedTray
+              nodes={ungrouped}
+              data={data}
+              onSelect={(entry) => setSelected(entry)}
+            />
+          )}
+        </div>
       </div>
 
       <DetailPanel

@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Layout } from "./shared/Layout";
 import { AuthCallbackPage } from "./shared/AuthCallbackPage";
@@ -21,17 +22,43 @@ import { SegmentsPage } from "./manage/SegmentsPage";
 import { GroupsPage } from "./manage/GroupsPage";
 import { PersonsPage } from "./manage/PersonsPage";
 import { UsersPage } from "./manage/UsersPage";
+import { TeamsPage } from "./manage/TeamsPage";
+import { StrategicPrioritiesPage } from "./manage/StrategicPrioritiesPage";
 import { VisibilityPage } from "./manage/VisibilityPage";
+import { ProcessPage } from "./manage/ProcessPage";
 import { BackupPage } from "./manage/BackupPage";
+import { BrandingPage } from "./manage/BrandingPage";
+import { BrandProvider } from "./shared/BrandProvider";
 import { ImportPage } from "./manage/ImportPage";
+import { HelpPagesPage } from "./manage/HelpPagesPage";
 import { GuidePage } from "./guide/GuidePage";
 import { TreePage } from "./tree/TreePage";
+import { FunnelPage } from "./funnel/FunnelPage";
+import { LoadingState } from "./shared/LoadingState";
+
+const MethodOverviewPage = lazy(() => import("./funnel/MethodOverviewPage"));
+const ProjectPage = lazy(() => import("./funnel/ProjectPage"));
+const AssessmentPage = lazy(() => import("./funnel/AssessmentPage"));
+const ReviewPage = lazy(() => import("./funnel/ReviewPage"));
+const ProposePage = lazy(() => import("./funnel/ProposePage"));
+const DecisionSessionPage = lazy(() => import("./funnel/DecisionSessionPage"));
+const ProcessEditorPage = lazy(
+  () => import("./manage/process-editor/ProcessEditorPage"),
+);
 
 /**
  * Routes wrapper that resets the route-level ErrorBoundary on navigation —
  * if the user navigates away from a broken page, the new page renders fresh
  * instead of inheriting the old error.
  */
+function LegacyFunnelRedirect() {
+  const location = useLocation();
+  const target = location.pathname.replace(/^\/funnel/, "/projects");
+  return (
+    <Navigate to={`${target}${location.search}${location.hash}`} replace />
+  );
+}
+
 function RoutedContent() {
   const location = useLocation();
   return (
@@ -72,12 +99,118 @@ function RoutedContent() {
             </CapabilityRoute>
           }
         />
+        <Route
+          path="/projects"
+          element={
+            <CapabilityRoute capability="canViewFunnel">
+              <FunnelPage />
+            </CapabilityRoute>
+          }
+        />
+        <Route
+          path="/projects/propose"
+          element={
+            <CapabilityRoute capability="canViewFunnel">
+              <div style={{ height: "100%", overflowY: "auto" }}>
+                <Suspense fallback={<LoadingState block />}>
+                  <ProposePage />
+                </Suspense>
+              </div>
+            </CapabilityRoute>
+          }
+        />
+        <Route
+          path="/projects/proposals/:id"
+          element={
+            <CapabilityRoute capability="canViewFunnel">
+              <div style={{ height: "100%", overflowY: "auto" }}>
+                <Suspense fallback={<LoadingState block />}>
+                  <ProposePage />
+                </Suspense>
+              </div>
+            </CapabilityRoute>
+          }
+        />
+        <Route
+          path="/projects/sessions/:id"
+          element={
+            <CapabilityRoute capability="canViewFunnel">
+              <div style={{ height: "100%", overflowY: "auto" }}>
+                <Suspense fallback={<LoadingState block />}>
+                  <DecisionSessionPage />
+                </Suspense>
+              </div>
+            </CapabilityRoute>
+          }
+        />
+        <Route
+          path="/projects/:identifier/assess/:checkpointKey"
+          element={
+            <CapabilityRoute capability="canViewFunnel">
+              <div style={{ height: "100%", overflowY: "auto" }}>
+                <Suspense fallback={<LoadingState block />}>
+                  <AssessmentPage />
+                </Suspense>
+              </div>
+            </CapabilityRoute>
+          }
+        />
+        <Route
+          path="/projects/:identifier/review/:attemptId"
+          element={
+            <CapabilityRoute capability="canViewFunnel">
+              <div style={{ height: "100%", overflowY: "auto" }}>
+                <Suspense fallback={<LoadingState block />}>
+                  <ReviewPage />
+                </Suspense>
+              </div>
+            </CapabilityRoute>
+          }
+        />
+        <Route
+          path="/projects/method"
+          element={
+            <CapabilityRoute capability="canViewFunnel">
+              <div style={{ height: "100%", overflowY: "auto" }}>
+                <Suspense fallback={<LoadingState block />}>
+                  <MethodOverviewPage />
+                </Suspense>
+              </div>
+            </CapabilityRoute>
+          }
+        />
+        <Route
+          path="/projects/:identifier"
+          element={
+            <CapabilityRoute capability="canViewFunnel">
+              <div style={{ height: "100%", overflowY: "auto" }}>
+                <Suspense fallback={<LoadingState block />}>
+                  <ProjectPage />
+                </Suspense>
+              </div>
+            </CapabilityRoute>
+          }
+        />
+        <Route path="/funnel/*" element={<LegacyFunnelRedirect />} />
+        <Route path="/funnel" element={<LegacyFunnelRedirect />} />
         {/* /manage/technologies merged into /list. The redirect is kept on
             the outer path too so any deep link "/manage/technologies?..."
             forwards cleanly. */}
         <Route
           path="/manage/technologies"
           element={<Navigate to="/list" replace />}
+        />
+        <Route
+          path="/manage/process/:key/edit"
+          element={
+            <ProtectedRoute requireRole="admin" redirectTo="/manage/cycles">
+              <div style={{ height: "100%", overflowY: "auto" }}>
+                <Suspense fallback={<LoadingState block />}>
+                  <ProcessEditorPage />
+                </Suspense>
+              </div>
+            </ProtectedRoute>
+          }
         />
         <Route
           path="/manage"
@@ -101,10 +234,34 @@ function RoutedContent() {
           <Route path="groups" element={<GroupsPage />} />
           <Route path="persons" element={<PersonsPage />} />
           <Route
+            path="process"
+            element={
+              <ProtectedRoute requireRole="admin" redirectTo="/manage/cycles">
+                <ProcessPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
             path="users"
             element={
               <ProtectedRoute requireRole="admin" redirectTo="/manage/cycles">
                 <UsersPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="strategic-priorities"
+            element={
+              <ProtectedRoute requireRole="admin" redirectTo="/manage/cycles">
+                <StrategicPrioritiesPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="teams"
+            element={
+              <ProtectedRoute requireRole="admin" redirectTo="/manage/cycles">
+                <TeamsPage />
               </ProtectedRoute>
             }
           />
@@ -124,6 +281,22 @@ function RoutedContent() {
               </ProtectedRoute>
             }
           />
+          <Route
+            path="branding"
+            element={
+              <ProtectedRoute requireRole="admin" redirectTo="/manage/cycles">
+                <BrandingPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="help/*"
+            element={
+              <ProtectedRoute requireRole="admin" redirectTo="/manage/cycles">
+                <HelpPagesPage />
+              </ProtectedRoute>
+            }
+          />
           <Route path="import" element={<ImportPage />} />
           <Route path="api" element={<ApiPage />} />
         </Route>
@@ -135,23 +308,25 @@ function RoutedContent() {
 export function App() {
   return (
     <AuthProvider>
-      <ExportProvider>
-        <AddActionProvider>
-          <DemoModeProvider>
-            <RadarCycleProvider>
-              <ConfirmProvider>
-                <HelpProvider>
-                  <ErrorBoundary name="root">
-                    <Layout>
-                      <RoutedContent />
-                    </Layout>
-                  </ErrorBoundary>
-                </HelpProvider>
-              </ConfirmProvider>
-            </RadarCycleProvider>
-          </DemoModeProvider>
-        </AddActionProvider>
-      </ExportProvider>
+      <BrandProvider>
+        <ExportProvider>
+          <AddActionProvider>
+            <DemoModeProvider>
+              <RadarCycleProvider>
+                <ConfirmProvider>
+                  <HelpProvider>
+                    <ErrorBoundary name="root">
+                      <Layout>
+                        <RoutedContent />
+                      </Layout>
+                    </ErrorBoundary>
+                  </HelpProvider>
+                </ConfirmProvider>
+              </RadarCycleProvider>
+            </DemoModeProvider>
+          </AddActionProvider>
+        </ExportProvider>
+      </BrandProvider>
     </AuthProvider>
   );
 }

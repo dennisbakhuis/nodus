@@ -1,0 +1,139 @@
+.how {
+  font-family: var(--font-family);
+  font-size: var(--font-size-sm);
+  color: var(--neutral-ink);
+  border-bottom: var(--rule);
+}
+
+.howDetails > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-md);
+  cursor: pointer;
+  list-style: none;
+  font-size: var(--font-size-body);
+  color: var(--brand-link);
+}
+
+.howDetails > summary::-webkit-details-marker {
+  display: none;
+}
+
+.howDetails > summary::before {
+  content: "";
+  flex: none;
+  width: 12px;
+  height: 12px;
+  background: var(--neutral-ink-muted);
+  -webkit-mask: var(--icon-chevron-right) center / 12px 12px no-repeat;
+  mask: var(--icon-chevron-right) center / 12px 12px no-repeat;
+  transition: transform var(--transition-fast);
+}
+
+.howDetails[open] > summary::before {
+  transform: rotate(90deg);
+}
+
+.howDetails > summary:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.howDetails > summary:focus-visible {
+  outline: 2px solid var(--brand-link);
+  outline-offset: 2px;
+}
+
+.howBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-1) 0 var(--space-4) 20px;
+}
+
+.howHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-5);
+}
+
+.howLink {
+  color: var(--brand-link);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.howHide {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--neutral-ink-muted);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.howHide:hover {
+  color: var(--brand-link);
+}
+
+.howList {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: var(--space-3) var(--space-6);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-width: 1040px;
+}
+
+.howItem {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  line-height: 1.4;
+}
+
+.howIcon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+}
+
+.iconPhase,
+.iconStep,
+.iconDecision {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  box-sizing: border-box;
+  border-radius: var(--radius-sm);
+  font-size: 10px;
+  font-weight: var(--font-weight-semibold);
+}
+
+.iconPhase {
+  background: var(--brand-primary);
+  color: var(--brand-on-primary);
+}
+
+.iconStep {
+  border: 1px solid var(--neutral-ink);
+  background: var(--neutral-page);
+  color: var(--neutral-ink);
+}
+
+.iconDecision {
+  border: 1px solid var(--color-success);
+  background: var(--neutral-page);
+  color: var(--color-success-text);
+}

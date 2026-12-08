@@ -23,13 +23,13 @@ export function CycleColorPicker({
             role="radio"
             aria-checked={active}
             disabled={disabled}
-            className={`${styles.presetBtn} ${active ? styles.presetBtnActive : ""}`}
+            className="nd-choice"
             onClick={() => onChange(theme.key)}
           >
             <span
-              className={styles.swatch}
+              className="nd-choice__swatch"
               style={{ background: theme.labelText }}
-              aria-hidden
+              aria-hidden="true"
             />
             {theme.label}
           </button>

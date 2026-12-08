@@ -1,0 +1,175 @@
+.tools {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.picker {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: var(--z-dropdown);
+  display: flex;
+  flex-direction: column;
+  min-width: 200px;
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+}
+
+.pickerRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 28px;
+  font-size: var(--type-label);
+  color: var(--neutral-ink);
+  cursor: pointer;
+}
+
+.pickerRow input {
+  accent-color: var(--brand-primary);
+}
+
+table.table {
+  font-size: var(--type-label);
+}
+
+/* The page scrolls, not the wrapper, so the header row can stick to it. */
+div.tableWrap {
+  overflow: visible;
+}
+
+.table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  box-shadow: inset 0 -1px 0 var(--table-head-rule);
+}
+
+.td {
+  white-space: nowrap;
+}
+
+.wrap {
+  white-space: normal;
+}
+
+.right {
+  text-align: right;
+}
+
+.sortButton {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.sortButton:focus-visible {
+  outline: 2px solid var(--brand-link);
+  outline-offset: 2px;
+}
+
+.sortGlyph {
+  display: inline-flex;
+  width: 12px;
+}
+
+.row:focus-visible {
+  outline: 2px solid var(--brand-link);
+  outline-offset: -2px;
+}
+
+.id {
+  white-space: nowrap;
+  color: var(--neutral-ink-muted);
+}
+
+.title {
+  color: var(--neutral-ink);
+  font-weight: var(--font-weight-medium);
+}
+
+.title:hover {
+  color: var(--brand-link);
+}
+
+.nextStep {
+  min-width: 160px;
+}
+
+.muted {
+  color: var(--neutral-ink-muted);
+}
+
+@media (max-width: 800px) {
+  .table,
+  .table tbody,
+  .table tr,
+  .table td {
+    display: block;
+  }
+
+  .table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .row {
+    padding: var(--space-2) 0;
+    border-bottom: 1px solid var(--neutral-hairline);
+  }
+
+  .table .td {
+    white-space: normal;
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: 2px 0;
+    border-bottom: none;
+    text-align: left;
+  }
+
+  .td::before {
+    content: attr(data-label);
+    flex: none;
+    min-width: 96px;
+    font-size: var(--font-size-xs);
+    color: var(--neutral-ink-muted);
+  }
+
+  .nextStep {
+    min-width: 0;
+  }
+
+  .picker {
+    right: auto;
+    left: 0;
+  }
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.decision {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}

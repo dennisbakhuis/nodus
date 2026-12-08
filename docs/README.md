@@ -13,6 +13,11 @@ Nodus is a generic Technology Radar webapp.
 - [`ring-placement.md`](ring-placement.md) — translating an assessment into a ring recommendation (Invest / Pilot / Explore / Monitor).
 - [`assessment-api.md`](assessment-api.md) — API reference for creating factsheet versions and assessments, and for setting the ring.
 
+## Projects
+
+- [`funnel.md`](funnel.md) — operator guide to the optional Projects capability (`/projects`): enabling it, help and the process overview, methods and versions, decision paths, teams, permissions, proposals, reviews, the Radar check, backup.
+- [`method-format.md`](method-format.md) — reference for the method file format (phases, steps, checkpoints, decision paths, roles, self-assessments, intake, compatible and breaking changes).
+
 ## Operations
 
 - [`auth.md`](auth.md) — authentication modes (disabled, local, Entra SSO) and the four roles.

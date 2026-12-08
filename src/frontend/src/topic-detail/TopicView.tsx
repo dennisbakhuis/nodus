@@ -32,6 +32,21 @@ import {
   type PersonReadManagement,
 } from "../manage/types";
 import type { TopicDetailNested } from "./types";
+import { Link, Navigate } from "react-router-dom";
+import { LinkedProjectsList } from "../funnel/LinkedProjectsList";
+import {
+  ConvertInitiativeDialog,
+  type ConvertibleInitiative,
+} from "../funnel/ConvertInitiativeDialog";
+import type { InitiativeProjectRef } from "../funnel/radarTypes";
+import { useAuth } from "../shared/AuthContext";
+import { useFunnelAccess } from "../shared/CapabilityRoute";
+import { projectPath, proposePath } from "../funnel/paths";
+import { Button } from "../shared/Button";
+import { Icon } from "../shared/Icon";
+import { RingBadge } from "../shared/RingBadge";
+import { themeByKey } from "../radar/segmentThemes";
+import css from "./TopicDetail.module.css";
 
 function AutoGrowTextarea({
   style,
@@ -133,13 +148,6 @@ type Props = {
   }>;
 };
 
-const RING_BADGE_COLORS: Record<string, string> = {
-  Invest: "var(--color-ring-invest)",
-  Pilot: "var(--color-ring-trial)",
-  Explore: "var(--color-ring-assess)",
-  Monitor: "var(--color-ring-watch)",
-};
-
 const MOVEMENT_LABELS: Record<string, string> = {
   new: "New this cycle",
   promoted: "Promoted",
@@ -162,6 +170,16 @@ export function TopicView({
   inlineEdit,
   movements,
 }: Props) {
+  const funnelAccess = useFunnelAccess();
+  const { isWriter } = useAuth();
+  const [convertedTo, setConvertedTo] = useState<string | null>(null);
+  const [convertTarget, setConvertTarget] =
+    useState<ConvertibleInitiative | null>(null);
+  const linkedProjects = detail.linked_projects ?? [];
+  const projectsNode =
+    funnelAccess.canView && linkedProjects.length > 0 ? (
+      <LinkedProjectsList projects={linkedProjects} />
+    ) : null;
   const events = movements ?? detail.recent_events;
   const heroImageId =
     (detail.technology?.["hero_image_id"] as string | null | undefined) ?? null;
@@ -189,16 +207,97 @@ export function TopicView({
 
   const technologyId =
     (detail.technology?.["id"] as string | undefined) ?? null;
+  const initiativeProjects = new Map<string, InitiativeProjectRef>();
+  const rawInitiatives = (
+    detail as {
+      initiatives?: Array<{
+        id: string;
+        project?: InitiativeProjectRef | null;
+      }>;
+    }
+  ).initiatives;
+  for (const row of rawInitiatives ?? []) {
+    if (row.project) initiativeProjects.set(row.id, row.project);
+  }
   const initiativesNode = technologyId ? (
-    <InitiativeEditor
-      technologyId={technologyId}
-      editable={Boolean(inlineEdit)}
-    />
+    <>
+      <InitiativeEditor
+        technologyId={technologyId}
+        editable={Boolean(inlineEdit)}
+        renderItemExtra={
+          funnelAccess.canView
+            ? (item) => {
+                const project = initiativeProjects.get(item.id);
+                if (project) {
+                  return (
+                    <p
+                      style={{
+                        margin: "var(--space-2) 0 0 0",
+                        fontSize: "var(--font-size-sm)",
+                      }}
+                    >
+                      Project:{" "}
+                      <Link to={projectPath(project.identifier)}>
+                        {project.identifier} {project.title}
+                      </Link>
+                    </p>
+                  );
+                }
+                if (!isWriter) return null;
+                return (
+                  <p style={{ margin: "var(--space-2) 0 0 0" }}>
+                    <button
+                      type="button"
+                      className="nd-action"
+                      onClick={() => setConvertTarget(item)}
+                      aria-label={`Convert initiative ${item.title} to project`}
+                    >
+                      Convert to project…
+                    </button>
+                  </p>
+                );
+              }
+            : undefined
+        }
+      />
+      {funnelAccess.canView && (
+        <ConvertInitiativeDialog
+          open={convertTarget !== null}
+          initiative={convertTarget}
+          onClose={() => setConvertTarget(null)}
+          onConverted={(identifier) => {
+            setConvertTarget(null);
+            setConvertedTo(identifier);
+          }}
+        />
+      )}
+      {convertedTo && <Navigate to={projectPath(convertedTo)} />}
+    </>
   ) : null;
+
+  const proposeNode =
+    funnelAccess.canView && technologyId ? (
+      <div style={{ marginBottom: "var(--space-6)" }}>
+        <Link
+          to={`${proposePath()}?technology=${encodeURIComponent(technologyId)}&name=${encodeURIComponent(String(detail.topic["canonical_name"] ?? ""))}`}
+          className="nd-btn nd-btn--secondary"
+          style={{
+            height: "var(--control-sm)",
+            padding: "0 var(--space-3)",
+            fontSize: "var(--font-size-sm)",
+            textDecoration: "none",
+          }}
+        >
+          Propose a project from this technology
+        </Link>
+      </div>
+    ) : null;
 
   const main = (
     <>
       {factsheetNode}
+      {projectsNode}
+      {proposeNode}
       {initiativesNode}
       {peerRefsNode}
     </>
@@ -314,6 +413,8 @@ export function TopicView({
                 />
               )}
           <MovementTimeline events={events} />
+          {projectsNode}
+          {proposeNode}
           {initiativesNode}
           {peerRefsNode}
           {detail.created_by && (
@@ -331,15 +432,7 @@ function CreatedByFooter({
   createdBy: NonNullable<TopicDetailNested["created_by"]>;
 }) {
   return (
-    <div
-      style={{
-        marginTop: "var(--space-4)",
-        paddingTop: "var(--space-3)",
-        borderTop: "1px solid var(--color-border, rgba(0,0,0,0.08))",
-        fontSize: 12,
-        color: "var(--color-muted-text)",
-      }}
-    >
+    <div className={css.footer}>
       Created by {createdBy.full_name || createdBy.username}
     </div>
   );
@@ -356,7 +449,6 @@ function _normaliseAlias(s: string): string {
 
 export function AliasChipRow({
   aliases,
-  variant = "dark",
   exclude,
 }: {
   aliases: Array<{ alias_name: string }>;
@@ -374,29 +466,10 @@ export function AliasChipRow({
     return true;
   });
   if (filtered.length === 0) return null;
-  const isDark = variant === "dark";
   return (
-    <div
-      style={{
-        display: "flex",
-        flexWrap: "wrap",
-        gap: "4px",
-      }}
-    >
+    <div className={css.tags}>
       {filtered.map((a) => (
-        <span
-          key={a.alias_name}
-          style={{
-            fontSize: "11px",
-            padding: "3px 10px",
-            borderRadius: "10px",
-            background: isDark ? "rgba(255,255,255,0.12)" : "rgba(0,0,0,0.06)",
-            color: isDark ? "rgba(255,255,255,0.8)" : "var(--color-muted-text)",
-            border: isDark
-              ? "1px solid rgba(255,255,255,0.18)"
-              : "1px solid var(--color-border)",
-          }}
-        >
+        <span key={a.alias_name} className="nd-tag">
           {a.alias_name}
         </span>
       ))}
@@ -418,11 +491,7 @@ function HeaderBadges({
     if (detail.aliases.length === 0) return null;
     return (
       <div style={{ marginBottom: "var(--space-4)" }}>
-        <AliasChipRow
-          aliases={detail.aliases}
-          variant="light"
-          exclude={canonicalName}
-        />
+        <AliasChipRow aliases={detail.aliases} exclude={canonicalName} />
       </div>
     );
   }
@@ -434,83 +503,40 @@ function HeaderBadges({
   );
   return (
     <div style={{ marginBottom: "var(--space-4)" }}>
-      {detail.aliases.length > 0 && (
-        <div style={{ marginBottom: "var(--space-2)" }}>
-          <AliasChipRow
-            aliases={detail.aliases}
-            variant="light"
-            exclude={canonicalName}
-          />
-        </div>
-      )}
-      <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
-        {ring && (
-          <span
-            style={{
-              background:
-                RING_BADGE_COLORS[ring.name] ?? "var(--color-dark-blue)",
-              color: "white",
-              fontSize: "11px",
-              padding: "3px 10px",
-              borderRadius: "10px",
-              fontWeight: "var(--font-weight-bold)",
-              letterSpacing: "0.02em",
-              textTransform: "uppercase",
-            }}
-          >
-            {ring.name}
-          </span>
-        )}
+      <div className={css.meta}>
+        {ring && <RingBadge ring={ring.name} />}
         {segment && (
           <span
-            style={{
-              background: "var(--color-page-background)",
-              color: "var(--color-dark-text)",
-              fontSize: "11px",
-              padding: "3px 10px",
-              borderRadius: "10px",
-              border: "1px solid var(--color-border)",
-            }}
+            className="nd-status"
+            data-tone="segment"
+            style={
+              {
+                "--mark": themeByKey(segment.theme_key).dot,
+              } as React.CSSProperties
+            }
           >
             {segment.name}
           </span>
         )}
         {radarContext.entry.movement &&
           radarContext.entry.movement !== "unchanged" && (
-            <span
-              style={{
-                background: "var(--color-page-background)",
-                color: "var(--color-muted-text)",
-                fontSize: "11px",
-                padding: "3px 10px",
-                borderRadius: "10px",
-                border: "1px solid var(--color-border)",
-              }}
-            >
+            <span className="nd-status" data-tone="quiet">
               {MOVEMENT_LABELS[radarContext.entry.movement] ??
                 radarContext.entry.movement}
             </span>
           )}
       </div>
+      {detail.aliases.length > 0 && (
+        <div style={{ marginTop: "var(--space-2)" }}>
+          <AliasChipRow aliases={detail.aliases} exclude={canonicalName} />
+        </div>
+      )}
     </div>
   );
 }
 
 function SectionHeading({ children }: { children: React.ReactNode }) {
-  return (
-    <h3
-      style={{
-        margin: "0 0 var(--space-2) 0",
-        fontSize: "13px",
-        fontWeight: "var(--font-weight-bold)",
-        color: "var(--color-dark-blue)",
-        textTransform: "uppercase",
-        letterSpacing: "0.05em",
-      }}
-    >
-      {children}
-    </h3>
-  );
+  return <h3 className={css.heading}>{children}</h3>;
 }
 
 function FactsheetContent({
@@ -520,9 +546,9 @@ function FactsheetContent({
 }) {
   const fields: [string, string][] = [
     ["Description", "description"],
-    ["Key Players", "key_players"],
-    ["Recommended Next Steps", "recommended_next_steps"],
-    ["Current Challenges", "current_challenges"],
+    ["Key players", "key_players"],
+    ["Recommended next steps", "recommended_next_steps"],
+    ["Current challenges", "current_challenges"],
   ];
 
   const links = parsePublicationLinks(factsheet["publication_links"]);
@@ -535,45 +561,30 @@ function FactsheetContent({
         const cleaned = cleanText(String(raw));
         if (!cleaned) return null;
         return (
-          <section key={key} style={{ marginBottom: "var(--space-5)" }}>
+          <section key={key} className={css.section}>
             <SectionHeading>{label}</SectionHeading>
             <FactsheetMarkdown source={cleaned} />
           </section>
         );
       })}
       {links.length > 0 && (
-        <section style={{ marginBottom: "var(--space-5)" }}>
-          <SectionHeading>Publication Links</SectionHeading>
-          <ul
-            style={{
-              listStyle: "none",
-              margin: 0,
-              padding: 0,
-              display: "flex",
-              flexDirection: "column",
-              gap: 4,
-            }}
-          >
+        <section className={css.section}>
+          <SectionHeading>Publication links</SectionHeading>
+          <ul className={css.linkList}>
             {links.map((l, i) => (
-              <li key={i} style={{ fontSize: "var(--font-size-body)" }}>
+              <li key={i}>
                 <a
                   href={l.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  style={{
-                    color: "var(--color-dark-blue)",
-                    textDecoration: "underline",
-                  }}
+                  className={css.textLink}
                 >
                   {l.description?.trim() ? l.description : l.url}
                 </a>
                 {l.description?.trim() && (
                   <span
-                    style={{
-                      marginLeft: 8,
-                      color: "var(--color-muted-text)",
-                      fontSize: 12,
-                    }}
+                    className={css.rowMeta}
+                    style={{ marginLeft: "var(--space-2)" }}
                   >
                     {l.url}
                   </span>
@@ -619,17 +630,18 @@ function PersonsSection({
   persons: TopicDetailNested["persons"];
 }) {
   return (
-    <section style={{ marginBottom: "var(--space-5)" }}>
+    <section className={css.section}>
       <SectionHeading>People</SectionHeading>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-2)" }}>
+      <ul className={css.rows}>
         {persons.map((link) => (
-          <PersonChip
+          <li
             key={link.link_id ?? `${link.person.id}-${link.link_role}`}
-            person={link.person}
-            linkRole={link.link_role}
-          />
+            className={css.row}
+          >
+            <PersonChip person={link.person} linkRole={link.link_role} />
+          </li>
         ))}
-      </div>
+      </ul>
     </section>
   );
 }
@@ -740,82 +752,75 @@ function PeopleEditor({
     }
   }
 
-  const chipStyle: React.CSSProperties = {
-    display: "inline-flex",
-    alignItems: "center",
-    gap: 6,
-    background: "var(--color-page-background)",
-    border: "1px solid var(--color-border)",
-    borderRadius: "var(--radius-md)",
-    padding: "4px 10px",
-    fontSize: "12px",
-    color: "var(--color-dark-text)",
-  };
+  function closePicker() {
+    setPickerOpen(false);
+    setSearch("");
+    setResults([]);
+    setError(null);
+    setCreateDraft(null);
+  }
+
+  function draftField(
+    label: string,
+    key: keyof CreatePersonDraft,
+    type: "text" | "email" = "text",
+  ) {
+    return (
+      <label className="nd-field">
+        <span className="nd-field__label">{label}</span>
+        <input
+          type={type}
+          className="nd-input"
+          value={createDraft?.[key] ?? ""}
+          onChange={(e) =>
+            setCreateDraft((d) => (d ? { ...d, [key]: e.target.value } : d))
+          }
+        />
+      </label>
+    );
+  }
 
   return (
-    <section style={{ marginBottom: "var(--space-5)" }}>
-      <SectionHeading>People</SectionHeading>
-      <div
-        style={{
-          display: "flex",
-          flexWrap: "wrap",
-          gap: "var(--space-2)",
-          alignItems: "center",
-        }}
-      >
-        {persons.map((link) => (
-          <span
-            key={link.link_id ?? `${link.person.id}-${link.link_role}`}
-            style={chipStyle}
-          >
-            <PersonChip person={link.person} linkRole={link.link_role} />
-            {link.link_id && (
-              <button
-                type="button"
-                onClick={() => void handleUnlink(link.link_id as string)}
-                aria-label={`Remove ${link.person.full_name}`}
-                title="Remove"
-                style={{
-                  background: "none",
-                  border: "none",
-                  color: "var(--color-muted-text)",
-                  cursor: "pointer",
-                  fontSize: "14px",
-                  lineHeight: 1,
-                  padding: 0,
-                }}
-              >
-                ×
-              </button>
-            )}
-          </span>
-        ))}
+    <section className={css.section}>
+      <div className={css.headingRow}>
+        <SectionHeading>People</SectionHeading>
         {!pickerOpen ? (
           <button
             type="button"
+            className="nd-action"
             onClick={() => setPickerOpen(true)}
-            style={{
-              ...chipStyle,
-              cursor: "pointer",
-              borderStyle: "dashed",
-              color: "var(--color-brand-dark-blue)",
-            }}
           >
-            + Add person
+            <Icon name="plus" size={14} />
+            Add person
           </button>
         ) : null}
       </div>
+      {persons.length > 0 && (
+        <ul className={css.rows}>
+          {persons.map((link) => (
+            <li
+              key={link.link_id ?? `${link.person.id}-${link.link_role}`}
+              className={`${css.row} ${css.rowSplit}`}
+            >
+              <PersonChip person={link.person} linkRole={link.link_role} />
+              {link.link_id && (
+                <button
+                  type="button"
+                  onClick={() => void handleUnlink(link.link_id as string)}
+                  aria-label={`Remove ${link.person.full_name}`}
+                  title="Remove"
+                  className={`nd-icon-btn nd-icon-btn--bare ${css.removeBtn}`}
+                >
+                  <Icon name="close" size={14} />
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
 
       {pickerOpen && (
-        <div
-          style={{
-            marginTop: "var(--space-3)",
-            padding: "var(--space-3)",
-            border: "1px solid var(--color-border)",
-            borderRadius: "var(--radius-md)",
-            background: "var(--color-page-background)",
-          }}
-        >
+        <div className={css.well}>
           <div
             style={{
               display: "flex",
@@ -826,21 +831,15 @@ function PeopleEditor({
               minWidth: 0,
             }}
           >
-            <label
-              style={{ fontSize: "12px", color: "var(--color-muted-text)" }}
-            >
+            <label className="nd-label" htmlFor={`people-role-${topicId}`}>
               Role
             </label>
             <select
+              id={`people-role-${topicId}`}
+              className="nd-input"
               value={linkRole}
               onChange={(e) => setLinkRole(e.target.value as PersonLinkRole)}
-              style={{
-                flexShrink: 0,
-                padding: "4px 8px",
-                border: "1px solid var(--color-border)",
-                borderRadius: "var(--radius-sm)",
-                fontSize: "12px",
-              }}
+              style={{ flexShrink: 0 }}
             >
               {PERSON_LINK_ROLES.map((r) => (
                 <option key={r} value={r}>
@@ -850,66 +849,32 @@ function PeopleEditor({
             </select>
             <input
               type="text"
+              className="nd-input"
               placeholder="Search people by name…"
               value={search}
               onChange={(e) => void handleSearch(e.target.value)}
-              style={{
-                flex: "1 1 120px",
-                minWidth: 0,
-                padding: "4px 8px",
-                border: "1px solid var(--color-border)",
-                borderRadius: "var(--radius-sm)",
-                fontSize: "12px",
-                boxSizing: "border-box",
-              }}
+              style={{ flex: "1 1 120px", minWidth: 0 }}
               aria-label="Search people"
             />
-            <button
+            <Button
               type="button"
-              onClick={() => {
-                setPickerOpen(false);
-                setSearch("");
-                setResults([]);
-                setError(null);
-                setCreateDraft(null);
-              }}
-              style={{
-                background: "none",
-                border: "1px solid var(--color-border)",
-                borderRadius: "var(--radius-sm)",
-                padding: "4px 10px",
-                fontSize: "12px",
-                cursor: "pointer",
-              }}
+              variant="secondary"
+              size="sm"
+              onClick={closePicker}
             >
               Cancel
-            </button>
+            </Button>
           </div>
-          {searching && (
-            <p
-              style={{
-                fontSize: "11px",
-                color: "var(--color-muted-text)",
-                margin: 0,
-              }}
-            >
-              Searching…
-            </p>
-          )}
+          {searching && <p className={css.muted}>Searching…</p>}
           {!searching &&
             search.trim() &&
             results.length === 0 &&
             !createDraft && (
-              <p
-                style={{
-                  fontSize: "11px",
-                  color: "var(--color-muted-text)",
-                  margin: 0,
-                }}
-              >
+              <p className={css.muted}>
                 No matches.{" "}
                 <button
                   type="button"
+                  className="nd-action"
                   onClick={() =>
                     setCreateDraft({
                       full_name: search,
@@ -918,15 +883,6 @@ function PeopleEditor({
                       department: "",
                     })
                   }
-                  style={{
-                    background: "none",
-                    border: "none",
-                    color: "var(--color-brand-dark-blue)",
-                    textDecoration: "underline",
-                    cursor: "pointer",
-                    fontSize: "11px",
-                    padding: 0,
-                  }}
                 >
                   Create new person
                 </button>
@@ -936,187 +892,58 @@ function PeopleEditor({
             <div
               style={{
                 marginTop: "var(--space-2)",
-                padding: "var(--space-2)",
-                border: "1px dashed var(--color-border)",
-                borderRadius: "var(--radius-sm)",
-                background: "var(--color-white)",
                 display: "grid",
                 gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)",
                 gap: "var(--space-2)",
                 boxSizing: "border-box",
               }}
             >
-              <label
-                style={{
-                  fontSize: 11,
-                  color: "var(--color-muted-text)",
-                  minWidth: 0,
-                }}
-              >
-                Full name
-                <input
-                  type="text"
-                  value={createDraft.full_name}
-                  onChange={(e) =>
-                    setCreateDraft((d) =>
-                      d ? { ...d, full_name: e.target.value } : d,
-                    )
-                  }
-                  style={{
-                    width: "100%",
-                    padding: "4px 8px",
-                    border: "1px solid var(--color-border)",
-                    borderRadius: "var(--radius-sm)",
-                    fontSize: "12px",
-                    boxSizing: "border-box",
-                  }}
-                />
-              </label>
-              <label
-                style={{
-                  fontSize: 11,
-                  color: "var(--color-muted-text)",
-                  minWidth: 0,
-                }}
-              >
-                Company
-                <input
-                  type="text"
-                  value={createDraft.company}
-                  onChange={(e) =>
-                    setCreateDraft((d) =>
-                      d ? { ...d, company: e.target.value } : d,
-                    )
-                  }
-                  style={{
-                    width: "100%",
-                    padding: "4px 8px",
-                    border: "1px solid var(--color-border)",
-                    borderRadius: "var(--radius-sm)",
-                    fontSize: "12px",
-                    boxSizing: "border-box",
-                  }}
-                />
-              </label>
-              <label
-                style={{
-                  fontSize: 11,
-                  color: "var(--color-muted-text)",
-                  minWidth: 0,
-                }}
-              >
-                Email
-                <input
-                  type="email"
-                  value={createDraft.email}
-                  onChange={(e) =>
-                    setCreateDraft((d) =>
-                      d ? { ...d, email: e.target.value } : d,
-                    )
-                  }
-                  style={{
-                    width: "100%",
-                    padding: "4px 8px",
-                    border: "1px solid var(--color-border)",
-                    borderRadius: "var(--radius-sm)",
-                    fontSize: "12px",
-                    boxSizing: "border-box",
-                  }}
-                />
-              </label>
-              <label
-                style={{
-                  fontSize: 11,
-                  color: "var(--color-muted-text)",
-                  minWidth: 0,
-                }}
-              >
-                Department
-                <input
-                  type="text"
-                  value={createDraft.department}
-                  onChange={(e) =>
-                    setCreateDraft((d) =>
-                      d ? { ...d, department: e.target.value } : d,
-                    )
-                  }
-                  style={{
-                    width: "100%",
-                    padding: "4px 8px",
-                    border: "1px solid var(--color-border)",
-                    borderRadius: "var(--radius-sm)",
-                    fontSize: "12px",
-                    boxSizing: "border-box",
-                  }}
-                />
-              </label>
+              {draftField("Full name", "full_name")}
+              {draftField("Company", "company")}
+              {draftField("Email", "email", "email")}
+              {draftField("Department", "department")}
               <div
                 style={{
                   gridColumn: "1 / -1",
                   display: "flex",
                   flexWrap: "wrap",
-                  gap: 6,
+                  gap: "var(--space-2)",
                   justifyContent: "flex-end",
                   minWidth: 0,
                 }}
               >
-                <button
+                <Button
                   type="button"
+                  variant="secondary"
+                  size="sm"
                   onClick={() => setCreateDraft(null)}
-                  style={{
-                    background: "none",
-                    border: "1px solid var(--color-border)",
-                    borderRadius: "var(--radius-sm)",
-                    padding: "4px 10px",
-                    fontSize: "11px",
-                    cursor: "pointer",
-                  }}
                 >
                   Cancel
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
+                  variant="secondary"
+                  size="sm"
                   onClick={() => void handleCreateAndLink()}
                   disabled={creating}
-                  style={{
-                    background: "var(--color-brand-dark-blue)",
-                    color: "var(--color-white)",
-                    border: "none",
-                    borderRadius: "var(--radius-sm)",
-                    padding: "4px 10px",
-                    fontSize: "11px",
-                    cursor: creating ? "wait" : "pointer",
-                  }}
                 >
-                  {creating ? "Creating…" : "Create & link"}
-                </button>
+                  {creating ? "Creating…" : "Create and link"}
+                </Button>
               </div>
             </div>
           )}
           {results.length > 0 && (
-            <ul
-              style={{
-                listStyle: "none",
-                margin: 0,
-                padding: 0,
-                display: "flex",
-                flexDirection: "column",
-                gap: 4,
-              }}
-            >
+            <ul className={`nd-listbox ${css.plainList}`}>
               {results.map((p) => (
                 <li
                   key={p.id}
+                  className="nd-listbox__option"
                   style={{
-                    display: "flex",
+                    flexDirection: "row",
                     alignItems: "center",
                     justifyContent: "space-between",
-                    gap: 8,
-                    padding: "4px 8px",
-                    border: "1px solid var(--color-border)",
-                    borderRadius: "var(--radius-sm)",
-                    background: "var(--color-white)",
-                    fontSize: "12px",
+                    gap: "var(--space-2)",
+                    cursor: "default",
                   }}
                 >
                   <span
@@ -1128,24 +955,16 @@ function PeopleEditor({
                     }}
                   >
                     {p.full_name}
-                    <span style={{ color: "var(--color-muted-text)" }}>
-                      {" "}
-                      — {p.company}
+                    <span style={{ color: "var(--neutral-ink-muted)" }}>
+                      {", "}
+                      {p.company}
                     </span>
                   </span>
                   <button
                     type="button"
+                    className="nd-action"
                     onClick={() => void handleLink(p.id)}
-                    style={{
-                      flexShrink: 0,
-                      background: "var(--color-brand-dark-blue)",
-                      color: "var(--color-white)",
-                      border: "none",
-                      borderRadius: "var(--radius-sm)",
-                      padding: "3px 10px",
-                      fontSize: "11px",
-                      cursor: "pointer",
-                    }}
+                    style={{ flexShrink: 0 }}
                   >
                     Add
                   </button>
@@ -1157,20 +976,15 @@ function PeopleEditor({
       )}
 
       {error && (
-        <p
-          role="alert"
-          style={{
-            marginTop: "var(--space-2)",
-            color: "var(--color-danger)",
-            fontSize: "12px",
-          }}
-        >
+        <p role="alert" className={css.error}>
           {error}
         </p>
       )}
     </section>
   );
 }
+
+const NOT_SET = "Not set";
 
 function AssessmentSection({
   assessment,
@@ -1189,90 +1003,68 @@ function AssessmentSection({
     [
       "TRL",
       trl
-        ? `${String(trl)}${trlPhase !== "Invalid" ? ` — ${trlPhase}` : ""}`
-        : "—",
+        ? `${String(trl)}${trlPhase !== "Invalid" ? `, ${trlPhase}` : ""}`
+        : NOT_SET,
       notes("trl_notes"),
     ],
     [
-      "Time to Mainstream",
-      String(assessment["time_to_mainstream"] ?? "—"),
+      "Time to mainstream",
+      String(assessment["time_to_mainstream"] ?? NOT_SET),
       notes("time_to_mainstream_notes"),
     ],
     [
-      "Strategic Relevance",
-      String(assessment["strategic_relevance"] ?? "—"),
+      "Strategic relevance",
+      String(assessment["strategic_relevance"] ?? NOT_SET),
       notes("strategic_relevance_notes"),
     ],
     [
-      "Impact Potential",
-      String(assessment["impact_potential"] ?? "—"),
+      "Impact potential",
+      String(assessment["impact_potential"] ?? NOT_SET),
       notes("impact_potential_notes"),
     ],
     [
-      "Implementation Feasibility",
-      String(assessment["implementation_feasibility"] ?? "—"),
+      "Implementation feasibility",
+      String(assessment["implementation_feasibility"] ?? NOT_SET),
       notes("implementation_feasibility_notes"),
     ],
     [
-      "Collaboration Potential",
-      String(assessment["collaboration_potential"] ?? "—"),
+      "Collaboration potential",
+      String(assessment["collaboration_potential"] ?? NOT_SET),
       notes("collaboration_potential_notes"),
     ],
   ];
 
   const hasData = rows.some(
-    ([, v, n]) => (v !== "—" && v !== "None" && v !== "null") || n,
+    ([, v, n]) => (v !== NOT_SET && v !== "None" && v !== "null") || n,
   );
   if (!hasData) return null;
 
   return (
-    <section style={{ marginBottom: "var(--space-5)" }}>
+    <section className={css.section}>
       <SectionHeading>Assessment</SectionHeading>
-      <table
-        style={{ width: "100%", borderCollapse: "collapse", fontSize: "13px" }}
-      >
-        <tbody>
-          {rows.map(([label, value, note]) => (
-            <Fragment key={label}>
-              <tr>
-                <td
-                  style={{
-                    padding: "4px 0",
-                    color: "var(--color-muted-text)",
-                    width: "55%",
-                  }}
-                >
-                  {label}
-                </td>
-                <td
-                  style={{
-                    padding: "4px 0",
-                    color: "var(--color-dark-text)",
-                    fontWeight: "var(--font-weight-medium)",
-                  }}
-                >
-                  {value}
-                </td>
-              </tr>
-              {note && (
-                <tr>
-                  <td
-                    colSpan={2}
-                    style={{
-                      padding: "0 0 8px 0",
-                      color: "var(--color-muted-text)",
-                      fontStyle: "italic",
-                      whiteSpace: "pre-wrap",
-                    }}
-                  >
-                    {note}
-                  </td>
-                </tr>
-              )}
-            </Fragment>
-          ))}
-        </tbody>
-      </table>
+      <dl className={css.facts}>
+        {rows.map(([label, value, note]) => (
+          <div key={label} className={css.fact}>
+            <div className={css.factRow}>
+              <dt className={css.factLabel}>{label}</dt>
+              <dd
+                className={css.factValue}
+                style={
+                  value === NOT_SET
+                    ? {
+                        color: "var(--neutral-ink-muted)",
+                        fontWeight: "var(--font-weight-regular)",
+                      }
+                    : undefined
+                }
+              >
+                {value}
+              </dd>
+            </div>
+            {note && <dd className={css.factNote}>{note}</dd>}
+          </div>
+        ))}
+      </dl>
     </section>
   );
 }
@@ -1297,21 +1089,6 @@ function PartOfSection({
     return null;
   }
 
-  const linkStyle: React.CSSProperties = {
-    background: "none",
-    border: "none",
-    padding: 0,
-    cursor: "pointer",
-    fontFamily: "var(--font-family)",
-    fontSize: "var(--font-size-body)",
-    color: "var(--color-dark-blue)",
-    textAlign: "left",
-    textDecoration: "underline",
-    textUnderlineOffset: "2px",
-    textDecorationColor:
-      "color-mix(in srgb, var(--color-dark-blue) 30%, transparent)",
-  };
-
   function navTo(topicId: string) {
     const target = data.entries.find((e) => e.topic_id === topicId);
     if (target) onNavigate(target);
@@ -1323,129 +1100,59 @@ function PartOfSection({
   }): React.ReactNode {
     const target = data.entries.find((e) => e.topic_id === b.topic_id);
     if (!target) {
-      // Pure-label group with no radar entry to open — render as plain text.
-      return (
-        <span style={{ color: "var(--color-dark-text)" }}>
-          {b.canonical_name}
-        </span>
-      );
+      // Pure-label group with no radar entry to open: render as plain text.
+      return <span>{b.canonical_name}</span>;
     }
     return (
-      <button type="button" style={linkStyle} onClick={() => navTo(b.topic_id)}>
+      <button
+        type="button"
+        className={css.textLink}
+        onClick={() => navTo(b.topic_id)}
+      >
         {b.canonical_name}
       </button>
     );
   }
 
   return (
-    <section style={{ marginBottom: "var(--space-5)" }}>
+    <section className={css.section}>
       <SectionHeading>Part of</SectionHeading>
       {ancestors.length > 0 && (
         <div
+          className={css.crumbs}
           style={{
-            display: "flex",
-            flexWrap: "wrap",
-            alignItems: "center",
-            gap: "var(--space-1)",
             marginBottom:
               children.length > 0 || siblings.length > 0 ? "var(--space-3)" : 0,
           }}
         >
           {ancestors.map((a, i) => (
-            <span
-              key={a.topic_id}
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "var(--space-1)",
-              }}
-            >
+            <Fragment key={a.topic_id}>
               {briefNode(a)}
               {i < ancestors.length - 1 && (
-                <span style={{ color: "var(--color-muted-text)" }}>▸</span>
+                <Icon name="chevron-right" size={12} />
               )}
-            </span>
+            </Fragment>
           ))}
         </div>
       )}
-      {(children.length > 0 || siblings.length > 0) && (
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            gap: "var(--space-3)",
-          }}
-        >
-          {children.length > 0 && (
-            <div
-              style={{
-                borderLeft: "2px solid var(--color-dark-blue)",
-                paddingLeft: "var(--space-4)",
-              }}
-            >
-              <div
-                style={{
-                  fontSize: "11px",
-                  fontWeight: "var(--font-weight-bold)",
-                  color: "var(--color-dark-blue)",
-                  textTransform: "uppercase",
-                  letterSpacing: "0.04em",
-                  marginBottom: "var(--space-1)",
-                }}
-              >
-                Subgroups
-              </div>
-              <ul
-                style={{
-                  listStyle: "none",
-                  margin: 0,
-                  padding: 0,
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: "2px",
-                }}
-              >
-                {children.map((c) => (
-                  <li key={c.topic_id}>{briefNode(c)}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-          {siblings.length > 0 && (
-            <div
-              style={{
-                borderLeft: "2px solid var(--color-muted-text)",
-                paddingLeft: "var(--space-4)",
-              }}
-            >
-              <div
-                style={{
-                  fontSize: "11px",
-                  fontWeight: "var(--font-weight-bold)",
-                  color: "var(--color-muted-text)",
-                  textTransform: "uppercase",
-                  letterSpacing: "0.04em",
-                  marginBottom: "var(--space-1)",
-                }}
-              >
-                Related in group
-              </div>
-              <ul
-                style={{
-                  listStyle: "none",
-                  margin: 0,
-                  padding: 0,
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: "2px",
-                }}
-              >
-                {siblings.map((s) => (
-                  <li key={s.topic_id}>{briefNode(s)}</li>
-                ))}
-              </ul>
-            </div>
-          )}
+      {children.length > 0 && (
+        <div className={css.groupBlock}>
+          <div className={css.subheading}>Subgroups</div>
+          <ul className={css.linkList}>
+            {children.map((c) => (
+              <li key={c.topic_id}>{briefNode(c)}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {siblings.length > 0 && (
+        <div className={css.groupBlock}>
+          <div className={css.subheading}>Related in group</div>
+          <ul className={css.linkList}>
+            {siblings.map((s) => (
+              <li key={s.topic_id}>{briefNode(s)}</li>
+            ))}
+          </ul>
         </div>
       )}
     </section>
@@ -1503,81 +1210,45 @@ function RelationsSection({
   if (orderedKeys.length === 0) return null;
 
   return (
-    <section style={{ marginBottom: "var(--space-5)" }}>
+    <section className={css.section}>
       <SectionHeading>Relations</SectionHeading>
-      <div
-        style={{
-          display: "flex",
-          flexDirection: "column",
-          gap: "var(--space-3)",
-        }}
-      >
-        {orderedKeys.map((key) => {
-          const items = groups.get(key) ?? [];
-          const color =
-            RELATION_GROUP_COLORS[key as RelationGroupKey] ??
-            "var(--color-muted-text)";
-          return (
-            <div
-              key={key}
-              style={{
-                borderLeft: `2px solid ${color}`,
-                paddingLeft: "var(--space-4)",
-              }}
-            >
-              <div
-                style={{
-                  fontSize: "11px",
-                  fontWeight: "var(--font-weight-bold)",
-                  color,
-                  textTransform: "uppercase",
-                  letterSpacing: "0.04em",
-                  marginBottom: "var(--space-1)",
-                }}
-              >
-                {key}
-              </div>
-              <ul
-                style={{
-                  listStyle: "none",
-                  margin: 0,
-                  padding: 0,
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: "2px",
-                }}
-              >
-                {items.map(({ rel, other }) => (
-                  <li key={rel.id}>
-                    <button
-                      type="button"
-                      onClick={() => onNavigate(other)}
-                      style={{
-                        background: "none",
-                        border: "none",
-                        padding: "2px 0",
-                        cursor: "pointer",
-                        fontFamily: "var(--font-family)",
-                        fontSize: "var(--font-size-body)",
-                        color: "var(--color-dark-blue)",
-                        textAlign: "left",
-                        textDecoration: "underline",
-                        textUnderlineOffset: "2px",
-                        textDecorationColor:
-                          "color-mix(in srgb, var(--color-dark-blue) 30%, transparent)",
-                      }}
-                    >
-                      {other.canonical_name}
-                    </button>
-                  </li>
-                ))}
-              </ul>
+      {orderedKeys.map((key) => {
+        const items = groups.get(key) ?? [];
+        const color =
+          RELATION_GROUP_COLORS[key as RelationGroupKey] ??
+          "var(--neutral-rule-control)";
+        return (
+          <div key={key} className={css.groupBlock}>
+            <div className={css.relationLabel}>
+              <span
+                aria-hidden="true"
+                className={css.relationMark}
+                style={{ "--mark": color } as React.CSSProperties}
+              />
+              {sentenceCase(key)}
             </div>
-          );
-        })}
-      </div>
+            <ul className={css.linkList}>
+              {items.map(({ rel, other }) => (
+                <li key={rel.id}>
+                  <button
+                    type="button"
+                    className={css.textLink}
+                    onClick={() => onNavigate(other)}
+                  >
+                    {other.canonical_name}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        );
+      })}
     </section>
   );
+}
+
+function sentenceCase(label: string): string {
+  return label.charAt(0) + label.slice(1).toLowerCase();
 }
 
 function MovementTimeline({
@@ -1587,44 +1258,26 @@ function MovementTimeline({
 }) {
   if (events.length === 0) return null;
   return (
-    <section style={{ marginBottom: "var(--space-5)" }}>
-      <SectionHeading>Movement History</SectionHeading>
-      <ul
-        style={{
-          listStyle: "none",
-          margin: 0,
-          padding: 0,
-          borderLeft: "2px solid var(--color-ring-boundary)",
-          paddingLeft: "var(--space-4)",
-        }}
-      >
+    <section className={css.section}>
+      <SectionHeading>Movement history</SectionHeading>
+      <ul className={css.rows}>
         {events.map((ev) => (
-          <li key={ev.id} style={{ marginBottom: "var(--space-3)" }}>
-            <div
-              style={{
-                fontSize: "11px",
-                color: "var(--color-muted-text)",
-                marginBottom: 2,
-              }}
-            >
-              {new Date(ev.timestamp).toLocaleDateString()} — {ev.event_type}
+          <li key={ev.id} className={css.row}>
+            <div className={css.rowMeta}>
+              {new Date(ev.timestamp).toLocaleDateString()}, {ev.event_type}
             </div>
             {(ev.from_value || ev.to_value) && (
-              <div
-                style={{ fontSize: "12px", color: "var(--color-dark-text)" }}
-              >
-                {ev.from_value ?? "—"} → {ev.to_value ?? "—"}
+              <div className={css.change}>
+                {ev.from_value ?? "None"}
+                <Icon name="arrow-right" size={12} label="to" />
+                {ev.to_value ?? "None"}
               </div>
             )}
-            <div
-              style={{
-                fontSize: "12px",
-                color: "var(--color-muted-text)",
-                fontStyle: "italic",
-              }}
-            >
-              {ev.rationale}
-            </div>
+            {ev.rationale && (
+              <div style={{ color: "var(--neutral-ink-muted)" }}>
+                {ev.rationale}
+              </div>
+            )}
           </li>
         ))}
       </ul>
@@ -1635,38 +1288,24 @@ function MovementTimeline({
 const editTextareaStyle: React.CSSProperties = {
   width: "100%",
   minHeight: "120px",
-  padding: "var(--space-3)",
-  borderRadius: "var(--radius-md)",
-  border: "1px solid var(--color-border-strong)",
-  fontFamily: "var(--font-family)",
-  fontSize: "var(--font-size-body)",
-  lineHeight: 1.5,
-  color: "var(--color-dark-text)",
-  resize: "vertical",
-  background: "var(--color-white)",
+  fontSize: "var(--type-body)",
 };
 
 const editSelectStyle: React.CSSProperties = {
   width: "100%",
-  padding: "6px 8px",
-  borderRadius: "var(--radius-md)",
-  border: "1px solid var(--color-border-strong)",
-  fontFamily: "var(--font-family)",
-  fontSize: "13px",
-  background: "var(--color-white)",
 };
 
 function FactsheetEditFields({ edit }: { edit: InlineEditProps }) {
   const FIELDS: [string, keyof InlineEditForm][] = [
     ["Description", "description"],
-    ["Key Players", "key_players"],
-    ["Recommended Next Steps", "recommended_next_steps"],
-    ["Current Challenges", "current_challenges"],
+    ["Key players", "key_players"],
+    ["Recommended next steps", "recommended_next_steps"],
+    ["Current challenges", "current_challenges"],
   ];
   const summaryLen = edit.values.summary.length;
   return (
     <>
-      <section style={{ marginBottom: "var(--space-5)" }}>
+      <section className={css.section}>
         <SectionHeading>Summary</SectionHeading>
         <input
           type="text"
@@ -1675,18 +1314,16 @@ function FactsheetEditFields({ edit }: { edit: InlineEditProps }) {
           onChange={(e) => edit.onChange({ summary: e.target.value })}
           placeholder="One-line summary (max 120 chars)"
           aria-label="Summary"
-          style={{
-            ...editSelectStyle,
-            width: "100%",
-          }}
+          className="nd-input nd-input--md"
+          style={editSelectStyle}
         />
         <div
           style={{
-            fontSize: 11,
+            fontSize: "var(--font-size-xs)",
             color:
               summaryLen > 110
-                ? "var(--color-danger)"
-                : "var(--color-muted-text)",
+                ? "var(--color-danger-text)"
+                : "var(--neutral-ink-muted)",
             textAlign: "right",
             marginTop: 2,
           }}
@@ -1695,11 +1332,12 @@ function FactsheetEditFields({ edit }: { edit: InlineEditProps }) {
         </div>
       </section>
       {FIELDS.map(([label, key]) => (
-        <section key={key} style={{ marginBottom: "var(--space-5)" }}>
+        <section key={key} className={css.section}>
           <SectionHeading>{label}</SectionHeading>
           <AutoGrowTextarea
             value={edit.values[key]}
             onChange={(e) => edit.onChange({ [key]: e.target.value })}
+            className="nd-input"
             style={editTextareaStyle}
             aria-label={label}
           />
@@ -1728,23 +1366,20 @@ function AssessmentBlock({
   children: React.ReactNode;
 }) {
   return (
-    <div style={{ marginBottom: "var(--space-3)" }}>
-      <div
-        style={{
-          color: "var(--color-muted-text)",
-          fontSize: "12px",
-          fontWeight: "var(--font-weight-medium)",
-          marginBottom: 4,
-        }}
-      >
-        {label}
-      </div>
+    <div className={css.editBlock}>
+      <div className={css.editLabel}>{label}</div>
       {children}
       <AutoGrowTextarea
         value={notesValue}
         onChange={onNotesChange}
-        placeholder="Notes — the reasoning behind this score"
-        style={{ ...editTextareaStyle, minHeight: "72px", marginTop: 4 }}
+        placeholder="Notes: the reasoning behind this score"
+        className="nd-input"
+        style={{
+          ...editTextareaStyle,
+          minHeight: "72px",
+          marginTop: 4,
+          fontSize: "var(--font-size-sm)",
+        }}
         aria-label={`${label} notes`}
       />
     </div>
@@ -1766,11 +1401,11 @@ function AssessmentEditFields({ edit }: { edit: InlineEditProps }) {
   const TTM_OPTIONS = ["", "0-2 yr", "2-5 yr", "5-7 yr", "7-10 yr"];
 
   return (
-    <section style={{ marginBottom: "var(--space-5)" }}>
+    <section className={css.section}>
       <SectionHeading>Assessment</SectionHeading>
       <div style={{ display: "flex", flexDirection: "column" }}>
         <AssessmentBlock
-          label="TRL (1–9)"
+          label="TRL (1 to 9)"
           notesValue={edit.values.trl_notes}
           onNotesChange={update("trl_notes")}
         >
@@ -1780,18 +1415,20 @@ function AssessmentEditFields({ edit }: { edit: InlineEditProps }) {
             max={9}
             value={edit.values.trl}
             onChange={update("trl")}
+            className="nd-input"
             style={editSelectStyle}
             aria-label="TRL"
           />
         </AssessmentBlock>
         <AssessmentBlock
-          label="Time to Mainstream"
+          label="Time to mainstream"
           notesValue={edit.values.time_to_mainstream_notes}
           onNotesChange={update("time_to_mainstream_notes")}
         >
           <select
             value={edit.values.time_to_mainstream}
             onChange={update("time_to_mainstream")}
+            className="nd-input"
             style={editSelectStyle}
             aria-label="Time to mainstream"
           >
@@ -1803,13 +1440,14 @@ function AssessmentEditFields({ edit }: { edit: InlineEditProps }) {
           </select>
         </AssessmentBlock>
         <AssessmentBlock
-          label="Strategic Relevance"
+          label="Strategic relevance"
           notesValue={edit.values.strategic_relevance_notes}
           onNotesChange={update("strategic_relevance_notes")}
         >
           <select
             value={edit.values.strategic_relevance}
             onChange={update("strategic_relevance")}
+            className="nd-input"
             style={editSelectStyle}
             aria-label="Strategic relevance"
           >
@@ -1821,13 +1459,14 @@ function AssessmentEditFields({ edit }: { edit: InlineEditProps }) {
           </select>
         </AssessmentBlock>
         <AssessmentBlock
-          label="Impact Potential"
+          label="Impact potential"
           notesValue={edit.values.impact_potential_notes}
           onNotesChange={update("impact_potential_notes")}
         >
           <select
             value={edit.values.impact_potential}
             onChange={update("impact_potential")}
+            className="nd-input"
             style={editSelectStyle}
             aria-label="Impact potential"
           >
@@ -1839,13 +1478,14 @@ function AssessmentEditFields({ edit }: { edit: InlineEditProps }) {
           </select>
         </AssessmentBlock>
         <AssessmentBlock
-          label="Implementation Feasibility"
+          label="Implementation feasibility"
           notesValue={edit.values.implementation_feasibility_notes}
           onNotesChange={update("implementation_feasibility_notes")}
         >
           <select
             value={edit.values.implementation_feasibility}
             onChange={update("implementation_feasibility")}
+            className="nd-input"
             style={editSelectStyle}
             aria-label="Implementation feasibility"
           >
@@ -1857,13 +1497,14 @@ function AssessmentEditFields({ edit }: { edit: InlineEditProps }) {
           </select>
         </AssessmentBlock>
         <AssessmentBlock
-          label="Collaboration Potential"
+          label="Collaboration potential"
           notesValue={edit.values.collaboration_potential_notes}
           onNotesChange={update("collaboration_potential_notes")}
         >
           <select
             value={edit.values.collaboration_potential}
             onChange={update("collaboration_potential")}
+            className="nd-input"
             style={editSelectStyle}
             aria-label="Collaboration potential"
           >
@@ -1875,21 +1516,13 @@ function AssessmentEditFields({ edit }: { edit: InlineEditProps }) {
           </select>
         </AssessmentBlock>
         <div style={{ marginTop: "var(--space-3)" }}>
-          <div
-            style={{
-              color: "var(--color-muted-text)",
-              fontSize: "12px",
-              fontWeight: "var(--font-weight-medium)",
-              marginBottom: 4,
-            }}
-          >
-            Tax-credit candidate
-          </div>
+          <div className={css.editLabel}>Tax-credit candidate</div>
           <select
             value={edit.values.tax_credit_candidate}
             onChange={(e) =>
               edit.onChange({ tax_credit_candidate: e.target.value })
             }
+            className="nd-input"
             style={editSelectStyle}
             aria-label="Tax-credit candidate"
           >
@@ -1913,19 +1546,12 @@ function AdditionalDetailsEditFields({ edit }: { edit: InlineEditProps }) {
   const addLink = () => setLinks([...links, { url: "", description: "" }]);
 
   return (
-    <section style={{ marginBottom: "var(--space-5)" }}>
-      <SectionHeading>Publication Links</SectionHeading>
+    <section className={css.section}>
+      <SectionHeading>Publication links</SectionHeading>
       {links.length === 0 && (
-        <div
-          style={{
-            fontSize: 12,
-            color: "var(--color-muted-text)",
-            fontStyle: "italic",
-            marginBottom: 8,
-          }}
-        >
+        <p className={css.muted} style={{ marginBottom: "var(--space-2)" }}>
           No publication links yet
-        </div>
+        </p>
       )}
       {links.map((l, idx) => (
         <div
@@ -1943,6 +1569,7 @@ function AdditionalDetailsEditFields({ edit }: { edit: InlineEditProps }) {
             placeholder="https://…"
             value={l.url}
             onChange={(e) => updateLink(idx, { url: e.target.value })}
+            className="nd-input"
             style={editSelectStyle}
             aria-label={`Link ${idx + 1} URL`}
           />
@@ -1951,6 +1578,7 @@ function AdditionalDetailsEditFields({ edit }: { edit: InlineEditProps }) {
             placeholder="Description (optional)"
             value={l.description}
             onChange={(e) => updateLink(idx, { description: e.target.value })}
+            className="nd-input"
             style={editSelectStyle}
             aria-label={`Link ${idx + 1} description`}
           />
@@ -1958,34 +1586,15 @@ function AdditionalDetailsEditFields({ edit }: { edit: InlineEditProps }) {
             type="button"
             onClick={() => removeLink(idx)}
             aria-label={`Remove link ${idx + 1}`}
-            style={{
-              background: "transparent",
-              border: "none",
-              color: "#c0392b",
-              cursor: "pointer",
-              fontSize: 16,
-              padding: "0 6px",
-            }}
+            className={`nd-icon-btn nd-icon-btn--bare ${css.removeBtn}`}
           >
-            ×
+            <Icon name="close" size={14} />
           </button>
         </div>
       ))}
-      <button
-        type="button"
-        onClick={addLink}
-        style={{
-          background: "var(--color-page-background)",
-          border: "1px solid var(--color-border)",
-          borderRadius: "var(--radius-md)",
-          padding: "4px 12px",
-          cursor: "pointer",
-          fontFamily: "var(--font-family)",
-          fontSize: 12,
-          color: "var(--color-dark-blue)",
-        }}
-      >
-        + Add link
+      <button type="button" className="nd-action" onClick={addLink}>
+        <Icon name="plus" size={14} />
+        Add link
       </button>
     </section>
   );

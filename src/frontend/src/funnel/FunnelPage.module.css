@@ -1,0 +1,27 @@
+.page {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--neutral-page);
+  font-family: var(--font-family);
+}
+
+.content {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+}
+
+@media (max-width: 900px) {
+  .page {
+    flex-direction: column;
+    overflow: auto;
+  }
+
+  .content {
+    flex: none;
+    overflow: visible;
+  }
+}

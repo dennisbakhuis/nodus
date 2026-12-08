@@ -1,98 +1,51 @@
 .page {
-  max-width: 800px;
+  composes: subPage from "./ManagePage.module.css";
 }
 
 .header {
-  margin-bottom: var(--space-6);
-}
-
-.header h1 {
-  font-size: var(--font-size-detail-h2);
-  font-weight: var(--font-weight-bold);
-  color: var(--color-dark-blue);
-  margin: 0 0 var(--space-2) 0;
-}
-
-.header p {
-  color: var(--color-muted-text);
-  margin: 0;
+  composes: header from "./ManagePage.module.css";
 }
 
 .section {
-  background: var(--color-radar-background);
-  border: 1px solid rgba(0, 53, 132, 0.1);
-  border-radius: 8px;
-  padding: var(--space-6);
-  margin-bottom: var(--space-5);
+  composes: section from "./ManagePage.module.css";
 }
 
 .sectionTitle {
-  font-size: var(--font-size-md);
-  font-weight: var(--font-weight-bold);
-  color: var(--color-dark-text);
-  margin: 0 0 var(--space-2) 0;
+  composes: sectionTitle from "./ManagePage.module.css";
 }
 
 .sectionDesc {
-  color: var(--color-muted-text);
-  font-size: var(--font-size-sm);
-  margin: 0 0 var(--space-4) 0;
+  composes: sectionDesc from "./ManagePage.module.css";
+}
+
+.sectionDesc.sectionDesc {
+  max-width: 88ch;
+  margin-bottom: var(--space-3);
+  font-size: var(--type-label);
+  line-height: 20px;
 }
 
 .field {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  margin-bottom: var(--space-4);
+  max-width: 560px;
+  margin-bottom: var(--space-3);
 }
 
 .label {
-  font-size: var(--font-size-sm);
+  font-size: var(--type-label);
   font-weight: var(--font-weight-medium);
-  color: var(--color-dark-text);
+  line-height: 20px;
+  color: var(--neutral-ink);
 }
 
 .input {
-  font-family: var(--font-family);
-  font-size: var(--font-size-body);
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid rgba(0, 53, 132, 0.25);
-  border-radius: 4px;
-  background: var(--color-white, #fff);
-  color: var(--color-dark-text);
-  outline: none;
-  height: 36px;
-  box-sizing: border-box;
-}
-
-.input:focus {
-  border-color: var(--color-active-filter);
-  box-shadow: 0 0 0 2px rgba(60, 140, 250, 0.2);
+  composes: input from "./ManagePage.module.css";
 }
 
 .textarea {
-  font-family: var(--font-family);
-  font-size: var(--font-size-body);
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid rgba(0, 53, 132, 0.25);
-  border-radius: 4px;
-  background: var(--color-white, #fff);
-  color: var(--color-dark-text);
-  outline: none;
-  resize: vertical;
-  min-height: 72px;
-  box-sizing: border-box;
-}
-
-.textarea:focus {
-  border-color: var(--color-active-filter);
-  box-shadow: 0 0 0 2px rgba(60, 140, 250, 0.2);
-}
-
-.presets {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
+  composes: input from "./ManagePage.module.css";
 }
 
 .radioGroup {
@@ -106,15 +59,35 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  font-size: var(--font-size-body);
-  color: var(--color-dark-text);
+  font-size: var(--type-body);
+  color: var(--neutral-ink);
   cursor: pointer;
 }
 
 .radioOption input[type="radio"] {
   margin: 0;
-  accent-color: var(--color-dark-blue);
   cursor: pointer;
+}
+
+.check {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+}
+
+.rangeRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.rangeRow input {
+  flex: 1;
+}
+
+.rangeValue {
+  min-width: 64px;
+  font-weight: var(--font-weight-medium);
 }
 
 .uploadRow {
@@ -124,53 +97,52 @@
   align-items: center;
 }
 
+.fileInput {
+  display: none;
+}
+
 .uploadHint {
   margin: var(--space-1) 0 0 0;
-  font-size: var(--font-size-sm);
-  color: var(--color-muted-text);
+  font-size: var(--type-label);
+  color: var(--neutral-ink-muted);
 }
 
 .uploadError {
   margin: var(--space-1) 0 0 0;
-  font-size: var(--font-size-sm);
-  color: #c23b22;
+  font-size: var(--type-label);
+  color: var(--color-danger-text);
 }
 
 .presetBtn {
-  font-family: var(--font-family);
-  font-size: 12px;
-  padding: var(--space-1) var(--space-3);
-  border: 1px solid rgba(0, 53, 132, 0.3);
-  border-radius: 4px;
-  background: transparent;
-  color: var(--color-dark-blue);
-  cursor: pointer;
-}
-
-.presetBtn:hover {
-  background: var(--color-hover-bg);
-}
-
-.presetBtnActive {
-  background: var(--color-dark-blue);
-  color: var(--color-white);
-  border-color: var(--color-dark-blue);
-}
-
-.presetBtnActive:hover {
-  background: var(--color-brand-bright-blue);
+  composes: btnSecondary btnSm from "./ManagePage.module.css";
 }
 
 .previewBox {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 120px;
+  min-height: 96px;
   padding: var(--space-4);
-  background: var(--color-page-background);
-  border: 1px dashed rgba(0, 53, 132, 0.2);
-  border-radius: 6px;
-  margin-top: var(--space-2);
+  border-radius: var(--radius-lg);
+  background: var(--neutral-tint);
+}
+
+.previewMark {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family:
+    system-ui,
+    -apple-system,
+    sans-serif;
+  font-size: 16px;
+  font-weight: var(--font-weight-bold);
+  color: var(--data-radar-wordmark);
+}
+
+.previewMark img {
+  width: 32px;
+  height: 32px;
 }
 
 .previewImg {
@@ -180,42 +152,22 @@
 }
 
 .previewEmpty {
-  color: var(--color-muted-text);
-  font-size: var(--font-size-sm);
-  font-style: italic;
+  color: var(--neutral-ink-muted);
+  font-size: var(--type-label);
 }
 
 .actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--space-3);
-  margin-top: var(--space-4);
-  align-items: center;
+  composes: actionsRow from "./ManagePage.module.css";
+}
+
+.actions.actions {
+  margin-top: var(--space-3);
 }
 
 .saveBtn {
-  font-family: var(--font-family);
-  font-size: var(--font-size-body);
-  padding: var(--space-2) var(--space-5);
-  border: none;
-  border-radius: 4px;
-  background: var(--color-dark-blue);
-  color: var(--color-white);
-  cursor: pointer;
-  font-weight: var(--font-weight-medium);
+  composes: btnSecondary from "./ManagePage.module.css";
 }
 
-.saveBtn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.statusOk {
-  color: var(--color-dark-blue);
-  font-size: var(--font-size-sm);
-}
-
-.statusErr {
-  color: #c23b22;
-  font-size: var(--font-size-sm);
+.saveBtnDirty {
+  composes: btnPrimary from "./ManagePage.module.css";
 }

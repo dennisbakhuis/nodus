@@ -13,6 +13,7 @@ export type UserAdminRead = {
   mfa_enabled: boolean;
   must_change_password: boolean;
   entra_oid: string | null;
+  teams?: { id: string; name: string }[];
   created_at: string;
   updated_at: string;
 };

@@ -4,8 +4,8 @@ Read the radar programmatically and mint long-lived API keys.
 
 ## Getting started
 
-The API base path is `/api`. Interactive docs are built in — **Swagger UI** at
-`/docs` and **ReDoc** at `/redoc` — and this page lists common endpoints with
+The API base path is `/api`. Interactive docs are built in, **Swagger UI** at
+`/docs` and **ReDoc** at `/redoc`, and this page lists common endpoints with
 ready-to-copy `curl` and Python examples.
 
 ## Authentication
@@ -23,7 +23,7 @@ keys.
 
 Click **Create new key** and set a **name**, optional **description**, the
 **"Acts as"** user it runs as (any active user; defaults to you), and an optional
-**expiry date**. The token is shown **once** — copy it and tick the
+**expiry date**. The token is shown **once**: copy it and tick the
 acknowledgement before closing; it can't be retrieved later.
 
 ## Managing keys

@@ -37,9 +37,7 @@ export function Select({
         style={{
           fontSize: "var(--font-size-sm)",
           fontWeight: "var(--font-weight-medium)",
-          color: disabled
-            ? "var(--color-muted-text)"
-            : "var(--color-dark-text)",
+          color: disabled ? "var(--neutral-ink-muted)" : "var(--neutral-ink)",
         }}
       >
         {label}
@@ -50,26 +48,8 @@ export function Select({
         disabled={disabled}
         aria-invalid={error != null ? true : undefined}
         aria-describedby={error != null ? errorId : undefined}
-        style={{
-          height: "36px",
-          padding: "0 var(--space-3)",
-          border: `1px solid ${error != null ? "var(--color-danger)" : "var(--color-border-strong)"}`,
-          borderRadius: "var(--radius-md)",
-          fontSize: "var(--font-size-body)",
-          color: "var(--color-dark-text)",
-          backgroundColor: disabled
-            ? "var(--color-hover-bg)"
-            : "var(--color-white)",
-          cursor: disabled ? "not-allowed" : "pointer",
-          appearance: "none",
-          backgroundImage:
-            "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23003584' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E\")",
-          backgroundRepeat: "no-repeat",
-          backgroundPosition: "right var(--space-3) center",
-          paddingRight: "var(--space-8)",
-          width: "100%",
-          ...style,
-        }}
+        className="nd-input"
+        style={{ width: "100%", ...style }}
       >
         {options.map((opt) => (
           <option key={opt.value} value={opt.value}>

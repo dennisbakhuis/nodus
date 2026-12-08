@@ -87,8 +87,8 @@ test.describe("Export watermark", () => {
     // Geometry derives from src/radar/geometry.ts: CX=550, CY=550, R_INNER=55,
     // R_OUTER=360, N_RINGS=4. bandStep=76.25, slot centerX = CX + R_INNER +
     // 4.5*bandStep + markSize = 964.125 (one band-step + one logo-size past
-    // Monitor), slot baseline y=CY+13=563. Wordmark "Nodus" is middle-anchored
-    // at the slot; logo sits 4 px to its left at (933.125, ~552.2), size 16×16.
+    // Monitor), slot baseline y=CY+14=564. Wordmark "Nodus" is middle-anchored
+    // at the slot; logo sits 4 px to its left at (933.125, ~553.2), size 16×16.
     const groupMatch = svgText.match(
       /<g[^>]*data-watermark="nodus"[^>]*>([\s\S]*?)<\/g>/,
     );
@@ -100,7 +100,7 @@ test.describe("Export watermark", () => {
     const imgW = Number(/<image[^>]*\swidth="([^"]+)"/.exec(group)?.[1]);
     const imgH = Number(/<image[^>]*\sheight="([^"]+)"/.exec(group)?.[1]);
     expect(imgX).toBe(933.125);
-    expect(imgY).toBeCloseTo(552.2, 5);
+    expect(imgY).toBeCloseTo(553.2, 5);
     expect(imgW).toBe(16);
     expect(imgH).toBe(16);
 
@@ -110,7 +110,7 @@ test.describe("Export watermark", () => {
     const textAnchor = /text-anchor="([^"]+)"/.exec(textBlock)?.[1];
     const fontSize = Number(/font-size="([^"]+)"/.exec(textBlock)?.[1]);
     expect(textX).toBe(964.125);
-    expect(textY).toBe(563);
+    expect(textY).toBe(564);
     expect(textAnchor).toBe("middle");
     expect(fontSize).toBe(8);
 

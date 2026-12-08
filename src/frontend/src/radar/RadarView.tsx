@@ -56,6 +56,7 @@ import {
   renderEntryShape,
   starPolygonPoints,
 } from "./shapes";
+import { Icon } from "../shared/Icon";
 import { relationCategory, relationStroke } from "./relations";
 import { cellMatchesFilter, isVisible } from "./filtering";
 
@@ -103,6 +104,10 @@ type Props = {
   onFocusExit?: () => void;
 };
 
+/** Each ring outward is drawn a step lighter, so the centre reads as the
+ * most committed band. */
+const RING_FADE_STEP = 0.15;
+
 export function RadarView({
   data,
   relations,
@@ -131,7 +136,7 @@ export function RadarView({
   const [hoveredEntry, setHoveredEntry] = useState<RadarEntry | null>(null);
   const resolvedCycleLabelColor = cycleLabelColor
     ? themeByKey(cycleLabelColor).labelText
-    : "var(--color-brand-dark-blue)";
+    : "var(--data-radar-ring-label)";
   const [legendOpen, setLegendOpen] = useState(true);
   const [isDragging, setIsDragging] = useState(false);
 
@@ -713,7 +718,7 @@ export function RadarView({
         cats.size === 1
           ? RELATION_STROKES[cats.values().next().value as RelationCategory]
           : {
-              color: "var(--color-muted-text)",
+              color: "var(--neutral-ink-muted)",
               dash: "4,3" as string | undefined,
             };
       drafts.push({
@@ -1206,7 +1211,7 @@ export function RadarView({
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          color: "var(--color-muted-text)",
+          color: "var(--neutral-ink-muted)",
           fontFamily: "var(--font-family)",
         }}
       >
@@ -1228,7 +1233,7 @@ export function RadarView({
         flex: 1,
         position: "relative",
         overflow: "hidden",
-        background: "var(--color-page-background)",
+        background: "var(--neutral-page)",
         cursor: isDragging ? "grabbing" : "default",
       }}
     >
@@ -1301,7 +1306,9 @@ export function RadarView({
                           data-seg-idx={segIdx}
                           d={segBandPath(CX, CY, innerR, outerR, sStart, sEnd)}
                           fill={theme.sliceFill}
-                          fillOpacity={isActive ? 1 : 0.25}
+                          fillOpacity={
+                            isActive ? 1 - ringIdx * RING_FADE_STEP : 0.22
+                          }
                           style={{ transition: "fill-opacity 120ms ease" }}
                         />
                       );
@@ -1318,9 +1325,12 @@ export function RadarView({
                         data-relview-ring
                         d={halfArcPath(CX, CY, r)}
                         fill="none"
-                        stroke="var(--color-ring-boundary)"
-                        strokeWidth={isEdge ? 1 : 0.5}
-                        strokeDasharray={isEdge ? undefined : "3,3"}
+                        stroke={
+                          isEdge
+                            ? "var(--data-radar-line)"
+                            : "var(--data-radar-surface)"
+                        }
+                        strokeWidth={isEdge ? 0.75 : 1.25}
                       />
                     );
                   })}
@@ -1334,10 +1344,11 @@ export function RadarView({
                         key={`rlabel-r-${ring.id}`}
                         data-relview-ring
                         x={CX + centerR}
-                        y={CY + 13}
+                        y={CY + 14}
                         textAnchor="middle"
-                        fontSize={8}
-                        fill="var(--color-muted-text)"
+                        fontSize={9}
+                        fontWeight={500}
+                        fill="var(--data-radar-ring-label)"
                         fontFamily="var(--font-family)"
                       >
                         {ring.name}
@@ -1346,10 +1357,11 @@ export function RadarView({
                         key={`rlabel-l-${ring.id}`}
                         data-relview-ring
                         x={CX - centerR}
-                        y={CY + 13}
+                        y={CY + 14}
                         textAnchor="middle"
-                        fontSize={8}
-                        fill="var(--color-muted-text)"
+                        fontSize={9}
+                        fontWeight={500}
+                        fill="var(--data-radar-ring-label)"
                         fontFamily="var(--font-family)"
                       >
                         {ring.name}
@@ -1376,9 +1388,12 @@ export function RadarView({
                             data-relview-ringseg
                             d={arcSegmentPath(CX, CY, r, sStart, sEnd)}
                             fill="none"
-                            stroke="var(--color-ring-boundary)"
-                            strokeWidth={isEdge ? 1 : 0.5}
-                            strokeDasharray={isEdge ? undefined : "3,3"}
+                            stroke={
+                              isEdge
+                                ? "var(--data-radar-line)"
+                                : "var(--data-radar-surface)"
+                            }
+                            strokeWidth={isEdge ? 0.75 : 1.25}
                           />
                         );
                       },
@@ -1394,8 +1409,8 @@ export function RadarView({
                       y1={CY - R_INNER * Math.sin(angle)}
                       x2={CX + R_OUTER * Math.cos(angle)}
                       y2={CY - R_OUTER * Math.sin(angle)}
-                      stroke="var(--color-ring-boundary)"
-                      strokeWidth={0.8}
+                      stroke="var(--data-radar-surface)"
+                      strokeWidth={2}
                     />
                   ))}
 
@@ -1421,15 +1436,12 @@ export function RadarView({
                       : -angleDeg;
                     // Right-half labels (when not focused) read clockwise on screen, so the
                     // arrow goes at the trailing end of the text and points down.
-                    const isReadingDownward = !treatAsLeftHalf;
-                    const label = isReadingDownward
-                      ? `${seg.name.toUpperCase()} ▼`
-                      : `▲ ${seg.name.toUpperCase()}`;
                     return (
                       <text
                         key={`slabel-${seg.id}`}
                         data-seg-idx={i}
                         data-relview-seglabel
+                        className="radar-seg-label"
                         x={lx}
                         y={ly}
                         transform={`rotate(${rotateDeg}, ${lx}, ${ly})`}
@@ -1437,14 +1449,13 @@ export function RadarView({
                         dominantBaseline="middle"
                         fontSize={
                           focusedSegmentIdx !== null
-                            ? 10 * FOCUS_INNER_SCALE
-                            : 10
+                            ? 12 * FOCUS_INNER_SCALE
+                            : 12
                         }
-                        fontWeight="bold"
+                        fontWeight={600}
                         fill={theme.labelText}
                         fontFamily="var(--font-family)"
                         style={{
-                          letterSpacing: "0.04em",
                           cursor: focusModeActive ? "default" : "pointer",
                           pointerEvents: focusModeActive ? "none" : "auto",
                         }}
@@ -1452,7 +1463,7 @@ export function RadarView({
                           if (!focusModeActive) onSegmentClick(i);
                         }}
                       >
-                        {label}
+                        {seg.name}
                       </text>
                     );
                   })}
@@ -1513,16 +1524,13 @@ export function RadarView({
                         selectedEntry?.id === d.id || hoveredEntry?.id === d.id;
                       const isRelated = relatedIds.has(d.id);
                       const lineOpacity = isActive
-                        ? 0.7
+                        ? 0.9
                         : isRelated
-                          ? 0.5
+                          ? 0.6
                           : visible
-                            ? 0.2
-                            : 0.04;
-                      const lineStroke =
-                        isActive || isRelated
-                          ? "var(--color-muted-text)"
-                          : "var(--color-ring-boundary)";
+                            ? 0.28
+                            : 0.05;
+                      const lineStroke = "var(--data-radar-line-strong)";
                       const lx = CX + LABEL_R * Math.cos(d.angle);
                       const ly = CY - LABEL_R * Math.sin(d.angle);
                       return (
@@ -1559,7 +1567,7 @@ export function RadarView({
                             ? 0.92
                             : 0.12
                         : visible
-                          ? 0.8
+                          ? 0.9
                           : 0.1;
                       const angleDeg = d.angle * (180 / Math.PI);
                       // See segment-label note: when this entry's segment is focused,
@@ -1576,9 +1584,11 @@ export function RadarView({
                       const lx = CX + LABEL_R * Math.cos(d.angle);
                       const ly = CY - LABEL_R * Math.sin(d.angle);
                       const baseFontSize =
-                        focusedSegmentIdx !== null ? 9 * FOCUS_INNER_SCALE : 9;
+                        focusedSegmentIdx !== null
+                          ? 9.5 * FOCUS_INNER_SCALE
+                          : 9.5;
                       const renderedFontSize = isActive
-                        ? baseFontSize * 1.18
+                        ? baseFontSize * 1.1
                         : baseFontSize;
                       const isClicked = selectedEntry?.id === d.id;
 
@@ -1627,12 +1637,8 @@ export function RadarView({
                             textAnchor={anchor}
                             dominantBaseline="middle"
                             fontFamily="var(--font-family)"
-                            fill={
-                              isActive
-                                ? dotColorFor(d)
-                                : "var(--color-dark-text)"
-                            }
-                            fontWeight={isClicked ? "bold" : "normal"}
+                            fill="var(--data-radar-label)"
+                            fontWeight={isClicked || isActive ? 600 : 400}
                             style={{
                               userSelect: "none",
                               pointerEvents: "none",
@@ -1663,14 +1669,14 @@ export function RadarView({
                         : visible
                           ? 1
                           : 0.15;
-                      const baseR =
-                        selectedEntry?.id === d.id
-                          ? 6
-                          : isActive
-                            ? 5.6
-                            : isRelated
-                              ? 5
-                              : 4.5;
+                      const isSelected = selectedEntry?.id === d.id;
+                      const baseR = isSelected
+                        ? 5.75
+                        : isActive
+                          ? 5.5
+                          : isRelated
+                            ? 5.25
+                            : 5;
                       // The focus transform enlarges the slice, so the raw radius
                       // is scaled down — sharing FOCUS_INNER_SCALE with labels for
                       // visual consistency between dots and text in focus mode.
@@ -1709,6 +1715,17 @@ export function RadarView({
                           }}
                           {...handlers}
                         >
+                          {isActive && (
+                            <circle
+                              cx={d.arcX}
+                              cy={d.arcY}
+                              r={r + (isSelected ? 3.25 : 3.5)}
+                              fill={isSelected ? "none" : fill}
+                              fillOpacity={0.2}
+                              stroke={isSelected ? fill : "none"}
+                              strokeWidth={1.25}
+                            />
+                          )}
                           {renderEntryShape(d, r, fill, shapeMode)}
                         </g>
                       );
@@ -1723,8 +1740,8 @@ export function RadarView({
                     y1={CY}
                     x2={CX - R_INNER}
                     y2={CY}
-                    stroke="var(--color-ring-boundary)"
-                    strokeWidth={1}
+                    stroke="var(--data-radar-line)"
+                    strokeWidth={0.75}
                   />
                   <line
                     data-relview-baseline
@@ -1732,8 +1749,8 @@ export function RadarView({
                     y1={CY}
                     x2={CX + R_OUTER + 10}
                     y2={CY}
-                    stroke="var(--color-ring-boundary)"
-                    strokeWidth={1}
+                    stroke="var(--data-radar-line)"
+                    strokeWidth={0.75}
                   />
                 </g>
               </g>
@@ -1791,10 +1808,9 @@ export function RadarView({
                           textAnchor="middle"
                           dominantBaseline="middle"
                           fontSize={ringFontSize}
-                          fontWeight="bold"
-                          fill="var(--color-muted-text)"
+                          fontWeight={600}
+                          fill="var(--data-radar-ring-label)"
                           fontFamily="var(--font-family)"
-                          style={{ letterSpacing: "0.04em" }}
                         >
                           {ring.name}
                         </text>
@@ -1891,10 +1907,10 @@ export function RadarView({
                                 y={centerLogoY}
                                 textAnchor="start"
                                 dominantBaseline="middle"
-                                fontFamily="system-ui, -apple-system, sans-serif"
+                                fontFamily="var(--font-family)"
                                 fontSize={fontSize}
-                                fontWeight={700}
-                                fill="#161616"
+                                fontWeight={600}
+                                fill="var(--data-radar-wordmark)"
                               >
                                 Nodus
                               </text>
@@ -1929,9 +1945,8 @@ export function RadarView({
                         dominantBaseline="middle"
                         fontFamily="var(--font-family)"
                         fontSize={10 / safeZoom}
-                        fontWeight={600}
+                        fontWeight={500}
                         fill={resolvedCycleLabelColor}
-                        style={{ letterSpacing: "0.18em" }}
                       >
                         {cycleLabel}
                       </text>
@@ -1969,10 +1984,10 @@ export function RadarView({
                               y={0}
                               textAnchor="start"
                               dominantBaseline="middle"
-                              fontFamily="system-ui, -apple-system, sans-serif"
+                              fontFamily="var(--font-family)"
                               fontSize={fontSize}
-                              fontWeight={700}
-                              fill="#161616"
+                              fontWeight={600}
+                              fill="var(--data-radar-wordmark)"
                             >
                               Nodus
                             </text>
@@ -2051,23 +2066,22 @@ export function RadarView({
                             height={group.height}
                             rx={4}
                             ry={4}
-                            fill="var(--color-card-background, #ffffff)"
-                            fillOpacity={0.95}
+                            fill="var(--data-radar-surface)"
+                            fillOpacity={0.96}
                             stroke={group.themeColor}
-                            strokeWidth={1.2}
+                            strokeWidth={1}
                           />
                           <text
                             x={group.header.x}
                             y={group.header.y}
                             textAnchor="start"
                             dominantBaseline="middle"
-                            fontSize={9}
-                            fontWeight="bold"
+                            fontSize={9.5}
+                            fontWeight={600}
                             fill={group.themeColor}
                             fontFamily="var(--font-family)"
-                            style={{ letterSpacing: "0.04em" }}
                           >
-                            {group.segmentName.toUpperCase()}
+                            {group.segmentName}
                           </text>
                           {group.rows.map((row) => (
                             <text
@@ -2077,10 +2091,10 @@ export function RadarView({
                               textAnchor="start"
                               dominantBaseline="middle"
                               fontSize={8}
-                              fill="var(--color-dark-text)"
+                              fill="var(--neutral-ink)"
                               fontFamily="var(--font-family)"
                             >
-                              {`•  ${row.name}`}
+                              {row.name}
                             </text>
                           ))}
                         </g>
@@ -2100,14 +2114,13 @@ export function RadarView({
                 textAnchor="middle"
                 dominantBaseline="alphabetic"
                 fontFamily="var(--font-family)"
-                fontSize={10}
-                fontWeight={600}
+                fontSize={9.5}
+                fontWeight={500}
                 fill={resolvedCycleLabelColor}
                 pointerEvents="none"
                 style={{
                   opacity: focusModeActive ? 0 : 1,
                   transition: "opacity 220ms ease",
-                  letterSpacing: "0.18em",
                 }}
               >
                 {cycleLabel}
@@ -2148,10 +2161,10 @@ export function RadarView({
                       x={textX}
                       y={baselineY}
                       textAnchor="middle"
-                      fontFamily="system-ui, -apple-system, sans-serif"
+                      fontFamily="var(--font-family)"
                       fontSize={fontSize}
-                      fontWeight={700}
-                      fill="#161616"
+                      fontWeight={600}
+                      fill="var(--data-radar-wordmark)"
                     >
                       Nodus
                     </text>
@@ -2182,8 +2195,8 @@ export function RadarView({
         <div
           style={{
             position: "absolute",
-            left: 12,
-            top: 12,
+            left: 24,
+            top: 20,
             zIndex: 10,
             display: "flex",
             flexDirection: "column",
@@ -2194,50 +2207,31 @@ export function RadarView({
         >
           <div
             style={{
-              background: "var(--color-card-background, #fff)",
-              border: "1px solid var(--color-ring-boundary, #ddd)",
-              borderRadius: 6,
-              overflow: "hidden",
               fontFamily: "var(--font-family)",
-              fontSize: 11,
-              minWidth: 140,
-              boxShadow: "0 1px 4px rgba(0,0,0,0.1)",
+              fontSize: "var(--font-size-sm)",
+              minWidth: 168,
+              paddingBottom: "var(--space-2)",
+              background: "var(--neutral-page)",
             }}
           >
             <button
               onClick={() => setLegendOpen((o) => !o)}
-              style={{
-                width: "100%",
-                background: "none",
-                border: "none",
-                cursor: "pointer",
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                padding: "6px 10px",
-                fontFamily: "var(--font-family)",
-                fontSize: 11,
-                fontWeight: "bold",
-                color: "var(--color-dark-text)",
-              }}
+              aria-expanded={legendOpen}
+              className="radar-legend-toggle"
             >
+              <Icon name="chevron-right" size={12} className="nd-chevron" />
               <span>Legend</span>
-              <span style={{ marginLeft: 8, fontSize: 9 }}>
-                {legendOpen ? "▲" : "▼"}
-              </span>
             </button>
             {legendOpen && (
-              <div style={{ padding: "2px 10px 8px" }}>
+              <div>
                 <div
                   style={{
-                    fontSize: 9,
-                    textTransform: "uppercase",
-                    letterSpacing: "0.06em",
-                    color: "var(--color-muted-text)",
-                    marginTop: 4,
+                    fontSize: "var(--font-size-xs)",
+                    color: "var(--neutral-ink-muted)",
+                    marginTop: "var(--space-2)",
                   }}
                 >
-                  Dot color
+                  Dot colour
                 </div>
                 {colorKey.map((k) => (
                   <div
@@ -2257,11 +2251,10 @@ export function RadarView({
                         height: 10,
                         borderRadius: "50%",
                         background: k.color,
-                        border: "1px solid rgba(0,0,0,0.08)",
                         flexShrink: 0,
                       }}
                     />
-                    <span style={{ color: "var(--color-muted-text)" }}>
+                    <span style={{ color: "var(--neutral-ink)" }}>
                       {k.label}
                     </span>
                   </div>
@@ -2271,13 +2264,9 @@ export function RadarView({
                   <>
                     <div
                       style={{
-                        marginTop: 8,
-                        paddingTop: 6,
-                        borderTop: "1px dashed var(--color-ring-boundary)",
-                        fontSize: 9,
-                        textTransform: "uppercase",
-                        letterSpacing: "0.06em",
-                        color: "var(--color-muted-text)",
+                        marginTop: "var(--space-3)",
+                        fontSize: "var(--font-size-xs)",
+                        color: "var(--neutral-ink-muted)",
                       }}
                     >
                       Shape
@@ -2303,24 +2292,24 @@ export function RadarView({
                               cx={0}
                               cy={0}
                               r={4}
-                              fill="var(--color-muted-text)"
-                              stroke="white"
+                              fill="var(--neutral-ink-muted)"
+                              stroke="var(--data-radar-surface)"
                               strokeWidth={1}
                             />
                           )}
                           {row.kind === "star" && (
                             <polygon
                               points={starPolygonPoints(5)}
-                              fill="var(--color-muted-text)"
-                              stroke="white"
+                              fill="var(--neutral-ink-muted)"
+                              stroke="var(--data-radar-surface)"
                               strokeWidth={0.8}
                             />
                           )}
                           {row.kind === "arrow-in" && (
                             <polygon
                               points={arrowPolygonPoints(4)}
-                              fill="var(--color-muted-text)"
-                              stroke="white"
+                              fill="var(--neutral-ink-muted)"
+                              stroke="var(--data-radar-surface)"
                               strokeWidth={0.8}
                               transform="rotate(180)"
                             />
@@ -2328,13 +2317,13 @@ export function RadarView({
                           {row.kind === "arrow-out" && (
                             <polygon
                               points={arrowPolygonPoints(4)}
-                              fill="var(--color-muted-text)"
-                              stroke="white"
+                              fill="var(--neutral-ink-muted)"
+                              stroke="var(--data-radar-surface)"
                               strokeWidth={0.8}
                             />
                           )}
                         </svg>
-                        <span style={{ color: "var(--color-muted-text)" }}>
+                        <span style={{ color: "var(--neutral-ink)" }}>
                           {row.label}
                         </span>
                       </div>
@@ -2344,13 +2333,9 @@ export function RadarView({
 
                 <div
                   style={{
-                    marginTop: 8,
-                    paddingTop: 6,
-                    borderTop: "1px dashed var(--color-ring-boundary)",
-                    fontSize: 9,
-                    textTransform: "uppercase",
-                    letterSpacing: "0.06em",
-                    color: "var(--color-muted-text)",
+                    marginTop: "var(--space-3)",
+                    fontSize: "var(--font-size-xs)",
+                    color: "var(--neutral-ink-muted)",
                   }}
                 >
                   Relations
@@ -2376,7 +2361,7 @@ export function RadarView({
                         strokeDasharray={s.dash}
                       />
                     </svg>
-                    <span style={{ color: "var(--color-muted-text)" }}>
+                    <span style={{ color: "var(--neutral-ink)" }}>
                       {s.label}
                     </span>
                   </div>
@@ -2389,24 +2374,15 @@ export function RadarView({
               type="button"
               onClick={onFocusExit}
               aria-label="Back to full radar view"
+              className="nd-btn nd-btn--secondary"
               style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "var(--space-2)",
-                padding: "var(--space-2) var(--space-4)",
-                background: "rgba(255,255,255,0.88)",
-                backdropFilter: "blur(4px)",
-                border: "1px solid var(--color-ring-boundary)",
-                borderRadius: "var(--radius-lg)",
-                boxShadow: "var(--shadow-md)",
-                cursor: "pointer",
-                fontFamily: "var(--font-family)",
+                padding: "0 var(--space-3) 0 var(--space-2)",
+                height: "var(--control-sm)",
                 fontSize: "var(--font-size-sm)",
-                fontWeight: "var(--font-weight-medium)",
-                color: "var(--color-dark-blue)",
               }}
             >
-              ← All segments
+              <Icon name="chevron-left" size={14} />
+              All segments
             </button>
           )}
         </div>{" "}

@@ -13,6 +13,7 @@ import styles from "./ManagePage.module.css";
 import { useConfirm } from "../shared/ConfirmDialog";
 import { LoadingState } from "../shared/LoadingState";
 import { Modal } from "../shared/Modal";
+import { StatusBanner } from "../shared/StatusBanner";
 
 type FormState = {
   full_name: string;
@@ -213,7 +214,7 @@ export function PersonsPage() {
       const match = msg.match(/link_count[":\s]+(\d+)/);
       if (match) {
         setError(
-          `Cannot delete ${p.full_name} — still linked to ${match[1]} topic(s). Unlink them first via the technology card.`,
+          `Cannot delete ${p.full_name}: still linked to ${match[1]} topic(s). Unlink them first via the technology card.`,
         );
       } else {
         setError(msg);
@@ -234,32 +235,15 @@ export function PersonsPage() {
         </p>
       </div>
 
-      {error && (
-        <div className={styles.statusErr} style={{ marginBottom: 12 }}>
-          {error}
-        </div>
-      )}
+      <StatusBanner
+        variant="error"
+        message={error}
+        onDismiss={() => setError(null)}
+      />
 
       <section className={styles.section}>
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            marginBottom: "var(--space-3)",
-            gap: "var(--space-3)",
-          }}
-        >
-          <h2 className={styles.sectionTitle} style={{ margin: 0 }}>
-            All people ({persons.length})
-          </h2>
-          <input
-            className={styles.input}
-            placeholder="Search…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            style={{ minWidth: 220 }}
-          />
+        <div className={styles.sectionHead}>
+          <h2 className={styles.sectionTitle}>All people ({persons.length})</h2>
           {!creating && !editing && (
             <button
               type="button"
@@ -270,21 +254,24 @@ export function PersonsPage() {
             </button>
           )}
         </div>
+        <div className={styles.toolbar}>
+          <input
+            type="search"
+            className={styles.inputSm}
+            placeholder="Search…"
+            aria-label="Search people"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            style={{ minWidth: 280 }}
+          />
+        </div>
 
         {(creating || editing) && (
           <form
             onSubmit={(e) => void handleSave(e)}
-            style={{
-              display: "grid",
-              gridTemplateColumns: "1fr 1fr",
-              gap: "var(--space-3)",
-              marginBottom: "var(--space-4)",
-              padding: "var(--space-4)",
-              border: "1px dashed var(--color-ring-boundary)",
-              borderRadius: 6,
-            }}
+            className={`${styles.inlineForm} ${styles.formGrid}`}
           >
-            <label>
+            <label className={styles.fieldLabel}>
               Full name *
               <input
                 className={styles.input}
@@ -293,10 +280,9 @@ export function PersonsPage() {
                   setForm((f) => ({ ...f, full_name: e.target.value }))
                 }
                 required
-                style={{ width: "100%", marginTop: 4 }}
               />
             </label>
-            <label>
+            <label className={styles.fieldLabel}>
               Company *
               <input
                 className={styles.input}
@@ -305,10 +291,9 @@ export function PersonsPage() {
                   setForm((f) => ({ ...f, company: e.target.value }))
                 }
                 required
-                style={{ width: "100%", marginTop: 4 }}
               />
             </label>
-            <label>
+            <label className={styles.fieldLabel}>
               Role
               <input
                 className={styles.input}
@@ -317,10 +302,9 @@ export function PersonsPage() {
                   setForm((f) => ({ ...f, role: e.target.value }))
                 }
                 placeholder="e.g. Lead Architect"
-                style={{ width: "100%", marginTop: 4 }}
               />
             </label>
-            <label>
+            <label className={styles.fieldLabel}>
               Department
               <input
                 className={styles.input}
@@ -328,10 +312,9 @@ export function PersonsPage() {
                 onChange={(e) =>
                   setForm((f) => ({ ...f, department: e.target.value }))
                 }
-                style={{ width: "100%", marginTop: 4 }}
               />
             </label>
-            <label style={{ gridColumn: "1 / -1" }}>
+            <label className={`${styles.fieldLabel} ${styles.spanAll}`}>
               Email
               <input
                 type="email"
@@ -340,10 +323,9 @@ export function PersonsPage() {
                 onChange={(e) =>
                   setForm((f) => ({ ...f, email: e.target.value }))
                 }
-                style={{ width: "100%", marginTop: 4 }}
               />
             </label>
-            <label style={{ gridColumn: "1 / -1" }}>
+            <label className={`${styles.fieldLabel} ${styles.spanAll}`}>
               Notes
               <textarea
                 className={styles.input}
@@ -352,15 +334,16 @@ export function PersonsPage() {
                   setForm((f) => ({ ...f, notes: e.target.value }))
                 }
                 rows={3}
-                style={{
-                  width: "100%",
-                  marginTop: 4,
-                  resize: "vertical",
-                  height: "auto",
-                }}
               />
             </label>
-            <div className={styles.actionsRow} style={{ gridColumn: "1 / -1" }}>
+            <div className={`${styles.formActions} ${styles.spanAll}`}>
+              <button
+                type="button"
+                className={styles.btnSecondary}
+                onClick={closeForm}
+              >
+                Cancel
+              </button>
               <button
                 type="submit"
                 className={styles.btnPrimary}
@@ -372,113 +355,102 @@ export function PersonsPage() {
                     ? "Save changes"
                     : "Create person"}
               </button>
-              <button
-                type="button"
-                className={styles.btnSecondary}
-                onClick={closeForm}
-              >
-                Cancel
-              </button>
             </div>
           </form>
         )}
 
-        <table className={styles.table}>
-          <thead>
-            <tr>
-              <th>Name</th>
-              <th>Company</th>
-              <th>Role</th>
-              <th>Department</th>
-              <th>Email</th>
-              <th>Linked account</th>
-              <th aria-label="Actions" />
-            </tr>
-          </thead>
-          <tbody>
-            {filtered.length === 0 ? (
+        <div className={styles.tableWrap}>
+          <table className={styles.table}>
+            <thead>
               <tr>
-                <td
-                  colSpan={7}
-                  style={{
-                    color: "var(--color-muted-text)",
-                    padding: "var(--space-4)",
-                  }}
-                >
-                  {persons.length === 0
-                    ? "No people yet. Add your first person to enable autocomplete on technology cards."
-                    : "No matches for your search."}
-                </td>
+                <th>Name</th>
+                <th>Company</th>
+                <th>Role</th>
+                <th>Department</th>
+                <th>Email</th>
+                <th>Linked account</th>
+                <th aria-label="Actions" />
               </tr>
-            ) : (
-              filtered.map((p) => (
-                <tr key={p.id}>
-                  <td>
-                    <strong>{p.full_name}</strong>
-                  </td>
-                  <td>{p.company}</td>
-                  <td>{p.role ?? <span style={{ opacity: 0.6 }}>—</span>}</td>
-                  <td>
-                    {p.department ?? <span style={{ opacity: 0.6 }}>—</span>}
-                  </td>
-                  <td>{p.email ?? <span style={{ opacity: 0.6 }}>—</span>}</td>
-                  <td>
-                    <select
-                      className={styles.input}
-                      aria-label={`Linked account for ${p.full_name}`}
-                      value={p.user_id ?? ""}
-                      onChange={(e) =>
-                        void handleLink(p, e.target.value || null)
-                      }
-                    >
-                      <option value="">— none —</option>
-                      {users.map((u) => (
-                        <option
-                          key={u.id}
-                          value={u.id}
-                          disabled={
-                            u.id !== p.user_id && linkedUserIds.has(u.id)
-                          }
-                        >
-                          {u.username}
-                          {u.id !== p.user_id && linkedUserIds.has(u.id)
-                            ? " (linked)"
-                            : ""}
-                        </option>
-                      ))}
-                    </select>
-                  </td>
-                  <td>
-                    <button
-                      type="button"
-                      className={styles.btnSecondary}
-                      onClick={() => startEdit(p)}
-                    >
-                      Edit
-                    </button>{" "}
-                    <button
-                      type="button"
-                      className={styles.btnSecondary}
-                      onClick={() => {
-                        setMergeSource(p);
-                        setMergeTargetId("");
-                      }}
-                    >
-                      Merge
-                    </button>{" "}
-                    <button
-                      type="button"
-                      className={styles.btnSecondary}
-                      onClick={() => void handleDelete(p)}
-                    >
-                      Delete
-                    </button>
+            </thead>
+            <tbody>
+              {filtered.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="nd-table__empty">
+                    {persons.length === 0
+                      ? "No people yet. Add your first person to enable autocomplete on technology cards."
+                      : "No matches for your search."}
                   </td>
                 </tr>
-              ))
-            )}
-          </tbody>
-        </table>
+              ) : (
+                filtered.map((p) => (
+                  <tr key={p.id}>
+                    <td>
+                      <strong>{p.full_name}</strong>
+                    </td>
+                    <td>{p.company}</td>
+                    <td>{p.role ?? ""}</td>
+                    <td>{p.department ?? ""}</td>
+                    <td>{p.email ?? ""}</td>
+                    <td>
+                      <select
+                        className={styles.inputSm}
+                        aria-label={`Linked account for ${p.full_name}`}
+                        value={p.user_id ?? ""}
+                        onChange={(e) =>
+                          void handleLink(p, e.target.value || null)
+                        }
+                      >
+                        <option value="">None</option>
+                        {users.map((u) => (
+                          <option
+                            key={u.id}
+                            value={u.id}
+                            disabled={
+                              u.id !== p.user_id && linkedUserIds.has(u.id)
+                            }
+                          >
+                            {u.username}
+                            {u.id !== p.user_id && linkedUserIds.has(u.id)
+                              ? " (linked)"
+                              : ""}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                    <td>
+                      <div className={styles.rowActions}>
+                        <button
+                          type="button"
+                          className={styles.rowAction}
+                          onClick={() => startEdit(p)}
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          className={styles.rowAction}
+                          onClick={() => {
+                            setMergeSource(p);
+                            setMergeTargetId("");
+                          }}
+                        >
+                          Merge
+                        </button>
+                        <button
+                          type="button"
+                          className={styles.rowActionDanger}
+                          onClick={() => void handleDelete(p)}
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
       </section>
 
       <Modal
@@ -487,39 +459,39 @@ export function PersonsPage() {
         title={mergeSource ? `Merge ${mergeSource.full_name}` : "Merge person"}
       >
         {mergeSource && (
-          <div
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              gap: "var(--space-3)",
-            }}
-          >
-            <p className={styles.sectionDesc} style={{ margin: 0 }}>
+          <div className={styles.dialogForm}>
+            <p className={styles.sectionDesc}>
               Move <strong>{mergeSource.full_name}</strong>'s topic links and
               account onto another record, then delete this one. This cannot be
               undone.
             </p>
-            <label>
+            <label className={styles.fieldLabel}>
               Merge into
               <select
                 className={styles.input}
                 aria-label="Merge target"
                 value={mergeTargetId}
                 onChange={(e) => setMergeTargetId(e.target.value)}
-                style={{ width: "100%", marginTop: 4 }}
               >
-                <option value="">— select a person —</option>
+                <option value="">Select a person</option>
                 {persons
                   .filter((p) => p.id !== mergeSource.id)
                   .map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.full_name}
-                      {p.company ? ` — ${p.company}` : ""}
+                      {p.company ? `, ${p.company}` : ""}
                     </option>
                   ))}
               </select>
             </label>
-            <div className={styles.actionsRow}>
+            <div className="nd-dialog__actions">
+              <button
+                type="button"
+                className={styles.btnSecondary}
+                onClick={() => setMergeSource(null)}
+              >
+                Cancel
+              </button>
               <button
                 type="button"
                 className={styles.btnPrimary}
@@ -527,13 +499,6 @@ export function PersonsPage() {
                 onClick={() => void handleMerge()}
               >
                 {merging ? "Merging…" : "Merge"}
-              </button>
-              <button
-                type="button"
-                className={styles.btnSecondary}
-                onClick={() => setMergeSource(null)}
-              >
-                Cancel
               </button>
             </div>
           </div>

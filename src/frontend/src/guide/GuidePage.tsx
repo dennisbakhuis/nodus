@@ -1,6 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { HelpMarkdown, slugifyHeading } from "../help/HelpMarkdown";
-import source from "./content/methodology.md?raw";
+import { useHelpPage } from "../help/useHelpPage";
+import { listMethods, getPublishedVersion } from "../api/methods";
+import { useFunnelAccess } from "../shared/CapabilityRoute";
+import {
+  MethodGuideSection,
+  PROCESS_SECTION_TITLE,
+} from "../funnel/MethodGuideSection";
+import type { VersionDetail } from "../funnel/methodTypes";
+import { useRadarCycle } from "../shared/RadarCycleContext";
+import { SidebarShell } from "../shared/SidebarShell";
+import styles from "./GuidePage.module.css";
 
 type Chapter = { id: string; title: string; level: 2 | 3 };
 
@@ -23,7 +33,64 @@ function parseChapters(md: string): Chapter[] {
 }
 
 export function GuidePage() {
-  const chapters = useMemo(() => parseChapters(source), []);
+  const { setFullBleed } = useRadarCycle();
+  useEffect(() => {
+    setFullBleed(true);
+    return () => setFullBleed(false);
+  }, [setFullBleed]);
+  const funnel = useFunnelAccess();
+  const showFunnel = funnel.canView;
+  const source = useHelpPage("guide-methodology").markdown;
+  const funnelSource = useHelpPage("guide-funnel").markdown;
+  const [published, setPublished] = useState<VersionDetail[]>([]);
+
+  useEffect(() => {
+    if (!showFunnel) {
+      setPublished([]);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const methods = await listMethods();
+        const loaded = await Promise.all(
+          methods
+            .filter((m) => m.published_version)
+            .map((m) => getPublishedVersion(m.key).catch(() => null)),
+        );
+        if (!cancelled)
+          setPublished(loaded.filter((v): v is VersionDetail => v !== null));
+      } catch {
+        if (!cancelled) setPublished([]);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [showFunnel]);
+
+  const chapters = useMemo(() => {
+    const base = parseChapters(source);
+    if (!showFunnel) return base;
+    const generated: Chapter[] =
+      published.length > 0
+        ? [
+            {
+              id: slugifyHeading(PROCESS_SECTION_TITLE),
+              title: PROCESS_SECTION_TITLE,
+              level: 2,
+            },
+            ...published.map(
+              (v): Chapter => ({
+                id: slugifyHeading(v.method_name),
+                title: v.method_name,
+                level: 3,
+              }),
+            ),
+          ]
+        : [];
+    return [...base, ...parseChapters(funnelSource), ...generated];
+  }, [showFunnel, published, source, funnelSource]);
   const [activeId, setActiveId] = useState<string>(chapters[0]?.id ?? "");
   const contentRef = useRef<HTMLDivElement>(null);
   const navRef = useRef<HTMLElement>(null);
@@ -69,7 +136,7 @@ export function GuidePage() {
 
   // Keep the highlighted entry visible by nudging only the nav's own scroll.
   useEffect(() => {
-    const nav = navRef.current;
+    const nav = navRef.current?.parentElement;
     if (!nav || !activeId) return;
     const btn = nav.querySelector<HTMLElement>(
       `[data-chapter-id="${CSS.escape(activeId)}"]`,
@@ -95,85 +162,43 @@ export function GuidePage() {
   }
 
   return (
-    <div
-      style={{
-        flex: 1,
-        minHeight: 0,
-        display: "flex",
-        gap: "var(--space-6)",
-        width: "100%",
-      }}
-    >
-      <nav
-        ref={navRef}
-        aria-label="Guide chapters"
-        style={{
-          flex: "0 0 220px",
-          alignSelf: "flex-start",
-          maxHeight: "100%",
-          overflowY: "auto",
-          paddingRight: "var(--space-2)",
-          borderRight: "1px solid var(--color-border)",
-        }}
+    <div className={styles.shell}>
+      <SidebarShell
+        widthStorageKey="guide.sidebar.width"
+        minWidth={200}
+        maxWidth={400}
+        initialWidth={240}
       >
-        <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
-          {chapters.map((c) => {
-            const active = c.id === activeId;
-            return (
-              <li key={c.id}>
-                <button
-                  type="button"
-                  data-chapter-id={c.id}
-                  onClick={() => goTo(c.id)}
-                  aria-current={active ? "true" : undefined}
-                  style={{
-                    display: "block",
-                    width: "100%",
-                    textAlign: "left",
-                    background: active
-                      ? "color-mix(in srgb, var(--color-brand-dark-blue) 10%, var(--color-white))"
-                      : "transparent",
-                    border: "none",
-                    borderLeft: active
-                      ? "3px solid var(--color-brand-orange)"
-                      : "3px solid transparent",
-                    cursor: "pointer",
-                    padding: "6px 10px",
-                    paddingLeft:
-                      c.level === 3 ? "calc(10px + var(--space-4))" : "10px",
-                    fontFamily: "var(--font-family)",
-                    fontSize:
-                      c.level === 3
-                        ? "var(--font-size-sm)"
-                        : "var(--font-size-body)",
-                    fontWeight: active
-                      ? "var(--font-weight-bold)"
-                      : "var(--font-weight-regular)",
-                    color: active
-                      ? "var(--color-brand-dark-blue)"
-                      : "var(--color-dark-text)",
-                    borderRadius: "0 var(--radius-sm) var(--radius-sm) 0",
-                  }}
-                >
-                  {c.title}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      </nav>
+        <nav ref={navRef} aria-label="Guide chapters" className={styles.nav}>
+          <ul className={styles.navList}>
+            {chapters.map((c) => {
+              const active = c.id === activeId;
+              return (
+                <li key={c.id}>
+                  <button
+                    type="button"
+                    data-chapter-id={c.id}
+                    data-level={c.level}
+                    onClick={() => goTo(c.id)}
+                    aria-current={active ? "true" : undefined}
+                    className={styles.navLink}
+                  >
+                    {c.title}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+      </SidebarShell>
 
-      <div
-        ref={contentRef}
-        style={{
-          flex: 1,
-          minWidth: 0,
-          overflowY: "auto",
-          paddingRight: "var(--space-4)",
-        }}
-      >
-        <div style={{ maxWidth: 760 }}>
+      <div ref={contentRef} className={styles.main}>
+        <div className={styles.content}>
           <HelpMarkdown source={source} withAnchors />
+          {showFunnel && funnelSource && (
+            <HelpMarkdown source={funnelSource} withAnchors />
+          )}
+          {showFunnel && <MethodGuideSection versions={published} />}
         </div>
       </div>
     </div>

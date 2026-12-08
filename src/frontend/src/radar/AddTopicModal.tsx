@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { Modal } from "../shared/Modal";
 import { Field } from "../shared/Field";
+import { Button } from "../shared/Button";
+import { Icon } from "../shared/Icon";
 import { ApiError, createTopic } from "../api/client";
 import { listTopics } from "../api/topics";
 import {
@@ -147,7 +149,7 @@ export function AddTopicModal({
           <Field
             label="Name"
             required
-            helper="One language, Title Case, singular. Use the acronym or the expansion, not both — put the other in Aliases. No vendor names, and avoid Advanced/Smart/New as the distinguishing word."
+            helper="One language, Title Case, singular. Use the acronym or the expansion, not both; put the other in Aliases. No vendor names, and avoid Advanced/Smart/New as the distinguishing word."
           >
             {({ id, describedBy, invalid, required }) => (
               <input
@@ -160,6 +162,7 @@ export function AddTopicModal({
                 value={canonicalName}
                 onChange={(e) => setCanonicalName(e.target.value)}
                 placeholder="e.g. Solid State Batteries"
+                className="nd-input nd-input--md"
                 style={inputStyle}
                 disabled={submitting}
               />
@@ -194,6 +197,7 @@ export function AddTopicModal({
                   aria-describedby={describedBy}
                   value={parentId}
                   onChange={(e) => setParentId(e.target.value)}
+                  className="nd-input nd-input--md"
                   style={inputStyle}
                   disabled={submitting}
                 >
@@ -214,10 +218,11 @@ export function AddTopicModal({
                     aria-required={required}
                     value={ring}
                     onChange={(e) => setRing(e.target.value as Ring | "")}
+                    className="nd-input nd-input--md"
                     style={inputStyle}
                     disabled={submitting}
                   >
-                    <option value="">— Pick a ring —</option>
+                    <option value="">Pick a ring</option>
                     {sortedRings.map((r) => (
                       <option key={r.id} value={r.name}>
                         {r.name}
@@ -236,10 +241,11 @@ export function AddTopicModal({
                     aria-required={required}
                     value={segmentId}
                     onChange={(e) => setSegmentId(e.target.value)}
+                    className="nd-input nd-input--md"
                     style={inputStyle}
                     disabled={submitting}
                   >
-                    <option value="">— Pick a segment —</option>
+                    <option value="">Pick a segment</option>
                     {sortedSegments.map((s) => (
                       <option key={s.id} value={s.id}>
                         {s.name}
@@ -252,27 +258,27 @@ export function AddTopicModal({
           )}
 
           {error && (
-            <div role="alert" style={errorBoxStyle}>
-              {error}
+            <div role="alert" className="nd-banner" data-tone="error">
+              <Icon name="warning" />
+              <span className="nd-banner__text">{error}</span>
             </div>
           )}
 
-          <div style={footerStyle}>
-            <button
+          <div className="nd-dialog__actions">
+            <Button
               type="button"
+              variant="secondary"
               onClick={onClose}
-              style={secondaryButtonStyle}
               disabled={submitting}
             >
               Cancel
-            </button>
-            <button
+            </Button>
+            <Button
               type="submit"
-              style={primaryButtonStyle}
               disabled={submitting || !canonicalName.trim()}
             >
               {submitting ? "Creating…" : "Create"}
-            </button>
+            </Button>
           </div>
         </form>
       ) : (
@@ -283,7 +289,7 @@ export function AddTopicModal({
             gap: "var(--space-4)",
           }}
         >
-          <p style={{ margin: 0, color: "var(--color-dark-text)" }}>
+          <p style={{ margin: 0, color: "var(--neutral-ink)" }}>
             A few existing entries look similar to{" "}
             <strong>{canonicalName}</strong>. Pick one to open, or create
             anyway.
@@ -305,45 +311,42 @@ export function AddTopicModal({
                   <span
                     style={{
                       fontSize: "var(--font-size-sm)",
-                      color: "var(--color-muted-text)",
+                      color: "var(--neutral-ink-muted)",
                     }}
                   >
                     similarity {Math.round(c.score * 100)}%
                   </span>
                 </div>
-                <button
+                <Button
                   type="button"
+                  variant="secondary"
+                  size="sm"
                   onClick={() => onPickExisting(c.topic.slug)}
-                  style={secondaryButtonStyle}
                 >
                   Use this one
-                </button>
+                </Button>
               </li>
             ))}
           </ul>
 
           {error && (
-            <div role="alert" style={errorBoxStyle}>
-              {error}
+            <div role="alert" className="nd-banner" data-tone="error">
+              <Icon name="warning" />
+              <span className="nd-banner__text">{error}</span>
             </div>
           )}
 
-          <div style={footerStyle}>
-            <button
-              type="button"
-              onClick={showFormAgain}
-              style={secondaryButtonStyle}
-            >
+          <div className="nd-dialog__actions">
+            <Button type="button" variant="secondary" onClick={showFormAgain}>
               Back
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
               onClick={() => void submit(true)}
-              style={primaryButtonStyle}
               disabled={submitting}
             >
               {submitting ? "Creating…" : "Create anyway"}
-            </button>
+            </Button>
           </div>
         </div>
       )}
@@ -353,61 +356,15 @@ export function AddTopicModal({
 
 const inputStyle: React.CSSProperties = {
   width: "100%",
-  padding: "var(--space-2) var(--space-3)",
-  border: "1px solid var(--color-border)",
-  borderRadius: "var(--radius-md)",
-  fontSize: "var(--font-size-body)",
-  fontFamily: "var(--font-family)",
-  backgroundColor: "var(--color-white)",
-  color: "var(--color-dark-text)",
 };
 
 const checkboxRowStyle: React.CSSProperties = {
   display: "flex",
   alignItems: "center",
   gap: "var(--space-2)",
-  fontSize: "var(--font-size-body)",
-  color: "var(--color-dark-text)",
+  fontSize: "var(--type-body)",
+  color: "var(--neutral-ink)",
   cursor: "pointer",
-};
-
-const footerStyle: React.CSSProperties = {
-  display: "flex",
-  justifyContent: "flex-end",
-  gap: "var(--space-2)",
-  marginTop: "var(--space-2)",
-};
-
-const primaryButtonStyle: React.CSSProperties = {
-  background: "var(--color-brand-dark-blue)",
-  color: "var(--color-white)",
-  border: "none",
-  borderRadius: "var(--radius-md)",
-  padding: "var(--space-2) var(--space-4)",
-  fontSize: "var(--font-size-body)",
-  fontFamily: "var(--font-family)",
-  fontWeight: "var(--font-weight-medium)",
-  cursor: "pointer",
-};
-
-const secondaryButtonStyle: React.CSSProperties = {
-  background: "var(--color-white)",
-  color: "var(--color-dark-text)",
-  border: "1px solid var(--color-border)",
-  borderRadius: "var(--radius-md)",
-  padding: "var(--space-2) var(--space-4)",
-  fontSize: "var(--font-size-body)",
-  fontFamily: "var(--font-family)",
-  cursor: "pointer",
-};
-
-const errorBoxStyle: React.CSSProperties = {
-  padding: "var(--space-2) var(--space-3)",
-  border: "1px solid var(--color-danger)",
-  borderRadius: "var(--radius-md)",
-  background: "rgba(220, 53, 69, 0.08)",
-  color: "var(--color-danger)",
-  fontSize: "var(--font-size-sm)",
 };
 
 const candidateListStyle: React.CSSProperties = {
@@ -416,17 +373,15 @@ const candidateListStyle: React.CSSProperties = {
   padding: 0,
   display: "flex",
   flexDirection: "column",
-  gap: "var(--space-2)",
   maxHeight: 320,
   overflowY: "auto",
+  borderTop: "1px solid var(--neutral-hairline)",
 };
 
 const candidateItemStyle: React.CSSProperties = {
   display: "flex",
   alignItems: "center",
   gap: "var(--space-3)",
-  padding: "var(--space-2) var(--space-3)",
-  border: "1px solid var(--color-border)",
-  borderRadius: "var(--radius-md)",
-  background: "var(--color-white)",
+  padding: "var(--space-2) 0",
+  borderBottom: "1px solid var(--neutral-hairline)",
 };

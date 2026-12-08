@@ -7,6 +7,19 @@
  * caller until the tree view arrived.
  */
 
+import {
+  appendStringList,
+  parseBoolean,
+  parseEnum,
+  parseEnumList,
+  parseNumber,
+  parseString,
+  parseStringList,
+  setBoolean,
+  setEnum,
+  setNumber,
+  setString,
+} from "../shared/urlFilters";
 import type {
   FilterState,
   MovementStatus,
@@ -29,76 +42,53 @@ export function filtersFromParams(
   params: URLSearchParams,
   isWriter: boolean,
 ): FilterState {
-  const segments = params.getAll("segment");
-  const rings = params.getAll("ring") as RingName[];
-  const movements = params.getAll("movement") as MovementStatus[];
-  const search = params.get("search") ?? "";
-  const strategicRelevance = params.getAll("sr");
-  const minTrlRaw = params.get("min_trl");
-  const minTrl = minTrlRaw ? Number(minTrlRaw) : null;
-  const maxTrlRaw = params.get("max_trl");
-  const maxTrl = maxTrlRaw ? Number(maxTrlRaw) : null;
-  const rawStatuses = params.getAll("status") as RegistryStatusName[];
-  const registryStatuses = rawStatuses.filter((s) =>
-    REGISTRY_STATUS_VALUES.includes(s),
+  const registryStatuses = parseEnumList(
+    params,
+    "status",
+    REGISTRY_STATUS_VALUES,
   );
-  const hasFactsheetParam = params.get("has_factsheet");
-  const hasPeerParam = params.get("has_peer_refs");
-  const ttmParam = params.getAll("ttm");
-  const personIds = params.getAll("person");
-  const visParam = params.get("vis");
   return {
-    segments,
-    rings,
-    movements,
-    search,
-    strategicRelevance,
-    minTrl: minTrl != null && Number.isFinite(minTrl) ? minTrl : null,
-    maxTrl: maxTrl != null && Number.isFinite(maxTrl) ? maxTrl : null,
+    segments: parseStringList(params, "segment"),
+    rings: parseStringList(params, "ring") as RingName[],
+    movements: parseStringList(params, "movement") as MovementStatus[],
+    search: parseString(params, "search"),
+    strategicRelevance: parseStringList(params, "sr"),
+    minTrl: parseNumber(params, "min_trl"),
+    maxTrl: parseNumber(params, "max_trl"),
     registryStatuses:
       registryStatuses.length > 0
         ? registryStatuses
         : DEFAULT_LIST_REGISTRY_STATUSES,
-    hasFactsheet:
-      hasFactsheetParam === "1"
-        ? true
-        : hasFactsheetParam === "0"
-          ? false
-          : null,
-    hasPeerRefs:
-      hasPeerParam === "1" ? true : hasPeerParam === "0" ? false : null,
-    timeToMainstream: ttmParam,
-    personIds,
+    hasFactsheet: parseBoolean(params, "has_factsheet"),
+    hasPeerRefs: parseBoolean(params, "has_peer_refs"),
+    timeToMainstream: parseStringList(params, "ttm"),
+    personIds: parseStringList(params, "person"),
     visibility:
-      visParam === "private"
-        ? "private"
-        : visParam === "all"
-          ? "all"
-          : isWriter
-            ? "public"
-            : "all",
-    groupIds: params.getAll("group"),
+      parseEnum(params, "vis", ["private", "all"] as const) ??
+      (isWriter ? "public" : "all"),
+    groupIds: parseStringList(params, "group"),
+    hasActiveProjects: parseBoolean(params, "has_active_projects"),
   };
 }
 
 export function filtersToParams(filters: FilterState): URLSearchParams {
   const p = new URLSearchParams();
-  filters.segments.forEach((s) => p.append("segment", s));
-  filters.rings.forEach((r) => p.append("ring", r));
-  filters.movements.forEach((m) => p.append("movement", m));
-  if (filters.search) p.set("search", filters.search);
-  filters.strategicRelevance.forEach((s) => p.append("sr", s));
-  if (filters.minTrl != null) p.set("min_trl", String(filters.minTrl));
-  if (filters.maxTrl != null) p.set("max_trl", String(filters.maxTrl));
-  filters.registryStatuses.forEach((s) => p.append("status", s));
-  if (filters.hasFactsheet === true) p.set("has_factsheet", "1");
-  if (filters.hasFactsheet === false) p.set("has_factsheet", "0");
-  if (filters.hasPeerRefs === true) p.set("has_peer_refs", "1");
-  if (filters.hasPeerRefs === false) p.set("has_peer_refs", "0");
-  filters.timeToMainstream.forEach((t) => p.append("ttm", t));
-  filters.personIds.forEach((id) => p.append("person", id));
-  if (filters.visibility === "private") p.set("vis", "private");
-  else if (filters.visibility === "all") p.set("vis", "all");
-  filters.groupIds.forEach((id) => p.append("group", id));
+  appendStringList(p, "segment", filters.segments);
+  appendStringList(p, "ring", filters.rings);
+  appendStringList(p, "movement", filters.movements);
+  setString(p, "search", filters.search);
+  appendStringList(p, "sr", filters.strategicRelevance);
+  setNumber(p, "min_trl", filters.minTrl);
+  setNumber(p, "max_trl", filters.maxTrl);
+  appendStringList(p, "status", filters.registryStatuses);
+  setBoolean(p, "has_factsheet", filters.hasFactsheet);
+  setBoolean(p, "has_peer_refs", filters.hasPeerRefs);
+  appendStringList(p, "ttm", filters.timeToMainstream);
+  appendStringList(p, "person", filters.personIds);
+  if (filters.visibility === "private" || filters.visibility === "all") {
+    setEnum(p, "vis", filters.visibility);
+  }
+  appendStringList(p, "group", filters.groupIds);
+  setBoolean(p, "has_active_projects", filters.hasActiveProjects ?? null);
   return p;
 }

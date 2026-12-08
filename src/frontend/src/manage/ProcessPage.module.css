@@ -1,0 +1,120 @@
+/* The page keeps the Manage cap; only the flow diagram may run wider. */
+.page {
+  max-width: 1240px;
+  container-type: inline-size;
+}
+
+.page > * {
+  max-width: 1040px;
+}
+
+.flowWide {
+  width: 100cqw;
+}
+
+.headerActions {
+  display: flex;
+  flex: none;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  margin: var(--space-3) 0;
+}
+
+.fileInput {
+  font-family: var(--font-family);
+  font-size: var(--type-label);
+  color: var(--neutral-ink);
+}
+
+.fileInput:focus-visible {
+  outline: 2px solid var(--brand-link);
+  outline-offset: 2px;
+}
+
+.issues {
+  list-style: none;
+  margin: var(--space-2) 0 var(--space-4);
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: var(--type-label);
+}
+
+.issue {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: baseline;
+}
+
+.hint {
+  font-size: var(--type-label);
+  color: var(--neutral-ink-muted);
+  margin: var(--space-3) 0 0;
+}
+
+.meta {
+  font-size: var(--type-label);
+  color: var(--neutral-ink-muted);
+  margin: 0 0 var(--space-3);
+}
+
+.subtitle {
+  margin: var(--space-5) 0 var(--space-2);
+  font-size: var(--type-body);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-tight);
+  color: var(--neutral-ink);
+}
+
+.select {
+  composes: nd-input nd-input--md from global;
+  min-width: 180px;
+}
+
+.rowButtons {
+  display: flex;
+  gap: var(--space-4);
+  justify-content: flex-end;
+}
+
+.dangerText {
+  color: var(--color-danger-text);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.fileInput::file-selector-button {
+  height: var(--control-sm);
+  margin-right: var(--space-3);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--neutral-control-border);
+  border-radius: var(--radius-md);
+  background: var(--neutral-page);
+  color: var(--neutral-ink);
+  font-family: var(--font-family);
+  font-size: var(--type-label);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+}
+
+.fileInput::file-selector-button:hover {
+  background: var(--neutral-tint);
+  border-color: var(--neutral-rule-control);
+}

@@ -1,4 +1,6 @@
+@import "./fonts.css";
 @import "./tokens.css";
+@import "./controls.css";
 
 *,
 *::before,
@@ -11,6 +13,9 @@
 html {
   font-size: var(--font-size-body);
   -webkit-text-size-adjust: 100%;
+  /* Keeps the x-height equal across the selectable typefaces, so the type
+   * scale holds whichever one is chosen. */
+  font-size-adjust: 0.52;
 }
 
 body {
@@ -18,10 +23,11 @@ body {
   font-size: var(--font-size-body);
   font-weight: var(--font-weight-regular);
   line-height: var(--line-height-body);
-  color: var(--color-dark-text);
-  background-color: var(--color-page-background);
+  color: var(--neutral-ink);
+  background-color: var(--neutral-page);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  font-variant-numeric: tabular-nums;
 }
 
 h1,
@@ -30,13 +36,14 @@ h3,
 h4,
 h5,
 h6 {
-  font-weight: var(--font-weight-bold);
+  font-weight: var(--font-weight-semibold);
   line-height: var(--line-height-tight);
-  color: var(--color-brand-dark-blue);
+  color: var(--neutral-ink);
 }
 
 h1 {
-  font-size: var(--font-size-3xl);
+  font-size: var(--type-title);
+  letter-spacing: -0.012em;
 }
 
 h2 {
@@ -48,8 +55,10 @@ h3 {
 }
 
 a {
-  color: var(--color-brand-bright-blue);
+  color: var(--brand-link);
   text-decoration: none;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
 }
 
 a:hover {
@@ -68,6 +77,34 @@ textarea {
   font-size: var(--font-size-body);
 }
 
+select {
+  height: var(--control-sm);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--neutral-rule-control);
+  border-radius: var(--radius-md);
+  background-color: var(--neutral-page);
+  color: var(--neutral-ink);
+  font-size: var(--font-size-sm);
+}
+
+select[multiple],
+select[size] {
+  height: auto;
+}
+
+select:disabled {
+  border-color: transparent;
+  background-color: var(--neutral-disabled-fill);
+  color: var(--neutral-disabled-ink);
+  cursor: not-allowed;
+}
+
+input[type="checkbox"],
+input[type="radio"],
+input[type="range"] {
+  accent-color: var(--brand-primary);
+}
+
 img,
 svg {
   display: block;
@@ -80,19 +117,22 @@ ol {
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-focus-ring);
+  outline: 2px solid var(--brand-link);
   outline-offset: 2px;
 }
 
 ::selection {
-  background-color: var(--color-brand-bright-blue);
-  color: var(--color-white);
+  background-color: var(--brand-primary-soft);
+  color: var(--neutral-ink);
+}
+
+::placeholder {
+  color: var(--neutral-ink-faint);
+  opacity: 1;
 }
 
 dialog::backdrop {
-  background-color: rgba(15, 26, 51, 0.35);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
+  background-color: var(--color-scrim);
 }
 
 /*

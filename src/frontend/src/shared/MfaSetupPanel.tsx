@@ -119,8 +119,8 @@ export function MfaSetupPanel({ open, onClose }: Props) {
             <p
               style={{
                 margin: 0,
-                fontSize: "13px",
-                color: "var(--color-dark-text)",
+                fontSize: "var(--type-body)",
+                color: "var(--neutral-ink)",
               }}
             >
               Two-factor authentication is currently <strong>enabled</strong>.
@@ -134,11 +134,7 @@ export function MfaSetupPanel({ open, onClose }: Props) {
               onChange={(e) => setPassword(e.target.value)}
               required
             />
-            {error && (
-              <span style={{ fontSize: "12px", color: "var(--color-danger)" }}>
-                {error}
-              </span>
-            )}
+            {error && <span className="nd-field__error">{error}</span>}
             <div
               style={{
                 display: "flex",
@@ -147,7 +143,7 @@ export function MfaSetupPanel({ open, onClose }: Props) {
               }}
             >
               <Button
-                variant="ghost"
+                variant="secondary"
                 type="button"
                 onClick={onClose}
                 disabled={busy}
@@ -168,19 +164,15 @@ export function MfaSetupPanel({ open, onClose }: Props) {
             <p
               style={{
                 margin: 0,
-                fontSize: "13px",
-                color: "var(--color-dark-text)",
+                fontSize: "var(--type-body)",
+                color: "var(--neutral-ink)",
               }}
             >
               Add a time-based one-time-password (TOTP) authenticator to your
               account. You'll be asked for a 6-digit code in addition to your
               password when signing in.
             </p>
-            {error && (
-              <span style={{ fontSize: "12px", color: "var(--color-danger)" }}>
-                {error}
-              </span>
-            )}
+            {error && <span className="nd-field__error">{error}</span>}
             <div
               style={{
                 display: "flex",
@@ -189,7 +181,7 @@ export function MfaSetupPanel({ open, onClose }: Props) {
               }}
             >
               <Button
-                variant="ghost"
+                variant="secondary"
                 type="button"
                 onClick={onClose}
                 disabled={busy}
@@ -213,13 +205,12 @@ export function MfaSetupPanel({ open, onClose }: Props) {
             <p
               style={{
                 margin: 0,
-                fontSize: "13px",
-                color: "var(--color-dark-text)",
+                fontSize: "var(--type-body)",
+                color: "var(--neutral-ink)",
               }}
             >
-              Scan the QR code below with your authenticator app (1Password,
-              Authy, Google Authenticator, …) and enter the 6-digit code it
-              generates to confirm.
+              Scan the QR code below with your authenticator app and enter the
+              6-digit code it generates to confirm.
             </p>
             <div
               style={{
@@ -234,9 +225,9 @@ export function MfaSetupPanel({ open, onClose }: Props) {
                 width={160}
                 height={160}
                 style={{
-                  border: "1px solid var(--color-border)",
+                  border: "1px solid var(--neutral-hairline)",
                   borderRadius: "var(--radius-md)",
-                  background: "var(--color-white)",
+                  background: "var(--neutral-page)",
                   padding: 8,
                 }}
               />
@@ -248,24 +239,11 @@ export function MfaSetupPanel({ open, onClose }: Props) {
                   minWidth: 0,
                 }}
               >
-                <span
-                  style={{
-                    fontSize: "10px",
-                    fontWeight: "var(--font-weight-bold)",
-                    textTransform: "uppercase",
-                    letterSpacing: "0.05em",
-                    color: "var(--color-muted-text)",
-                  }}
-                >
-                  Secret (manual entry)
-                </span>
+                <span className="nd-label">Secret (manual entry)</span>
                 <code
+                  className="nd-mono"
                   style={{
-                    fontFamily:
-                      "ui-monospace, SFMono-Regular, Menlo, monospace",
-                    fontSize: "12px",
-                    background: "var(--color-page-background)",
-                    border: "1px solid var(--color-border)",
+                    background: "var(--surface-code)",
                     borderRadius: "var(--radius-md)",
                     padding: "6px 8px",
                     wordBreak: "break-all",
@@ -288,11 +266,7 @@ export function MfaSetupPanel({ open, onClose }: Props) {
               }
               required
             />
-            {error && (
-              <span style={{ fontSize: "12px", color: "var(--color-danger)" }}>
-                {error}
-              </span>
-            )}
+            {error && <span className="nd-field__error">{error}</span>}
             <div
               style={{
                 display: "flex",
@@ -301,7 +275,7 @@ export function MfaSetupPanel({ open, onClose }: Props) {
               }}
             >
               <Button
-                variant="ghost"
+                variant="secondary"
                 type="button"
                 onClick={onClose}
                 disabled={busy}

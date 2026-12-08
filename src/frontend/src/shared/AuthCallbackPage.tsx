@@ -46,7 +46,7 @@ export function AuthCallbackPage() {
         height: "60vh",
         gap: "var(--space-3)",
         fontFamily: "var(--font-family)",
-        color: "var(--color-dark-text)",
+        color: "var(--neutral-ink)",
       }}
     >
       {status === "working" ? (
@@ -57,7 +57,7 @@ export function AuthCallbackPage() {
           <div
             style={{
               fontSize: "var(--font-size-sm)",
-              color: "var(--color-muted-text)",
+              color: "var(--neutral-ink-muted)",
             }}
           >
             One moment while we finalise your session.
@@ -68,13 +68,7 @@ export function AuthCallbackPage() {
           <div style={{ fontSize: "var(--font-size-body)" }}>
             Sign-in failed.
           </div>
-          <a
-            href="/radar"
-            style={{
-              fontSize: "var(--font-size-sm)",
-              color: "var(--color-brand-bright-blue)",
-            }}
-          >
+          <a href="/radar" className="nd-action">
             Return to the radar
           </a>
         </>

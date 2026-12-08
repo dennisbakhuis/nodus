@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { Modal } from "../shared/Modal";
+import { Button } from "../shared/Button";
+import { Icon } from "../shared/Icon";
 import type { PeerRefExportSource } from "./dataExport/jsonPeerRef";
 
 type Props = {
@@ -51,97 +53,85 @@ export function PeerRefShareModal({
         style={{
           display: "flex",
           flexDirection: "column",
-          gap: 12,
-          padding: 12,
+          gap: "var(--space-3)",
         }}
       >
         <p
-          style={{ margin: 0, fontSize: 13, color: "var(--color-muted-text)" }}
+          style={{
+            margin: 0,
+            fontSize: "var(--font-size-sm)",
+            color: "var(--neutral-ink-muted)",
+          }}
         >
-          Identify the organization this export will appear as on another Nodus
+          Identify the organisation this export will appear as on another Nodus
           radar. Private topics are excluded automatically.
         </p>
         {droppedPrivateCount != null && droppedPrivateCount > 0 && (
-          <p
-            style={{
-              margin: 0,
-              padding: "6px 10px",
-              fontSize: 12,
-              background: "var(--color-page-background)",
-              borderLeft: "3px solid var(--color-brand-orange)",
-              borderRadius: 4,
-            }}
+          <div
+            className="nd-banner"
+            data-tone="warning"
+            style={{ marginBottom: 0 }}
           >
-            {droppedPrivateCount} topic
-            {droppedPrivateCount === 1 ? "" : "s"} flagged
-            not_for_external_publication will be omitted.
-          </p>
+            <Icon name="warning" />
+            <span className="nd-banner__text">
+              {droppedPrivateCount} topic
+              {droppedPrivateCount === 1 ? "" : "s"} flagged
+              not_for_external_publication will be omitted.
+            </span>
+          </div>
         )}
-        <Field label="Organization name *">
+        <Field label="Organisation name *">
           <input
             type="text"
+            className="nd-input"
             value={partyName}
             onChange={(e) => setPartyName(e.target.value)}
             placeholder="Acme Co"
-            style={inputStyle}
           />
         </Field>
         <Field label="Slug">
           <input
             type="text"
+            className="nd-input"
             value={partySlug}
             onChange={(e) => setPartySlug(e.target.value)}
             placeholder="acme-co"
-            style={inputStyle}
           />
         </Field>
-        <Field label="Organization website">
+        <Field label="Organisation website">
           <input
             type="url"
+            className="nd-input"
             value={partyUrl}
             onChange={(e) => setPartyUrl(e.target.value)}
             placeholder="https://example.com/"
-            style={inputStyle}
           />
         </Field>
         <Field label="Source identifier *">
           <input
             type="text"
+            className="nd-input"
             value={sourceName}
             onChange={(e) => setSourceName(e.target.value)}
             placeholder="peer-radar-2026"
-            style={inputStyle}
           />
         </Field>
         <Field label="Public radar URL">
           <input
             type="url"
+            className="nd-input"
             value={sourceUrl}
             onChange={(e) => setSourceUrl(e.target.value)}
             placeholder="https://radar.example.com/"
-            style={inputStyle}
           />
         </Field>
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "flex-end",
-            gap: 8,
-            paddingTop: 8,
-            borderTop: "1px solid var(--color-border)",
-          }}
-        >
-          <button type="button" onClick={onCancel} style={btnSecondary}>
+        <div className="nd-dialog__actions">
+          <Button type="button" variant="secondary" onClick={onCancel}>
             Cancel
-          </button>
-          <button
-            type="button"
-            onClick={submit}
-            disabled={!canSubmit}
-            style={btnPrimary}
-          >
+          </Button>
+          <Button type="button" onClick={submit} disabled={!canSubmit}>
             Download
-          </button>
+          </Button>
         </div>
       </div>
     </Modal>
@@ -156,39 +146,9 @@ function Field({
   children: React.ReactNode;
 }) {
   return (
-    <label style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-      <span style={{ fontSize: 12, color: "var(--color-muted-text)" }}>
-        {label}
-      </span>
+    <label className="nd-field">
+      <span className="nd-field__label">{label}</span>
       {children}
     </label>
   );
 }
-
-const inputStyle: React.CSSProperties = {
-  padding: "6px 10px",
-  fontSize: 13,
-  border: "1px solid var(--color-border)",
-  borderRadius: 4,
-  fontFamily: "var(--font-family)",
-};
-
-const btnPrimary: React.CSSProperties = {
-  padding: "6px 14px",
-  background: "var(--color-brand-dark-blue)",
-  color: "var(--color-white)",
-  border: "none",
-  borderRadius: 4,
-  cursor: "pointer",
-  fontSize: 13,
-};
-
-const btnSecondary: React.CSSProperties = {
-  padding: "6px 14px",
-  background: "var(--color-white)",
-  color: "var(--color-dark-text)",
-  border: "1px solid var(--color-border)",
-  borderRadius: 4,
-  cursor: "pointer",
-  fontSize: 13,
-};
