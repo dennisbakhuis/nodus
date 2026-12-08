@@ -48,15 +48,15 @@ export function GroupDepthPicker({
               aria-pressed={levelActive}
               title={`Unfold to level ${level}`}
               style={{
-                width: 18,
-                height: 18,
+                width: 20,
+                height: 20,
                 padding: 0,
                 border: `1px solid ${levelColor}`,
-                borderRadius: 4,
-                background: levelActive ? levelColor : "var(--color-white)",
-                color: levelActive ? "var(--color-white)" : levelColor,
-                fontSize: 10,
-                fontWeight: "var(--font-weight-bold)",
+                borderRadius: "var(--radius-sm)",
+                background: levelActive ? levelColor : "var(--neutral-page)",
+                color: levelActive ? "var(--data-on-mark)" : levelColor,
+                fontSize: "var(--font-size-xs)",
+                fontWeight: "var(--font-weight-semibold)",
                 lineHeight: 1,
                 cursor: "pointer",
                 fontFamily: "var(--font-family)",
@@ -95,7 +95,7 @@ export function GroupDepthPicker({
           fontWeight: "var(--font-weight-medium)",
           color:
             active === null
-              ? "var(--color-muted-text)"
+              ? "var(--neutral-ink-muted)"
               : groupDepthColor(position - 1),
         }}
       >

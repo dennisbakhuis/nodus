@@ -2,37 +2,17 @@
   display: inline-flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: var(--space-2);
-  font-size: var(--font-size-sm);
+  gap: var(--space-1) var(--space-2);
+  font-size: var(--type-label);
   font-family: var(--font-family);
 }
 
 .badge {
-  padding: 0 8px;
-  border-radius: 999px;
-  background: var(--color-info-bg);
-  color: var(--color-info-text);
   font-weight: var(--font-weight-medium);
-  white-space: nowrap;
-}
-
-.soon {
-  background: var(--color-warning-bg);
-  color: var(--color-warning-text);
-}
-
-.overdue {
-  background: var(--color-danger-bg);
-  color: var(--color-danger-text);
-}
-
-.paused {
-  background: var(--color-neutral-bg);
-  color: var(--color-dark-text);
 }
 
 .date {
-  color: var(--color-muted-text);
+  color: var(--neutral-ink-muted);
 }
 
 .timeline {
@@ -42,15 +22,16 @@
 }
 
 .segment {
-  width: 14px;
-  height: 8px;
-  border-radius: 2px;
-  border: 1px solid var(--color-neutral-border-strong);
-  background: var(--color-white);
+  box-sizing: border-box;
+  width: 12px;
+  height: 6px;
+  border: 1px solid var(--neutral-rule-control);
+  border-radius: 1px;
+  background: var(--neutral-page);
 }
 
 .segmentElapsed {
-  background: var(--color-neutral-border-strong);
+  background: var(--neutral-rule-control);
 }
 
 @media (max-width: 640px) {

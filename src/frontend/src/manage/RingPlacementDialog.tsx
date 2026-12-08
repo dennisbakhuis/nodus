@@ -95,7 +95,7 @@ export function RingPlacementDialog({
     >
       <div className={styles.dialog} ref={dialogRef} tabIndex={-1}>
         <h2 className={styles.title} id="ring-dialog-title">
-          Assign Ring
+          Assign ring
         </h2>
         <p className={styles.subtitle}>
           Select the target ring and provide a rationale for this placement.
@@ -176,7 +176,7 @@ export function RingPlacementDialog({
             type="button"
             disabled={!canConfirm}
           >
-            Confirm Placement
+            Confirm placement
           </button>
         </div>
       </div>

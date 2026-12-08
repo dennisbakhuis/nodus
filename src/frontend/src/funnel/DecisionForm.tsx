@@ -2,6 +2,7 @@ import { ChosenDate } from "./ChosenDate";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { ApiError } from "../api/client";
 import { Button } from "../shared/Button";
+import { Icon } from "../shared/Icon";
 import { Textarea } from "../shared/Textarea";
 import { ErrorNote, errorText } from "./ProjectCommonSection";
 import type { AuthorityState, DecideAs } from "./decisionTypes";
@@ -58,7 +59,7 @@ function ItemRows({
       {items.map((c, i) => (
         <div key={i} className={styles.row}>
           <input
-            className={styles.input}
+            className="nd-input nd-input--md"
             aria-label={`${label} ${i + 1}`}
             placeholder={label}
             value={c.text}
@@ -66,7 +67,7 @@ function ItemRows({
             style={{ flex: 2, minWidth: 180 }}
           />
           <input
-            className={styles.input}
+            className="nd-input nd-input--md"
             aria-label={`Owner of ${label.toLowerCase()} ${i + 1}`}
             placeholder="Owner"
             value={c.owner_name ?? ""}
@@ -75,7 +76,7 @@ function ItemRows({
           />
           <input
             type="date"
-            className={styles.input}
+            className="nd-input nd-input--md"
             aria-label={`Due date of ${label.toLowerCase()} ${i + 1}`}
             value={c.due_date ?? ""}
             onChange={(e) => update(i, { due_date: e.target.value })}
@@ -96,9 +97,10 @@ function ItemRows({
         <Button
           type="button"
           size="sm"
-          variant="secondary"
+          variant="ghost"
           onClick={() => onChange([...items, { text: "" }])}
         >
+          <Icon name="plus" size={14} />
           Add {label.toLowerCase()}
         </Button>
       </div>
@@ -209,18 +211,13 @@ export function DecisionForm({
   }
 
   return (
-    <form
-      className={styles.form}
-      style={{ maxWidth: "none" }}
-      onSubmit={submit}
-      aria-label="Decision"
-    >
+    <form className={styles.form} onSubmit={submit} aria-label="Decision">
       {warning && <p className={styles.warning}>{warning}</p>}
       {decideAs.length > 1 && (
         <label className={styles.label}>
           Deciding for
           <select
-            className={styles.input}
+            className="nd-input nd-input--md"
             value={authorityKey}
             onChange={(e) => setAuthorityKey(e.target.value)}
           >
@@ -237,7 +234,7 @@ export function DecisionForm({
         <label className={styles.label}>
           Recorded on behalf of (required)
           <input
-            className={styles.input}
+            className="nd-input nd-input--md"
             value={behalfText}
             placeholder="For example: Decision board, meeting 4 Dec"
             onChange={(e) => setBehalfText(e.target.value)}
@@ -245,7 +242,7 @@ export function DecisionForm({
         </label>
       )}
       <fieldset className={styles.outcomes}>
-        <legend>Outcome (required)</legend>
+        <legend className="nd-field__label">Outcome (required)</legend>
         {outcomes.map((o) => (
           <label key={o.key} className={styles.outcome}>
             <input
@@ -266,7 +263,8 @@ export function DecisionForm({
         Decision date
         <input
           type="date"
-          className={styles.input}
+          className="nd-input nd-input--md"
+          style={{ alignSelf: "flex-start", width: 180 }}
           value={date}
           onChange={(e) => setDate(e.target.value)}
         />
@@ -309,7 +307,7 @@ export function DecisionForm({
             <input
               type="number"
               min={0}
-              className={styles.input}
+              className="nd-input nd-input--md"
               value={votesFor}
               onChange={(e) => setVotesFor(e.target.value)}
             />
@@ -319,7 +317,7 @@ export function DecisionForm({
             <input
               type="number"
               min={0}
-              className={styles.input}
+              className="nd-input nd-input--md"
               value={votesAgainst}
               onChange={(e) => setVotesAgainst(e.target.value)}
             />

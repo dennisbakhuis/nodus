@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { Outlet } from "react-router-dom";
 import { useRadarCycle } from "../shared/RadarCycleContext";
 import { ManageSidebar } from "./ManageSidebar";
+import styles from "./ManagePage.module.css";
 
 export function ManagePage() {
   const { setFullBleed } = useRadarCycle();
@@ -11,24 +12,9 @@ export function ManagePage() {
   }, [setFullBleed]);
 
   return (
-    <div
-      style={{
-        display: "flex",
-        flex: 1,
-        minHeight: 0,
-        height: "100%",
-        background: "var(--color-page-background)",
-      }}
-    >
+    <div className={styles.shell}>
       <ManageSidebar />
-      <main
-        style={{
-          flex: 1,
-          minWidth: 0,
-          overflowY: "auto",
-          padding: "var(--space-6)",
-        }}
-      >
+      <main className={styles.main}>
         <Outlet />
       </main>
     </div>

@@ -4,6 +4,7 @@ import type {
   MethodDefinition,
 } from "../../../funnel/methodTypes";
 import { Badge } from "../../../shared/Badge";
+import { Icon } from "../../../shared/Icon";
 import { ChangeList } from "../../process-publish/ChangeList";
 import { describeLocation } from "../issues";
 import styles from "./Canvas.module.css";
@@ -60,15 +61,16 @@ export function IssueStrip({
           aria-controls={LIST_ID}
           onClick={onToggle}
         >
-          <span aria-hidden="true">{open ? "▾" : "▸"}</span>
+          <Icon name="chevron-right" size={14} className="nd-chevron" />
           <span className={styles.stripTitle}>Checks</span>
           <span
-            className={
+            className="nd-status"
+            data-tone={
               errors.length > 0
-                ? styles.stripCountError
+                ? "danger"
                 : warnings.length > 0
-                  ? styles.stripCountWarning
-                  : styles.stripCount
+                  ? "warning"
+                  : "quiet"
             }
           >
             {summary}

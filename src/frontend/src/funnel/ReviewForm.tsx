@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { ApiError } from "../api/client";
 import { recordReview } from "../api/assessments";
 import { Button } from "../shared/Button";
+import { Icon } from "../shared/Icon";
 import { Textarea } from "../shared/Textarea";
 import type {
   ReviewBody,
@@ -195,7 +196,7 @@ export function ReviewForm({
         <label className={styles.label}>
           Reviewing for
           <select
-            className={styles.input}
+            className="nd-input nd-input--md"
             value={authorityKey}
             onChange={(e) => setAuthorityKey(e.target.value)}
           >
@@ -212,14 +213,16 @@ export function ReviewForm({
         <label className={styles.label}>
           Recorded on behalf of (required)
           <input
-            className={styles.input}
+            className="nd-input nd-input--md"
             value={behalf}
             onChange={(e) => setBehalf(e.target.value)}
           />
         </label>
       )}
       <fieldset className={styles.outcomes}>
-        <legend>{late ? "Late objection" : "Your result (required)"}</legend>
+        <legend className="nd-field__label">
+          {late ? "Late objection" : "Your result (required)"}
+        </legend>
         {options.map((o) => (
           <div key={o.result} className={assessmentStyles.outcomeRow}>
             <input
@@ -263,7 +266,7 @@ export function ReviewForm({
           {conditions.map((c, i) => (
             <div key={i} className={styles.row}>
               <input
-                className={styles.input}
+                className="nd-input nd-input--md"
                 aria-label={`Condition ${i + 1}`}
                 placeholder="Condition"
                 value={c.text}
@@ -271,7 +274,7 @@ export function ReviewForm({
                 style={{ flex: 2, minWidth: 180 }}
               />
               <input
-                className={styles.input}
+                className="nd-input nd-input--md"
                 aria-label={`Owner of condition ${i + 1}`}
                 placeholder="Owner"
                 value={c.owner_name ?? ""}
@@ -280,7 +283,7 @@ export function ReviewForm({
               />
               <input
                 type="date"
-                className={styles.input}
+                className="nd-input nd-input--md"
                 aria-label={`Due date of condition ${i + 1}`}
                 value={c.due_date ?? ""}
                 onChange={(e) => update(i, { due_date: e.target.value })}
@@ -307,9 +310,10 @@ export function ReviewForm({
             <Button
               type="button"
               size="sm"
-              variant="secondary"
+              variant="ghost"
               onClick={() => setConditions((prev) => [...prev, { text: "" }])}
             >
+              <Icon name="plus" size={14} />
               Add condition
             </Button>
           </div>

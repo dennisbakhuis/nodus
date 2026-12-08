@@ -51,12 +51,12 @@ export function ProjectStopDialog({ open, onSubmit, onClose }: Props) {
           rows={3}
         />
         <ErrorNote message={error} />
-        <div className={styles.row}>
-          <Button type="submit" variant="danger" disabled={!valid || busy}>
-            Stop project
-          </Button>
+        <div className="nd-dialog__actions">
           <Button type="button" variant="secondary" onClick={onClose}>
             Cancel
+          </Button>
+          <Button type="submit" variant="danger" disabled={!valid || busy}>
+            Stop project
           </Button>
         </div>
       </form>

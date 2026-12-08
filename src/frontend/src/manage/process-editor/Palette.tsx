@@ -35,7 +35,8 @@ export function Palette({ title, items, onAdd }: Props) {
         <Button
           key={item.id}
           size="xs"
-          variant={picked?.id === item.id ? "primary" : "secondary"}
+          variant="secondary"
+          className={picked?.id === item.id ? styles.picked : undefined}
           title={item.hint}
           aria-pressed={picked?.id === item.id}
           onClick={() => {
@@ -64,12 +65,17 @@ export function Palette({ title, items, onAdd }: Props) {
               if (e.key === "Escape") setPicked(null);
             }}
           />
-          <Button size="sm" type="submit" disabled={!name.trim()}>
+          <Button
+            size="sm"
+            variant="secondary"
+            type="submit"
+            disabled={!name.trim()}
+          >
             Add
           </Button>
           <Button
             size="sm"
-            variant="secondary"
+            variant="ghost"
             type="button"
             onClick={() => setPicked(null)}
           >

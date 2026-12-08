@@ -132,7 +132,7 @@ function CreateForm({
         display: "flex",
         flexDirection: "column",
         gap: "var(--space-3)",
-        minWidth: 380,
+        minWidth: "min(380px, 100%)",
       }}
     >
       <StatusBanner variant="error" message={submitError} />
@@ -196,20 +196,17 @@ function CreateForm({
         {options.length > 0 && (
           <ul
             aria-label="Matching people"
+            className="nd-listbox"
             style={{
               position: "absolute",
               left: 0,
               right: 0,
-              margin: 0,
+              margin: "2px 0 0",
               padding: 0,
               listStyle: "none",
-              background: "var(--color-white)",
-              border: "1px solid var(--color-border-strong)",
-              borderRadius: "var(--radius-md)",
-              boxShadow: "var(--shadow-md)",
-              zIndex: 5,
+              boxShadow: "var(--shadow-float)",
+              zIndex: "var(--z-dropdown)",
               maxHeight: 180,
-              overflowY: "auto",
             }}
           >
             {options.map((person) => (
@@ -221,27 +218,27 @@ function CreateForm({
                     setOwnerText(person.name);
                     setOptions([]);
                   }}
+                  className="nd-listbox__option"
                   style={{
-                    display: "block",
-                    width: "100%",
-                    textAlign: "left",
-                    padding: "6px 10px",
-                    background: "none",
-                    border: "none",
-                    cursor: "pointer",
+                    flexDirection: "row",
+                    alignItems: "baseline",
+                    gap: "var(--space-2)",
                     fontFamily: "var(--font-family)",
-                    fontSize: "var(--font-size-sm)",
                   }}
                 >
-                  {person.name}
-                  {person.department ? ` · ${person.department}` : ""}
+                  {person.name}{" "}
+                  {person.department && (
+                    <span style={{ color: "var(--neutral-ink-muted)" }}>
+                      {person.department}
+                    </span>
+                  )}
                 </button>
               </li>
             ))}
           </ul>
         )}
       </div>
-      <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
+      <div className="nd-dialog__actions">
         <Button type="button" variant="secondary" onClick={onClose}>
           Cancel
         </Button>

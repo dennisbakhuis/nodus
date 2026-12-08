@@ -39,6 +39,7 @@ import { ChangeList, Where } from "./process-publish/ChangeList";
 import { ProjectVersionsPanel } from "./process-publish/ProjectVersionsPanel";
 import { PublishDialog } from "./process-publish/PublishDialog";
 import styles from "./ProcessPage.module.css";
+import pageStyles from "./ManagePage.module.css";
 
 const MAX_FILE_BYTES = 512 * 1024;
 
@@ -382,35 +383,36 @@ export function ProcessPage() {
 
   return (
     <div className={styles.page}>
-      <div className={styles.header}>
-        <h1>Process</h1>
-        <p>
-          Methods describe how projects move through the innovation funnel. Edit
-          a method in the editor, or export it, change the file and import it
-          again as a draft.
-        </p>
+      <div className={`${pageStyles.header} ${pageStyles.headerRow}`}>
+        <div>
+          <h1>Process</h1>
+          <p>
+            Methods describe how projects move through the innovation funnel.
+            Edit a method in the editor, or export it, change the file and
+            import it again as a draft.
+          </p>
+        </div>
+        <div className={styles.headerActions}>
+          <Button
+            variant="secondary"
+            aria-expanded={importOpen}
+            onClick={() => setImportOpen((v) => !v)}
+          >
+            Import
+          </Button>
+          <Button onClick={() => navigate("/manage/process/new/edit")}>
+            New method
+          </Button>
+        </div>
       </div>
 
       <StatusBanner variant="success" message={success} />
       <StatusBanner variant="error" message={error} />
 
-      <div className={styles.actions}>
-        <Button onClick={() => navigate("/manage/process/new/edit")}>
-          New method
-        </Button>
-        <Button
-          variant="secondary"
-          aria-expanded={importOpen}
-          onClick={() => setImportOpen((v) => !v)}
-        >
-          Import
-        </Button>
-      </div>
-
       {importOpen && (
-        <section className={styles.section}>
-          <h2 className={styles.sectionTitle}>Import a method</h2>
-          <p className={styles.sectionDesc}>
+        <section className={pageStyles.section}>
+          <h2 className={pageStyles.sectionTitle}>Import a method</h2>
+          <p className={pageStyles.sectionDesc}>
             Choose a method file (.json, at most 512 KB). It is checked first
             and nothing is stored until you confirm. An import always lands as a
             draft.
@@ -419,6 +421,7 @@ export function ProcessPage() {
             <input
               ref={fileInputRef}
               type="file"
+              className={styles.fileInput}
               accept=".json,application/json"
               aria-label="Method file"
               onChange={(e) => {
@@ -427,9 +430,13 @@ export function ProcessPage() {
               }}
             />
             {preview && (
-              <Button variant="secondary" size="sm" onClick={clearImport}>
+              <button
+                type="button"
+                className={pageStyles.rowAction}
+                onClick={clearImport}
+              >
                 Clear
-              </Button>
+              </button>
             )}
           </div>
           <StatusBanner variant="error" message={importError} />
@@ -479,7 +486,11 @@ export function ProcessPage() {
               )}
               <MethodViewer definition={preview.definition} compact />
               <div className={styles.actions}>
-                <Button onClick={handleImport} disabled={busy}>
+                <Button
+                  variant="secondary"
+                  onClick={handleImport}
+                  disabled={busy}
+                >
                   Import as draft
                 </Button>
                 {previewErrors > 0 && (
@@ -495,7 +506,7 @@ export function ProcessPage() {
         </section>
       )}
 
-      <section className={styles.section}>
+      <section className={pageStyles.section}>
         {loading ? (
           <LoadingState>Loading methods…</LoadingState>
         ) : loadError ? (
@@ -506,8 +517,8 @@ export function ProcessPage() {
           </EmptyState>
         ) : (
           <>
-            <div className={styles.tableWrap}>
-              <table className={styles.methods}>
+            <div className="nd-table-wrap">
+              <table className="nd-table">
                 <caption className={styles.srOnly}>Methods</caption>
                 <thead>
                   <tr>
@@ -528,7 +539,7 @@ export function ProcessPage() {
                     return (
                       <tr
                         key={m.key}
-                        className={selected ? styles.rowSelected : styles.row}
+                        data-clickable="true"
                         aria-selected={selected}
                         onClick={() => selectMethod(m)}
                       >
@@ -547,31 +558,33 @@ export function ProcessPage() {
                             : ""}
                         </td>
                         <td>{String(m.project_count)}</td>
-                        <td className={styles.rowButtons}>
-                          <Button
-                            variant="secondary"
-                            size="xs"
-                            aria-label={`Open ${m.name}`}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              selectMethod(m);
-                            }}
-                          >
-                            Open
-                          </Button>
-                          <Button
-                            variant="secondary"
-                            size="xs"
-                            aria-label={`Edit ${m.name}`}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              navigate(
-                                `/manage/process/${encodeURIComponent(m.key)}/edit`,
-                              );
-                            }}
-                          >
-                            Edit
-                          </Button>
+                        <td>
+                          <div className={styles.rowButtons}>
+                            <button
+                              type="button"
+                              className={pageStyles.rowAction}
+                              aria-label={`Open ${m.name}`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                selectMethod(m);
+                              }}
+                            >
+                              Open
+                            </button>
+                            <button
+                              type="button"
+                              className={pageStyles.rowAction}
+                              aria-label={`Edit ${m.name}`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                navigate(
+                                  `/manage/process/${encodeURIComponent(m.key)}/edit`,
+                                );
+                              }}
+                            >
+                              Edit
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     );
@@ -589,12 +602,12 @@ export function ProcessPage() {
       {selectedKey && detail && (
         <section
           ref={detailRef}
-          className={styles.section}
+          className={pageStyles.section}
           aria-label="Selected method"
         >
-          <h2 className={styles.sectionTitle}>{detail.name}</h2>
+          <h2 className={pageStyles.sectionTitle}>{detail.name}</h2>
           {detail.description && (
-            <p className={styles.sectionDesc}>{detail.description}</p>
+            <p className={pageStyles.sectionDesc}>{detail.description}</p>
           )}
           <Table
             caption="Versions"
@@ -672,6 +685,7 @@ export function ProcessPage() {
                 </Button>
                 {version.status === "draft" ? (
                   <Button
+                    variant="secondary"
                     onClick={() =>
                       navigate(
                         `/manage/process/${encodeURIComponent(selectedKey)}/edit`,
@@ -688,12 +702,17 @@ export function ProcessPage() {
                 {version.status === "draft" && (
                   <>
                     <Button
+                      variant="secondary"
                       onClick={() => setPublishOpen(true)}
                       disabled={errorCount > 0 || busy}
                     >
                       Publish
                     </Button>
-                    <Button variant="danger" onClick={handleDeleteDraft}>
+                    <Button
+                      variant="secondary"
+                      className={styles.dangerText}
+                      onClick={handleDeleteDraft}
+                    >
                       Delete draft
                     </Button>
                     {errorCount > 0 && (
@@ -776,7 +795,11 @@ export function ProcessPage() {
               />
               {teamBindings.length > 0 && (
                 <div className={styles.actions}>
-                  <Button onClick={handleSaveBindings} disabled={busy}>
+                  <Button
+                    variant="secondary"
+                    onClick={handleSaveBindings}
+                    disabled={busy}
+                  >
                     Save
                   </Button>
                 </div>

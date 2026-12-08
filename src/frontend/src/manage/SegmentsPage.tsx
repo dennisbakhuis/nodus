@@ -8,6 +8,7 @@ import {
 } from "./api";
 import { SEGMENT_THEMES, themeByKey } from "../radar/segmentThemes";
 import { useConfirm } from "../shared/ConfirmDialog";
+import { Icon } from "../shared/Icon";
 import { LoadingState } from "../shared/LoadingState";
 import { StatusBanner } from "../shared/StatusBanner";
 import type { SegmentAdmin } from "./types";
@@ -104,7 +105,7 @@ export function SegmentsPage() {
   async function handleDelete(seg: SegmentAdmin) {
     if (seg.usage_count > 0) {
       setError(
-        `Cannot delete "${seg.name}" — still used by ${seg.usage_count} technologies. Reassign them first.`,
+        `Cannot delete "${seg.name}": still used by ${seg.usage_count} technologies. Reassign them first.`,
       );
       return;
     }
@@ -162,14 +163,7 @@ export function SegmentsPage() {
       />
 
       <section className={styles.section}>
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            marginBottom: "var(--space-3)",
-          }}
-        >
+        <div className={styles.sectionHead}>
           <h2 className={styles.sectionTitle}>All segments</h2>
           {!adding && (
             <button
@@ -185,18 +179,9 @@ export function SegmentsPage() {
         {adding && (
           <form
             onSubmit={(e) => void handleCreate(e)}
-            style={{
-              display: "grid",
-              gridTemplateColumns: "1fr 220px auto auto",
-              gap: "var(--space-3)",
-              alignItems: "end",
-              marginBottom: "var(--space-4)",
-              padding: "var(--space-4)",
-              border: "1px dashed var(--color-ring-boundary)",
-              borderRadius: 6,
-            }}
+            className={`${styles.inlineForm} ${styles.formRowWide}`}
           >
-            <label>
+            <label className={styles.fieldLabel}>
               Name
               <input
                 className={styles.input}
@@ -205,16 +190,14 @@ export function SegmentsPage() {
                 placeholder="e.g. Operational Technology"
                 required
                 autoFocus
-                style={{ width: "100%", marginTop: 4 }}
               />
             </label>
-            <label>
+            <label className={styles.fieldLabel}>
               Theme
               <select
                 className={styles.input}
                 value={newTheme}
                 onChange={(e) => setNewTheme(e.target.value)}
-                style={{ width: "100%", marginTop: 4 }}
               >
                 {SEGMENT_THEMES.map((t) => (
                   <option key={t.key} value={t.key}>
@@ -223,9 +206,6 @@ export function SegmentsPage() {
                 ))}
               </select>
             </label>
-            <button type="submit" className={styles.btnPrimary}>
-              Create
-            </button>
             <button
               type="button"
               className={styles.btnSecondary}
@@ -236,148 +216,147 @@ export function SegmentsPage() {
             >
               Cancel
             </button>
+            <button type="submit" className={styles.btnPrimary}>
+              Create
+            </button>
           </form>
         )}
 
-        <table className={styles.table}>
-          <thead>
-            <tr>
-              <th style={{ width: 60 }}>Order</th>
-              <th>Name</th>
-              <th>Theme</th>
-              <th>Slug</th>
-              <th>Usage</th>
-              <th>Status</th>
-              <th aria-label="Actions" />
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((seg, idx) => {
-              const theme = themeByKey(seg.theme_key);
-              const isRenaming = renamingId === seg.id;
-              return (
-                <tr key={seg.id}>
-                  <td>
-                    <div style={{ display: "flex", gap: 4 }}>
-                      <button
-                        type="button"
-                        className={styles.btnSecondary}
-                        style={{ padding: "2px 6px", fontSize: 11 }}
-                        disabled={idx === 0}
-                        onClick={() => void move(seg.id, -1)}
-                        aria-label="Move up"
-                      >
-                        ↑
-                      </button>
-                      <button
-                        type="button"
-                        className={styles.btnSecondary}
-                        style={{ padding: "2px 6px", fontSize: 11 }}
-                        disabled={idx === items.length - 1}
-                        onClick={() => void move(seg.id, 1)}
-                        aria-label="Move down"
-                      >
-                        ↓
-                      </button>
-                    </div>
-                  </td>
-                  <td>
-                    {isRenaming ? (
-                      <input
-                        className={styles.input}
-                        value={renameValue}
-                        onChange={(e) => setRenameValue(e.target.value)}
-                        onBlur={() => void handleRename(seg.id)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") void handleRename(seg.id);
-                          if (e.key === "Escape") setRenamingId(null);
-                        }}
-                        autoFocus
-                        style={{ width: "100%" }}
-                      />
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setRenamingId(seg.id);
-                          setRenameValue(seg.name);
-                        }}
-                        title="Click to rename"
+        <div className={styles.tableWrap}>
+          <table className={styles.table}>
+            <thead>
+              <tr>
+                <th style={{ width: 60 }}>Order</th>
+                <th>Name</th>
+                <th>Theme</th>
+                <th>Slug</th>
+                <th className="nd-table__num">Usage</th>
+                <th>Status</th>
+                <th aria-label="Actions" />
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((seg, idx) => {
+                const theme = themeByKey(seg.theme_key);
+                const isRenaming = renamingId === seg.id;
+                return (
+                  <tr key={seg.id}>
+                    <td>
+                      <div className={styles.orderButtons}>
+                        <button
+                          type="button"
+                          className="nd-icon-btn nd-icon-btn--bare"
+                          disabled={idx === 0}
+                          onClick={() => void move(seg.id, -1)}
+                          aria-label="Move up"
+                        >
+                          <Icon name="arrow-up" size={14} />
+                        </button>
+                        <button
+                          type="button"
+                          className="nd-icon-btn nd-icon-btn--bare"
+                          disabled={idx === items.length - 1}
+                          onClick={() => void move(seg.id, 1)}
+                          aria-label="Move down"
+                        >
+                          <Icon name="arrow-down" size={14} />
+                        </button>
+                      </div>
+                    </td>
+                    <td>
+                      {isRenaming ? (
+                        <input
+                          className={styles.inputSm}
+                          value={renameValue}
+                          onChange={(e) => setRenameValue(e.target.value)}
+                          onBlur={() => void handleRename(seg.id)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") void handleRename(seg.id);
+                            if (e.key === "Escape") setRenamingId(null);
+                          }}
+                          autoFocus
+                          style={{ width: "100%" }}
+                        />
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRenamingId(seg.id);
+                            setRenameValue(seg.name);
+                          }}
+                          title="Click to rename"
+                          className={styles.nameButton}
+                        >
+                          {seg.name}
+                        </button>
+                      )}
+                    </td>
+                    <td>
+                      <select
+                        className={styles.inputSm}
+                        value={seg.theme_key}
+                        onChange={(e) => void changeTheme(seg, e.target.value)}
                         style={{
-                          background: "transparent",
-                          border: "none",
-                          padding: 0,
-                          color: "var(--color-dark-text)",
-                          fontSize: "var(--font-size-body)",
-                          cursor: "text",
-                          textAlign: "left",
-                          fontWeight: "var(--font-weight-bold)",
+                          backgroundColor: theme.chipBg,
+                          color: theme.chipText,
                         }}
                       >
-                        {seg.name}
+                        {SEGMENT_THEMES.map((t) => (
+                          <option key={t.key} value={t.key}>
+                            {t.label}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                    <td>
+                      <code className="nd-mono">{seg.slug}</code>
+                    </td>
+                    <td className="nd-table__num">{seg.usage_count}</td>
+                    <td>
+                      <button
+                        type="button"
+                        className={`${styles.btnSecondary} ${styles.btnSm}`}
+                        onClick={() => void toggleActive(seg)}
+                        title={
+                          !seg.is_active
+                            ? "Reactivate"
+                            : seg.usage_count > 0
+                              ? "Cannot deactivate while in use"
+                              : "Deactivate"
+                        }
+                        disabled={seg.is_active && seg.usage_count > 0}
+                      >
+                        <span
+                          className="nd-status"
+                          data-tone={seg.is_active ? "success" : "quiet"}
+                        >
+                          {seg.is_active ? "Active" : "Inactive"}
+                        </span>
                       </button>
-                    )}
-                  </td>
-                  <td>
-                    <select
-                      className={styles.input}
-                      value={seg.theme_key}
-                      onChange={(e) => void changeTheme(seg, e.target.value)}
-                      style={{
-                        background: theme.chipBg,
-                        color: theme.chipText,
-                      }}
-                    >
-                      {SEGMENT_THEMES.map((t) => (
-                        <option key={t.key} value={t.key}>
-                          {t.label}
-                        </option>
-                      ))}
-                    </select>
-                  </td>
-                  <td>
-                    <code style={{ fontSize: 11 }}>{seg.slug}</code>
-                  </td>
-                  <td>
-                    <span className={styles.chip}>{seg.usage_count}</span>
-                  </td>
-                  <td>
-                    <button
-                      type="button"
-                      className={styles.btnSecondary}
-                      onClick={() => void toggleActive(seg)}
-                      title={
-                        !seg.is_active
-                          ? "Reactivate"
-                          : seg.usage_count > 0
-                            ? "Cannot deactivate while in use"
-                            : "Deactivate"
-                      }
-                      disabled={seg.is_active && seg.usage_count > 0}
-                    >
-                      {seg.is_active ? "Active" : "Inactive"}
-                    </button>
-                  </td>
-                  <td>
-                    <button
-                      type="button"
-                      className={styles.btnSecondary}
-                      onClick={() => void handleDelete(seg)}
-                      disabled={seg.usage_count > 0}
-                      title={
-                        seg.usage_count > 0
-                          ? "In use — reassign technologies first"
-                          : "Delete segment"
-                      }
-                    >
-                      Delete
-                    </button>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+                    </td>
+                    <td>
+                      <div className={styles.rowActions}>
+                        <button
+                          type="button"
+                          className={styles.rowActionDanger}
+                          onClick={() => void handleDelete(seg)}
+                          disabled={seg.usage_count > 0}
+                          title={
+                            seg.usage_count > 0
+                              ? "In use, reassign technologies first"
+                              : "Delete segment"
+                          }
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       </section>
     </div>
   );

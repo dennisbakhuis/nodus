@@ -82,7 +82,7 @@ describe("SimilarItems", () => {
     );
     expect(screen.getByText("Battery idea")).toBeVisible();
     expect(screen.getByText("Proposal")).toBeVisible();
-    expect(screen.getByText("Pilot · Stopped · Grid")).toBeVisible();
+    expect(screen.getByText("Pilot, Stopped, Grid")).toBeVisible();
     expect(screen.getByText(/join an existing project/)).toBeVisible();
   });
 

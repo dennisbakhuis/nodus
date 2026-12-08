@@ -718,7 +718,7 @@ export function RadarView({
         cats.size === 1
           ? RELATION_STROKES[cats.values().next().value as RelationCategory]
           : {
-              color: "var(--color-muted-text)",
+              color: "var(--neutral-ink-muted)",
               dash: "4,3" as string | undefined,
             };
       drafts.push({
@@ -1211,7 +1211,7 @@ export function RadarView({
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          color: "var(--color-muted-text)",
+          color: "var(--neutral-ink-muted)",
           fontFamily: "var(--font-family)",
         }}
       >
@@ -1233,7 +1233,7 @@ export function RadarView({
         flex: 1,
         position: "relative",
         overflow: "hidden",
-        background: "var(--color-page-background)",
+        background: "var(--neutral-page)",
         cursor: isDragging ? "grabbing" : "default",
       }}
     >
@@ -2091,7 +2091,7 @@ export function RadarView({
                               textAnchor="start"
                               dominantBaseline="middle"
                               fontSize={8}
-                              fill="var(--color-dark-text)"
+                              fill="var(--neutral-ink)"
                               fontFamily="var(--font-family)"
                             >
                               {row.name}
@@ -2254,7 +2254,7 @@ export function RadarView({
                         flexShrink: 0,
                       }}
                     />
-                    <span style={{ color: "var(--color-dark-text)" }}>
+                    <span style={{ color: "var(--neutral-ink)" }}>
                       {k.label}
                     </span>
                   </div>
@@ -2292,7 +2292,7 @@ export function RadarView({
                               cx={0}
                               cy={0}
                               r={4}
-                              fill="var(--color-muted-text)"
+                              fill="var(--neutral-ink-muted)"
                               stroke="var(--data-radar-surface)"
                               strokeWidth={1}
                             />
@@ -2300,7 +2300,7 @@ export function RadarView({
                           {row.kind === "star" && (
                             <polygon
                               points={starPolygonPoints(5)}
-                              fill="var(--color-muted-text)"
+                              fill="var(--neutral-ink-muted)"
                               stroke="var(--data-radar-surface)"
                               strokeWidth={0.8}
                             />
@@ -2308,7 +2308,7 @@ export function RadarView({
                           {row.kind === "arrow-in" && (
                             <polygon
                               points={arrowPolygonPoints(4)}
-                              fill="var(--color-muted-text)"
+                              fill="var(--neutral-ink-muted)"
                               stroke="var(--data-radar-surface)"
                               strokeWidth={0.8}
                               transform="rotate(180)"
@@ -2317,13 +2317,13 @@ export function RadarView({
                           {row.kind === "arrow-out" && (
                             <polygon
                               points={arrowPolygonPoints(4)}
-                              fill="var(--color-muted-text)"
+                              fill="var(--neutral-ink-muted)"
                               stroke="var(--data-radar-surface)"
                               strokeWidth={0.8}
                             />
                           )}
                         </svg>
-                        <span style={{ color: "var(--color-dark-text)" }}>
+                        <span style={{ color: "var(--neutral-ink)" }}>
                           {row.label}
                         </span>
                       </div>
@@ -2361,7 +2361,7 @@ export function RadarView({
                         strokeDasharray={s.dash}
                       />
                     </svg>
-                    <span style={{ color: "var(--color-dark-text)" }}>
+                    <span style={{ color: "var(--neutral-ink)" }}>
                       {s.label}
                     </span>
                   </div>

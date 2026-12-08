@@ -7,17 +7,19 @@
 }
 
 .header h1 {
-  font-size: var(--font-size-detail-h2);
-  font-weight: var(--font-weight-bold);
-  color: var(--color-dark-text);
-  margin: 0 0 var(--space-2) 0;
+  margin: 0;
+  font-size: var(--type-title);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.15;
+  letter-spacing: -0.012em;
+  color: var(--neutral-ink);
 }
 
 .header p {
-  color: var(--color-muted-text);
-  font-size: var(--font-size-body);
-  margin: 0;
   max-width: 68ch;
+  margin: var(--space-2) 0 0;
+  color: var(--neutral-ink-muted);
+  font-size: var(--type-body);
 }
 
 .columns {
@@ -43,8 +45,8 @@
 }
 
 .groupTitle {
-  font-size: var(--font-size-md);
-  font-weight: var(--font-weight-bold);
+  font-size: var(--type-section);
+  font-weight: var(--font-weight-semibold);
   color: var(--color-dark-text);
   margin: 0 0 var(--space-3) 0;
 }

@@ -172,7 +172,7 @@ export function GuidePage() {
           maxHeight: "100%",
           overflowY: "auto",
           paddingRight: "var(--space-2)",
-          borderRight: "1px solid var(--color-border)",
+          borderRight: "1px solid var(--neutral-hairline)",
         }}
       >
         <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
@@ -190,28 +190,24 @@ export function GuidePage() {
                     width: "100%",
                     textAlign: "left",
                     background: active
-                      ? "color-mix(in srgb, var(--color-brand-dark-blue) 10%, var(--color-white))"
+                      ? "var(--brand-primary-soft)"
                       : "transparent",
                     border: "none",
-                    borderLeft: active
-                      ? "3px solid var(--color-brand-orange)"
-                      : "3px solid transparent",
                     cursor: "pointer",
-                    padding: "6px 10px",
+                    padding: "5px 10px",
                     paddingLeft:
                       c.level === 3 ? "calc(10px + var(--space-4))" : "10px",
                     fontFamily: "var(--font-family)",
-                    fontSize:
-                      c.level === 3
-                        ? "var(--font-size-sm)"
-                        : "var(--font-size-body)",
-                    fontWeight: active
-                      ? "var(--font-weight-bold)"
-                      : "var(--font-weight-regular)",
-                    color: active
-                      ? "var(--color-brand-dark-blue)"
-                      : "var(--color-dark-text)",
-                    borderRadius: "0 var(--radius-sm) var(--radius-sm) 0",
+                    fontSize: "var(--font-size-sm)",
+                    fontWeight:
+                      active || c.level !== 3
+                        ? "var(--font-weight-semibold)"
+                        : "var(--font-weight-regular)",
+                    color:
+                      c.level === 3 && !active
+                        ? "var(--neutral-ink-muted)"
+                        : "var(--neutral-ink)",
+                    borderRadius: "var(--radius-sm)",
                   }}
                 >
                   {c.title}

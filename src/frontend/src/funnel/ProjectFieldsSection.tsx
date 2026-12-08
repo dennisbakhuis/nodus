@@ -102,7 +102,7 @@ function FieldInput({
         <label className={styles.label}>
           {label}
           <select
-            className={styles.input}
+            className="nd-input nd-input--md"
             disabled={disabled}
             value={asText(value)}
             onChange={(e) => onChange(e.target.value)}
@@ -120,7 +120,7 @@ function FieldInput({
       const chosen = asList(value);
       return (
         <fieldset className={styles.outcomes}>
-          <legend>{label}</legend>
+          <legend className="nd-field__label">{label}</legend>
           {field.options.map((o) => (
             <label key={o.key} className={styles.outcome}>
               <input
@@ -239,6 +239,7 @@ export function ProjectFieldsSection({
           <Button
             type="submit"
             size="sm"
+            variant="secondary"
             disabled={busy || dirtyKeys.length === 0}
           >
             Save fields

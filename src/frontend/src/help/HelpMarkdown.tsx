@@ -69,59 +69,61 @@ function nodeText(children: ReactNode): string {
 
 const styles = {
   h1: {
-    fontSize: "var(--font-size-lg)",
-    fontWeight: "var(--font-weight-bold)",
-    color: "var(--color-brand-dark-blue)",
+    fontSize: "var(--font-size-2xl)",
+    fontWeight: "var(--font-weight-semibold)",
+    color: "var(--neutral-ink)",
     margin: "0 0 var(--space-3) 0",
-    lineHeight: 1.25,
+    lineHeight: 1.2,
   },
   h2: {
-    fontSize: "var(--font-size-md)",
-    fontWeight: "var(--font-weight-bold)",
-    color: "var(--color-brand-dark-blue)",
-    margin: "var(--space-5) 0 var(--space-2) 0",
+    fontSize: "var(--type-section)",
+    fontWeight: "var(--font-weight-semibold)",
+    color: "var(--neutral-ink)",
+    margin: "var(--space-6) 0 var(--space-2) 0",
     lineHeight: 1.3,
   },
   h3: {
-    fontSize: "var(--font-size-body)",
-    fontWeight: "var(--font-weight-bold)",
-    color: "var(--color-text-primary, #1a1a1a)",
+    fontSize: "var(--type-body)",
+    fontWeight: "var(--font-weight-semibold)",
+    color: "var(--neutral-ink)",
     margin: "var(--space-4) 0 var(--space-2) 0",
   },
   p: {
-    fontSize: "var(--font-size-body)",
+    fontSize: "var(--type-body)",
     lineHeight: 1.55,
     margin: "0 0 var(--space-3) 0",
-    color: "var(--color-text-primary, #1a1a1a)",
+    color: "var(--neutral-ink)",
   },
   ul: {
+    listStyle: "disc",
     margin: "0 0 var(--space-3) 0",
     paddingLeft: "var(--space-5)",
   },
   ol: {
+    listStyle: "decimal",
     margin: "0 0 var(--space-3) 0",
     paddingLeft: "var(--space-5)",
   },
   li: {
-    fontSize: "var(--font-size-body)",
+    fontSize: "var(--type-body)",
     lineHeight: 1.55,
     marginBottom: "var(--space-1)",
+    color: "var(--neutral-ink)",
   },
   a: {
-    color: "var(--color-brand-dark-blue)",
+    color: "var(--brand-link)",
     textDecoration: "underline",
+    textUnderlineOffset: "3px",
   },
   code: {
-    backgroundColor: "rgba(0,0,0,0.06)",
-    borderRadius: "var(--radius-sm, 4px)",
+    backgroundColor: "var(--surface-code)",
+    borderRadius: "var(--radius-sm)",
     padding: "1px 6px",
-    fontFamily:
-      "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
+    fontFamily: "var(--font-family-mono)",
     fontSize: "0.92em",
   },
   pre: {
-    backgroundColor: "rgba(0,0,0,0.04)",
-    border: "1px solid var(--color-border, #e5e5e5)",
+    backgroundColor: "var(--surface-code)",
     borderRadius: "var(--radius-md)",
     padding: "var(--space-3)",
     overflowX: "auto",
@@ -131,10 +133,9 @@ const styles = {
   },
   blockquote: {
     margin: "0 0 var(--space-3) 0",
-    padding: "var(--space-2) var(--space-4)",
-    borderLeft: "4px solid var(--color-brand-orange)",
-    backgroundColor: "rgba(0,0,0,0.03)",
-    color: "var(--color-text-secondary, #555)",
+    padding: "0 0 0 var(--space-4)",
+    borderLeft: "1px solid var(--neutral-control-border)",
+    color: "var(--neutral-ink-muted)",
   },
   img: {
     maxWidth: "100%",
@@ -142,7 +143,7 @@ const styles = {
     display: "block",
     margin: "var(--space-3) 0",
     borderRadius: "var(--radius-md)",
-    border: "1px solid var(--color-border, #e5e5e5)",
+    border: "1px solid var(--neutral-hairline)",
   },
   table: {
     borderCollapse: "collapse",
@@ -153,17 +154,18 @@ const styles = {
   th: {
     textAlign: "left",
     padding: "var(--space-2)",
-    borderBottom: "2px solid var(--color-border, #e5e5e5)",
-    fontWeight: "var(--font-weight-bold)",
+    borderBottom: "1px solid var(--table-head-rule)",
+    color: "var(--table-head-ink)",
+    fontWeight: "var(--font-weight-medium)",
   },
   td: {
     padding: "var(--space-2)",
-    borderBottom: "1px solid var(--color-border, #e5e5e5)",
+    borderBottom: "1px solid var(--table-row-rule)",
     verticalAlign: "top",
   },
   hr: {
     border: "none",
-    borderTop: "1px solid var(--color-border, #e5e5e5)",
+    borderTop: "1px solid var(--neutral-hairline)",
     margin: "var(--space-5) 0",
   },
 } satisfies Record<string, CSSProperties>;
@@ -171,12 +173,12 @@ const styles = {
 const compactStyles = {
   h1: {
     ...styles.h1,
-    fontSize: "var(--font-size-md)",
+    fontSize: "var(--type-section)",
     margin: "0 0 var(--space-2) 0",
   },
   h2: {
     ...styles.h2,
-    fontSize: "var(--font-size-body)",
+    fontSize: "var(--type-body)",
     margin: "var(--space-3) 0 var(--space-1) 0",
   },
   h3: {

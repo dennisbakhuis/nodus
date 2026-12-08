@@ -281,7 +281,7 @@ describe("ProposalsView", () => {
     expect(
       within(card).getByRole("link", { name: "INN-0004" }),
     ).toHaveAttribute("href", "/projects/INN-0004");
-    expect(within(card).getByText("Accepted · became")).toBeInTheDocument();
+    expect(within(card).getByText("Accepted, became")).toBeInTheDocument();
     expect(
       within(card).getByText("Project on track Business services"),
     ).toBeInTheDocument();

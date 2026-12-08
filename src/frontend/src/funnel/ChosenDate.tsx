@@ -11,7 +11,7 @@ export function ChosenDate({ value }: { value: string | null | undefined }) {
     <span
       style={{
         fontSize: "var(--font-size-sm)",
-        color: "var(--color-muted-text)",
+        color: "var(--neutral-ink-muted)",
         whiteSpace: "nowrap",
       }}
     >

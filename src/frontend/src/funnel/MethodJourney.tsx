@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import { Icon } from "../shared/Icon";
 import { CheckpointGlyph } from "./CheckpointGlyph";
 import { Chip } from "./Chip";
 import {
@@ -46,10 +47,9 @@ type Props = {
 };
 
 /**
- * The phases of a method as a journey: numbered tiles tinted with the phase
- * colours, the checkpoint that closes each phase between them with who
- * decides it, and the end states. Wraps to a vertical list in narrow
- * containers.
+ * The phases of a method as a journey: numbered phases on a line, the
+ * checkpoint that closes each phase between them with who decides it, and
+ * the end states. Wraps to a vertical list in narrow containers.
  *
  * Parameters
  * ----------
@@ -91,11 +91,7 @@ export function MethodJourney({
               </>
             );
             return (
-              <li
-                key={phase.key}
-                className={styles.item}
-                style={phaseToneStyle(i, phases.length)}
-              >
+              <li key={phase.key} className={styles.item}>
                 {anchorFor ? (
                   <a className={styles.tile} href={anchorFor(phase)}>
                     {body}
@@ -109,7 +105,7 @@ export function MethodJourney({
                     {closing ? (
                       <CheckpointGlyph rule={closing.rule} size={20} />
                     ) : (
-                      <span className={styles.arrow}>›</span>
+                      <Icon name="chevron-right" size={12} />
                     )}
                     <span className={styles.line} />
                   </span>
@@ -136,10 +132,7 @@ export function MethodJourney({
           <ul className={styles.ends} aria-label="Where a project can end">
             {ends.map((end) => (
               <li key={end.key}>
-                <Chip
-                  tone={end.kind === "completed" ? "success" : "danger"}
-                  icon={end.kind === "completed" ? "✓" : "■"}
-                >
+                <Chip tone={end.kind === "completed" ? "success" : "danger"}>
                   {end.label}
                 </Chip>
               </li>

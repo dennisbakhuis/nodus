@@ -8,6 +8,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import { CheckpointGlyph } from "../../../funnel/CheckpointGlyph";
+import { Icon } from "../../../shared/Icon";
 import { RULE_NAMES } from "../describe";
 import { PRESET_LABELS, type CheckpointPreset } from "../templates";
 import { useCanvasActions } from "./actions";
@@ -174,7 +175,7 @@ function AddMenu({
           setOpen((v) => !v);
         }}
       >
-        +
+        <Icon name="plus" size={12} />
       </button>
       {open && (
         <div

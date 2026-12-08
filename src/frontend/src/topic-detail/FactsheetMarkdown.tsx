@@ -7,39 +7,53 @@ type Props = {
   source: string;
 };
 
-/** Body copy styled to match the plain-text rendering this replaced. */
+/** Body copy: prose at the reading size, on a measure that stays readable. */
 const body: CSSProperties = {
-  fontSize: "var(--font-size-body)",
+  fontSize: "var(--type-body)",
   lineHeight: 1.6,
-  color: "var(--color-dark-text)",
+  color: "var(--neutral-ink)",
+  maxWidth: "72ch",
   margin: "0 0 var(--space-3) 0",
 };
 
 const styles: Record<string, CSSProperties> = {
   p: body,
-  ul: { margin: "0 0 var(--space-3) 0", paddingLeft: "var(--space-5)" },
-  ol: { margin: "0 0 var(--space-3) 0", paddingLeft: "var(--space-5)" },
+  ul: {
+    listStyle: "disc",
+    margin: "0 0 var(--space-3) 0",
+    paddingLeft: "var(--space-5)",
+    maxWidth: "72ch",
+  },
+  ol: {
+    listStyle: "decimal",
+    margin: "0 0 var(--space-3) 0",
+    paddingLeft: "var(--space-5)",
+    maxWidth: "72ch",
+  },
   li: { ...body, margin: "0 0 var(--space-1) 0" },
-  strong: { fontWeight: "var(--font-weight-bold)" },
-  a: { color: "var(--color-brand-dark-blue)", textDecoration: "underline" },
+  strong: { fontWeight: "var(--font-weight-semibold)" },
+  a: {
+    color: "var(--brand-link)",
+    textDecoration: "underline",
+    textUnderlineOffset: "3px",
+  },
   code: {
-    backgroundColor: "rgba(0,0,0,0.06)",
-    borderRadius: "var(--radius-sm, 4px)",
+    backgroundColor: "var(--surface-code)",
+    borderRadius: "var(--radius-sm)",
     padding: "1px 6px",
-    fontFamily:
-      "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
+    fontFamily: "var(--font-family-mono)",
     fontSize: "0.92em",
   },
   blockquote: {
     margin: "0 0 var(--space-3) 0",
-    padding: "var(--space-2) var(--space-4)",
-    borderLeft: "3px solid var(--color-brand-orange)",
-    color: "var(--color-muted-text)",
+    padding: "0 0 0 var(--space-4)",
+    borderLeft: "1px solid var(--neutral-control-border)",
+    color: "var(--neutral-ink-muted)",
   },
   heading: {
-    fontSize: "var(--font-size-body)",
-    fontWeight: "var(--font-weight-bold)",
-    color: "var(--color-dark-text)",
+    fontSize: "var(--type-body)",
+    fontWeight: "var(--font-weight-semibold)",
+    color: "var(--neutral-ink)",
     margin: "var(--space-3) 0 var(--space-1) 0",
   },
   table: {
@@ -51,17 +65,18 @@ const styles: Record<string, CSSProperties> = {
   th: {
     textAlign: "left",
     padding: "var(--space-2)",
-    borderBottom: "2px solid var(--color-border, #e5e5e5)",
-    fontWeight: "var(--font-weight-bold)",
+    borderBottom: "1px solid var(--table-head-rule)",
+    color: "var(--table-head-ink)",
+    fontWeight: "var(--font-weight-medium)",
   },
   td: {
     padding: "var(--space-2)",
-    borderBottom: "1px solid var(--color-border, #e5e5e5)",
+    borderBottom: "1px solid var(--table-row-rule)",
     verticalAlign: "top",
   },
   hr: {
     border: "none",
-    borderTop: "1px solid var(--color-border, #e5e5e5)",
+    borderTop: "1px solid var(--neutral-hairline)",
     margin: "var(--space-4) 0",
   },
 };

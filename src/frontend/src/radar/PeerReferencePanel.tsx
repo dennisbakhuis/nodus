@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { Button } from "../shared/Button";
+import { Icon } from "../shared/Icon";
 
 type PeerReferenceUrl = {
   id: string;
@@ -24,6 +26,14 @@ type Props = {
   references: PeerReferenceSummary[];
 };
 
+const sectionHeadingStyle: React.CSSProperties = {
+  margin: 0,
+  fontSize: "var(--type-body)",
+  fontWeight: "var(--font-weight-semibold)",
+  lineHeight: "var(--line-height-tight)",
+  color: "var(--neutral-ink)",
+};
+
 function PeerReferenceCard({ reference }: { reference: PeerReferenceSummary }) {
   const partyName = reference.party_name?.trim() || "Unknown peer";
   const sortedUrls = [...(reference.urls ?? [])].sort(
@@ -35,169 +45,96 @@ function PeerReferenceCard({ reference }: { reference: PeerReferenceSummary }) {
   return (
     <article
       style={{
-        border: "1px solid var(--color-border-strong)",
-        borderRadius: "var(--radius-lg)",
-        overflow: "hidden",
-        background: "var(--color-white)",
-        boxShadow: "var(--shadow-sm)",
-        display: "flex",
-        alignItems: "stretch",
+        paddingTop: "var(--space-3)",
+        borderTop: "1px solid var(--neutral-hairline)",
+        minWidth: 0,
       }}
       data-testid="peer-reference-card"
     >
+      <div className="nd-label" data-testid="peer-party-name">
+        {partyName}
+      </div>
       <div
         style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          padding: "var(--space-2) var(--space-1)",
-          background:
-            "linear-gradient(135deg, var(--color-brand-dark-blue) 0%, color-mix(in srgb, var(--color-brand-dark-blue) 65%, var(--color-brand-bright-blue)) 100%)",
-          flexShrink: 0,
+          fontSize: "var(--type-body)",
+          fontWeight: "var(--font-weight-semibold)",
+          color: "var(--neutral-ink)",
+          marginBottom: "var(--space-2)",
+          lineHeight: 1.3,
         }}
+        data-testid="peer-title"
       >
-        <span
-          style={{
-            writingMode: "vertical-rl",
-            transform: "rotate(180deg)",
-            fontSize: "var(--font-size-xs)",
-            fontWeight: "var(--font-weight-bold)",
-            color: "var(--color-white)",
-            textTransform: "uppercase",
-            letterSpacing: "0.08em",
-            whiteSpace: "nowrap",
-          }}
-          data-testid="peer-party-name"
-        >
-          {partyName}
-        </span>
+        {reference.peer_title}
       </div>
 
-      <div style={{ flex: 1, minWidth: 0 }}>
+      {(reference.peer_ring_label ?? reference.peer_segment_label) && (
         <div
-          style={{ padding: "var(--space-3) var(--space-4) var(--space-4)" }}
+          style={{
+            display: "flex",
+            gap: "var(--space-1)",
+            flexWrap: "wrap",
+            marginBottom: "var(--space-2)",
+          }}
         >
-          <div
-            style={{
-              fontSize: "var(--font-size-body)",
-              fontWeight: "var(--font-weight-medium)",
-              color: "var(--color-dark-text)",
-              marginBottom: "var(--space-2)",
-              lineHeight: 1.3,
-            }}
-            data-testid="peer-title"
-          >
-            {reference.peer_title}
-          </div>
-
-          {(reference.peer_ring_label ?? reference.peer_segment_label) && (
-            <div
-              style={{
-                display: "flex",
-                gap: "var(--space-1)",
-                flexWrap: "wrap",
-                marginBottom: "var(--space-2)",
-              }}
-            >
-              {reference.peer_ring_label && (
-                <span
-                  style={{
-                    fontSize: "var(--font-size-xs)",
-                    padding: "2px 8px",
-                    borderRadius: "var(--radius-full)",
-                    background: "var(--color-brand-dark-blue)",
-                    color: "var(--color-white)",
-                    fontWeight: "var(--font-weight-medium)",
-                  }}
-                  data-testid="peer-ring-label"
-                >
-                  {reference.peer_ring_label}
-                </span>
-              )}
-              {reference.peer_segment_label && (
-                <span
-                  style={{
-                    fontSize: "var(--font-size-xs)",
-                    padding: "2px 8px",
-                    borderRadius: "var(--radius-full)",
-                    background: "var(--color-page-background)",
-                    color: "var(--color-muted-text)",
-                    border: "1px solid var(--color-border)",
-                  }}
-                  data-testid="peer-segment-label"
-                >
-                  {reference.peer_segment_label}
-                </span>
-              )}
-            </div>
+          {reference.peer_ring_label && (
+            <span className="nd-tag" data-testid="peer-ring-label">
+              {reference.peer_ring_label}
+            </span>
           )}
-
-          {reference.summary && (
-            <p
-              style={{
-                margin: "0 0 var(--space-2) 0",
-                fontSize: "var(--font-size-xs)",
-                color: "var(--color-muted-text)",
-                lineHeight: 1.5,
-              }}
-              data-testid="peer-summary"
-            >
-              {reference.summary}
-            </p>
-          )}
-
-          {primaryUrl && (
-            <div style={{ marginTop: "var(--space-2)" }}>
-              <a
-                href={primaryUrl.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                style={{
-                  display: "inline-block",
-                  fontSize: "var(--font-size-xs)",
-                  color: "var(--color-white)",
-                  background: "var(--color-brand-dark-blue)",
-                  borderRadius: "var(--radius-md)",
-                  padding: "4px 10px",
-                  textDecoration: "none",
-                  fontWeight: "var(--font-weight-medium)",
-                }}
-                data-testid="peer-primary-url"
-              >
-                {primaryUrl.label ?? `View on ${partyName}`}
-              </a>
-
-              {secondaryUrls.length > 0 && (
-                <div
-                  style={{
-                    display: "flex",
-                    flexWrap: "wrap",
-                    gap: "var(--space-1)",
-                    marginTop: "var(--space-2)",
-                  }}
-                >
-                  {secondaryUrls.map((u) => (
-                    <a
-                      key={u.id}
-                      href={u.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      style={{
-                        fontSize: "var(--font-size-xs)",
-                        color: "var(--color-brand-dark-blue)",
-                        textDecoration: "underline",
-                      }}
-                      data-testid="peer-secondary-url"
-                    >
-                      {u.label ?? u.url}
-                    </a>
-                  ))}
-                </div>
-              )}
-            </div>
+          {reference.peer_segment_label && (
+            <span className="nd-tag" data-testid="peer-segment-label">
+              {reference.peer_segment_label}
+            </span>
           )}
         </div>
-      </div>
+      )}
+
+      {reference.summary && (
+        <p
+          style={{
+            margin: "0 0 var(--space-2) 0",
+            fontSize: "var(--font-size-sm)",
+            color: "var(--neutral-ink-muted)",
+            lineHeight: 1.5,
+          }}
+          data-testid="peer-summary"
+        >
+          {reference.summary}
+        </p>
+      )}
+
+      {primaryUrl && (
+        <div
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            gap: "var(--space-1) var(--space-4)",
+          }}
+        >
+          <a
+            href={primaryUrl.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="nd-action"
+            data-testid="peer-primary-url"
+          >
+            {primaryUrl.label ?? `View on ${partyName}`}
+            <Icon name="external-link" size={12} />
+          </a>
+          {secondaryUrls.map((u) => (
+            <a
+              key={u.id}
+              href={u.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="nd-action"
+              data-testid="peer-secondary-url"
+            >
+              {u.label ?? u.url}
+            </a>
+          ))}
+        </div>
+      )}
     </article>
   );
 }
@@ -212,23 +149,14 @@ export function PeerReferencePanel({ references }: Props) {
       style={{ marginBottom: "var(--space-6)" }}
       data-testid="peer-reference-panel"
     >
-      <h3
-        style={{
-          margin: "0 0 var(--space-3) 0",
-          fontSize: "13px",
-          fontWeight: "var(--font-weight-bold)",
-          color: "var(--color-dark-blue)",
-          textTransform: "uppercase",
-          letterSpacing: "0.05em",
-        }}
-      >
-        Peer References ({references.length})
+      <h3 style={{ ...sectionHeadingStyle, margin: "0 0 var(--space-3) 0" }}>
+        Peer references ({references.length})
       </h3>
       <div
         style={{
           display: "grid",
           gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))",
-          gap: "var(--space-3)",
+          gap: "var(--space-4) var(--space-6)",
           alignItems: "start",
         }}
       >
@@ -265,19 +193,16 @@ export type PartyOption = { id: string; name: string };
 
 const _editInputStyle: React.CSSProperties = {
   width: "100%",
-  padding: "6px 8px",
-  borderRadius: "var(--radius-md)",
-  border: "1px solid var(--color-border-strong)",
-  fontFamily: "var(--font-family)",
-  fontSize: "13px",
-  background: "var(--color-white)",
   marginBottom: 4,
 };
 const _editTextareaStyle: React.CSSProperties = {
   ..._editInputStyle,
   minHeight: 80,
-  resize: "vertical",
-  lineHeight: 1.4,
+};
+const _editLabelStyle: React.CSSProperties = {
+  display: "block",
+  fontSize: "var(--font-size-xs)",
+  color: "var(--neutral-ink-muted)",
 };
 
 export function PeerReferenceEditPanel({
@@ -343,34 +268,11 @@ export function PeerReferenceEditPanel({
           gap: 8,
         }}
       >
-        <h3
-          style={{
-            margin: 0,
-            fontSize: "13px",
-            fontWeight: "var(--font-weight-bold)",
-            color: "var(--color-dark-blue)",
-            textTransform: "uppercase",
-            letterSpacing: "0.05em",
-          }}
-        >
-          Peer References ({visible.length})
-        </h3>
-        <button
-          type="button"
-          onClick={addNewRef}
-          style={{
-            background: "var(--color-brand-dark-blue)",
-            color: "white",
-            border: "none",
-            borderRadius: "var(--radius-md)",
-            padding: "4px 12px",
-            cursor: "pointer",
-            fontFamily: "var(--font-family)",
-            fontSize: 12,
-          }}
-        >
-          + Add peer reference
-        </button>
+        <h3 style={sectionHeadingStyle}>Peer references ({visible.length})</h3>
+        <Button type="button" variant="secondary" size="sm" onClick={addNewRef}>
+          <Icon name="plus" size={14} />
+          Add peer reference
+        </Button>
       </div>
       <div
         style={{
@@ -383,13 +285,8 @@ export function PeerReferenceEditPanel({
         {visible.map((r) => (
           <article
             key={r.id}
-            style={{
-              border: "1px solid var(--color-border-strong)",
-              borderRadius: "var(--radius-lg)",
-              background: "var(--color-white)",
-              boxShadow: "var(--shadow-sm)",
-              padding: "var(--space-3)",
-            }}
+            className="nd-card"
+            style={{ padding: "var(--space-3)" }}
           >
             <div
               style={{
@@ -401,11 +298,7 @@ export function PeerReferenceEditPanel({
               }}
             >
               <div style={{ flex: 1 }}>
-                <label
-                  style={{ fontSize: 11, color: "var(--color-muted-text)" }}
-                >
-                  Party
-                </label>
+                <label style={_editLabelStyle}>Party</label>
                 <PartyCombobox
                   value={r.party_name}
                   options={partyOptions}
@@ -425,24 +318,22 @@ export function PeerReferenceEditPanel({
                     : updateRef(r.id, { _deleted: true })
                 }
                 aria-label="Delete peer reference"
+                className="nd-action"
                 style={{
-                  background: "transparent",
-                  border: "none",
-                  color: "#c0392b",
-                  cursor: "pointer",
-                  fontSize: 14,
+                  color: "var(--color-danger-text)",
                   alignSelf: "flex-end",
-                  paddingBottom: 4,
+                  minHeight: "var(--control-sm)",
+                  marginBottom: 4,
                 }}
               >
-                🗑 Delete
+                <Icon name="delete" size={14} />
+                Delete
               </button>
             </div>
-            <label style={{ fontSize: 11, color: "var(--color-muted-text)" }}>
-              Peer title
-            </label>
+            <label style={_editLabelStyle}>Peer title</label>
             <input
               type="text"
+              className="nd-input"
               value={r.peer_title}
               onChange={(e) => updateRef(r.id, { peer_title: e.target.value })}
               style={_editInputStyle}
@@ -455,13 +346,10 @@ export function PeerReferenceEditPanel({
               }}
             >
               <div>
-                <label
-                  style={{ fontSize: 11, color: "var(--color-muted-text)" }}
-                >
-                  Ring label
-                </label>
+                <label style={_editLabelStyle}>Ring label</label>
                 <input
                   type="text"
+                  className="nd-input"
                   value={r.peer_ring_label ?? ""}
                   onChange={(e) =>
                     updateRef(r.id, { peer_ring_label: e.target.value || null })
@@ -470,13 +358,10 @@ export function PeerReferenceEditPanel({
                 />
               </div>
               <div>
-                <label
-                  style={{ fontSize: 11, color: "var(--color-muted-text)" }}
-                >
-                  Segment label
-                </label>
+                <label style={_editLabelStyle}>Segment label</label>
                 <input
                   type="text"
+                  className="nd-input"
                   value={r.peer_segment_label ?? ""}
                   onChange={(e) =>
                     updateRef(r.id, {
@@ -487,11 +372,10 @@ export function PeerReferenceEditPanel({
                 />
               </div>
             </div>
-            <label style={{ fontSize: 11, color: "var(--color-muted-text)" }}>
-              Time to mainstream label
-            </label>
+            <label style={_editLabelStyle}>Time to mainstream label</label>
             <input
               type="text"
+              className="nd-input"
               value={r.peer_time_to_mainstream_label ?? ""}
               onChange={(e) =>
                 updateRef(r.id, {
@@ -500,10 +384,9 @@ export function PeerReferenceEditPanel({
               }
               style={_editInputStyle}
             />
-            <label style={{ fontSize: 11, color: "var(--color-muted-text)" }}>
-              Summary
-            </label>
+            <label style={_editLabelStyle}>Summary</label>
             <textarea
+              className="nd-input"
               value={r.summary ?? ""}
               onChange={(e) =>
                 updateRef(r.id, { summary: e.target.value || null })
@@ -511,21 +394,12 @@ export function PeerReferenceEditPanel({
               style={_editTextareaStyle}
             />
             <div style={{ marginTop: 8 }}>
-              <div
-                style={{
-                  fontSize: 11,
-                  color: "var(--color-muted-text)",
-                  marginBottom: 4,
-                }}
-              >
-                URLs
-              </div>
+              <div style={{ ..._editLabelStyle, marginBottom: 4 }}>URLs</div>
               {r.urls.length === 0 && (
                 <div
                   style={{
-                    fontSize: 12,
-                    color: "var(--color-muted-text)",
-                    fontStyle: "italic",
+                    fontSize: "var(--font-size-xs)",
+                    color: "var(--neutral-ink-muted)",
                   }}
                 >
                   No URLs yet
@@ -544,36 +418,32 @@ export function PeerReferenceEditPanel({
                   <span
                     style={{
                       flex: 1,
-                      fontSize: 12,
+                      fontSize: "var(--font-size-xs)",
                       overflow: "hidden",
                       textOverflow: "ellipsis",
                       whiteSpace: "nowrap",
-                      color: "var(--color-dark-text)",
+                      color: "var(--neutral-ink)",
                     }}
                     title={u.url}
                   >
-                    {u.label ? `${u.label} — ` : ""}
+                    {u.label ? `${u.label}: ` : ""}
                     {u.url}
                   </span>
                   <button
                     type="button"
                     onClick={() => removeUrl(r.id, u.id)}
                     aria-label="Remove URL"
-                    style={{
-                      background: "transparent",
-                      border: "none",
-                      color: "#c0392b",
-                      cursor: "pointer",
-                      fontSize: 14,
-                    }}
+                    className="nd-icon-btn nd-icon-btn--bare"
+                    style={{ width: 24, height: 24 }}
                   >
-                    ×
+                    <Icon name="close" size={14} />
                   </button>
                 </div>
               ))}
               <div style={{ display: "flex", gap: 4, marginTop: 4 }}>
                 <input
                   type="text"
+                  className="nd-input"
                   placeholder="https://…"
                   value={r._newUrl?.url ?? ""}
                   onChange={(e) =>
@@ -588,6 +458,7 @@ export function PeerReferenceEditPanel({
                 />
                 <input
                   type="text"
+                  className="nd-input"
                   placeholder="label"
                   value={r._newUrl?.label ?? ""}
                   onChange={(e) =>
@@ -603,17 +474,10 @@ export function PeerReferenceEditPanel({
                 <button
                   type="button"
                   onClick={() => stagePushUrl(r.id)}
-                  style={{
-                    background: "var(--color-brand-dark-blue)",
-                    color: "white",
-                    border: "none",
-                    borderRadius: "var(--radius-md)",
-                    padding: "0 12px",
-                    cursor: "pointer",
-                    fontSize: 13,
-                  }}
+                  aria-label="Add URL"
+                  className="nd-icon-btn"
                 >
-                  +
+                  <Icon name="plus" size={14} />
                 </button>
               </div>
             </div>
@@ -662,11 +526,13 @@ function PartyCombobox({
         }}
         onFocus={() => setOpen(true)}
         placeholder="Type or pick a party (e.g. Hooli)"
+        className="nd-input"
         style={_editInputStyle}
       />
       {open && filtered.length + (q && !exact ? 1 : 0) > 0 && (
         <ul
           role="listbox"
+          className="nd-menu"
           style={{
             position: "absolute",
             top: "100%",
@@ -674,15 +540,9 @@ function PartyCombobox({
             right: 0,
             zIndex: 1000,
             margin: 0,
-            padding: 4,
             listStyle: "none",
-            background: "var(--color-white)",
-            border: "1px solid var(--color-border-strong)",
-            borderRadius: "var(--radius-md)",
-            boxShadow: "var(--shadow-md)",
             maxHeight: 220,
             overflowY: "auto",
-            fontSize: 13,
           }}
         >
           {filtered.map((p) => (
@@ -695,20 +555,7 @@ function PartyCombobox({
                 onChange(p.name, p.id);
                 setOpen(false);
               }}
-              style={{
-                padding: "6px 10px",
-                cursor: "pointer",
-                borderRadius: "var(--radius-sm)",
-                color: "var(--color-dark-text)",
-              }}
-              onMouseEnter={(e) => {
-                (e.currentTarget as HTMLLIElement).style.background =
-                  "var(--color-page-background)";
-              }}
-              onMouseLeave={(e) => {
-                (e.currentTarget as HTMLLIElement).style.background =
-                  "transparent";
-              }}
+              className="nd-menu__item"
             >
               {p.name}
             </li>
@@ -720,18 +567,11 @@ function PartyCombobox({
                 onChange(value, null);
                 setOpen(false);
               }}
-              style={{
-                padding: "6px 10px",
-                cursor: "pointer",
-                borderRadius: "var(--radius-sm)",
-                color: "var(--color-dark-blue)",
-                fontStyle: "italic",
-                borderTop: filtered.length
-                  ? "1px solid var(--color-border)"
-                  : "none",
-              }}
+              className="nd-menu__item"
+              style={{ color: "var(--brand-link)" }}
             >
-              + Create new party "{value}"
+              <Icon name="plus" size={14} />
+              Create new party "{value}"
             </li>
           )}
         </ul>

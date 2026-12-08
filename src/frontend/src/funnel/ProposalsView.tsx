@@ -101,13 +101,13 @@ export function ProposalsView() {
       />
 
       {canValidate && (
-        <section aria-label="To validate" className={styles.list}>
+        <section aria-label="To validate" className={styles.section}>
           <h2 className={styles.sectionHead}>
             To validate
             <span className={styles.badge}>{toValidate.length}</span>
           </h2>
           {toValidate.length === 0 ? (
-            <p className={styles.help}>Nothing waits for validation.</p>
+            <p className={styles.sectionEmpty}>Nothing waits for validation.</p>
           ) : (
             toValidate.map((p) => (
               <ProposalCard
@@ -127,13 +127,13 @@ export function ProposalsView() {
         </section>
       )}
 
-      <section aria-label="My proposals" className={styles.list}>
+      <section aria-label="My proposals" className={styles.section}>
         <h2 className={styles.sectionHead}>
           My proposals
           <span className={styles.badge}>{mine.length}</span>
         </h2>
         {mine.length === 0 ? (
-          <p className={styles.help}>
+          <p className={styles.sectionEmpty}>
             You have not proposed anything yet.{" "}
             <Link to={proposePath()}>Propose a project</Link>
           </p>

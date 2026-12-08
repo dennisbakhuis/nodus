@@ -159,7 +159,7 @@ export function ProjectCheckpointDialog({
               <label className={styles.label}>
                 Decision-maker
                 <select
-                  className={styles.input}
+                  className="nd-input nd-input--md"
                   value={authorityKey}
                   onChange={(e) => setAuthorityKey(e.target.value)}
                 >
@@ -176,7 +176,7 @@ export function ProjectCheckpointDialog({
 
         {checkpoint.criteria.length > 0 && (
           <fieldset className={styles.outcomes}>
-            <legend>Criteria</legend>
+            <legend className="nd-field__label">Criteria</legend>
             {checkpoint.criteria.map((c) => (
               <label key={c.key} className={phaseStyles.choice}>
                 <input
@@ -199,7 +199,7 @@ export function ProjectCheckpointDialog({
         )}
 
         <fieldset className={styles.outcomes}>
-          <legend>Outcome (required)</legend>
+          <legend className="nd-field__label">Outcome (required)</legend>
           {checkpoint.outcomes.map((o) => (
             <label key={o.key} className={phaseStyles.choice}>
               <input
@@ -318,12 +318,12 @@ export function ProjectCheckpointDialog({
           <p className={styles.note}>Still needed: {missing.join(", ")}.</p>
         )}
         <ErrorNote message={error} />
-        <div className={styles.row}>
-          <Button type="submit" disabled={!valid || busy}>
-            {onBehalf ? "Record the decision" : "Record result"}
-          </Button>
+        <div className="nd-dialog__actions">
           <Button type="button" variant="secondary" onClick={onClose}>
             Cancel
+          </Button>
+          <Button type="submit" disabled={!valid || busy}>
+            {onBehalf ? "Record the decision" : "Record result"}
           </Button>
         </div>
       </form>

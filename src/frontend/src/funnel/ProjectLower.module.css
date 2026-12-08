@@ -15,7 +15,7 @@
   flex-direction: column;
   gap: var(--space-2);
   padding-bottom: var(--space-3);
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: var(--rule);
 }
 
 .group:last-of-type {
@@ -45,6 +45,9 @@
 }
 
 .personAction {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
   background: none;
   border: none;
   padding: 2px 6px;
@@ -55,9 +58,16 @@
   cursor: pointer;
 }
 
-.personAction:hover,
-.personAction:focus-visible {
-  background: var(--color-hover-bg);
+.personAction:hover {
+  background: var(--neutral-hover);
+}
+
+.personRemove {
+  color: var(--neutral-ink-muted);
+}
+
+.personRemove:hover {
+  color: var(--neutral-ink);
 }
 
 .personAction:disabled {
@@ -123,7 +133,7 @@
 
 .step {
   display: grid;
-  grid-template-columns: 92px 28px 1fr;
+  grid-template-columns: 84px 20px 1fr;
   column-gap: var(--space-2);
 }
 
@@ -143,10 +153,10 @@
 .rail::before {
   content: "";
   position: absolute;
-  top: 24px;
-  bottom: -4px;
-  width: 2px;
-  background: var(--color-border);
+  top: 20px;
+  bottom: 0;
+  width: 1px;
+  background: var(--neutral-control-border);
 }
 
 .step:last-child .rail::before {
@@ -154,43 +164,36 @@
 }
 
 .dot {
+  --mark: var(--data-mark-neutral);
   position: relative;
   z-index: 1;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  border-radius: var(--radius-full);
-  border: 2px solid currentColor;
-  font-size: 11px;
-  font-weight: var(--font-weight-semibold);
-  line-height: 1;
+  box-sizing: border-box;
+  width: 10px;
+  height: 10px;
+  margin-top: 7px;
+  border: 1.5px solid var(--mark);
+  border-radius: 50%;
+  background: var(--mark);
 }
 
 .dotSuccess {
-  background: var(--color-success-bg);
-  color: var(--color-success-text);
+  --mark: var(--data-mark-success);
 }
 
 .dotWarning {
-  background: var(--color-warning-bg);
-  color: var(--color-warning-text);
+  --mark: var(--data-mark-warning);
 }
 
 .dotDanger {
-  background: var(--color-danger-bg);
-  color: var(--color-danger-text);
+  --mark: var(--data-mark-danger);
 }
 
 .dotInfo {
-  background: var(--color-info-bg);
-  color: var(--color-info-text);
+  --mark: var(--data-mark-info);
 }
 
 .dotNeutral {
-  background: var(--color-neutral-bg);
-  color: var(--color-neutral-text);
+  background: var(--neutral-page);
 }
 
 .stepBody {
@@ -238,7 +241,7 @@
   gap: var(--space-3);
   align-items: center;
   padding: var(--space-2) 0;
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: var(--rule);
 }
 
 .actionRow:last-child {
@@ -263,8 +266,15 @@
 }
 
 .overdueDate {
-  color: var(--color-warning-text);
+  color: var(--neutral-ink);
   font-weight: var(--font-weight-medium);
+}
+
+.rowActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
 }
 
 .done {
@@ -274,7 +284,7 @@
 
 @media (max-width: 560px) {
   .step {
-    grid-template-columns: 28px 1fr;
+    grid-template-columns: 20px 1fr;
   }
 
   .stepDate {

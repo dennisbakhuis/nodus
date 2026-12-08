@@ -507,7 +507,7 @@ export function TreePage() {
         minHeight: 0,
         height: "100%",
         overflow: "hidden",
-        background: "var(--color-page-background)",
+        background: "var(--neutral-page)",
         fontFamily: "var(--font-family)",
       }}
     >
@@ -568,7 +568,7 @@ export function TreePage() {
       >
         {mode === "deps" && !anchorTopicId ? (
           <EmptyState>
-            Pick an anchor technology to trace its dependencies — search for one
+            Pick an anchor technology to trace its dependencies: search for one
             in the sidebar, or double-click a node in the Groups view.
           </EmptyState>
         ) : layout && layout.nodes.length > 0 ? (

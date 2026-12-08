@@ -203,7 +203,12 @@ function AssessmentDetails({
           />
           <ErrorNote message={error} />
           <div className={styles.actions}>
-            <Button type="submit" size="sm" disabled={busy || !reply.trim()}>
+            <Button
+              type="submit"
+              size="sm"
+              variant="secondary"
+              disabled={busy || !reply.trim()}
+            >
               Send reply
             </Button>
             <Link to={assessmentPath(detail.identifier, key)}>

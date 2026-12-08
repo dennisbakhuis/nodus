@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { exportProjectsCsv, listProjects } from "../api/funnel";
+import { Button } from "../shared/Button";
+import { Icon } from "../shared/Icon";
 import { readPreference, writePreference } from "../shared/prefsStore";
 import { LoadingState } from "../shared/LoadingState";
 import { StatusBanner } from "../shared/StatusBanner";
@@ -17,7 +19,6 @@ import type {
   ProjectSort,
   ProjectSortField,
 } from "./projectTypes";
-import landing from "./Landing.module.css";
 import styles from "./ProjectTable.module.css";
 import { projectPath } from "./paths";
 
@@ -77,6 +78,8 @@ export const DEFAULT_COLUMN_KEYS = [
   "updated",
 ];
 
+const WRAPPING = new Set(["title", "next_step", "priorities"]);
+
 function readColumnKeys(): string[] {
   const stored = readPreference<unknown>(TABLE_COLUMNS_KEY, null);
   if (!Array.isArray(stored)) return DEFAULT_COLUMN_KEYS;
@@ -100,11 +103,6 @@ function downloadBlob(blob: Blob, filename: string): void {
 
 function describeError(error: unknown): string {
   return error instanceof Error ? error.message : "Failed to load projects";
-}
-
-function sortGlyph(sorted: boolean, descending: boolean): string {
-  if (!sorted) return "";
-  return descending ? "↓" : "↑";
 }
 
 /** Sortable table of all projects matching the funnel filters. */
@@ -174,7 +172,7 @@ export function ProjectTable({ filters, onSortChange }: Props) {
     }
   }
 
-  const dash = <span className={styles.muted}>—</span>;
+  const dash = <span className={styles.muted}>None</span>;
 
   function cell(item: ProjectListItem, key: string): ReactNode {
     switch (key) {
@@ -246,18 +244,23 @@ export function ProjectTable({ filters, onSortChange }: Props) {
       }
       action={
         <div className={styles.tools}>
-          <button
+          <Button
             type="button"
-            className={landing.secondary}
+            variant="secondary"
+            size="sm"
             aria-expanded={pickerOpen}
             aria-controls="project-columns"
             onClick={() => setPickerOpen((open) => !open)}
           >
             Columns
-          </button>
+            <Icon name="chevron-down" size={12} />
+          </Button>
           <ExportButton onClick={handleDownload} />
           {pickerOpen && (
-            <fieldset id="project-columns" className={styles.picker}>
+            <fieldset
+              id="project-columns"
+              className={`nd-menu ${styles.picker}`}
+            >
               <legend className={styles.srOnly}>Columns shown</legend>
               {ALL_COLUMNS.map((col) => (
                 <label key={col.key} className={styles.pickerRow}>
@@ -280,13 +283,13 @@ export function ProjectTable({ filters, onSortChange }: Props) {
       {loading && <LoadingState block>Loading projects…</LoadingState>}
 
       {!loading && !error && (
-        <div className={styles.wrap}>
+        <div className="nd-table-wrap">
           {items.length === 0 ? (
-            <div className={styles.empty}>
+            <div className="nd-empty nd-empty--inline">
               No projects match the current filters.
             </div>
           ) : (
-            <table className={styles.table} aria-label="Projects">
+            <table className={`nd-table ${styles.table}`} aria-label="Projects">
               <thead>
                 <tr>
                   {columns.map((col) => {
@@ -295,7 +298,7 @@ export function ProjectTable({ filters, onSortChange }: Props) {
                       <th
                         key={col.key}
                         scope="col"
-                        className={`${styles.th} ${col.align ? styles.right : ""}`}
+                        className={col.align ? "nd-table__num" : undefined}
                         aria-sort={
                           col.sortField
                             ? sorted
@@ -317,7 +320,12 @@ export function ProjectTable({ filters, onSortChange }: Props) {
                               aria-hidden="true"
                               className={styles.sortGlyph}
                             >
-                              {sortGlyph(sorted, descending)}
+                              {sorted && (
+                                <Icon
+                                  name={descending ? "arrow-down" : "arrow-up"}
+                                  size={12}
+                                />
+                              )}
                             </span>
                           </button>
                         ) : (
@@ -333,6 +341,7 @@ export function ProjectTable({ filters, onSortChange }: Props) {
                   <tr
                     key={item.id}
                     className={styles.row}
+                    data-clickable="true"
                     tabIndex={0}
                     onClick={(e) => {
                       if ((e.target as HTMLElement).closest("a")) return;
@@ -353,8 +362,8 @@ export function ProjectTable({ filters, onSortChange }: Props) {
                         className={`${styles.td} ${
                           col.key === "identifier" ? styles.id : ""
                         } ${col.key === "next_step" ? styles.nextStep : ""} ${
-                          col.align ? styles.right : ""
-                        }`}
+                          WRAPPING.has(col.key) ? styles.wrap : ""
+                        } ${col.align ? "nd-table__num" : ""}`}
                       >
                         {cell(item, col.key)}
                       </td>

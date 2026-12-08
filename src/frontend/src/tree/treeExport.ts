@@ -35,7 +35,7 @@ type Box = { x: number; y: number; width: number; height: number };
  * Placed in content coordinates, which is only meaningful once the pan/zoom
  * transform has been cleared — call after `neutralisePanZoom`.
  */
-function addWatermark(svg: SVGSVGElement, box: Box): void {
+function addWatermark(svg: SVGSVGElement, box: Box, ink: string): void {
   const markSize = 16;
   const fontSize = 8;
   const gap = 4;
@@ -69,8 +69,8 @@ function addWatermark(svg: SVGSVGElement, box: Box): void {
   text.setAttribute("text-anchor", "middle");
   text.setAttribute("font-family", "system-ui, -apple-system, sans-serif");
   text.setAttribute("font-size", String(fontSize));
-  text.setAttribute("font-weight", "700");
-  text.setAttribute("fill", "#161616");
+  text.setAttribute("font-weight", "600");
+  text.setAttribute("fill", ink);
   text.textContent = "Nodus";
 
   group.appendChild(image);
@@ -138,7 +138,8 @@ function addColumnHeaders(
   const lanes = clone.querySelectorAll<SVGRectElement>("[data-column-label]");
   if (lanes.length === 0) return;
 
-  const muted = resolveToken(live, "var(--color-muted-text)");
+  const muted = resolveToken(live, "var(--data-radar-ring-label)");
+  const line = resolveToken(live, "var(--data-radar-line)");
   const group = document.createElementNS(NS, "g");
   group.setAttribute("data-column-rail", "");
   const baselineY = box.y - 34;
@@ -153,9 +154,8 @@ function addColumnHeaders(
     text.setAttribute("y", String(baselineY));
     text.setAttribute("text-anchor", "middle");
     text.setAttribute("font-family", "system-ui, -apple-system, sans-serif");
-    text.setAttribute("font-size", "11");
-    text.setAttribute("font-weight", "700");
-    text.setAttribute("letter-spacing", "0.08em");
+    text.setAttribute("font-size", "12");
+    text.setAttribute("font-weight", "500");
     text.setAttribute("fill", muted);
     text.textContent = lane.getAttribute("data-column-label") ?? "";
 
@@ -164,14 +164,24 @@ function addColumnHeaders(
     rule.setAttribute("x2", String(x + width - 10));
     rule.setAttribute("y1", String(baselineY + 10));
     rule.setAttribute("y2", String(baselineY + 10));
-    rule.setAttribute(
-      "stroke",
-      resolveToken(live, lane.getAttribute("data-column-accent") ?? ""),
-    );
-    rule.setAttribute("stroke-width", "2");
+    rule.setAttribute("stroke", line);
+    rule.setAttribute("stroke-width", "1");
 
     group.appendChild(text);
     group.appendChild(rule);
+
+    if (lane.hasAttribute("data-column-mark")) {
+      const label = text.textContent ?? "";
+      const mark = document.createElementNS(NS, "circle");
+      mark.setAttribute("cx", String(centre - label.length * 3.1 - 9));
+      mark.setAttribute("cy", String(baselineY - 4));
+      mark.setAttribute("r", "4");
+      mark.setAttribute(
+        "fill",
+        resolveToken(live, lane.getAttribute("data-column-accent") ?? ""),
+      );
+      group.appendChild(mark);
+    }
   }
 
   const root = clone.querySelector<SVGGElement>("[data-tree-root]");
@@ -225,7 +235,7 @@ export async function prepareTreeExportSvg(
   clone.setAttribute("width", String(Math.round(framed.width)));
   clone.setAttribute("height", String(Math.round(framed.height)));
 
-  addWatermark(clone, framed);
+  addWatermark(clone, framed, resolveToken(live, "var(--data-radar-wordmark)"));
   await inlineExternalImages(clone);
   return clone;
 }

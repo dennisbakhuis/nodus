@@ -4,8 +4,10 @@
 
 .title {
   margin: var(--space-8) 0 var(--space-3);
-  font-size: var(--font-size-xl);
-  color: var(--color-brand-dark-blue);
+  font-size: var(--type-statement);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-tight);
+  color: var(--neutral-ink);
 }
 
 .method {
@@ -17,20 +19,22 @@
 
 .name {
   margin: 0;
-  font-size: var(--font-size-lg);
-  color: var(--color-brand-dark-blue);
+  font-size: var(--type-section);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-tight);
+  color: var(--neutral-ink);
 }
 
 .text {
+  max-width: 75ch;
   margin: 0;
   font-size: var(--font-size-body);
   line-height: var(--line-height-body);
-  color: var(--color-dark-text);
+  color: var(--neutral-ink);
 }
 
 .link {
   align-self: flex-start;
-  color: var(--color-brand-dark-blue);
+  color: var(--brand-link);
   font-size: var(--font-size-body);
-  font-weight: var(--font-weight-medium);
 }

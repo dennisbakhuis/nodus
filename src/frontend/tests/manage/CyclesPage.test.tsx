@@ -42,7 +42,7 @@ describe("CyclesPage", () => {
   it("renders the page heading", async () => {
     renderComponent();
     await waitFor(() => {
-      expect(screen.getByText("Cycle Management")).toBeInTheDocument();
+      expect(screen.getByText("Cycle management")).toBeInTheDocument();
     });
   });
 
@@ -79,24 +79,24 @@ describe("CyclesPage", () => {
     renderComponent();
     await waitFor(() => screen.getByText("2025-Q2"));
     expect(screen.getByText("Radar JSON")).toBeInTheDocument();
-    expect(screen.getByText("Summary Brief")).toBeInTheDocument();
-    expect(screen.getByText("Detailed Report")).toBeInTheDocument();
-    expect(screen.getByText("Delta Document")).toBeInTheDocument();
+    expect(screen.getByText("Summary brief")).toBeInTheDocument();
+    expect(screen.getByText("Detailed report")).toBeInTheDocument();
+    expect(screen.getByText("Delta document")).toBeInTheDocument();
   });
 
   it("shows New Cycle button", async () => {
     renderComponent();
     await waitFor(() => {
-      expect(screen.getByText("New Cycle")).toBeInTheDocument();
+      expect(screen.getByText("New cycle")).toBeInTheDocument();
     });
   });
 
   it("shows new cycle form when New Cycle clicked", async () => {
     renderComponent();
-    await waitFor(() => screen.getByText("New Cycle"));
-    fireEvent.click(screen.getByText("New Cycle"));
+    await waitFor(() => screen.getByText("New cycle"));
+    fireEvent.click(screen.getByText("New cycle"));
     await waitFor(() => {
-      expect(screen.getByText("Create New Cycle")).toBeInTheDocument();
+      expect(screen.getByText("Create new cycle")).toBeInTheDocument();
     });
     expect(screen.getByLabelText(/Cycle Name/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Start Date/i)).toBeInTheDocument();
@@ -108,14 +108,14 @@ describe("CyclesPage", () => {
       .mockResolvedValue({ ...openCycle, name: "2026-Q2" });
 
     renderComponent();
-    await waitFor(() => screen.getByText("New Cycle"));
-    fireEvent.click(screen.getByText("New Cycle"));
+    await waitFor(() => screen.getByText("New cycle"));
+    fireEvent.click(screen.getByText("New cycle"));
     await waitFor(() => screen.getByLabelText(/Cycle Name/i));
 
     fireEvent.change(screen.getByLabelText(/Cycle Name/i), {
       target: { value: "2026-Q2" },
     });
-    fireEvent.click(screen.getByText("Create Cycle"));
+    fireEvent.click(screen.getByText("Create cycle"));
 
     await waitFor(() => {
       expect(createSpy).toHaveBeenCalledWith(
@@ -157,9 +157,9 @@ describe("CyclesPage", () => {
 
   it("renders the cycle color picker on the new cycle form", async () => {
     renderComponent();
-    await waitFor(() => screen.getByText("New Cycle"));
-    fireEvent.click(screen.getByText("New Cycle"));
-    await waitFor(() => screen.getByText("Create New Cycle"));
+    await waitFor(() => screen.getByText("New cycle"));
+    fireEvent.click(screen.getByText("New cycle"));
+    await waitFor(() => screen.getByText("Create new cycle"));
     expect(
       screen.getByRole("radiogroup", { name: /cycle color/i }),
     ).toBeInTheDocument();
@@ -171,14 +171,14 @@ describe("CyclesPage", () => {
       .mockResolvedValue({ ...openCycle, name: "2026-Q2" });
 
     renderComponent();
-    await waitFor(() => screen.getByText("New Cycle"));
-    fireEvent.click(screen.getByText("New Cycle"));
+    await waitFor(() => screen.getByText("New cycle"));
+    fireEvent.click(screen.getByText("New cycle"));
     await waitFor(() => screen.getByLabelText(/Cycle Name/i));
 
     fireEvent.change(screen.getByLabelText(/Cycle Name/i), {
       target: { value: "2026-Q2" },
     });
-    fireEvent.click(screen.getByText("Create Cycle"));
+    fireEvent.click(screen.getByText("Create cycle"));
 
     await waitFor(() => {
       expect(createSpy).toHaveBeenCalledWith(

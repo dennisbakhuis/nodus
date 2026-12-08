@@ -680,7 +680,7 @@ export function SettingsPage() {
                 ref={fileInputRef}
                 type="file"
                 accept={LOGO_ACCEPTED_TYPES.join(",")}
-                style={{ display: "none" }}
+                className={styles.fileInput}
                 onChange={(e) => {
                   const file = e.target.files?.[0];
                   // Clear the input so re-selecting the same file fires
@@ -692,7 +692,7 @@ export function SettingsPage() {
               />
             </div>
             <p className={styles.uploadHint}>
-              PNG, JPEG, WebP, or SVG — max {LOGO_MAX_BYTES / 1024} KB.
+              PNG, JPEG, WebP or SVG, max {LOGO_MAX_BYTES / 1024} KB.
             </p>
             {fileError && <p className={styles.uploadError}>{fileError}</p>}
           </div>
@@ -702,28 +702,9 @@ export function SettingsPage() {
           <span className={styles.label}>Preview</span>
           <div className={styles.previewBox}>
             {logoMode === "nodus" ? (
-              <div
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 6,
-                }}
-              >
-                <img
-                  src="/nodus_mark.svg"
-                  alt=""
-                  style={{ width: 32, height: 32 }}
-                />
-                <span
-                  style={{
-                    fontFamily: "system-ui, -apple-system, sans-serif",
-                    fontSize: 16,
-                    fontWeight: 700,
-                    color: "#161616",
-                  }}
-                >
-                  Nodus
-                </span>
+              <div className={styles.previewMark}>
+                <img src="/nodus_mark.svg" alt="" />
+                <span>Nodus</span>
               </div>
             ) : customLogo ? (
               <img
@@ -733,7 +714,7 @@ export function SettingsPage() {
               />
             ) : (
               <span className={styles.previewEmpty}>
-                No custom image yet — choose a file above.
+                No custom image yet. Choose a file above.
               </span>
             )}
           </div>
@@ -759,7 +740,7 @@ export function SettingsPage() {
         <h2 className={styles.sectionTitle}>Group hierarchy</h2>
         <p className={styles.sectionDesc}>
           Technologies can be nested under group topics, which is what the Tree
-          view draws. This caps how deep that nesting may go — the limit is
+          view draws. This caps how deep that nesting may go. The limit is
           checked when a parent is assigned, so lowering it leaves existing
           deeper branches in place and only blocks new ones.
         </p>
@@ -767,16 +748,10 @@ export function SettingsPage() {
         <div className={styles.field}>
           <Field
             label="Maximum nesting depth"
-            helper={`How many generations a group chain may have, ${GROUP_DEPTH_MIN}–${GROUP_DEPTH_HARD_LIMIT}. Past ${GROUP_DEPTH_HARD_LIMIT} the tree runs out of distinct level colours and the layout stops being readable, so that is a hard ceiling.`}
+            helper={`How many generations a group chain may have, ${GROUP_DEPTH_MIN} to ${GROUP_DEPTH_HARD_LIMIT}. Past ${GROUP_DEPTH_HARD_LIMIT} the tree runs out of distinct level colours and the layout stops being readable, so that is a hard ceiling.`}
           >
             {({ id, describedBy }) => (
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "var(--space-3)",
-                }}
-              >
+              <div className={styles.rangeRow}>
                 <input
                   id={id}
                   aria-describedby={describedBy}
@@ -786,14 +761,8 @@ export function SettingsPage() {
                   step={1}
                   value={groupMaxDepth}
                   onChange={(e) => setGroupMaxDepth(Number(e.target.value))}
-                  style={{ flex: 1, accentColor: "var(--color-active-filter)" }}
                 />
-                <span
-                  style={{
-                    minWidth: 64,
-                    fontWeight: "var(--font-weight-medium)",
-                  }}
-                >
+                <span className={styles.rangeValue}>
                   {groupMaxDepth} level{groupMaxDepth === 1 ? "" : "s"}
                 </span>
               </div>
@@ -838,7 +807,7 @@ export function SettingsPage() {
                 role="switch"
                 checked={funnelEnabled}
                 onChange={(e) => setFunnelEnabled(e.target.checked)}
-                style={{ width: 18, height: 18 }}
+                className={styles.check}
               />
             )}
           </Field>
@@ -883,10 +852,10 @@ export function SettingsPage() {
       <section className={styles.section}>
         <h2 className={styles.sectionTitle}>Presentation mode</h2>
         <p className={styles.sectionDesc}>
-          Self-running tour of the radar — a simulated cursor visits dots and
+          Self-running tour of the radar. A simulated cursor visits dots and
           labels at random, opens their detail panels, and may also scroll
           through the panel or expand the full detail modal. Useful for demos
-          and unattended displays. When enabled, a ▶ button appears in the
+          and unattended displays. When enabled, a play button appears in the
           top-right of the radar. Any real mouse or keyboard activity stops the
           tour.
         </p>
@@ -894,7 +863,7 @@ export function SettingsPage() {
         <div className={styles.field}>
           <Field
             label="Enable presentation mode"
-            helper="Shows the ▶ button on the radar so anyone can start the tour."
+            helper="Shows the play button on the radar so anyone can start the tour."
           >
             {({ id, describedBy }) => (
               <input
@@ -903,7 +872,7 @@ export function SettingsPage() {
                 type="checkbox"
                 checked={demoEnabled}
                 onChange={(e) => setDemoEnabled(e.target.checked)}
-                style={{ width: 18, height: 18 }}
+                className={styles.check}
               />
             )}
           </Field>
@@ -912,7 +881,7 @@ export function SettingsPage() {
         <div className={styles.field}>
           <Field
             label="Seconds per step"
-            helper={`How long each detail panel stays open before moving on. ${DEMO_SECONDS_MIN}–${DEMO_SECONDS_MAX} seconds.`}
+            helper={`How long each detail panel stays open before moving on. ${DEMO_SECONDS_MIN} to ${DEMO_SECONDS_MAX} seconds.`}
           >
             {({ id, describedBy }) => (
               <input

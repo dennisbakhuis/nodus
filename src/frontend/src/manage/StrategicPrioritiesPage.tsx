@@ -76,7 +76,7 @@ function PriorityEditor({ state, onClose, onSaved }: EditorProps) {
           />
         )}
       </Field>
-      <div style={{ marginTop: "var(--space-3)" }}>
+      <div>
         <Field label="Description">
           {({ id }) => (
             <textarea
@@ -90,12 +90,12 @@ function PriorityEditor({ state, onClose, onSaved }: EditorProps) {
           )}
         </Field>
       </div>
-      <div className={styles.actionsRow}>
-        <button type="submit" className={styles.btnPrimary} disabled={saving}>
-          {saving ? "Saving…" : priority ? "Save" : "Add priority"}
-        </button>
+      <div className="nd-dialog__actions">
         <button type="button" className={styles.btnSecondary} onClick={onClose}>
           Cancel
+        </button>
+        <button type="submit" className={styles.btnPrimary} disabled={saving}>
+          {saving ? "Saving…" : priority ? "Save" : "Add priority"}
         </button>
       </div>
     </form>
@@ -184,15 +184,8 @@ export function StrategicPrioritiesPage() {
         onDismiss={() => setError(null)}
       />
 
-      <section className={styles.section}>
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            marginBottom: "var(--space-3)",
-          }}
-        >
+      <section className={`${styles.section} ${styles.captionHidden}`}>
+        <div className={styles.sectionHead}>
           <h2 className={styles.sectionTitle}>All priorities</h2>
           <Button
             variant="primary"
@@ -236,16 +229,10 @@ export function StrategicPrioritiesPage() {
                 render: (p) => {
                   const index = items.findIndex((x) => x.id === p.id);
                   return (
-                    <div
-                      style={{
-                        display: "flex",
-                        flexWrap: "wrap",
-                        gap: "var(--space-2)",
-                      }}
-                    >
+                    <div className={styles.rowActions}>
                       <button
                         type="button"
-                        className={styles.btnSecondary}
+                        className={styles.rowAction}
                         aria-label={`Move ${p.name} up`}
                         disabled={index === 0}
                         onClick={() => void move(index, -1)}
@@ -254,7 +241,7 @@ export function StrategicPrioritiesPage() {
                       </button>
                       <button
                         type="button"
-                        className={styles.btnSecondary}
+                        className={styles.rowAction}
                         aria-label={`Move ${p.name} down`}
                         disabled={index === items.length - 1}
                         onClick={() => void move(index, 1)}
@@ -263,7 +250,7 @@ export function StrategicPrioritiesPage() {
                       </button>
                       <button
                         type="button"
-                        className={styles.btnSecondary}
+                        className={styles.rowAction}
                         aria-label={`Edit ${p.name}`}
                         onClick={() => setEditor({ priority: p })}
                       >
@@ -271,7 +258,7 @@ export function StrategicPrioritiesPage() {
                       </button>
                       <button
                         type="button"
-                        className={styles.btnSecondary}
+                        className={styles.rowAction}
                         aria-label={`${p.archived ? "Restore" : "Archive"} ${p.name}`}
                         onClick={() =>
                           void attempt(
@@ -288,7 +275,7 @@ export function StrategicPrioritiesPage() {
                       {p.project_count === 0 ? (
                         <button
                           type="button"
-                          className={styles.btnSecondary}
+                          className={styles.rowActionDanger}
                           aria-label={`Delete ${p.name}`}
                           onClick={() => void handleDelete(p)}
                         >
@@ -296,7 +283,7 @@ export function StrategicPrioritiesPage() {
                         </button>
                       ) : (
                         <span
-                          className={styles.sectionDesc}
+                          className={styles.muted}
                           title="Archive it instead"
                         >
                           {pluralise(p.project_count, "project")} linked

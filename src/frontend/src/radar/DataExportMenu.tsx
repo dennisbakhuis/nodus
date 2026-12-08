@@ -179,7 +179,7 @@ export function DataExportMenu({
             top: "calc(100% + 4px)",
             right: 0,
             background: "var(--color-white)",
-            color: "var(--color-dark-text)",
+            color: "var(--neutral-ink)",
             border: "1px solid var(--color-ring-boundary)",
             borderRadius: "var(--radius-md)",
             boxShadow: "var(--shadow-md)",
@@ -266,11 +266,11 @@ function MenuItem({
           cursor: "pointer",
           fontSize: "13px",
           fontFamily: "var(--font-family)",
-          color: "var(--color-dark-text)",
+          color: "var(--neutral-ink)",
         }}
         onMouseEnter={(e) => {
           (e.currentTarget as HTMLButtonElement).style.background =
-            "var(--color-page-background)";
+            "var(--neutral-page)";
         }}
         onMouseLeave={(e) => {
           (e.currentTarget as HTMLButtonElement).style.background = "none";
@@ -278,7 +278,7 @@ function MenuItem({
       >
         <span>{children}</span>
         {hint && (
-          <span style={{ fontSize: "10px", color: "var(--color-muted-text)" }}>
+          <span style={{ fontSize: "10px", color: "var(--neutral-ink-muted)" }}>
             {hint}
           </span>
         )}
@@ -316,7 +316,7 @@ function ToolbarButton({
   }
   const sidebarStyle: React.CSSProperties = {
     background: active ? "var(--neutral-tint)" : "var(--neutral-page)",
-    color: active ? "var(--color-white)" : "var(--color-dark-text)",
+    color: active ? "var(--color-white)" : "var(--neutral-ink)",
     border: "1px solid var(--color-ring-boundary)",
     borderRadius: "4px",
     padding: "5px 10px",

@@ -75,22 +75,17 @@ export function HelpPagesList() {
         </p>
       </div>
       <StatusBanner variant="error" message={error} />
-      <StatusBanner
-        variant="info"
-        message={
-          <>
-            Help for phases, steps and checkpoints is part of the process and is
-            edited in the process editor.{" "}
-            <Link to="/manage/process">Go to Manage, Process</Link>
-          </>
-        }
-      />
       <section className={pageStyles.section}>
         {HELP_GROUPS.map((group) => {
           const items = entries.filter((e) => e.group === group.id);
           if (items.length === 0) return null;
           return (
-            <div key={group.id} role="group" aria-label={group.heading}>
+            <div
+              key={group.id}
+              role="group"
+              aria-label={group.heading}
+              className={styles.group}
+            >
               <h2 className={styles.groupTitle}>{group.heading}</h2>
               <ul className={styles.list}>
                 {items.map((entry) => {
@@ -129,6 +124,11 @@ export function HelpPagesList() {
           );
         })}
       </section>
+      <p className={styles.footnote}>
+        Help for phases, steps and checkpoints is part of the process and is
+        edited in the process editor.{" "}
+        <Link to="/manage/process">Go to Manage, Process</Link>
+      </p>
     </div>
   );
 }

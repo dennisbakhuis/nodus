@@ -15,10 +15,9 @@ import { LoadingState } from "../shared/LoadingState";
 import { CheckpointGlyph } from "./CheckpointGlyph";
 import { Chip } from "./Chip";
 import { FunnelView } from "./FunnelView";
-import { MethodJourney, phaseToneStyle } from "./MethodJourney";
+import { MethodJourney } from "./MethodJourney";
 import { MethodViewer } from "./MethodViewer";
 import {
-  EFFECT_ICONS,
   EFFECT_TONES,
   RULE_TITLES,
   STOPPING_IS_NORMAL,
@@ -134,9 +133,9 @@ function StepItem({
         <div className={styles.stepHead}>
           <span className={styles.stepLabel}>{step.label}</span>
           {restrictions.map((r) => (
-            <Chip key={r} tone="info">
+            <span key={r} className="nd-tag">
               {r}
-            </Chip>
+            </span>
           ))}
         </div>
         {step.description && (
@@ -205,13 +204,13 @@ function CheckpointCard({
         <h5 id={headingId} className={styles.checkpointTitle}>
           {checkpoint.label}
         </h5>
-        <Chip tone={isPhaseEnd(checkpoint) ? "info" : "neutral"}>
+        <span className={styles.placement}>
           {checkpointPlacement(phase, checkpoint)}
-        </Chip>
+        </span>
         {restrictions.map((r) => (
-          <Chip key={r} tone="info">
+          <span key={r} className="nd-tag">
             {r}
-          </Chip>
+          </span>
         ))}
       </header>
       {checkpoint.description && (
@@ -277,12 +276,7 @@ function CheckpointCard({
           <ul className={styles.outcomes} aria-label="Possible outcomes">
             {outcomes.map((o) => (
               <li key={o.key}>
-                <Chip
-                  tone={EFFECT_TONES[o.effect]}
-                  icon={EFFECT_ICONS[o.effect]}
-                >
-                  {o.label}
-                </Chip>
+                <Chip tone={EFFECT_TONES[o.effect]}>{o.label}</Chip>
                 <span className={styles.outcomeText}>
                   {outcomeSentence(definition, phase, checkpoint, o)}
                 </span>
@@ -319,7 +313,6 @@ function PhaseCard({
     <section
       id={phaseAnchor(phase)}
       className={styles.phase}
-      style={phaseToneStyle(index, count)}
       aria-labelledby={headingId}
     >
       <header className={styles.phaseHead}>
@@ -485,10 +478,7 @@ function EndingsSection({ definition }: { definition: MethodDefinition }) {
         <ul className={styles.cards}>
           {ends.map((end) => (
             <li key={end.key} className={styles.card}>
-              <Chip
-                tone={end.kind === "completed" ? "success" : "danger"}
-                icon={end.kind === "completed" ? "✓" : "■"}
-              >
+              <Chip tone={end.kind === "completed" ? "success" : "danger"}>
                 {end.label}
               </Chip>
               {end.description && (
@@ -527,7 +517,7 @@ function TracksSection({ definition }: { definition: MethodDefinition }) {
               const only = stepsOnlyFor(definition, "track", t.key);
               return (
                 <li key={t.key} className={styles.card}>
-                  <Chip tone="info">{t.label}</Chip>
+                  <p className={styles.cardTitle}>{t.label}</p>
                   {t.description && (
                     <p className={styles.cardText}>{t.description}</p>
                   )}
@@ -563,7 +553,7 @@ function TracksSection({ definition }: { definition: MethodDefinition }) {
                 const only = stepsOnlyFor(definition, "path", p.key);
                 return (
                   <li key={p.key} className={styles.card}>
-                    <Chip tone="info">{p.label}</Chip>
+                    <p className={styles.cardTitle}>{p.label}</p>
                     {p.description && (
                       <p className={styles.cardText}>{p.description}</p>
                     )}
@@ -794,6 +784,7 @@ export default function MethodOverviewPage() {
       <label className={styles.picker}>
         <span>Process</span>
         <select
+          className="nd-input"
           value={selected}
           onChange={(e) => {
             const next = new URLSearchParams(params);

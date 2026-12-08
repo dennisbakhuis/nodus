@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "../shared/Button";
+import { Icon } from "../shared/Icon";
 import {
   ErrorNote,
   SectionCard,
@@ -36,7 +37,6 @@ import {
   recordCheckpointDecision,
   updateProjectStep,
 } from "../api/funnel";
-import assessmentStyles from "./Assessment.module.css";
 import styles from "./ProjectPage.module.css";
 import phaseStyles from "./ProjectPhase.module.css";
 import { assessPath, reviewPath } from "./paths";
@@ -200,9 +200,7 @@ function StatusChip({ checkpoint }: { checkpoint: CheckpointView }) {
   if (checkpoint.passed) {
     const date = checkpoint.latest_decision?.decision_date;
     return (
-      <Chip tone="success" icon={"\u2713"}>
-        Passed{date ? ` ${formatDate(date)}` : ""}
-      </Chip>
+      <Chip tone="success">Passed{date ? ` ${formatDate(date)}` : ""}</Chip>
     );
   }
   if (attempt) {
@@ -215,28 +213,28 @@ function StatusChip({ checkpoint }: { checkpoint: CheckpointView }) {
     );
   }
   if (checkpoint.state === "not_passed") {
-    return (
-      <Chip tone="warning" icon={"\u21A9"}>
-        Returned
-      </Chip>
-    );
+    return <Chip tone="warning">Returned</Chip>;
   }
   return (
     <Chip tone="neutral">{checkpoint.required ? "To do" : "Optional"}</Chip>
   );
 }
 
-function DeciderChip({ checkpoint }: { checkpoint: CheckpointView }) {
+function deciderText(checkpoint: CheckpointView): string {
   switch (checkpoint.rule) {
     case "team_records":
-      return <Chip tone="neutral">Your team checks this itself</Chip>;
+      return "Your team checks this itself";
     case "auto_if_safe":
-      return <Chip tone="neutral">Automatic when no review is needed</Chip>;
+      return "Automatic when no review is needed";
     case "objection_window":
-      return <Chip tone="neutral">Can object: {deciderNames(checkpoint)}</Chip>;
+      return `Can object: ${deciderNames(checkpoint)}`;
     default:
-      return <Chip tone="neutral">Decides: {deciderNames(checkpoint)}</Chip>;
+      return `Decides: ${deciderNames(checkpoint)}`;
   }
+}
+
+function DeciderChip({ checkpoint }: { checkpoint: CheckpointView }) {
+  return <span className={phaseStyles.decider}>{deciderText(checkpoint)}</span>;
 }
 
 function CheckpointBlock({
@@ -305,7 +303,6 @@ function CheckpointBlock({
   const emptyTeam = checkpoint.deciders.find(
     (d) => d.kind === "team" && d.bound && d.team && d.members.length === 0,
   );
-  const primary = isNext ? "primary" : "secondary";
 
   if (checkpoint.passed && !expanded) {
     return (
@@ -333,7 +330,11 @@ function CheckpointBlock({
   }
 
   return (
-    <div className={styles.checkpoint} id={`checkpoint-${checkpoint.key}`}>
+    <div
+      className={phaseStyles.checkpoint}
+      id={`checkpoint-${checkpoint.key}`}
+      data-next={isNext || undefined}
+    >
       <div className={phaseStyles.cardTitleRow}>
         <CheckpointGlyph rule={checkpoint.rule} />
         <strong>{checkpoint.label}</strong>
@@ -394,31 +395,39 @@ function CheckpointBlock({
         {canAssess && (
           <Link
             to={assessPath(detail.identifier, checkpoint.key)}
-            className={assessmentStyles.linkButton}
+            className={`nd-btn nd-btn--secondary ${phaseStyles.linkBtn}`}
           >
             {assessLabel}
           </Link>
         )}
         {canTeam && (
-          <Button size="sm" variant={primary} onClick={() => setMode("team")}>
+          <Button size="sm" variant="secondary" onClick={() => setMode("team")}>
             Record result
           </Button>
         )}
         {canSubmit && (
-          <Button size="sm" variant={primary} onClick={() => setMode("submit")}>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => setMode("submit")}
+          >
             Submit for decision
           </Button>
         )}
         {canReview && openAttempt && (
           <Link
             to={reviewPath(detail.identifier, openAttempt.id)}
-            className={assessmentStyles.linkButton}
+            className={`nd-btn nd-btn--secondary ${phaseStyles.linkBtn}`}
           >
             Review this self-assessment
           </Link>
         )}
         {canDecide && (
-          <Button size="sm" variant={primary} onClick={() => setMode("decide")}>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => setMode("decide")}
+          >
             Record decision
           </Button>
         )}
@@ -431,19 +440,20 @@ function CheckpointBlock({
           >
             <Button
               size="sm"
-              variant="ghost"
+              variant="secondary"
               aria-haspopup="menu"
               aria-expanded={moreOpen}
               onClick={() => setMoreOpen((v) => !v)}
             >
               More
+              <Icon name="chevron-down" size={12} />
             </Button>
             {moreOpen && (
-              <div role="menu" className={styles.menuList}>
+              <div role="menu" className={`nd-menu ${phaseStyles.moreList}`}>
                 <button
                   type="button"
                   role="menuitem"
-                  className={styles.menuItem}
+                  className="nd-menu__item"
                   onClick={() => {
                     setMoreOpen(false);
                     setMode("behalf");
@@ -651,6 +661,7 @@ export function ProjectPhaseSection({ detail, apply, definition }: Props) {
           {canAdvance && (
             <div>
               <Button
+                variant="secondary"
                 disabled={busy}
                 onClick={() =>
                   void run(() => apply(advanceProject(detail.identifier)))

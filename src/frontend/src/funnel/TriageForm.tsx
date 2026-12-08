@@ -1,3 +1,4 @@
+import { Icon, type IconName } from "../shared/Icon";
 import { Textarea } from "../shared/Textarea";
 import {
   triageDetail,
@@ -25,18 +26,20 @@ export function TriageResultNote({ result }: { result: TriageResult }) {
   const headline = triageHeadline(result);
   if (!headline) return null;
   const detail = triageDetail(result);
-  const [tone, icon] =
+  const [tone, icon]: [string, IconName] =
     result.kind === "stop"
-      ? [styles.resultStop, "!"]
+      ? ["warning", "warning"]
       : result.kind === "method"
-        ? [styles.resultMethod, "i"]
-        : [styles.resultProceed, "✓"];
+        ? ["info", "info"]
+        : ["success", "check"];
   return (
-    <div className={`${styles.result} ${tone}`} role="status">
-      <span className={styles.resultIcon} aria-hidden="true">
-        {icon}
-      </span>
-      <div className={styles.resultBody}>
+    <div
+      className={`nd-banner ${styles.result}`}
+      data-tone={tone}
+      role="status"
+    >
+      <Icon name={icon} />
+      <div className={`nd-banner__text ${styles.resultBody}`}>
         <span className={styles.resultHeadline}>{headline}</span>
         {detail && <span>{detail}</span>}
         {result.missing.length > 0 && (

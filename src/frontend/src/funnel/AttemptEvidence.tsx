@@ -1,3 +1,4 @@
+import { Icon } from "../shared/Icon";
 import { formatDate } from "./ProjectCommonSection";
 import type { AttemptBase } from "./decisionTypes";
 import { submissionWording } from "./assessmentTypes";
@@ -36,12 +37,12 @@ export function StepChecklist({
     <ul className={phaseStyles.checklist} aria-label={label}>
       {steps.map((step) => (
         <li key={step.key}>
-          <span
+          <Icon
+            name={step.done ? "check" : "circle"}
+            size={14}
             className={step.done ? phaseStyles.tick : phaseStyles.open}
-            aria-hidden="true"
-          >
-            {step.done ? "\u2713" : "\u25CB"}
-          </span>
+            style={{ alignSelf: "flex-start", marginTop: 3 }}
+          />
           <span>
             <span className={phaseStyles.srOnly}>
               {step.done ? "Done: " : "Not done: "}
@@ -89,7 +90,7 @@ export function AttemptEvidence({ attempt }: { attempt: AttemptBase }) {
         {attempt.submitted_by_name ? ` by ${attempt.submitted_by_name}` : ""}
         {attempt.submitted_at ? ` on ${formatDate(attempt.submitted_at)}` : ""}
         {attempt.target_date
-          ? ` · target date ${formatDate(attempt.target_date)}`
+          ? `, target date ${formatDate(attempt.target_date)}`
           : ""}
       </p>
       <section aria-label="Recommendation">

@@ -24,14 +24,12 @@ type Edit = { text: string; start: number; end: number };
 const NARROW_QUERY = "(max-width: 760px)";
 const WARN_RATIO = 0.9;
 
+const TOOL_CLASS = "nd-btn nd-btn--secondary";
+
 const buttonStyle: CSSProperties = {
-  border: "1px solid var(--color-border)",
-  borderRadius: "var(--radius-sm)",
-  background: "var(--color-white)",
-  color: "var(--color-brand-dark-blue)",
-  padding: "var(--space-1) var(--space-3)",
+  height: 28,
+  padding: "0 var(--space-3)",
   fontSize: "var(--font-size-sm)",
-  cursor: "pointer",
 };
 
 function wrapSelection(
@@ -173,11 +171,8 @@ export function MarkdownEditor({
     <div className="markdown-editor">
       <label
         htmlFor={textareaId}
-        style={{
-          display: "block",
-          fontWeight: "var(--font-weight-bold)",
-          marginBottom: "var(--space-1)",
-        }}
+        className="nd-field__label"
+        style={{ display: "block", marginBottom: "var(--space-1)" }}
       >
         {label}
       </label>
@@ -187,7 +182,7 @@ export function MarkdownEditor({
           style={{
             margin: "0 0 var(--space-2) 0",
             fontSize: "var(--font-size-sm)",
-            color: "var(--color-muted-text)",
+            color: "var(--neutral-ink-muted)",
           }}
         >
           {hint}
@@ -211,10 +206,16 @@ export function MarkdownEditor({
               role="tab"
               aria-selected={tab === name}
               onClick={() => setTab(name)}
+              className="nd-choice"
               style={{
-                ...buttonStyle,
-                fontWeight:
-                  tab === name ? "var(--font-weight-bold)" : undefined,
+                height: 28,
+                ...(tab === name
+                  ? {
+                      borderColor: "var(--brand-primary)",
+                      background: "var(--brand-primary-soft)",
+                      fontWeight: "var(--font-weight-semibold)",
+                    }
+                  : null),
               }}
             >
               {name === "write" ? "Write" : "Preview"}
@@ -246,10 +247,8 @@ export function MarkdownEditor({
             >
               <button
                 type="button"
-                style={{
-                  ...buttonStyle,
-                  fontWeight: "var(--font-weight-bold)",
-                }}
+                className={TOOL_CLASS}
+                style={buttonStyle}
                 onClick={() =>
                   apply((t, s, e) =>
                     wrapSelection(t, s, e, "**", "**", "bold text"),
@@ -260,6 +259,7 @@ export function MarkdownEditor({
               </button>
               <button
                 type="button"
+                className={TOOL_CLASS}
                 style={buttonStyle}
                 onClick={() => apply(prefixLines)}
               >
@@ -267,6 +267,7 @@ export function MarkdownEditor({
               </button>
               <button
                 type="button"
+                className={TOOL_CLASS}
                 style={buttonStyle}
                 onClick={() =>
                   apply((t, s, e) =>
@@ -279,6 +280,7 @@ export function MarkdownEditor({
               <button
                 ref={menuButtonRef}
                 type="button"
+                className={TOOL_CLASS}
                 style={buttonStyle}
                 aria-haspopup="menu"
                 aria-expanded={menuOpen}
@@ -293,18 +295,14 @@ export function MarkdownEditor({
                   role="menu"
                   aria-label="Figures"
                   onKeyDown={onMenuKey}
+                  className="nd-menu"
                   style={{
                     position: "absolute",
                     top: "100%",
                     right: 0,
                     zIndex: 5,
                     margin: 0,
-                    padding: "var(--space-1)",
                     listStyle: "none",
-                    background: "var(--color-white)",
-                    border: "1px solid var(--color-border)",
-                    borderRadius: "var(--radius-md)",
-                    boxShadow: "var(--shadow-panel)",
                     minWidth: 220,
                   }}
                 >
@@ -320,12 +318,7 @@ export function MarkdownEditor({
                           setMenuOpen(false);
                           apply((t, s, e) => insertFigure(t, s, e, name));
                         }}
-                        style={{
-                          ...buttonStyle,
-                          width: "100%",
-                          textAlign: "left",
-                          border: "none",
-                        }}
+                        className="nd-menu__item"
                       >
                         {getFigure(name)?.title ?? name}
                       </button>
@@ -344,14 +337,11 @@ export function MarkdownEditor({
               aria-describedby={[hint ? hintId : null, counterId]
                 .filter(Boolean)
                 .join(" ")}
+              className="nd-input"
               style={{
                 width: "100%",
                 boxSizing: "border-box",
-                padding: "var(--space-2)",
-                font: "inherit",
-                border: "1px solid var(--color-border)",
-                borderRadius: "var(--radius-md)",
-                resize: "vertical",
+                fontSize: "var(--type-body)",
               }}
             />
             <p
@@ -361,8 +351,8 @@ export function MarkdownEditor({
                 fontSize: "var(--font-size-sm)",
                 textAlign: "right",
                 color: nearLimit
-                  ? "var(--color-danger)"
-                  : "var(--color-muted-text)",
+                  ? "var(--color-danger-text)"
+                  : "var(--neutral-ink-muted)",
               }}
             >
               {value.length} / {maxLength} characters
@@ -385,18 +375,17 @@ export function MarkdownEditor({
           <section
             aria-label={`${label} preview`}
             style={{
-              border: "1px solid var(--color-border)",
               borderRadius: "var(--radius-md)",
               padding: "var(--space-3)",
               minHeight: 80,
-              background: "var(--color-brand-near-white)",
+              background: "var(--neutral-tint)",
               overflowWrap: "anywhere",
             }}
           >
             {value.trim() ? (
               <HelpMarkdown source={value} />
             ) : (
-              <p style={{ margin: 0, color: "var(--color-muted-text)" }}>
+              <p style={{ margin: 0, color: "var(--neutral-ink-muted)" }}>
                 Nothing to preview yet.
               </p>
             )}

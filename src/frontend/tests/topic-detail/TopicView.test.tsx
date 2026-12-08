@@ -85,7 +85,7 @@ describe("TopicView assessment notes", () => {
       </MemoryRouter>,
     );
 
-    const notes = screen.getByLabelText("TRL (1–9) notes") as HTMLTextAreaElement;
+    const notes = screen.getByLabelText("TRL (1 to 9) notes") as HTMLTextAreaElement;
     notes.focus();
     expect(document.activeElement).toBe(notes);
 
@@ -93,12 +93,12 @@ describe("TopicView assessment notes", () => {
     // every keystroke remounted the textarea and focus was lost after one
     // character. Type several and assert both the value and the focus survive.
     for (const value of ["B", "Bo", "Bou", "Boun", "Bound"]) {
-      fireEvent.change(screen.getByLabelText("TRL (1–9) notes"), {
+      fireEvent.change(screen.getByLabelText("TRL (1 to 9) notes"), {
         target: { value },
       });
     }
 
-    const after = screen.getByLabelText("TRL (1–9) notes") as HTMLTextAreaElement;
+    const after = screen.getByLabelText("TRL (1 to 9) notes") as HTMLTextAreaElement;
     expect(after.value).toBe("Bound");
     expect(document.activeElement).toBe(after);
   });
@@ -111,12 +111,12 @@ describe("TopicView assessment notes", () => {
     );
 
     for (const label of [
-      "TRL (1–9) notes",
-      "Time to Mainstream notes",
-      "Strategic Relevance notes",
-      "Impact Potential notes",
-      "Implementation Feasibility notes",
-      "Collaboration Potential notes",
+      "TRL (1 to 9) notes",
+      "Time to mainstream notes",
+      "Strategic relevance notes",
+      "Impact potential notes",
+      "Implementation feasibility notes",
+      "Collaboration potential notes",
     ]) {
       expect(screen.getByLabelText(label)).toBeInTheDocument();
     }

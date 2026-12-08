@@ -19,6 +19,7 @@ import { lineDiff } from "../help/lineDiff";
 import { bundledHelpText, invalidateHelpPage } from "../help/loadHelpContent";
 import { MarkdownEditor } from "../help/MarkdownEditor";
 import { Button } from "../shared/Button";
+import { Icon } from "../shared/Icon";
 import { Chip } from "../funnel/Chip";
 import { LoadingState } from "../shared/LoadingState";
 import { StatusBanner } from "../shared/StatusBanner";
@@ -219,9 +220,9 @@ export function HelpPageEditor({ slug }: Props) {
   return (
     <div className={pageStyles.subPage}>
       <div className={pageStyles.header}>
-        <p>
-          <Link to="/manage/help">All help pages</Link>
-        </p>
+        <Link to="/manage/help" className={styles.back}>
+          All help pages
+        </Link>
         <h1>{title}</h1>
         <p>
           {isEdited ? (
@@ -360,7 +361,7 @@ export function HelpPageEditor({ slug }: Props) {
           )}
 
           {showDiff && (
-            <div style={{ marginTop: "var(--space-4)" }}>
+            <div className={styles.compare}>
               <h2 className={pageStyles.sectionTitle}>
                 Your text against the default
               </h2>
@@ -401,14 +402,15 @@ export function HelpPageEditor({ slug }: Props) {
           <div className={styles.history}>
             <button
               type="button"
-              className={pageStyles.btnSecondary}
+              className={styles.historyToggle}
               aria-expanded={historyOpen}
               onClick={toggleHistory}
             >
+              <Icon name="chevron-right" size={14} className="nd-chevron" />
               History
             </button>
             {historyOpen && (
-              <div style={{ marginTop: "var(--space-3)" }}>
+              <div className={styles.historyBody}>
                 {revisions === null ? (
                   <LoadingState>Loading history…</LoadingState>
                 ) : revisions.length === 0 ? (
@@ -424,7 +426,7 @@ export function HelpPageEditor({ slug }: Props) {
                         </span>
                         <button
                           type="button"
-                          className={pageStyles.btnSecondary}
+                          className={pageStyles.rowAction}
                           aria-label={`Restore version ${revision.number}`}
                           onClick={() => void restore(revision)}
                         >
@@ -440,7 +442,7 @@ export function HelpPageEditor({ slug }: Props) {
         </section>
       )}
 
-      <p className={styles.muted}>
+      <p className={styles.footnote}>
         Help for phases, steps and checkpoints is part of the process and is
         edited in the process editor.{" "}
         <Link to="/manage/process">Go to Manage, Process</Link>

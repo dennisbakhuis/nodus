@@ -14,6 +14,9 @@ import {
   type PersonReadManagement,
 } from "../manage/types";
 import { Modal } from "../shared/Modal";
+import { Button } from "../shared/Button";
+import { Icon } from "../shared/Icon";
+import css from "./TopicDetail.module.css";
 
 type Props = {
   technologyId: string;
@@ -43,28 +46,18 @@ function emptyDraft(): DraftInitiative {
   };
 }
 
-const STATUS_PILL_COLORS: Record<InitiativeStatus, string> = {
-  Idea: "var(--color-muted-text)",
-  Scoping: "var(--color-ring-watch)",
-  Pilot: "var(--color-ring-trial)",
-  InProduction: "var(--color-ring-invest)",
-  Paused: "var(--color-muted-text)",
-  Dropped: "#c0392b",
+const STATUS_TONES: Record<InitiativeStatus, string> = {
+  Idea: "quiet",
+  Scoping: "neutral",
+  Pilot: "info",
+  InProduction: "success",
+  Paused: "warning",
+  Dropped: "danger",
 };
 
 function StatusPill({ status }: { status: InitiativeStatus }) {
   return (
-    <span
-      style={{
-        display: "inline-block",
-        fontSize: 11,
-        fontWeight: "var(--font-weight-medium)",
-        padding: "2px 8px",
-        borderRadius: 999,
-        background: STATUS_PILL_COLORS[status],
-        color: "var(--color-white)",
-      }}
-    >
+    <span className="nd-status" data-tone={STATUS_TONES[status]}>
       {INITIATIVE_STATUS_DISPLAY[status]}
     </span>
   );
@@ -103,6 +96,7 @@ function ContactSearchInput({
     <div style={{ position: "relative" }}>
       <input
         type="text"
+        className="nd-input"
         value={value.name}
         onChange={(e) => {
           onChange({ id: null, name: e.target.value });
@@ -114,17 +108,11 @@ function ContactSearchInput({
           window.setTimeout(() => setOpen(false), 120);
         }}
         placeholder="Search a contact…"
-        style={{
-          width: "100%",
-          padding: "4px 8px",
-          border: "1px solid var(--color-border)",
-          borderRadius: "var(--radius-sm)",
-          fontSize: 12,
-          boxSizing: "border-box",
-        }}
+        style={{ width: "100%" }}
       />
       {open && (results.length > 0 || searching || value.name.trim()) && (
         <ul
+          className="nd-menu"
           style={{
             position: "absolute",
             top: "100%",
@@ -132,19 +120,15 @@ function ContactSearchInput({
             right: 0,
             zIndex: 30,
             margin: 0,
-            padding: 4,
-            background: "var(--color-white)",
-            border: "1px solid var(--color-border-strong)",
-            borderRadius: "var(--radius-sm)",
             listStyle: "none",
             maxHeight: 200,
             overflowY: "auto",
-            fontSize: 12,
           }}
         >
           {searching && (
             <li
-              style={{ padding: "4px 6px", color: "var(--color-muted-text)" }}
+              className="nd-menu__item"
+              style={{ color: "var(--neutral-ink-muted)", cursor: "default" }}
             >
               Searching…
             </li>
@@ -152,71 +136,43 @@ function ContactSearchInput({
           {results.map((p) => (
             <li
               key={p.id}
+              className="nd-menu__item"
               onMouseDown={(e) => {
                 e.preventDefault();
                 onChange({ id: p.id, name: p.full_name });
                 setOpen(false);
               }}
-              style={{
-                padding: "4px 6px",
-                cursor: "pointer",
-                borderRadius: 4,
-              }}
-              onMouseEnter={(e) =>
-                ((e.currentTarget as HTMLLIElement).style.background =
-                  "var(--color-page-background)")
-              }
-              onMouseLeave={(e) =>
-                ((e.currentTarget as HTMLLIElement).style.background =
-                  "transparent")
-              }
             >
               {p.full_name}
-              <span style={{ color: "var(--color-muted-text)" }}>
-                {" "}
-                — {p.company}
+              <span style={{ color: "var(--neutral-ink-muted)" }}>
+                {p.company}
               </span>
             </li>
           ))}
           {value.name.trim() && !searching && results.length === 0 && (
             <>
               <li
+                className="nd-menu__item"
                 onMouseDown={(e) => {
                   e.preventDefault();
                   onRequestCreate(value.name.trim());
                   setOpen(false);
                 }}
-                style={{
-                  padding: "4px 6px",
-                  color: "var(--color-brand-dark-blue)",
-                  cursor: "pointer",
-                  fontWeight: "var(--font-weight-medium)",
-                }}
-                onMouseEnter={(e) =>
-                  ((e.currentTarget as HTMLLIElement).style.background =
-                    "var(--color-page-background)")
-                }
-                onMouseLeave={(e) =>
-                  ((e.currentTarget as HTMLLIElement).style.background =
-                    "transparent")
-                }
+                style={{ color: "var(--brand-link)" }}
               >
-                + Create new person “{value.name.trim()}”
+                <Icon name="plus" size={14} />
+                Create new person “{value.name.trim()}”
               </li>
               <li
+                className="nd-menu__item"
                 onMouseDown={(e) => {
                   e.preventDefault();
                   onChange({ id: null, name: "" });
                   setOpen(false);
                 }}
-                style={{
-                  padding: "4px 6px",
-                  color: "var(--color-muted-text)",
-                  fontStyle: "italic",
-                  cursor: "pointer",
-                }}
+                style={{ color: "var(--neutral-ink-muted)" }}
               >
-                No match — clear contact
+                No match, clear contact
               </li>
             </>
           )}
@@ -432,51 +388,122 @@ export function InitiativeEditor({
 
   const inputStyle: React.CSSProperties = {
     width: "100%",
-    padding: "4px 8px",
-    border: "1px solid var(--color-border)",
-    borderRadius: "var(--radius-sm)",
-    fontSize: 12,
-    boxSizing: "border-box",
-    fontFamily: "var(--font-family)",
   };
 
-  return (
-    <section style={{ marginBottom: "var(--space-5)" }}>
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          marginBottom: "var(--space-2)",
-        }}
-      >
-        <h3
+  function initiativeForm(
+    value: DraftInitiative,
+    setValue: (next: DraftInitiative) => void,
+    target: CreatePersonTarget,
+    actions: React.ReactNode,
+  ) {
+    return (
+      <div style={{ display: "grid", gap: "var(--space-2)" }}>
+        <input
+          type="text"
+          className="nd-input"
+          value={value.title}
+          onChange={(e) => setValue({ ...value, title: e.target.value })}
+          placeholder="Title"
+          aria-label="Title"
+          style={inputStyle}
+        />
+        <textarea
+          className="nd-input"
+          value={value.description}
+          onChange={(e) => setValue({ ...value, description: e.target.value })}
+          placeholder="Description"
+          aria-label="Description"
+          style={{ ...inputStyle, minHeight: 60 }}
+        />
+        <div
           style={{
-            margin: 0,
-            fontSize: 13,
-            fontWeight: "var(--font-weight-bold)",
-            color: "var(--color-dark-blue)",
-            textTransform: "uppercase",
-            letterSpacing: "0.05em",
+            display: "grid",
+            gridTemplateColumns: "1fr 1fr",
+            gap: "var(--space-2)",
           }}
         >
-          Initiatives
-        </h3>
+          <label className="nd-field">
+            <span className="nd-field__label">Status</span>
+            <select
+              className="nd-input"
+              value={value.status}
+              onChange={(e) =>
+                setValue({
+                  ...value,
+                  status: e.target.value as InitiativeStatus,
+                })
+              }
+              style={inputStyle}
+            >
+              {INITIATIVE_STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {INITIATIVE_STATUS_DISPLAY[s]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="nd-field">
+            <span className="nd-field__label">Contact</span>
+            <ContactSearchInput
+              value={{
+                id: value.contact_person_id,
+                name: value.contact_person_name,
+              }}
+              onChange={(v) =>
+                setValue({
+                  ...value,
+                  contact_person_id: v.id,
+                  contact_person_name: v.name,
+                })
+              }
+              onRequestCreate={(name) => openCreatePerson(target, name)}
+            />
+          </label>
+        </div>
+        <div className="nd-actions" style={{ marginTop: 0 }}>
+          {actions}
+        </div>
+      </div>
+    );
+  }
+
+  function personField(
+    label: string,
+    key: keyof CreatePersonDraft,
+    type: "text" | "email" = "text",
+    autoFocus = false,
+  ) {
+    return (
+      <label className="nd-field">
+        <span className="nd-field__label">{label}</span>
+        <input
+          type={type}
+          className="nd-input nd-input--md"
+          value={createPersonDraft[key]}
+          onChange={(e) =>
+            setCreatePersonDraft({
+              ...createPersonDraft,
+              [key]: e.target.value,
+            })
+          }
+          autoFocus={autoFocus}
+        />
+      </label>
+    );
+  }
+
+  return (
+    <section className={css.section}>
+      <div className={css.headingRow}>
+        <h3 className={css.heading}>Initiatives</h3>
         {editable && !draftOpen && (
           <button
             type="button"
+            className="nd-action"
             onClick={() => setDraftOpen(true)}
-            style={{
-              background: "var(--color-brand-dark-blue)",
-              color: "var(--color-white)",
-              border: "none",
-              borderRadius: "var(--radius-md)",
-              padding: "4px 10px",
-              cursor: "pointer",
-              fontSize: 12,
-            }}
           >
-            + Add initiative
+            <Icon name="plus" size={14} />
+            Add initiative
           </button>
         )}
       </div>
@@ -484,520 +511,196 @@ export function InitiativeEditor({
       {error && (
         <p
           role="alert"
-          style={{
-            fontSize: 12,
-            color: "var(--color-danger)",
-            margin: "0 0 var(--space-2) 0",
-          }}
+          className={css.error}
+          style={{ margin: "0 0 var(--space-2) 0" }}
         >
           {error}
         </p>
       )}
 
-      {loading && items.length === 0 && (
-        <p style={{ fontSize: 12, color: "var(--color-muted-text)" }}>
-          Loading…
-        </p>
-      )}
+      {loading && items.length === 0 && <p className={css.muted}>Loading…</p>}
 
       {!loading && items.length === 0 && !draftOpen && (
-        <p
-          style={{
-            fontSize: 12,
-            color: "var(--color-muted-text)",
-            fontStyle: "italic",
-            margin: 0,
-          }}
-        >
-          No initiatives yet.
-        </p>
+        <p className={css.muted}>No initiatives yet.</p>
       )}
 
-      <div
-        style={{
-          display: "flex",
-          flexDirection: "column",
-          gap: "var(--space-2)",
-        }}
-      >
-        {items.map((item) =>
-          editingId === item.id ? (
-            <article
-              key={item.id}
-              style={{
-                border: "1px dashed var(--color-brand-dark-blue)",
-                borderRadius: "var(--radius-md)",
-                background: "var(--color-white)",
-                padding: "var(--space-3)",
-              }}
-            >
-              <div style={{ display: "grid", gap: 6 }}>
-                <input
-                  type="text"
-                  value={editDraft.title}
-                  onChange={(e) =>
-                    setEditDraft({ ...editDraft, title: e.target.value })
-                  }
-                  placeholder="Title"
-                  style={inputStyle}
-                />
-                <textarea
-                  value={editDraft.description}
-                  onChange={(e) =>
-                    setEditDraft({ ...editDraft, description: e.target.value })
-                  }
-                  placeholder="Description"
-                  style={{ ...inputStyle, minHeight: 60, resize: "vertical" }}
-                />
-                <div
-                  style={{
-                    display: "grid",
-                    gridTemplateColumns: "1fr 1fr",
-                    gap: 6,
-                  }}
-                >
-                  <label
-                    style={{ fontSize: 11, color: "var(--color-muted-text)" }}
-                  >
-                    Status
-                    <select
-                      value={editDraft.status}
-                      onChange={(e) =>
-                        setEditDraft({
-                          ...editDraft,
-                          status: e.target.value as InitiativeStatus,
-                        })
-                      }
-                      style={inputStyle}
-                    >
-                      {INITIATIVE_STATUSES.map((s) => (
-                        <option key={s} value={s}>
-                          {INITIATIVE_STATUS_DISPLAY[s]}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label
-                    style={{ fontSize: 11, color: "var(--color-muted-text)" }}
-                  >
-                    Contact
-                    <ContactSearchInput
-                      value={{
-                        id: editDraft.contact_person_id,
-                        name: editDraft.contact_person_name,
-                      }}
-                      onChange={(v) =>
-                        setEditDraft({
-                          ...editDraft,
-                          contact_person_id: v.id,
-                          contact_person_name: v.name,
-                        })
-                      }
-                      onRequestCreate={(name) => openCreatePerson("edit", name)}
-                    />
-                  </label>
-                </div>
-                <div
-                  style={{
-                    display: "flex",
-                    gap: 6,
-                    justifyContent: "flex-end",
-                  }}
-                >
-                  <button
-                    type="button"
-                    onClick={() => setEditingId(null)}
-                    style={{
-                      background: "none",
-                      border: "1px solid var(--color-border)",
-                      borderRadius: "var(--radius-sm)",
-                      padding: "4px 10px",
-                      fontSize: 11,
-                      cursor: "pointer",
-                    }}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void handleSaveEdit(item.id)}
-                    disabled={saving}
-                    style={{
-                      background: "var(--color-brand-dark-blue)",
-                      color: "var(--color-white)",
-                      border: "none",
-                      borderRadius: "var(--radius-sm)",
-                      padding: "4px 10px",
-                      fontSize: 11,
-                      cursor: saving ? "wait" : "pointer",
-                    }}
-                  >
-                    {saving ? "Saving…" : "Save"}
-                  </button>
-                </div>
-              </div>
-            </article>
-          ) : (
-            <article
-              key={item.id}
-              style={{
-                border: "1px solid var(--color-border)",
-                borderRadius: "var(--radius-md)",
-                background: "var(--color-white)",
-                padding: "var(--space-3)",
-              }}
-            >
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  gap: 8,
-                }}
-              >
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 8,
-                    flex: 1,
-                  }}
-                >
-                  <strong style={{ fontSize: 14 }}>{item.title}</strong>
-                  <StatusPill
-                    status={(item.status as InitiativeStatus) ?? "Idea"}
-                  />
-                </div>
-                {editable && (
-                  <div style={{ display: "flex", gap: 4 }}>
-                    <button
+      {items.length > 0 && (
+        <ul className={css.rows}>
+          {items.map((item) =>
+            editingId === item.id ? (
+              <li key={item.id} className={css.row}>
+                {initiativeForm(
+                  editDraft,
+                  setEditDraft,
+                  "edit",
+                  <>
+                    <Button
                       type="button"
-                      onClick={() => beginEdit(item)}
-                      style={{
-                        background: "none",
-                        border: "1px solid var(--color-border)",
-                        borderRadius: "var(--radius-sm)",
-                        padding: "2px 8px",
-                        fontSize: 11,
-                        cursor: "pointer",
-                      }}
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setEditingId(null)}
                     >
-                      Edit
-                    </button>
-                    <button
+                      Cancel
+                    </Button>
+                    <Button
                       type="button"
-                      onClick={() => void handleDelete(item.id)}
-                      aria-label={`Delete initiative ${item.title}`}
-                      style={{
-                        background: "none",
-                        border: "1px solid var(--color-border)",
-                        borderRadius: "var(--radius-sm)",
-                        padding: "2px 8px",
-                        fontSize: 11,
-                        cursor: "pointer",
-                        color: "#c0392b",
-                      }}
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => void handleSaveEdit(item.id)}
+                      disabled={saving}
                     >
-                      Delete
-                    </button>
-                  </div>
+                      {saving ? "Saving…" : "Save"}
+                    </Button>
+                  </>,
                 )}
-              </div>
-              {item.description && (
-                <p
+              </li>
+            ) : (
+              <li key={item.id} className={css.row}>
+                <div
                   style={{
-                    margin: "var(--space-2) 0 0 0",
-                    fontSize: 13,
-                    lineHeight: 1.5,
-                    color: "var(--color-dark-text)",
-                    whiteSpace: "pre-wrap",
+                    display: "flex",
+                    alignItems: "baseline",
+                    justifyContent: "space-between",
+                    gap: "var(--space-3)",
                   }}
                 >
-                  {item.description}
-                </p>
-              )}
-              {item.contact_person_id &&
-                contactNames[item.contact_person_id] && (
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "baseline",
+                      flexWrap: "wrap",
+                      gap: "var(--space-1) var(--space-3)",
+                      flex: 1,
+                      minWidth: 0,
+                    }}
+                  >
+                    <strong
+                      style={{
+                        fontSize: "var(--type-body)",
+                        fontWeight: "var(--font-weight-semibold)",
+                      }}
+                    >
+                      {item.title}
+                    </strong>
+                    <StatusPill
+                      status={(item.status as InitiativeStatus) ?? "Idea"}
+                    />
+                  </div>
+                  {editable && (
+                    <div style={{ display: "flex", gap: "var(--space-3)" }}>
+                      <button
+                        type="button"
+                        className="nd-action"
+                        onClick={() => beginEdit(item)}
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        className="nd-action"
+                        onClick={() => void handleDelete(item.id)}
+                        aria-label={`Delete initiative ${item.title}`}
+                        style={{ color: "var(--color-danger-text)" }}
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  )}
+                </div>
+                {item.description && (
                   <p
                     style={{
-                      margin: "var(--space-2) 0 0 0",
-                      fontSize: 11,
-                      color: "var(--color-muted-text)",
+                      margin: "var(--space-1) 0 0 0",
+                      maxWidth: "72ch",
+                      fontSize: "var(--font-size-sm)",
+                      lineHeight: 1.5,
+                      color: "var(--neutral-ink)",
+                      whiteSpace: "pre-wrap",
                     }}
                   >
-                    Contact: {contactNames[item.contact_person_id]}
+                    {item.description}
                   </p>
                 )}
-              {renderItemExtra?.(item)}
-            </article>
-          ),
-        )}
+                {item.contact_person_id &&
+                  contactNames[item.contact_person_id] && (
+                    <p
+                      className={css.rowMeta}
+                      style={{ margin: "var(--space-1) 0 0 0" }}
+                    >
+                      Contact: {contactNames[item.contact_person_id]}
+                    </p>
+                  )}
+                {renderItemExtra?.(item)}
+              </li>
+            ),
+          )}
+        </ul>
+      )}
 
-        {editable && draftOpen && (
-          <article
-            style={{
-              border: "1px dashed var(--color-brand-dark-blue)",
-              borderRadius: "var(--radius-md)",
-              background: "var(--color-white)",
-              padding: "var(--space-3)",
-            }}
-          >
-            <div style={{ display: "grid", gap: 6 }}>
-              <input
-                type="text"
-                value={draft.title}
-                onChange={(e) => setDraft({ ...draft, title: e.target.value })}
-                placeholder="Title"
-                style={inputStyle}
-              />
-              <textarea
-                value={draft.description}
-                onChange={(e) =>
-                  setDraft({ ...draft, description: e.target.value })
-                }
-                placeholder="Description"
-                style={{ ...inputStyle, minHeight: 60, resize: "vertical" }}
-              />
-              <div
-                style={{
-                  display: "grid",
-                  gridTemplateColumns: "1fr 1fr",
-                  gap: 6,
+      {editable && draftOpen && (
+        <div className={css.well}>
+          {initiativeForm(
+            draft,
+            setDraft,
+            "draft",
+            <>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  setDraftOpen(false);
+                  setDraft(emptyDraft());
                 }}
               >
-                <label
-                  style={{ fontSize: 11, color: "var(--color-muted-text)" }}
-                >
-                  Status
-                  <select
-                    value={draft.status}
-                    onChange={(e) =>
-                      setDraft({
-                        ...draft,
-                        status: e.target.value as InitiativeStatus,
-                      })
-                    }
-                    style={inputStyle}
-                  >
-                    {INITIATIVE_STATUSES.map((s) => (
-                      <option key={s} value={s}>
-                        {INITIATIVE_STATUS_DISPLAY[s]}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label
-                  style={{ fontSize: 11, color: "var(--color-muted-text)" }}
-                >
-                  Contact
-                  <ContactSearchInput
-                    value={{
-                      id: draft.contact_person_id,
-                      name: draft.contact_person_name,
-                    }}
-                    onChange={(v) =>
-                      setDraft({
-                        ...draft,
-                        contact_person_id: v.id,
-                        contact_person_name: v.name,
-                      })
-                    }
-                    onRequestCreate={(name) => openCreatePerson("draft", name)}
-                  />
-                </label>
-              </div>
-              <div
-                style={{ display: "flex", gap: 6, justifyContent: "flex-end" }}
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => void handleCreate()}
+                disabled={saving || !draft.title.trim()}
               >
-                <button
-                  type="button"
-                  onClick={() => {
-                    setDraftOpen(false);
-                    setDraft(emptyDraft());
-                  }}
-                  style={{
-                    background: "none",
-                    border: "1px solid var(--color-border)",
-                    borderRadius: "var(--radius-sm)",
-                    padding: "4px 10px",
-                    fontSize: 11,
-                    cursor: "pointer",
-                  }}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void handleCreate()}
-                  disabled={saving || !draft.title.trim()}
-                  style={{
-                    background: "var(--color-brand-dark-blue)",
-                    color: "var(--color-white)",
-                    border: "none",
-                    borderRadius: "var(--radius-sm)",
-                    padding: "4px 10px",
-                    fontSize: 11,
-                    cursor: saving ? "wait" : "pointer",
-                  }}
-                >
-                  {saving ? "Saving…" : "Add"}
-                </button>
-              </div>
-            </div>
-          </article>
-        )}
-      </div>
+                {saving ? "Saving…" : "Add"}
+              </Button>
+            </>,
+          )}
+        </div>
+      )}
       <Modal
         open={createPersonTarget !== null}
         onClose={closeCreatePerson}
         title="Create new person"
         size="default"
       >
-        <div style={{ display: "grid", gap: 10, padding: "var(--space-3)" }}>
+        <div style={{ display: "grid", gap: "var(--space-3)" }}>
           {createPersonError && (
-            <p
-              role="alert"
-              style={{
-                margin: 0,
-                color: "var(--color-danger)",
-                fontSize: 12,
-              }}
-            >
-              {createPersonError}
-            </p>
+            <div role="alert" className="nd-banner" data-tone="error">
+              <Icon name="warning" />
+              <span className="nd-banner__text">{createPersonError}</span>
+            </div>
           )}
-          <label style={{ fontSize: 12, color: "var(--color-muted-text)" }}>
-            Full name
-            <input
-              type="text"
-              value={createPersonDraft.full_name}
-              onChange={(e) =>
-                setCreatePersonDraft({
-                  ...createPersonDraft,
-                  full_name: e.target.value,
-                })
-              }
-              autoFocus
-              style={{
-                width: "100%",
-                padding: "6px 8px",
-                border: "1px solid var(--color-border)",
-                borderRadius: "var(--radius-sm)",
-                fontSize: 13,
-                boxSizing: "border-box",
-                marginTop: 4,
-                fontFamily: "var(--font-family)",
-              }}
-            />
-          </label>
-          <label style={{ fontSize: 12, color: "var(--color-muted-text)" }}>
-            Email
-            <input
-              type="email"
-              value={createPersonDraft.email}
-              onChange={(e) =>
-                setCreatePersonDraft({
-                  ...createPersonDraft,
-                  email: e.target.value,
-                })
-              }
-              style={{
-                width: "100%",
-                padding: "6px 8px",
-                border: "1px solid var(--color-border)",
-                borderRadius: "var(--radius-sm)",
-                fontSize: 13,
-                boxSizing: "border-box",
-                marginTop: 4,
-                fontFamily: "var(--font-family)",
-              }}
-            />
-          </label>
-          <label style={{ fontSize: 12, color: "var(--color-muted-text)" }}>
-            Company
-            <input
-              type="text"
-              value={createPersonDraft.company}
-              onChange={(e) =>
-                setCreatePersonDraft({
-                  ...createPersonDraft,
-                  company: e.target.value,
-                })
-              }
-              style={{
-                width: "100%",
-                padding: "6px 8px",
-                border: "1px solid var(--color-border)",
-                borderRadius: "var(--radius-sm)",
-                fontSize: 13,
-                boxSizing: "border-box",
-                marginTop: 4,
-                fontFamily: "var(--font-family)",
-              }}
-            />
-          </label>
-          <label style={{ fontSize: 12, color: "var(--color-muted-text)" }}>
-            Department
-            <input
-              type="text"
-              value={createPersonDraft.department}
-              onChange={(e) =>
-                setCreatePersonDraft({
-                  ...createPersonDraft,
-                  department: e.target.value,
-                })
-              }
-              style={{
-                width: "100%",
-                padding: "6px 8px",
-                border: "1px solid var(--color-border)",
-                borderRadius: "var(--radius-sm)",
-                fontSize: 13,
-                boxSizing: "border-box",
-                marginTop: 4,
-                fontFamily: "var(--font-family)",
-              }}
-            />
-          </label>
-          <div
-            style={{
-              display: "flex",
-              gap: 6,
-              justifyContent: "flex-end",
-              marginTop: 4,
-            }}
-          >
-            <button
+          {personField("Full name", "full_name", "text", true)}
+          {personField("Email", "email", "email")}
+          {personField("Company", "company")}
+          {personField("Department", "department")}
+          <div className="nd-dialog__actions">
+            <Button
               type="button"
+              variant="secondary"
               onClick={closeCreatePerson}
               disabled={creatingPerson}
-              style={{
-                background: "none",
-                border: "1px solid var(--color-border)",
-                borderRadius: "var(--radius-sm)",
-                padding: "6px 12px",
-                fontSize: 12,
-                cursor: creatingPerson ? "wait" : "pointer",
-              }}
             >
               Cancel
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
               onClick={() => void handleCreateAndSelectPerson()}
               disabled={creatingPerson}
-              style={{
-                background: "var(--color-brand-dark-blue)",
-                color: "var(--color-white)",
-                border: "none",
-                borderRadius: "var(--radius-sm)",
-                padding: "6px 12px",
-                fontSize: 12,
-                cursor: creatingPerson ? "wait" : "pointer",
-              }}
             >
-              {creatingPerson ? "Creating…" : "Create & select"}
-            </button>
+              {creatingPerson ? "Creating…" : "Create and select"}
+            </Button>
           </div>
         </div>
       </Modal>

@@ -39,19 +39,19 @@
 }
 
 .info {
-  --mark: var(--color-info);
+  --mark: var(--data-mark-info);
 }
 
 .success {
-  --mark: var(--color-success);
+  --mark: var(--data-mark-success);
 }
 
 .warning {
-  --mark: var(--color-warning);
+  --mark: var(--data-mark-warning);
   font-weight: var(--font-weight-medium);
 }
 
 .danger {
-  --mark: var(--color-danger);
+  --mark: var(--data-mark-danger);
   font-weight: var(--font-weight-medium);
 }

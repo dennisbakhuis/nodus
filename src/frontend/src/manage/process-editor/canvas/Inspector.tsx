@@ -136,7 +136,7 @@ function LinkedItems({
       {assessments.map((q) => (
         <Button
           key={`q-${q.key}`}
-          variant="secondary"
+          variant="ghost"
           size="xs"
           onClick={() =>
             onOpenSection("assessments", `questionnaires.${q.index}`)
@@ -149,7 +149,7 @@ function LinkedItems({
       {authorities.map((a) => (
         <Button
           key={`a-${a.key}`}
-          variant="secondary"
+          variant="ghost"
           size="xs"
           onClick={() => onOpenSection("authorities", `authorities.${a.index}`)}
         >
@@ -239,6 +239,7 @@ export function Inspector({
           <Button
             variant="secondary"
             size="sm"
+            className={canvasStyles.danger}
             onClick={() =>
               void remove(removal.ref, removal.key, removal.name).then((ok) => {
                 if (ok) onRemoved();

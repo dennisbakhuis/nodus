@@ -96,8 +96,20 @@ function WhereProjectsAre({ phases }: { phases: OverviewPhase[] }) {
   return (
     <SectionCard title="Where projects are" id="overview-where">
       <ul className={styles.legend} aria-hidden="true">
-        <li className={styles.legendItem}>Solid: active</li>
-        <li className={styles.legendItem}>Faded: on hold</li>
+        <li className={styles.legendItem}>
+          <span
+            className={styles.swatch}
+            style={{ background: phaseColour(2) }}
+          />
+          Solid: active
+        </li>
+        <li className={styles.legendItem}>
+          <span
+            className={`${styles.swatch} ${styles.swatchHold}`}
+            style={{ background: phaseColour(2) }}
+          />
+          Faded: on hold
+        </li>
       </ul>
       <Hidden
         caption="Projects per phase"
@@ -128,20 +140,24 @@ function WhereProjectsAre({ phases }: { phases: OverviewPhase[] }) {
             <li key={phase.key} className={styles.row}>
               <span className={styles.rowName}>{phase.label}</span>
               <span className={styles.track} aria-hidden="true">
-                <span
-                  className={styles.segment}
-                  style={{
-                    width: `${(phase.active / max) * 100}%`,
-                    background: colour,
-                  }}
-                />
-                <span
-                  className={`${styles.segment} ${styles.onHold}`}
-                  style={{
-                    width: `${(phase.on_hold / max) * 100}%`,
-                    background: colour,
-                  }}
-                />
+                {phase.active > 0 && (
+                  <span
+                    className={styles.segment}
+                    style={{
+                      width: `${(phase.active / max) * 100}%`,
+                      background: colour,
+                    }}
+                  />
+                )}
+                {phase.on_hold > 0 && (
+                  <span
+                    className={`${styles.segment} ${styles.onHold}`}
+                    style={{
+                      width: `${(phase.on_hold / max) * 100}%`,
+                      background: colour,
+                    }}
+                  />
+                )}
               </span>
               <span className={styles.rowCount}>{total}</span>
               {total > 0 && (
@@ -175,20 +191,32 @@ function HowProjectsMove({ phases }: { phases: OverviewPhase[] }) {
   );
   return (
     <SectionCard title="How projects move" id="overview-move">
-      <table className={styles.table}>
+      <table className={`nd-table ${styles.table}`}>
         <caption className={styles.hidden}>
           Projects that moved on and projects that stopped, per phase
         </caption>
         <thead>
           <tr>
             <th scope="col">Phase</th>
-            <th scope="col" className={styles.num}>
-              Moved on
+            <th scope="col" className={`nd-table__num ${styles.num}`}>
+              <span className={styles.headSwatch}>
+                <span
+                  className={`${styles.swatch} ${styles.swatchAdvanced}`}
+                  aria-hidden="true"
+                />
+                Moved on
+              </span>
             </th>
-            <th scope="col" className={styles.num}>
-              Stopped here
+            <th scope="col" className={`nd-table__num ${styles.num}`}>
+              <span className={styles.headSwatch}>
+                <span
+                  className={`${styles.swatch} ${styles.swatchStopped}`}
+                  aria-hidden="true"
+                />
+                Stopped here
+              </span>
             </th>
-            <th scope="col">
+            <th scope="col" className={styles.shareCell}>
               <span className={styles.hidden}>Share</span>
             </th>
           </tr>
@@ -197,26 +225,22 @@ function HowProjectsMove({ phases }: { phases: OverviewPhase[] }) {
           {phases.map((phase) => (
             <tr key={phase.key}>
               <th scope="row">{phase.label}</th>
-              <td className={styles.num}>{phase.advanced}</td>
-              <td className={styles.num}>{phase.stopped}</td>
+              <td className={`nd-table__num ${styles.num}`}>
+                {phase.advanced}
+              </td>
+              <td className={`nd-table__num ${styles.num}`}>{phase.stopped}</td>
               <td aria-hidden="true">
                 <span className={styles.pair}>
                   <span className={styles.shareTrack}>
                     <span
                       className={styles.shareAdvanced}
-                      style={{
-                        display: "block",
-                        width: `${(phase.advanced / max) * 100}%`,
-                      }}
+                      style={{ width: `${(phase.advanced / max) * 100}%` }}
                     />
                   </span>
                   <span className={styles.shareTrack}>
                     <span
                       className={styles.shareStopped}
-                      style={{
-                        display: "block",
-                        width: `${(phase.stopped / max) * 100}%`,
-                      }}
+                      style={{ width: `${(phase.stopped / max) * 100}%` }}
                     />
                   </span>
                 </span>

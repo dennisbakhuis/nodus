@@ -1,5 +1,5 @@
 import { useRef, type DragEvent, type ReactNode } from "react";
-import { Button } from "../../shared/Button";
+import { Icon } from "../../shared/Icon";
 import { Input } from "../../shared/Input";
 import { useEditor } from "./context";
 import styles from "./ProcessEditor.module.css";
@@ -85,39 +85,39 @@ export function RowActions({
   return (
     <span className={styles.rowActions}>
       {onUp && (
-        <Button
-          variant="ghost"
-          size="xs"
+        <button
+          type="button"
+          className={styles.rowAction}
           onClick={onUp}
           disabled={upDisabled}
           aria-label={`Move ${what} up`}
           title="Move up"
         >
-          ↑
-        </Button>
+          <Icon name="arrow-up" />
+        </button>
       )}
       {onDown && (
-        <Button
-          variant="ghost"
-          size="xs"
+        <button
+          type="button"
+          className={styles.rowAction}
           onClick={onDown}
           disabled={downDisabled}
           aria-label={`Move ${what} down`}
           title="Move down"
         >
-          ↓
-        </Button>
+          <Icon name="arrow-down" />
+        </button>
       )}
       {onRemove && (
-        <Button
-          variant="ghost"
-          size="xs"
+        <button
+          type="button"
+          className={styles.rowAction}
           onClick={onRemove}
           aria-label={`Remove ${what}`}
           title="Remove"
         >
-          ✕
-        </Button>
+          <Icon name="close" />
+        </button>
       )}
     </span>
   );
@@ -179,7 +179,7 @@ export function DragHandle({
       aria-label={`Drag to reorder ${what}`}
       title="Drag to reorder, or use the arrow buttons"
     >
-      ⋮⋮
+      <Icon name="drag-handle" />
     </span>
   );
 }
@@ -228,9 +228,11 @@ export function Card({
           aria-expanded={open}
           onClick={() => toggle(id)}
         >
-          <span className={styles.chevron} aria-hidden="true">
-            {open ? "▾" : "▸"}
-          </span>
+          <Icon
+            name="chevron-right"
+            size={14}
+            className={`nd-chevron ${styles.chevron}`}
+          />
           <span className={styles.cardTitle}>{title}</span>
           <Mark path={path} />
           {badges}

@@ -1,3 +1,5 @@
+import { Icon } from "../shared/Icon";
+
 type Props = {
   heroImageId: string | null | undefined;
   altText?: string;
@@ -25,30 +27,11 @@ export function HeroImage({
         role="img"
         data-testid="hero-image-placeholder"
       >
-        <svg
-          width="48"
-          height="48"
-          viewBox="0 0 48 48"
-          fill="none"
-          aria-hidden="true"
-        >
-          <rect
-            x="4"
-            y="4"
-            width="40"
-            height="40"
-            rx="4"
-            stroke="rgba(255,255,255,0.3)"
-            strokeWidth="2"
-          />
-          <circle cx="18" cy="18" r="5" fill="rgba(255,255,255,0.25)" />
-          <path
-            d="M4 34 L16 22 L24 30 L32 20 L44 34"
-            stroke="rgba(255,255,255,0.35)"
-            strokeWidth="2"
-            fill="none"
-          />
-        </svg>
+        <Icon
+          name="image"
+          size={32}
+          style={{ color: "var(--neutral-rule-control)" }}
+        />
       </div>
     );
   }

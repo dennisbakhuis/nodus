@@ -1,88 +1,86 @@
 .root {
+  --square: 28px;
   container-type: inline-size;
   font-family: var(--font-family);
-  color: var(--color-dark-text);
+  color: var(--neutral-ink);
 }
 
 .row {
   display: flex;
-  align-items: center;
-  gap: var(--space-2);
+  flex-direction: column;
+  gap: var(--space-3);
 }
 
 .list {
   display: flex;
-  flex: 1 1 auto;
   min-width: 0;
   margin: 0;
-  padding: 0;
+  padding: 2px 2px var(--space-1);
+  overflow-x: auto;
   list-style: none;
 }
 
 .item {
   display: flex;
-  flex: 1 1 0;
-  align-items: center;
-  min-width: 0;
+  flex: 1 1 auto;
+  align-items: flex-start;
 }
 
 .tile {
   position: relative;
   display: flex;
-  flex: 1 1 auto;
+  flex: none;
   flex-direction: column;
   align-items: flex-start;
-  gap: var(--space-2);
-  min-width: 0;
-  min-height: 96px;
-  box-sizing: border-box;
-  padding: var(--space-4) var(--space-3) var(--space-3);
-  overflow: hidden;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-white);
-  box-shadow: var(--shadow-sm);
+  gap: var(--space-3);
+  max-width: 168px;
+  padding-right: var(--space-2);
+  border-radius: var(--radius-md);
   color: inherit;
   text-decoration: none;
 }
 
-.tile::before {
+.tile::after {
   content: "";
   position: absolute;
-  top: 0;
-  left: 0;
+  top: calc(var(--square) / 2);
+  left: var(--square);
   right: 0;
-  height: 5px;
-  background: var(--phase-bg);
+  height: 1px;
+  background: var(--neutral-rule-control);
 }
 
 a.tile:hover {
-  border-color: var(--color-neutral-border-strong);
-  box-shadow: var(--shadow-md);
+  text-decoration: none;
 }
 
 a.tile:hover .name {
   text-decoration: underline;
+  text-decoration-color: var(--brand-link);
+  text-underline-offset: 3px;
 }
 
 a.tile:focus-visible {
-  outline: 2px solid var(--color-brand-bright-blue);
+  outline: 2px solid var(--brand-link);
   outline-offset: 2px;
 }
 
 .number {
+  position: relative;
+  z-index: 1;
   display: inline-flex;
   flex: none;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
-  border: 1px solid var(--color-neutral-border);
-  border-radius: var(--radius-full);
-  background: var(--phase-bg);
-  color: var(--phase-fg);
+  box-sizing: border-box;
+  width: var(--square);
+  height: var(--square);
+  border: 1px solid var(--neutral-rule-control);
+  border-radius: var(--radius-md);
+  background: var(--neutral-page);
+  color: var(--neutral-ink-muted);
   font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-bold);
+  font-weight: var(--font-weight-medium);
 }
 
 .text {
@@ -93,66 +91,71 @@ a.tile:focus-visible {
 }
 
 .name {
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   font-size: var(--font-size-body);
-  font-weight: var(--font-weight-bold);
-  line-height: var(--line-height-tight);
-  color: var(--color-brand-dark-blue);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.25;
+  color: var(--neutral-ink);
 }
 
 .meta {
-  font-size: var(--font-size-xs);
-  color: var(--color-muted-text);
+  font-size: var(--font-size-sm);
+  color: var(--neutral-ink-muted);
 }
 
 .gate {
-  position: relative;
   display: flex;
-  flex: 0 0 84px;
-  align-self: stretch;
-  align-items: center;
-  justify-content: center;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-width: 72px;
 }
 
 .connector {
   display: flex;
   align-items: center;
   width: 100%;
+  height: var(--square);
+  color: var(--neutral-ink-muted);
 }
 
 .line {
   flex: 1 1 auto;
-  height: 2px;
-  background: var(--color-border-strong);
+  height: 1px;
+  background: var(--neutral-rule-control);
 }
 
-.arrow {
-  padding: 0 2px;
-  color: var(--color-muted-text);
-  font-size: var(--font-size-lg);
-  line-height: 1;
+.line:first-child {
+  flex: 0 0 var(--space-2);
+}
+
+.connector > svg {
+  margin: 0 var(--space-1);
 }
 
 .who {
-  position: absolute;
-  top: calc(50% + 14px);
-  left: 2px;
-  right: 2px;
-  overflow-wrap: anywhere;
-  font-size: var(--font-size-xs);
-  line-height: 1.25;
-  text-align: center;
-  color: var(--color-muted-text);
+  padding: 0 var(--space-2);
+  overflow-wrap: break-word;
+  font-size: var(--font-size-sm);
+  line-height: 1.3;
+  color: var(--neutral-ink-muted);
 }
 
 .ends {
   display: flex;
-  flex: none;
-  flex-direction: column;
-  gap: var(--space-2);
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-5);
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.ends::before {
+  content: "Ends as";
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+  color: var(--neutral-ink-muted);
 }
 
 .srOnly {
@@ -165,13 +168,9 @@ a.tile:focus-visible {
 }
 
 @container (max-width: 640px) {
-  .row {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
   .list {
     flex-direction: column;
+    overflow-x: visible;
   }
 
   .item {
@@ -182,52 +181,46 @@ a.tile:focus-visible {
   .tile {
     flex-direction: row;
     align-items: center;
-    min-height: 0;
-    padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+    padding: var(--space-1) 0;
   }
 
-  .tile::before {
-    right: auto;
-    bottom: 0;
-    width: 5px;
-    height: auto;
+  .tile::after {
+    display: none;
   }
 
   .gate {
     flex: none;
-    justify-content: flex-start;
+    flex-direction: row;
+    align-items: center;
     gap: var(--space-2);
-    padding-left: calc(var(--space-4) + 3px);
+    padding-left: 4px;
   }
 
   .connector {
     flex-direction: column;
-    width: 22px;
+    width: 20px;
+    height: auto;
   }
 
-  .line {
-    width: 2px;
-    height: 10px;
+  .line,
+  .line:first-child {
+    flex: none;
+    width: 1px;
+    height: 8px;
+  }
+
+  .connector > svg {
+    margin: var(--space-1) 0;
   }
 
   .who {
-    position: static;
-    text-align: left;
-  }
-
-  .ends {
-    flex-direction: row;
-    flex-wrap: wrap;
-    padding-left: var(--space-4);
+    padding: 0;
   }
 }
 
 @media (forced-colors: active) {
-  .tile::before {
-    background: CanvasText;
-  }
-
-  .line {
+  .line,
+  .tile::after {
     background: CanvasText;
   }
 }

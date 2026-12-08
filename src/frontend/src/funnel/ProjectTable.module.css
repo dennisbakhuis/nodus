@@ -9,56 +9,38 @@
   position: absolute;
   top: calc(100% + 4px);
   right: 0;
-  z-index: 5;
+  z-index: var(--z-dropdown);
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  min-width: 190px;
+  min-width: 200px;
   margin: 0;
-  padding: var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-white);
-  box-shadow: var(--shadow-md, var(--shadow-sm));
+  padding: var(--space-2) var(--space-3);
 }
 
 .pickerRow {
   display: flex;
   align-items: center;
-  gap: 6px;
-  font-size: var(--font-size-sm);
-  color: var(--color-dark-text);
+  gap: var(--space-2);
+  min-height: 28px;
+  font-size: var(--type-label);
+  color: var(--neutral-ink);
   cursor: pointer;
 }
 
-.wrap {
-  overflow-x: auto;
-  background: var(--color-white);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
+.pickerRow input {
+  accent-color: var(--brand-primary);
 }
 
-.table {
-  width: 100%;
-  border-collapse: collapse;
-  font-family: var(--font-family);
+table.table {
+  font-size: var(--type-label);
 }
 
-.th {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  padding: 10px 12px;
-  text-align: left;
-  font-size: 10px;
-  font-weight: var(--font-weight-bold);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+.td {
   white-space: nowrap;
-  color: var(--color-muted-text);
-  background: var(--color-white);
-  border-bottom: 1px solid var(--color-border);
+}
+
+.wrap {
+  white-space: normal;
 }
 
 .right {
@@ -66,71 +48,45 @@
 }
 
 .sortButton {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
   padding: 0;
   border: none;
+  border-radius: var(--radius-sm);
   background: none;
   font: inherit;
-  letter-spacing: inherit;
-  text-transform: inherit;
   color: inherit;
   cursor: pointer;
 }
 
 .sortButton:focus-visible {
-  outline: 2px solid var(--color-brand-bright-blue);
+  outline: 2px solid var(--brand-link);
   outline-offset: 2px;
 }
 
 .sortGlyph {
-  display: inline-block;
-  min-width: 1ch;
-  opacity: 0.6;
-}
-
-.row {
-  cursor: pointer;
-  background: var(--color-white);
-  transition: background 80ms;
-}
-
-.row:nth-child(even) {
-  background: color-mix(
-    in srgb,
-    var(--color-page-background) 50%,
-    var(--color-white)
-  );
-}
-
-.row:hover,
-.row:focus-visible {
-  background: color-mix(
-    in srgb,
-    var(--color-brand-dark-blue) 6%,
-    var(--color-white)
-  );
+  display: inline-flex;
+  width: 12px;
 }
 
 .row:focus-visible {
-  outline: 2px solid var(--color-brand-bright-blue);
+  outline: 2px solid var(--brand-link);
   outline-offset: -2px;
-}
-
-.td {
-  padding: 8px 12px;
-  font-size: var(--font-size-sm);
-  color: var(--color-dark-text);
-  border-bottom: 1px solid var(--color-border);
-  vertical-align: middle;
 }
 
 .id {
   white-space: nowrap;
-  color: var(--color-muted-text);
+  color: var(--neutral-ink-muted);
 }
 
 .title {
-  color: var(--color-brand-dark-blue);
+  color: var(--neutral-ink);
   font-weight: var(--font-weight-medium);
+}
+
+.title:hover {
+  color: var(--brand-link);
 }
 
 .nextStep {
@@ -138,13 +94,7 @@
 }
 
 .muted {
-  color: var(--color-muted-text);
-}
-
-.empty {
-  padding: var(--space-8);
-  text-align: center;
-  color: var(--color-muted-text);
+  color: var(--neutral-ink-muted);
 }
 
 @media (max-width: 800px) {
@@ -164,11 +114,12 @@
   }
 
   .row {
-    padding: var(--space-2) var(--space-3);
-    border-bottom: 1px solid var(--color-border);
+    padding: var(--space-2) 0;
+    border-bottom: 1px solid var(--neutral-hairline);
   }
 
-  .td {
+  .table .td {
+    white-space: normal;
     display: flex;
     align-items: center;
     gap: var(--space-2);
@@ -181,11 +132,8 @@
     content: attr(data-label);
     flex: none;
     min-width: 96px;
-    font-size: 10px;
-    font-weight: var(--font-weight-bold);
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--color-muted-text);
+    font-size: var(--font-size-xs);
+    color: var(--neutral-ink-muted);
   }
 
   .nextStep {

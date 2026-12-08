@@ -4,6 +4,8 @@ import type { FilterState, RadarData, RadarEntry, RingName } from "./types";
 import { applyListFilters } from "./filtering";
 import { themeByKey } from "./segmentThemes";
 import { MovementIndicator } from "../shared/MovementIndicator";
+import { RingBadge } from "../shared/RingBadge";
+import { Icon, type IconName } from "../shared/Icon";
 import { useFunnelAccess } from "../shared/CapabilityRoute";
 import { listGroupsTree } from "../api/topics";
 import type { GroupTreeNode } from "../manage/types";
@@ -30,13 +32,13 @@ type Props = {
   onRowClick: (entry: RadarEntry) => void;
   /**
    * When true (writers/admins) the list shows the Visibility column
-   * (🌐 Public / 🔒 Private) read from ``entry.not_for_external_publication``.
+   * (Public or Private) read from ``entry.not_for_external_publication``.
    * Anonymous and PublicReader callers never see private topics anyway, so
-   * the column would always be 🌐 — hiding it removes the visual noise.
+   * the column would always say Public; hiding it removes the visual noise.
    */
   showVisibility?: boolean;
   /** Set of currently selected entry IDs (lifted to the parent so it
-   * survives filter changes and feeds the export menu). Optional — when
+   * survives filter changes and feeds the export menu). Optional: when
    * absent the checkbox column is hidden, preserving the legacy read-only
    * mode for other call sites. */
   selectedIds?: Set<string>;
@@ -47,13 +49,6 @@ type SortKey = "name" | "status" | "ring" | "segment" | "movement" | "trl";
 type SortDir = "asc" | "desc";
 
 const RING_ORDER: RingName[] = ["Invest", "Pilot", "Explore", "Monitor"];
-
-const RING_BADGE_COLORS: Record<string, string> = {
-  Invest: "var(--color-ring-invest)",
-  Pilot: "var(--color-ring-trial)",
-  Explore: "var(--color-ring-assess)",
-  Monitor: "var(--color-ring-watch)",
-};
 
 export function ListView({
   data,
@@ -148,40 +143,45 @@ export function ListView({
     return sortDir === "asc" ? "ascending" : "descending";
   }
 
-  function sortGlyph(key: SortKey): string {
-    if (sortKey !== key) return "↕";
-    return sortDir === "asc" ? "↑" : "↓";
+  function sortIcon(key: SortKey): IconName {
+    if (sortKey !== key) return "sort";
+    return sortDir === "asc" ? "arrow-up" : "arrow-down";
+  }
+
+  function sortableHeader(key: SortKey, label: string, numeric = false) {
+    return (
+      <th
+        scope="col"
+        className={numeric ? "nd-table__num" : undefined}
+        style={numeric ? { ...thStyle, width: 60 } : thStyle}
+        onClick={() => handleSort(key)}
+        aria-sort={ariaSortFor(key)}
+      >
+        <span className="nd-table__sort">
+          {label}
+          <Icon name={sortIcon(key)} size={12} />
+        </span>
+      </th>
+    );
   }
 
   const thStyle: React.CSSProperties = {
-    padding: "10px 12px",
-    textAlign: "left",
-    fontSize: "10px",
-    fontWeight: "var(--font-weight-bold)",
-    textTransform: "uppercase",
-    letterSpacing: "0.06em",
-    color: "var(--color-muted-text)",
-    background: "var(--color-white)",
-    borderBottom: "1px solid var(--color-border)",
-    whiteSpace: "nowrap",
     position: "sticky",
     top: 0,
     zIndex: 1,
   };
 
-  const sortableThStyle: React.CSSProperties = {
-    ...thStyle,
-    cursor: "pointer",
-    userSelect: "none",
+  const tdStyle: React.CSSProperties = {
+    fontSize: "var(--font-size-sm)",
   };
 
-  const tdStyle: React.CSSProperties = {
-    padding: "8px 12px",
-    fontSize: "13px",
-    color: "var(--color-dark-text)",
-    borderBottom: "1px solid var(--color-border)",
-    verticalAlign: "middle",
-    background: "var(--color-white)",
+  const mutedStyle: React.CSSProperties = {
+    color: "var(--neutral-ink-muted)",
+  };
+
+  const numStyle: React.CSSProperties = {
+    ...tdStyle,
+    fontVariantNumeric: "tabular-nums",
   };
 
   const visibleIds = sorted.map((e) => e.id);
@@ -289,18 +289,15 @@ export function ListView({
   function renderRow(entry: RadarEntry) {
     const idx = indexById.get(entry.id) ?? 0;
     const ringName = getRingName(entry);
-    const ringColor =
-      RING_BADGE_COLORS[ringName] ?? "var(--color-brand-dark-blue)";
     const seg = getSegment(entry);
     const theme = themeByKey(seg?.theme_key);
-    const zebraBg =
-      idx % 2 === 0
-        ? "var(--color-white)"
-        : "color-mix(in srgb, var(--color-page-background) 50%, var(--color-white))";
+    const selected = selectionEnabled && selectedIds!.has(entry.id);
 
     return (
       <tr
         key={entry.id}
+        data-clickable="true"
+        data-selected={selected ? "true" : undefined}
         onClick={() => onRowClick(entry)}
         tabIndex={0}
         onKeyDown={(e) => {
@@ -309,27 +306,10 @@ export function ListView({
             onRowClick(entry);
           }
         }}
-        style={{
-          cursor: "pointer",
-          background: zebraBg,
-          transition: "background 80ms",
-        }}
-        onMouseEnter={(e) => {
-          (e.currentTarget as HTMLTableRowElement).style.background =
-            "color-mix(in srgb, var(--color-brand-dark-blue) 6%, var(--color-white))";
-        }}
-        onMouseLeave={(e) => {
-          (e.currentTarget as HTMLTableRowElement).style.background = zebraBg;
-        }}
       >
         {selectionEnabled && (
           <td
-            style={{
-              ...tdStyle,
-              background: "transparent",
-              width: 32,
-              padding: "8px 0 8px 12px",
-            }}
+            style={{ ...tdStyle, width: 32 }}
             onClick={(e) => e.stopPropagation()}
           >
             <input
@@ -350,8 +330,8 @@ export function ListView({
         )}
         <td
           style={{
-            ...tdStyle,
-            background: "transparent",
+            minWidth: 180,
+            fontSize: "var(--type-body)",
             fontWeight: "var(--font-weight-medium)",
           }}
         >
@@ -360,100 +340,92 @@ export function ListView({
         <td
           style={{
             ...tdStyle,
-            background: "transparent",
+            whiteSpace: "nowrap",
             color:
               entry.registry_status == null
-                ? "var(--color-muted-text)"
-                : "var(--color-dark-text)",
-            fontSize: "11px",
+                ? "var(--neutral-ink-muted)"
+                : "var(--neutral-ink)",
           }}
         >
           {entry.registry_status ?? "Candidate"}
         </td>
-        <td style={{ ...tdStyle, background: "transparent" }}>
+        <td style={tdStyle}>
           {ringName ? (
-            <span
-              style={{
-                background: ringColor,
-                color: "var(--color-white)",
-                fontSize: "10px",
-                fontWeight: "var(--font-weight-bold)",
-                letterSpacing: "0.04em",
-                textTransform: "uppercase",
-                padding: "2px 8px",
-                borderRadius: "10px",
-              }}
-            >
-              {ringName}
-            </span>
+            <RingBadge ring={ringName} />
           ) : (
-            <span style={{ color: "var(--color-muted-text)" }}>—</span>
+            <span style={mutedStyle}>None</span>
           )}
         </td>
-        <td style={{ ...tdStyle, background: "transparent" }}>
-          <span
-            style={{
-              background: theme.chipBg,
-              color: theme.chipText,
-              fontSize: "11px",
-              fontWeight: "var(--font-weight-medium)",
-              padding: "2px 8px",
-              borderRadius: "10px",
-              whiteSpace: "nowrap",
-            }}
-          >
-            {seg?.name ?? "—"}
-          </span>
+        <td style={tdStyle}>
+          {seg ? (
+            <span
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 6,
+                whiteSpace: "nowrap",
+              }}
+            >
+              <span
+                aria-hidden="true"
+                style={{
+                  flex: "none",
+                  width: 8,
+                  height: 8,
+                  borderRadius: "var(--radius-sm)",
+                  background: theme.dot,
+                }}
+              />
+              {seg.name}
+            </span>
+          ) : (
+            <span style={mutedStyle}>None</span>
+          )}
         </td>
-        <td style={{ ...tdStyle, background: "transparent" }}>
+        <td style={tdStyle}>
           {entry.movement ? (
             <MovementIndicator
               movement={entry.movement}
               showLabel
-              style={{ fontSize: "11px", gap: 4 }}
+              style={{ fontSize: "var(--font-size-sm)", gap: 4 }}
             />
           ) : (
-            <span style={{ color: "var(--color-muted-text)" }}>—</span>
+            <span style={mutedStyle}>None</span>
           )}
         </td>
         <td
+          className="nd-table__num"
           style={{
-            ...tdStyle,
-            background: "transparent",
-            textAlign: "right",
+            ...numStyle,
             color:
               entry.trl == null
-                ? "var(--color-muted-text)"
-                : "var(--color-dark-text)",
-            fontVariantNumeric: "tabular-nums",
+                ? "var(--neutral-ink-muted)"
+                : "var(--neutral-ink)",
           }}
         >
-          {entry.trl ?? "—"}
+          {entry.trl ?? ""}
         </td>
         <td
           style={{
             ...tdStyle,
-            background: "transparent",
-            color: "var(--color-muted-text)",
-            maxWidth: 360,
+            color: "var(--neutral-ink-muted)",
+            maxWidth: 280,
             overflow: "hidden",
             textOverflow: "ellipsis",
             whiteSpace: "nowrap",
           }}
           title={entry.summary ?? undefined}
         >
-          {entry.summary || "—"}
+          {entry.summary || ""}
         </td>
         <td
+          className="nd-table__num"
           style={{
-            ...tdStyle,
-            background: "transparent",
-            textAlign: "right",
-            fontVariantNumeric: "tabular-nums",
+            ...numStyle,
             color:
               (entry.peer_reference_count ?? 0) > 0
-                ? "var(--color-dark-text)"
-                : "var(--color-muted-text)",
+                ? "var(--neutral-ink)"
+                : "var(--neutral-ink-muted)",
           }}
         >
           {entry.peer_reference_count ?? 0}
@@ -462,11 +434,9 @@ export function ListView({
           <td
             style={{
               ...tdStyle,
-              background: "transparent",
-              fontSize: "11px",
               color: entry.not_for_external_publication
-                ? "var(--color-muted-text)"
-                : "var(--color-dark-text)",
+                ? "var(--neutral-ink-muted)"
+                : "var(--neutral-ink)",
             }}
             title={
               entry.not_for_external_publication
@@ -474,18 +444,25 @@ export function ListView({
                 : "Visible externally"
             }
           >
-            {entry.not_for_external_publication ? "🔒 Private" : "🌐 Public"}
+            <span
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 6,
+                whiteSpace: "nowrap",
+              }}
+            >
+              <Icon
+                name={entry.not_for_external_publication ? "lock" : "globe"}
+                size={14}
+                style={{ color: "var(--neutral-ink-muted)" }}
+              />
+              {entry.not_for_external_publication ? "Private" : "Public"}
+            </span>
           </td>
         )}
         {showProjects && (
-          <td
-            style={{
-              ...tdStyle,
-              background: "transparent",
-              textAlign: "right",
-              fontVariantNumeric: "tabular-nums",
-            }}
-          >
+          <td className="nd-table__num" style={numStyle}>
             {(entry.active_project_count ?? 0) > 0 && entry.technology_id ? (
               <Link
                 to={`${funnelViewPath("all")}&technology=${encodeURIComponent(entry.technology_id)}`}
@@ -495,7 +472,7 @@ export function ListView({
                 {entry.active_project_count}
               </Link>
             ) : (
-              <span style={{ color: "var(--color-muted-text)" }}>0</span>
+              <span style={mutedStyle}>0</span>
             )}
           </td>
         )}
@@ -507,8 +484,8 @@ export function ListView({
     <div
       style={{
         width: "100%",
-        padding: "var(--space-4) var(--space-6)",
-        background: "var(--color-page-background)",
+        padding: "var(--space-6) var(--space-6) var(--space-8)",
+        background: "var(--neutral-page)",
         fontFamily: "var(--font-family)",
         boxSizing: "border-box",
       }}
@@ -516,46 +493,36 @@ export function ListView({
       <div
         style={{
           display: "flex",
-          alignItems: "baseline",
+          alignItems: "center",
           justifyContent: "space-between",
-          marginBottom: "var(--space-3)",
+          gap: "var(--space-4)",
+          marginBottom: "var(--space-4)",
         }}
       >
-        <h1
+        <h1 className="nd-page-title">Technologies</h1>
+        <div
           style={{
-            margin: 0,
-            fontSize: "1.25rem",
-            fontWeight: "var(--font-weight-bold)",
-            color: "var(--color-brand-dark-blue)",
-            letterSpacing: "-0.01em",
+            display: "flex",
+            alignItems: "center",
+            gap: "var(--space-4)",
           }}
         >
-          Technologies
-        </h1>
-        <div style={{ display: "flex", alignItems: "baseline", gap: 12 }}>
           {selectionEnabled && totalSelectedCount > 0 && (
             <span
               style={{
-                fontSize: 12,
-                color: "var(--color-brand-dark-blue)",
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "var(--space-3)",
+                fontSize: "var(--font-size-sm)",
+                color: "var(--neutral-ink)",
                 fontWeight: "var(--font-weight-medium)",
               }}
             >
               {totalSelectedCount} selected
-              {" · "}
               <button
                 type="button"
+                className="nd-action"
                 onClick={clearSelection}
-                style={{
-                  background: "none",
-                  border: "none",
-                  color: "var(--color-brand-dark-blue)",
-                  cursor: "pointer",
-                  fontSize: 12,
-                  padding: 0,
-                  textDecoration: "underline",
-                  fontFamily: "var(--font-family)",
-                }}
               >
                 Clear
               </button>
@@ -564,209 +531,136 @@ export function ListView({
           {hasGroups && (
             <button
               type="button"
+              className="nd-choice"
               onClick={() => setGroupByFamily((v) => !v)}
               aria-pressed={groupByFamily}
-              style={{
-                background: groupByFamily
-                  ? "var(--color-brand-dark-blue)"
-                  : "var(--color-white)",
-                color: groupByFamily
-                  ? "var(--color-white)"
-                  : "var(--color-brand-dark-blue)",
-                border: "1px solid var(--color-brand-dark-blue)",
-                borderRadius: "var(--radius-sm)",
-                cursor: "pointer",
-                fontSize: 12,
-                padding: "3px 10px",
-                fontFamily: "var(--font-family)",
-              }}
             >
               Group by family
             </button>
           )}
-          <span style={{ fontSize: "12px", color: "var(--color-muted-text)" }}>
+          <span className="nd-label">
             {sorted.length} of {data.entries.length}
           </span>
         </div>
       </div>
 
-      <div
-        style={{
-          background: "var(--color-white)",
-          border: "1px solid var(--color-border)",
-          borderRadius: "var(--radius-lg)",
-          overflow: "hidden",
-          boxShadow: "var(--shadow-sm, 0 1px 2px rgba(0,0,0,0.04))",
-        }}
-      >
-        {sorted.length === 0 ? (
-          <div
-            style={{
-              padding: "var(--space-8)",
-              textAlign: "center",
-              color: "var(--color-muted-text)",
-            }}
-          >
-            No technologies match the current filters.
-          </div>
-        ) : (
-          <table
-            style={{
-              width: "100%",
-              borderCollapse: "collapse",
-              fontFamily: "var(--font-family)",
-            }}
-          >
-            <thead>
-              <tr>
-                {selectionEnabled && (
-                  <th
-                    scope="col"
-                    style={{
-                      ...thStyle,
-                      width: 32,
-                      padding: "10px 0 10px 12px",
-                    }}
-                    aria-label="Select rows"
-                  >
-                    <input
-                      ref={headerCheckboxRef}
-                      type="checkbox"
-                      checked={allVisibleSelected}
-                      onChange={toggleAllVisible}
-                      onClick={(e) => e.stopPropagation()}
-                      aria-label={
-                        allVisibleSelected
-                          ? "Deselect all visible rows"
-                          : "Select all visible rows"
-                      }
-                      style={{ cursor: "pointer" }}
-                    />
-                  </th>
-                )}
+      {sorted.length === 0 ? (
+        <div className="nd-empty nd-empty--inline">
+          No technologies match the current filters.
+        </div>
+      ) : (
+        <table className="nd-table">
+          <thead>
+            <tr>
+              {selectionEnabled && (
                 <th
                   scope="col"
-                  style={sortableThStyle}
-                  onClick={() => handleSort("name")}
-                  aria-sort={ariaSortFor("name")}
+                  style={{ ...thStyle, width: 32 }}
+                  aria-label="Select rows"
                 >
-                  Name <span style={{ opacity: 0.6 }}>{sortGlyph("name")}</span>
+                  <input
+                    ref={headerCheckboxRef}
+                    type="checkbox"
+                    checked={allVisibleSelected}
+                    onChange={toggleAllVisible}
+                    onClick={(e) => e.stopPropagation()}
+                    aria-label={
+                      allVisibleSelected
+                        ? "Deselect all visible rows"
+                        : "Select all visible rows"
+                    }
+                    style={{ cursor: "pointer" }}
+                  />
                 </th>
+              )}
+              {sortableHeader("name", "Name")}
+              {sortableHeader("status", "Status")}
+              {sortableHeader("ring", "Ring")}
+              {sortableHeader("segment", "Segment")}
+              {sortableHeader("movement", "Movement")}
+              {sortableHeader("trl", "TRL", true)}
+              <th scope="col" style={thStyle}>
+                Summary
+              </th>
+              <th
+                scope="col"
+                className="nd-table__num"
+                style={{ ...thStyle, width: 60 }}
+                title="Peer reference count"
+              >
+                Peers
+              </th>
+              {showVisibility && (
                 <th
                   scope="col"
-                  style={sortableThStyle}
-                  onClick={() => handleSort("status")}
-                  aria-sort={ariaSortFor("status")}
+                  style={{ ...thStyle, width: 100 }}
+                  title="Topic visibility flag"
                 >
-                  Status{" "}
-                  <span style={{ opacity: 0.6 }}>{sortGlyph("status")}</span>
+                  Visibility
                 </th>
+              )}
+              {showProjects && (
                 <th
                   scope="col"
-                  style={sortableThStyle}
-                  onClick={() => handleSort("ring")}
-                  aria-sort={ariaSortFor("ring")}
+                  className="nd-table__num"
+                  style={{ ...thStyle, width: 70 }}
+                  title="Linked projects that are planned, active or on hold"
                 >
-                  Ring <span style={{ opacity: 0.6 }}>{sortGlyph("ring")}</span>
+                  Projects
                 </th>
-                <th
-                  scope="col"
-                  style={sortableThStyle}
-                  onClick={() => handleSort("segment")}
-                  aria-sort={ariaSortFor("segment")}
-                >
-                  Segment{" "}
-                  <span style={{ opacity: 0.6 }}>{sortGlyph("segment")}</span>
-                </th>
-                <th
-                  scope="col"
-                  style={sortableThStyle}
-                  onClick={() => handleSort("movement")}
-                  aria-sort={ariaSortFor("movement")}
-                >
-                  Movement{" "}
-                  <span style={{ opacity: 0.6 }}>{sortGlyph("movement")}</span>
-                </th>
-                <th
-                  scope="col"
-                  style={{ ...sortableThStyle, textAlign: "right", width: 60 }}
-                  onClick={() => handleSort("trl")}
-                  aria-sort={ariaSortFor("trl")}
-                >
-                  TRL <span style={{ opacity: 0.6 }}>{sortGlyph("trl")}</span>
-                </th>
-                <th scope="col" style={thStyle}>
-                  Summary
-                </th>
-                <th
-                  scope="col"
-                  style={{ ...thStyle, textAlign: "right", width: 60 }}
-                  title="Peer reference count"
-                >
-                  Peers
-                </th>
-                {showVisibility && (
-                  <th
-                    scope="col"
-                    style={{ ...thStyle, width: 100 }}
-                    title="Topic visibility flag"
-                  >
-                    Visibility
-                  </th>
-                )}
-                {showProjects && (
-                  <th
-                    scope="col"
-                    style={{ ...thStyle, textAlign: "right", width: 70 }}
-                    title="Linked projects that are planned, active or on hold"
-                  >
-                    Projects
-                  </th>
-                )}
-              </tr>
-            </thead>
-            {groupByFamily && hasGroups ? (
-              buckets.map((bucket) => {
-                const collapsed = collapsedGroups.has(bucket.key);
-                return (
-                  <tbody key={bucket.key}>
-                    <tr>
-                      <td
-                        colSpan={colCount}
-                        onClick={() => toggleGroupCollapsed(bucket.key)}
+              )}
+            </tr>
+          </thead>
+          {groupByFamily && hasGroups ? (
+            buckets.map((bucket) => {
+              const collapsed = collapsedGroups.has(bucket.key);
+              return (
+                <tbody key={bucket.key}>
+                  <tr>
+                    <td
+                      colSpan={colCount}
+                      onClick={() => toggleGroupCollapsed(bucket.key)}
+                      style={{
+                        cursor: "pointer",
+                        background: "var(--neutral-tint)",
+                        fontWeight: "var(--font-weight-semibold)",
+                        fontSize: "var(--font-size-sm)",
+                        color: "var(--neutral-ink)",
+                        userSelect: "none",
+                      }}
+                    >
+                      <span
                         style={{
-                          padding: "8px 12px",
-                          cursor: "pointer",
-                          background:
-                            "color-mix(in srgb, var(--color-brand-dark-blue) 5%, var(--color-white))",
-                          borderBottom: "1px solid var(--color-border)",
-                          fontWeight: "var(--font-weight-bold)",
-                          fontSize: "12px",
-                          color: "var(--color-brand-dark-blue)",
-                          userSelect: "none",
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: 6,
                         }}
                       >
-                        {collapsed ? "▸" : "▾"} {bucket.label}{" "}
+                        <Icon
+                          name={collapsed ? "chevron-right" : "chevron-down"}
+                          size={14}
+                        />
+                        {bucket.label}
                         <span
                           style={{
-                            color: "var(--color-muted-text)",
-                            fontWeight: "var(--font-weight-medium)",
+                            color: "var(--neutral-ink-muted)",
+                            fontWeight: "var(--font-weight-regular)",
                           }}
                         >
                           ({bucket.rows.length})
                         </span>
-                      </td>
-                    </tr>
-                    {!collapsed && bucket.rows.map((entry) => renderRow(entry))}
-                  </tbody>
-                );
-              })
-            ) : (
-              <tbody>{sorted.map((entry) => renderRow(entry))}</tbody>
-            )}
-          </table>
-        )}
-      </div>
+                      </span>
+                    </td>
+                  </tr>
+                  {!collapsed && bucket.rows.map((entry) => renderRow(entry))}
+                </tbody>
+              );
+            })
+          ) : (
+            <tbody>{sorted.map((entry) => renderRow(entry))}</tbody>
+          )}
+        </table>
+      )}
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { MarkdownEditor } from "../../help/MarkdownEditor";
+import { Icon } from "../../shared/Icon";
 import { Textarea } from "../../shared/Textarea";
 import { useEditor } from "./context";
 import { helpId } from "./issues";
@@ -47,9 +48,11 @@ export function HelpField({ itemKey, path, value, onChange }: HelpFieldProps) {
         aria-expanded={open}
         onClick={() => toggle(id)}
       >
-        <span className={styles.chevron} aria-hidden="true">
-          {open ? "▾" : "▸"}
-        </span>
+        <Icon
+          name="chevron-right"
+          size={14}
+          className={`nd-chevron ${styles.chevron}`}
+        />
         Help for project leads
         <span className={styles.helpStatus}>{helpStatus(value)}</span>
         <Mark path={`${path}.help`} />

@@ -322,3 +322,32 @@
   --radius-lg: 2px;
   --radius-xl: 2px;
 }
+
+/* project: the process diagram. Flow lines, frames and the return, stop and
+ * complete routes; independent of the brand. */
+:root {
+  --data-process-line: #7f8996;
+  --data-process-frame: #b9c0c9;
+  --data-process-return: #c9820a;
+  --data-process-stop: #6b7280;
+  --data-process-complete: #1b7b34;
+}
+
+/* radar: the level accents of the group tree, one per depth, held at one
+ * lightness so no level reads as more important; and the text on a filled
+ * data mark. Independent of the brand. */
+:root {
+  --data-depth-1: #1c78b1;
+  --data-depth-2: #bd4045;
+  --data-depth-3: #1d846b;
+  --data-depth-4: #944fb0;
+  --data-depth-5: #767719;
+  --data-depth-6: #456ace;
+  --data-depth-7: #b05318;
+  --data-depth-8: #1d8085;
+  --data-depth-9: #ab448e;
+  --data-depth-10: #1d882d;
+  --data-depth-11: #735cc7;
+  --data-depth-12: #936919;
+  --data-on-mark: #ffffff;
+}

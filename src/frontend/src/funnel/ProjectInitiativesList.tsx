@@ -115,7 +115,7 @@ export function ProjectInitiativesList({
                 </div>
                 <p className={lower.muted}>
                   {i.technology_name}
-                  {i.description ? ` · ${i.description}` : ""}
+                  {i.description ? `: ${i.description}` : ""}
                 </p>
               </div>
               {canEdit && (

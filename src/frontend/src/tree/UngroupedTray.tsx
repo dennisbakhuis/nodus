@@ -8,6 +8,7 @@
  */
 
 import { useState } from "react";
+import { Icon } from "../shared/Icon";
 import { themeByKey } from "../radar/segmentThemes";
 import type { RadarData, RadarEntry } from "../radar/types";
 import type { GroupNode } from "./groupForest";
@@ -29,9 +30,8 @@ export function UngroupedTray({ nodes, data, onSelect }: Props) {
         left: 0,
         right: 0,
         bottom: 0,
-        background: "var(--color-white)",
-        borderTop: "1px solid var(--color-border)",
-        boxShadow: "var(--shadow-md)",
+        background: "var(--neutral-page)",
+        borderTop: "1px solid var(--neutral-hairline)",
         fontFamily: "var(--font-family)",
         maxHeight: "40%",
         display: "flex",
@@ -42,32 +42,14 @@ export function UngroupedTray({ nodes, data, onSelect }: Props) {
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
+        className="radar-legend-toggle"
         style={{
-          display: "flex",
-          alignItems: "center",
-          gap: "var(--space-1)",
-          padding: "6px 12px",
-          border: "none",
-          background: "transparent",
-          cursor: "pointer",
-          font: "inherit",
-          fontSize: "11px",
-          fontWeight: "var(--font-weight-bold)",
-          letterSpacing: "0.08em",
-          textTransform: "uppercase",
-          color: "var(--color-muted-text)",
+          width: "auto",
+          margin: "4px 10px",
+          color: "var(--neutral-ink)",
         }}
       >
-        <span
-          aria-hidden
-          style={{
-            display: "inline-block",
-            transform: open ? "rotate(90deg)" : "none",
-            transition: "transform 120ms ease",
-          }}
-        >
-          ▸
-        </span>
+        <Icon name="chevron-right" size={12} className="nd-chevron" />
         Ungrouped ({nodes.length})
       </button>
 
@@ -92,29 +74,13 @@ export function UngroupedTray({ nodes, data, onSelect }: Props) {
                 type="button"
                 onClick={() => node.entry && onSelect(node.entry)}
                 title={node.name}
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 6,
-                  padding: "3px 9px",
-                  borderRadius: 999,
-                  border: `1px solid ${theme.sliceStroke}`,
-                  background: theme.chipBg,
-                  color: theme.chipText,
-                  fontSize: "var(--font-size-xs)",
-                  cursor: "pointer",
-                  fontFamily: "inherit",
-                }}
+                className="nd-choice"
+                style={{ height: 28, padding: "0 var(--space-2)" }}
               >
                 <span
-                  aria-hidden
-                  style={{
-                    width: 7,
-                    height: 7,
-                    borderRadius: "50%",
-                    background: theme.dot,
-                    flexShrink: 0,
-                  }}
+                  aria-hidden="true"
+                  className="nd-choice__swatch"
+                  style={{ width: 8, height: 8, background: theme.dot }}
                 />
                 {node.name}
               </button>

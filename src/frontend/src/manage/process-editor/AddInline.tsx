@@ -64,12 +64,17 @@ export function AddInline({
           if (e.key === "Escape") setOpen(false);
         }}
       />
-      <Button size="sm" type="submit" disabled={!name.trim()}>
+      <Button
+        size="sm"
+        variant="secondary"
+        type="submit"
+        disabled={!name.trim()}
+      >
         Add
       </Button>
       <Button
         size="sm"
-        variant="secondary"
+        variant="ghost"
         type="button"
         onClick={() => setOpen(false)}
       >

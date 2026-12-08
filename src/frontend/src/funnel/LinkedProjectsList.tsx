@@ -1,5 +1,4 @@
 import { Link } from "react-router-dom";
-import { Chip } from "./Chip";
 import { ProjectStatusChip } from "./ProjectStatusChip";
 import type { LinkedProject } from "./projectTypes";
 import { projectPath } from "./paths";
@@ -22,9 +21,9 @@ export function LinkedProjectsList({ projects }: Props) {
       <h3
         id="linked-projects-heading"
         style={{
-          fontSize: "var(--font-size-md)",
-          fontWeight: "var(--font-weight-bold)",
-          color: "var(--color-dark-text)",
+          fontSize: "var(--type-section)",
+          fontWeight: "var(--font-weight-semibold)",
+          color: "var(--neutral-ink)",
           margin: "0 0 var(--space-2)",
         }}
       >
@@ -47,24 +46,27 @@ export function LinkedProjectsList({ projects }: Props) {
               display: "flex",
               flexWrap: "wrap",
               alignItems: "baseline",
-              gap: "var(--space-2)",
-              fontSize: "var(--font-size-body)",
+              gap: "var(--space-1) var(--space-4)",
+              fontSize: "var(--type-body)",
             }}
           >
             <Link
               to={projectPath(p.identifier)}
-              style={{ fontWeight: "var(--font-weight-medium)" }}
+              style={{
+                fontWeight: "var(--font-weight-medium)",
+                color: "var(--brand-link)",
+              }}
             >
               {p.identifier} {p.title}
             </Link>
-            <Chip tone="info">{p.phase_label}</Chip>
+            <span className="nd-label">{p.phase_label}</span>
             <ProjectStatusChip status={p.status} />
             {p.relevance && (
               <span
                 style={{
                   flexBasis: "100%",
-                  fontSize: "var(--font-size-sm)",
-                  color: "var(--color-muted-text)",
+                  fontSize: "var(--type-label)",
+                  color: "var(--neutral-ink-muted)",
                 }}
               >
                 {p.relevance}

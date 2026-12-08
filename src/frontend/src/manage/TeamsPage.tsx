@@ -15,6 +15,7 @@ import { Button } from "../shared/Button";
 import { useConfirm } from "../shared/ConfirmDialog";
 import { EmptyState } from "../shared/EmptyState";
 import { Field } from "../shared/Field";
+import { Icon } from "../shared/Icon";
 import { LoadingState } from "../shared/LoadingState";
 import { Modal } from "../shared/Modal";
 import { StatusBanner } from "../shared/StatusBanner";
@@ -128,7 +129,7 @@ function TeamEditor({ state, onClose, onSaved }: EditorProps) {
   }
 
   return (
-    <form onSubmit={(e) => void handleSubmit(e)}>
+    <form onSubmit={(e) => void handleSubmit(e)} className={styles.dialogForm}>
       <StatusBanner
         variant="error"
         message={error}
@@ -149,7 +150,7 @@ function TeamEditor({ state, onClose, onSaved }: EditorProps) {
           />
         )}
       </Field>
-      <div style={{ marginTop: "var(--space-3)" }}>
+      <div>
         <Field label="Description">
           {({ id }) => (
             <textarea
@@ -163,34 +164,26 @@ function TeamEditor({ state, onClose, onSaved }: EditorProps) {
           )}
         </Field>
       </div>
-      <div style={{ marginTop: "var(--space-3)" }}>
+      <div>
         <Field label="Members">
           {({ id }) => (
             <ul
               id={id}
               aria-label="Current members"
-              style={{ listStyle: "none", margin: 0, padding: 0 }}
+              className={styles.pickList}
             >
               {members.length === 0 && (
-                <li className={styles.sectionDesc}>No members yet.</li>
+                <li className={styles.muted}>No members yet.</li>
               )}
               {members.map((m) => (
-                <li
-                  key={m.user_id}
-                  style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    padding: "var(--space-1) 0",
-                  }}
-                >
+                <li key={m.user_id}>
                   <span>
                     {m.display_name}
                     {m.department ? ` (${m.department})` : ""}
                   </span>
                   <button
                     type="button"
-                    className={styles.btnSecondary}
+                    className={styles.rowAction}
                     aria-label={`Remove ${m.display_name}`}
                     onClick={() =>
                       setMembers((cur) =>
@@ -206,7 +199,7 @@ function TeamEditor({ state, onClose, onSaved }: EditorProps) {
           )}
         </Field>
       </div>
-      <div style={{ marginTop: "var(--space-3)" }}>
+      <div>
         <Field label="Add member" helper="Search accounts by name.">
           {({ id, describedBy }) => (
             <input
@@ -221,31 +214,16 @@ function TeamEditor({ state, onClose, onSaved }: EditorProps) {
           )}
         </Field>
         {candidates.length > 0 && (
-          <ul
-            aria-label="Search results"
-            style={{
-              listStyle: "none",
-              margin: "var(--space-2) 0 0",
-              padding: 0,
-            }}
-          >
+          <ul aria-label="Search results" className={styles.pickList}>
             {candidates.map((o) => (
-              <li
-                key={o.user_id}
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  padding: "var(--space-1) 0",
-                }}
-              >
+              <li key={o.user_id}>
                 <span>
                   {o.display_name}
                   {o.department ? ` (${o.department})` : ""}
                 </span>
                 <button
                   type="button"
-                  className={styles.btnSecondary}
+                  className={styles.rowAction}
                   aria-label={`Add ${o.display_name}`}
                   onClick={() => setMembers((cur) => [...cur, o])}
                 >
@@ -256,12 +234,12 @@ function TeamEditor({ state, onClose, onSaved }: EditorProps) {
           </ul>
         )}
       </div>
-      <div className={styles.actionsRow}>
-        <button type="submit" className={styles.btnPrimary} disabled={saving}>
-          {saving ? "Saving…" : team ? "Save" : "Create team"}
-        </button>
+      <div className="nd-dialog__actions">
         <button type="button" className={styles.btnSecondary} onClick={onClose}>
           Cancel
+        </button>
+        <button type="submit" className={styles.btnPrimary} disabled={saving}>
+          {saving ? "Saving…" : team ? "Save" : "Create team"}
         </button>
       </div>
     </form>
@@ -365,33 +343,18 @@ export function TeamsPage() {
         onDismiss={() => setError(null)}
       />
 
-      <section className={styles.section}>
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            marginBottom: "var(--space-3)",
-          }}
-        >
+      <section className={`${styles.section} ${styles.captionHidden}`}>
+        <div className={styles.sectionHead}>
           <h2 className={styles.sectionTitle}>All teams</h2>
           <Button variant="primary" onClick={() => setEditor({ team: null })}>
             New team
           </Button>
         </div>
 
-        <div
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            alignItems: "center",
-            gap: "var(--space-2)",
-            marginBottom: "var(--space-3)",
-          }}
-        >
+        <div className={styles.toolbar}>
           <input
             type="search"
-            className={styles.input}
+            className={styles.inputSm}
             aria-label="Search teams"
             placeholder="Search by team or member name"
             value={search}
@@ -401,7 +364,7 @@ export function TeamsPage() {
           {search !== "" && (
             <button
               type="button"
-              className={styles.btnSecondary}
+              className={styles.rowAction}
               onClick={() => {
                 setSearch("");
                 setDebouncedSearch("");
@@ -411,30 +374,21 @@ export function TeamsPage() {
             </button>
           )}
           {memberId && (
-            <span className={styles.chip}>
-              Teams of {memberName ?? "this person"}{" "}
+            <span className={styles.filterNote}>
+              Teams of {memberName ?? "this person"}
               <button
                 type="button"
+                className="nd-icon-btn nd-icon-btn--bare"
                 aria-label="Remove member filter"
                 onClick={clearMember}
-                style={{
-                  border: 0,
-                  background: "transparent",
-                  cursor: "pointer",
-                  color: "inherit",
-                }}
               >
-                ×
+                <Icon name="close" size={12} />
               </button>
             </span>
           )}
         </div>
         {debouncedSearch !== "" && (
-          <p
-            role="status"
-            className={styles.sectionDesc}
-            style={{ marginTop: 0 }}
-          >
+          <p role="status" className={styles.sectionDesc}>
             {teams.length} {teams.length === 1 ? "team" : "teams"} with a name
             or member matching &lsquo;{debouncedSearch}&rsquo;
           </p>
@@ -492,7 +446,7 @@ export function TeamsPage() {
                           {" "}
                           <button
                             type="button"
-                            className={styles.btnSecondary}
+                            className={styles.rowAction}
                             aria-expanded={open}
                             aria-label={`${open ? "Hide" : "Show all"} members of ${t.name}`}
                             onClick={() => toggleExpanded(t.id)}
@@ -511,10 +465,10 @@ export function TeamsPage() {
                 key: "actions",
                 header: "",
                 render: (t) => (
-                  <div style={{ display: "flex", gap: "var(--space-2)" }}>
+                  <div className={styles.rowActions}>
                     <button
                       type="button"
-                      className={styles.btnSecondary}
+                      className={styles.rowAction}
                       aria-label={`Edit ${t.name}`}
                       onClick={() => setEditor({ team: t })}
                     >
@@ -522,7 +476,7 @@ export function TeamsPage() {
                     </button>
                     <button
                       type="button"
-                      className={styles.btnSecondary}
+                      className={styles.rowActionDanger}
                       aria-label={`Delete ${t.name}`}
                       onClick={() => void handleDelete(t)}
                     >

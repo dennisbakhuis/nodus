@@ -21,19 +21,20 @@ const DOT_CLASS: Record<OutcomeTone | "info", string | undefined> = {
 type StepProps = {
   date: string;
   tone: OutcomeTone | "info";
-  icon: string;
+  icon?: string;
   children: ReactNode;
 };
 
-/** One entry of a vertical timeline: date, a dot with an icon, and content. */
-export function TimelineStep({ date, tone, icon, children }: StepProps) {
+/** One entry of a vertical timeline: date, a mark in the tone, and content. */
+export function TimelineStep({ date, tone, children }: StepProps) {
   return (
     <li className={lower.step}>
       <span className={lower.stepDate}>{date}</span>
       <span className={lower.rail}>
-        <span className={`${lower.dot} ${DOT_CLASS[tone]}`} aria-hidden="true">
-          {icon}
-        </span>
+        <span
+          className={`${lower.dot} ${DOT_CLASS[tone]}`}
+          aria-hidden="true"
+        />
       </span>
       <div className={lower.stepBody}>{children}</div>
     </li>
@@ -69,17 +70,11 @@ function DecisionStep({
     decision.phase_after_label &&
     decision.phase_before !== decision.phase_after;
   return (
-    <TimelineStep
-      date={formatDate(decision.decision_date)}
-      tone={signal.tone}
-      icon={signal.icon}
-    >
+    <TimelineStep date={formatDate(decision.decision_date)} tone={signal.tone}>
       <div className={lower.stepHead}>
         <span className={lower.stepTitle}>{title}</span>
         {decision.outcome_label && (
-          <Chip tone={signal.tone} icon={signal.icon}>
-            {decision.outcome_label}
-          </Chip>
+          <Chip tone={signal.tone}>{decision.outcome_label}</Chip>
         )}
         {decision.admin_override && (
           <Chip tone="neutral">Recorded by an administrator</Chip>
@@ -102,7 +97,7 @@ function DecisionStep({
           {decision.submitted_by_name &&
             ` by ${decision.submitted_by_name}`} on{" "}
           {formatDate(decision.submitted_at)}
-          {decision.session_id && " · decided in a session"}
+          {decision.session_id && ", decided in a session"}
         </p>
       )}
       {(decision.vote_for !== null || decision.vote_against !== null) && (
@@ -121,7 +116,7 @@ function DecisionStep({
               {r.label}: {r.outcome_label ?? "not recorded"}
               {r.decided_by_name && ` by ${r.decided_by_name}`}
               {r.on_behalf && ` on behalf of ${r.on_behalf}`}
-              {r.veto && " · veto used"}
+              {r.veto && ", veto used"}
             </li>
           ))}
         </ul>
@@ -156,11 +151,7 @@ function EventStep({ event }: { event: ProjectEvent }) {
   const phase =
     event.kind === "phase_advanced" || event.kind === "admin_correction";
   return (
-    <TimelineStep
-      date={formatDate(event.at)}
-      tone={phase ? "info" : "neutral"}
-      icon={phase ? "→" : "·"}
-    >
+    <TimelineStep date={formatDate(event.at)} tone={phase ? "info" : "neutral"}>
       <span>{event.summary}</span>
       <p className={lower.muted}>{event.actor_name ?? "System"}</p>
     </TimelineStep>

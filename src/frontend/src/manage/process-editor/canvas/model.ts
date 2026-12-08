@@ -75,11 +75,11 @@ export const edgeId = (cpKey: string, outcomeKey: string) =>
 export const BACK_HANDLES = 4;
 
 const EDGE_COLOURS: Record<EdgeKindName, string> = {
-  advance: "var(--color-brand-dark-blue)",
-  return: "var(--color-brand-orange)",
-  stop: "var(--color-danger)",
-  complete: "var(--color-success)",
-  link: "var(--color-border-strong)",
+  advance: "var(--neutral-ink-muted)",
+  return: "var(--data-mark-warning)",
+  stop: "var(--data-mark-danger)",
+  complete: "var(--data-mark-success)",
+  link: "var(--neutral-rule-control)",
 };
 
 export type ParsedId = {
@@ -143,7 +143,7 @@ function outcomeEdge(
     label: outcomeLabel(outcome, paths, target.kind === "advance"),
     labelBgPadding: [6, 3],
     labelBgBorderRadius: 4,
-    labelBgStyle: { fill: "var(--color-white)", fillOpacity: 0.95 },
+    labelBgStyle: { fill: "var(--neutral-page)", fillOpacity: 0.95 },
     markerEnd: { type: MarkerType.ArrowClosed, color: colour },
     style: {
       stroke: colour,

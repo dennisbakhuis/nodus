@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "../shared/Button";
+import { Icon } from "../shared/Icon";
 import {
   finalSummary,
   proposalOutcome,
@@ -22,20 +23,11 @@ type Props = {
   footer?: ReactNode;
 };
 
-const BANNER_CLASS = {
-  neutral: styles.bannerNeutral,
-  info: styles.bannerInfo,
-  success: styles.bannerSuccess,
-  warning: styles.bannerWarning,
-};
-
 function AnswerMark({ value }: { value: boolean | null | undefined }) {
   if (value === true) {
     return (
       <>
-        <span className={styles.markYes} aria-hidden="true">
-          ✓
-        </span>
+        <Icon name="check" size={14} className={styles.markYes} />
         <span className={styles.srOnly}>Yes: </span>
       </>
     );
@@ -43,18 +35,14 @@ function AnswerMark({ value }: { value: boolean | null | undefined }) {
   if (value === false) {
     return (
       <>
-        <span className={styles.markNo} aria-hidden="true">
-          ✗
-        </span>
+        <Icon name="close" size={14} className={styles.markNo} />
         <span className={styles.srOnly}>No: </span>
       </>
     );
   }
   return (
     <>
-      <span className={styles.markNone} aria-hidden="true">
-        –
-      </span>
+      <Icon name="minus" size={14} className={styles.markNone} />
       <span className={styles.srOnly}>Not answered: </span>
     </>
   );
@@ -85,11 +73,10 @@ export function ProposalCard({
       className={styles.proposalCard}
       aria-label={`Proposal ${proposal.title}`}
     >
-      <div
-        className={`${styles.banner} ${BANNER_CLASS[outcome.tone]}`}
-        role="status"
-      >
-        <span>{outcome.text}</span>
+      <div className={styles.banner} role="status">
+        <span className="nd-status" data-tone={outcome.tone}>
+          {outcome.text}
+        </span>
         {outcome.projects.map((id, index) => (
           <span key={id}>
             {index > 0 ? "," : ""} <Link to={projectPath(id)}>{id}</Link>
@@ -147,7 +134,7 @@ export function ProposalCard({
         <div>
           <button
             type="button"
-            className={styles.linkButton}
+            className="nd-action"
             aria-expanded={showAnswers}
             onClick={() => setShowAnswers((open) => !open)}
           >
@@ -174,7 +161,7 @@ export function ProposalCard({
         <div className={styles.actions}>
           {canDecline && (
             <Button
-              variant="secondary"
+              variant="ghost"
               size="sm"
               onClick={() => onDecline(proposal)}
             >
@@ -182,7 +169,11 @@ export function ProposalCard({
             </Button>
           )}
           {canAccept && (
-            <Button size="sm" onClick={() => onAccept(proposal)}>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => onAccept(proposal)}
+            >
               Accept
             </Button>
           )}

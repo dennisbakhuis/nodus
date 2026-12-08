@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { Icon } from "../shared/Icon";
 import { CheckpointGlyph } from "./CheckpointGlyph";
 import { formatDate } from "./ProjectCommonSection";
 import { ProjectStatusChip } from "./ProjectStatusChip";
@@ -26,7 +27,7 @@ export function BoardCard({ item }: { item: ProjectListItem }) {
       </Link>
       <p className={`${styles.statusLine} ${styles[step.kind]}`}>
         {step.kind === "hold" ? (
-          <span aria-hidden="true">❚❚</span>
+          <Icon name="pause" size={14} />
         ) : (
           <CheckpointGlyph
             rule={

@@ -10,9 +10,11 @@ import {
 import type { CycleRead, DeliverableType } from "./types";
 import { useConfirm } from "../shared/ConfirmDialog";
 import { LoadingState } from "../shared/LoadingState";
+import { Icon } from "../shared/Icon";
 import { CycleColorPicker } from "../shared/CycleColorPicker";
 import { CycleProjectActivity } from "../funnel/CycleProjectActivity";
 import { themeByKey, DEFAULT_SEGMENT_THEME } from "../radar/segmentThemes";
+import pageStyles from "./ManagePage.module.css";
 import styles from "./CyclesPage.module.css";
 
 type NewCycleForm = {
@@ -23,9 +25,9 @@ type NewCycleForm = {
 
 const DELIVERABLE_LABELS: Record<DeliverableType, string> = {
   "radar.json": "Radar JSON",
-  "summary.md": "Summary Brief",
-  "detailed.md": "Detailed Report",
-  "delta.md": "Delta Document",
+  "summary.md": "Summary brief",
+  "detailed.md": "Detailed report",
+  "delta.md": "Delta document",
 };
 
 const ALL_DELIVERABLE_TYPES: DeliverableType[] = [
@@ -249,7 +251,7 @@ export function CyclesPage() {
           </label>
           <input
             id={`edit-name-${cycle.id}`}
-            className={styles.input}
+            className={pageStyles.input}
             type="text"
             value={editForm.name}
             onChange={(e) =>
@@ -268,7 +270,7 @@ export function CyclesPage() {
         <div className={styles.editActions}>
           <button
             type="button"
-            className={styles.cancelBtn}
+            className={`${pageStyles.btnSecondary} ${pageStyles.btnSm}`}
             onClick={cancelEdit}
             disabled={editSaving}
           >
@@ -276,7 +278,7 @@ export function CyclesPage() {
           </button>
           <button
             type="button"
-            className={styles.createBtn}
+            className={`${pageStyles.btnPrimary} ${pageStyles.btnSm}`}
             onClick={() => void saveEdit(cycle)}
             disabled={editSaving}
           >
@@ -292,34 +294,34 @@ export function CyclesPage() {
   }
 
   return (
-    <div>
-      <div className={styles.header}>
-        <h1>Cycle Management</h1>
+    <div className={styles.page}>
+      <div className={`${pageStyles.header} ${pageStyles.headerRow}`}>
+        <h1>Cycle management</h1>
         {!showNewForm && (
           <button
-            className={styles.newCycleBtn}
+            className={pageStyles.btnPrimary}
             onClick={() => setShowNewForm(true)}
             type="button"
           >
-            New Cycle
+            New cycle
           </button>
         )}
       </div>
 
       {showNewForm && (
         <form
-          className={styles.newCycleForm}
+          className={pageStyles.inlineForm}
           onSubmit={(e) => void handleCreate(e)}
         >
-          <h2>Create New Cycle</h2>
+          <h2 className={pageStyles.sectionTitle}>Create new cycle</h2>
           <div className={styles.fieldRow}>
             <div className={styles.field}>
               <label className={styles.label} htmlFor="cycle-name">
-                Cycle Name<span className={styles.required}>*</span>
+                Cycle name<span className={styles.required}>*</span>
               </label>
               <input
                 id="cycle-name"
-                className={styles.input}
+                className={pageStyles.input}
                 type="text"
                 placeholder="e.g. 2026-Q1"
                 value={newForm.name}
@@ -331,11 +333,11 @@ export function CyclesPage() {
             </div>
             <div className={styles.field}>
               <label className={styles.label} htmlFor="cycle-start">
-                Start Date<span className={styles.required}>*</span>
+                Start date<span className={styles.required}>*</span>
               </label>
               <input
                 id="cycle-start"
-                className={styles.input}
+                className={pageStyles.input}
                 type="date"
                 value={newForm.start_date}
                 onChange={(e) =>
@@ -358,7 +360,7 @@ export function CyclesPage() {
           {createError && <p className={styles.error}>{createError}</p>}
           <div className={styles.formActions}>
             <button
-              className={styles.cancelBtn}
+              className={pageStyles.btnSecondary}
               type="button"
               onClick={() => {
                 setShowNewForm(false);
@@ -368,11 +370,11 @@ export function CyclesPage() {
               Cancel
             </button>
             <button
-              className={styles.createBtn}
+              className={pageStyles.btnPrimary}
               type="submit"
               disabled={creating || !newForm.name.trim()}
             >
-              {creating ? "Creating..." : "Create Cycle"}
+              {creating ? "Creating..." : "Create cycle"}
             </button>
           </div>
         </form>
@@ -380,109 +382,84 @@ export function CyclesPage() {
 
       {error && <div className={styles.error}>{error}</div>}
 
-      {openCycle ? (
-        <div
-          className={styles.cycleCard}
-          style={{
-            borderLeft: "4px solid var(--color-brand-orange)",
-            marginBottom: "var(--space-4)",
-          }}
-        >
-          <div className={styles.cycleHeader}>
-            <div>
-              <p className={styles.cycleName}>
+      <section className={pageStyles.section}>
+        {openCycle ? (
+          <>
+            <div className={styles.cycleHeader}>
+              <p className={`${styles.cycleName} ${styles.cycleNameOpen}`}>
                 <ColorPill colorKey={openCycle.color} />
                 Active: {openCycle.name}
               </p>
               <p className={styles.cycleMeta}>
-                Started {openCycle.start_date} ·{" "}
+                Started {openCycle.start_date},{" "}
                 {daysSince(openCycle.start_date)} day(s) open
               </p>
+              <span
+                className={`nd-status ${styles.cycleStatus}`}
+                data-tone="success"
+              >
+                Open
+              </span>
             </div>
-            <span className={`${styles.badge} ${styles.badgeOpen}`}>Open</span>
-          </div>
-          {editingId === openCycle.id ? (
-            renderEditForm(openCycle)
-          ) : (
-            <div className={styles.cycleActions}>
-              <button
-                className={styles.downloadBtn}
-                type="button"
-                onClick={() => startEdit(openCycle)}
-              >
-                Edit name &amp; color
-              </button>
-              <button
-                className={styles.closeBtn}
-                onClick={() => void handleClose(openCycle)}
-                type="button"
-              >
-                Close cycle &amp; freeze snapshot
-              </button>
-              {mostRecentClosed && (
+            {editingId === openCycle.id ? (
+              renderEditForm(openCycle)
+            ) : (
+              <div className={styles.cycleActions}>
                 <button
-                  className={styles.downloadBtn}
+                  className={`${pageStyles.btnSecondary} ${pageStyles.btnSm}`}
+                  onClick={() => void handleClose(openCycle)}
                   type="button"
-                  onClick={() => void handleDeltaPreview()}
-                  disabled={deltaLoading}
                 >
-                  {deltaLoading ? "Loading…" : "Preview delta vs last cycle"}
+                  Close cycle &amp; freeze snapshot
                 </button>
-              )}
-            </div>
-          )}
-          {deltaPreview && (
-            <pre
-              style={{
-                marginTop: "var(--space-3)",
-                background: "var(--color-page-background)",
-                padding: "var(--space-3)",
-                borderRadius: 6,
-                maxHeight: 300,
-                overflow: "auto",
-                fontSize: 12,
-                whiteSpace: "pre-wrap",
-              }}
-            >
-              {deltaPreview}
-            </pre>
-          )}
-        </div>
-      ) : (
-        <div
-          className={styles.emptyState}
-          style={{ marginBottom: "var(--space-4)" }}
-        >
-          No open cycle. Create one to start tracking radar updates.
-        </div>
-      )}
+                <button
+                  className={pageStyles.rowAction}
+                  type="button"
+                  onClick={() => startEdit(openCycle)}
+                >
+                  Edit name &amp; color
+                </button>
+                {mostRecentClosed && (
+                  <button
+                    className={pageStyles.rowAction}
+                    type="button"
+                    onClick={() => void handleDeltaPreview()}
+                    disabled={deltaLoading}
+                  >
+                    {deltaLoading ? "Loading…" : "Preview delta vs last cycle"}
+                  </button>
+                )}
+              </div>
+            )}
+            {deltaPreview && (
+              <pre className={styles.deltaPreview}>{deltaPreview}</pre>
+            )}
+          </>
+        ) : (
+          <div className="nd-empty nd-empty--inline">
+            No open cycle. Create one to start tracking radar updates.
+          </div>
+        )}
+      </section>
 
       {closedCycles.length > 0 && (
-        <>
-          <h2
-            style={{
-              fontSize: 16,
-              fontWeight: "var(--font-weight-bold)",
-              color: "var(--color-dark-blue)",
-              margin: "var(--space-4) 0 var(--space-3) 0",
-            }}
-          >
-            Closed cycles
-          </h2>
+        <section className={pageStyles.section}>
+          <h2 className={pageStyles.sectionTitle}>Closed cycles</h2>
           <div className={styles.cycleList}>
             {closedCycles.map((cycle) => (
-              <div key={cycle.id} className={styles.cycleCard}>
+              <div key={cycle.id} className={styles.cycle}>
                 <div className={styles.cycleHeader}>
-                  <div>
-                    <p className={styles.cycleName}>
-                      <ColorPill colorKey={cycle.color} />
-                      {cycle.name}
-                    </p>
-                    <p className={styles.cycleMeta}>
-                      {cycle.start_date} → {cycle.end_date}
-                    </p>
-                  </div>
-                  <span className={`${styles.badge} ${styles.badgeClosed}`}>
+                  <p className={styles.cycleName}>
+                    <ColorPill colorKey={cycle.color} />
+                    {cycle.name}
+                  </p>
+                  <p className={styles.cycleMeta}>
+                    {cycle.start_date} to {cycle.end_date}
+                  </p>
+                  <span
+                    className={`nd-status ${styles.cycleStatus}`}
+                    data-tone="quiet"
+                  >
                     Closed
                   </span>
                 </div>
@@ -493,19 +470,19 @@ export function CyclesPage() {
                     <div className={styles.viewLinks}>
                       <Link
                         to={`/radar?cycle=${cycle.id}`}
-                        className={styles.downloadBtn}
+                        className={pageStyles.rowAction}
                       >
                         View on radar
                       </Link>
                       <Link
                         to={`/list?cycle=${cycle.id}`}
-                        className={styles.downloadBtn}
+                        className={pageStyles.rowAction}
                       >
                         View as list
                       </Link>
                       <button
                         type="button"
-                        className={styles.downloadBtn}
+                        className={pageStyles.rowAction}
                         onClick={() => startEdit(cycle)}
                       >
                         Edit name &amp; color
@@ -517,13 +494,14 @@ export function CyclesPage() {
                         {ALL_DELIVERABLE_TYPES.map((type) => (
                           <button
                             key={type}
-                            className={styles.downloadBtn}
+                            className={pageStyles.rowAction}
                             onClick={() =>
                               void handleDownload(cycle.id, type, cycle.name)
                             }
                             type="button"
                             aria-label={`Download ${DELIVERABLE_LABELS[type]} for ${cycle.name}`}
                           >
+                            <Icon name="download" size={13} />
                             {DELIVERABLE_LABELS[type]}
                           </button>
                         ))}
@@ -535,7 +513,7 @@ export function CyclesPage() {
               </div>
             ))}
           </div>
-        </>
+        </section>
       )}
     </div>
   );

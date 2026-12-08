@@ -17,6 +17,7 @@ import {
 } from "../api/funnel";
 import styles from "./ProjectPage.module.css";
 import lower from "./ProjectLower.module.css";
+import phaseStyles from "./ProjectPhase.module.css";
 
 const KIND_LABELS: Record<ActionKind, string> = {
   condition: "Condition",
@@ -24,13 +25,10 @@ const KIND_LABELS: Record<ActionKind, string> = {
   barrier: "Must resolve",
 };
 
-const STATUS_CHIPS: Record<
-  ActionStatus,
-  { tone: ChipTone; icon: string; label: string }
-> = {
-  open: { tone: "info", icon: "●", label: "Open" },
-  done: { tone: "success", icon: "✓", label: "Done" },
-  dropped: { tone: "neutral", icon: "–", label: "Dropped" },
+const STATUS_CHIPS: Record<ActionStatus, { tone: ChipTone; label: string }> = {
+  open: { tone: "info", label: "Open" },
+  done: { tone: "success", label: "Done" },
+  dropped: { tone: "neutral", label: "Dropped" },
 };
 
 type ActionFormProps = SectionProps & {
@@ -68,7 +66,7 @@ function ActionForm({ detail, apply, action, onDone }: ActionFormProps) {
     <form className={styles.row} onSubmit={submit}>
       <select
         aria-label="Kind"
-        className={styles.input}
+        className="nd-input nd-input--md"
         style={{ width: 130 }}
         value={kind}
         onChange={(e) => setKind(e.target.value as ActionKind)}
@@ -143,15 +141,9 @@ function ActionRow({
       <div className={lower.actionMain}>
         <span className={isOpen ? undefined : lower.done}>{action.text}</span>
         <div className={lower.actionMeta}>
-          <Chip tone={status.tone} icon={status.icon}>
-            {status.label}
-          </Chip>
-          {isOpen && action.is_overdue && (
-            <Chip tone="warning" icon="!">
-              Overdue
-            </Chip>
-          )}
-          <Chip tone="neutral">{KIND_LABELS[action.kind]}</Chip>
+          <Chip tone={status.tone}>{status.label}</Chip>
+          {isOpen && action.is_overdue && <Chip tone="warning">Overdue</Chip>}
+          <span className="nd-tag">{KIND_LABELS[action.kind]}</span>
           <span>{action.owner_name ?? "No owner"}</span>
           {action.due_date && (
             <span
@@ -169,18 +161,19 @@ function ActionRow({
         <ErrorNote message={error} />
       </div>
       {canEdit && (
-        <div className={styles.row}>
+        <div className={lower.rowActions}>
           {isOpen ? (
             <>
               <Button
                 size="xs"
-                variant="secondary"
+                variant="ghost"
                 onClick={() => setEditing(true)}
               >
                 Edit
               </Button>
               <Button
                 size="xs"
+                variant="secondary"
                 disabled={busy}
                 onClick={() =>
                   void run(() =>
@@ -196,7 +189,7 @@ function ActionRow({
               </Button>
               <Button
                 size="xs"
-                variant="secondary"
+                variant="ghost"
                 disabled={busy}
                 onClick={() =>
                   void run(() =>
@@ -214,7 +207,7 @@ function ActionRow({
           ) : (
             <Button
               size="xs"
-              variant="secondary"
+              variant="ghost"
               disabled={busy}
               onClick={() =>
                 void run(() =>
@@ -277,7 +270,7 @@ export function ProjectActionsSection({ detail, apply }: SectionProps) {
         </ul>
       )}
       {closed.length > 0 && (
-        <details>
+        <details className={phaseStyles.disclosure}>
           <summary>Closed actions ({closed.length})</summary>
           <ul className={styles.list} aria-label="Closed actions">
             {closed.map((a) => (

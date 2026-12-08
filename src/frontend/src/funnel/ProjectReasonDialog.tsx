@@ -57,12 +57,12 @@ export function ProjectReasonDialog({
           rows={3}
         />
         <ErrorNote message={error} />
-        <div className={styles.row}>
-          <Button type="submit" disabled={!valid || busy}>
-            {confirmLabel}
-          </Button>
+        <div className="nd-dialog__actions">
           <Button type="button" variant="secondary" onClick={onClose}>
             Cancel
+          </Button>
+          <Button type="submit" disabled={!valid || busy}>
+            {confirmLabel}
           </Button>
         </div>
       </form>

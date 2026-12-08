@@ -156,7 +156,6 @@ export function FieldsTab() {
         <AddInline
           label="Add field"
           nameLabel="Field"
-          variant="primary"
           onAdd={(name) => {
             const result = addField(def, name);
             apply(() => result.definition);
@@ -277,7 +276,7 @@ export function RolesTab() {
                             )
                           }
                         >
-                          <option value="">–</option>
+                          <option value="">None</option>
                           {RACI_LETTERS.map((l) => (
                             <option key={l} value={l}>
                               {l}

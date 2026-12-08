@@ -219,7 +219,7 @@ function AcceptForm({
           required
         />
       )}
-      <div className={styles.actions}>
+      <div className="nd-dialog__actions">
         <Button variant="secondary" onClick={onClose}>
           Cancel
         </Button>
@@ -269,7 +269,7 @@ function DeclineForm({
         onChange={(e) => setReason(e.target.value)}
         required
       />
-      <div className={styles.actions}>
+      <div className="nd-dialog__actions">
         <Button variant="secondary" onClick={onClose}>
           Cancel
         </Button>

@@ -174,7 +174,7 @@ export function MigrateDialog({
                 open checkpoint closes.
               </p>
             )}
-            <div className={styles.actions}>
+            <div className="nd-dialog__actions">
               <Button onClick={finish}>Close</Button>
             </div>
           </>
@@ -217,12 +217,12 @@ export function MigrateDialog({
                 />
               )}
               <StatusBanner variant="error" message={error} />
-              <div className={styles.actions}>
-                <Button onClick={() => void migrate()} disabled={!canMigrate}>
-                  Move projects
-                </Button>
+              <div className="nd-dialog__actions">
                 <Button variant="secondary" onClick={finish}>
                   Cancel
+                </Button>
+                <Button onClick={() => void migrate()} disabled={!canMigrate}>
+                  Move projects
                 </Button>
               </div>
             </>

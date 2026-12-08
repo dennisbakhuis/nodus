@@ -201,7 +201,7 @@ export function proposalOutcome(proposal: Proposal): {
   ].filter((id): id is string => Boolean(id));
   switch (proposal.status) {
     case "accepted":
-      return { tone: "success", text: "Accepted · became", projects };
+      return { tone: "success", text: "Accepted, became", projects };
     case "declined":
       return {
         tone: "warning",

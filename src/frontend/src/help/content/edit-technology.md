@@ -94,7 +94,7 @@ AI ▸ Agentic AI*). This is a taxonomy for finding and filtering — it never m
 the dot. A technology has **exactly one** parent; if it seems to need two, see
 **Relations** below. The parent picker is split into **Groups** (pure labels), **Technology
 groups** (technologies that already have children), and **Technologies**. Pick a
-parent, or **— None —** for top level; a node's own descendants are hidden so you
+parent, or **None** for top level; a node's own descendants are hidden so you
 can't create a loop. To restructure many at once, use **Manage ▸ Groups**.
 
 ## Relations

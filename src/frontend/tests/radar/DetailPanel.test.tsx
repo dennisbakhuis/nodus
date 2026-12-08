@@ -212,6 +212,6 @@ describe("DetailPanel", () => {
     expect(writeText).toHaveBeenCalledWith(
       `${window.location.origin}/radar/${sampleEntry.slug}`
     );
-    await screen.findByText("✓ Copied");
+    await screen.findByText("Copied");
   });
 });

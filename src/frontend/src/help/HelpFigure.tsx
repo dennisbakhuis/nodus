@@ -16,7 +16,7 @@ const figureStyle = {
 
 const captionStyle = {
   fontSize: "var(--font-size-sm)",
-  color: "var(--color-muted-text)",
+  color: "var(--neutral-ink-muted)",
   lineHeight: 1.4,
 } as const;
 
@@ -36,7 +36,7 @@ export function HelpFigure({ src, alt }: { src: string; alt?: string }) {
         role="note"
         style={{
           ...captionStyle,
-          border: "1px dashed var(--color-border)",
+          border: "1px dashed var(--neutral-control-border)",
           borderRadius: "var(--radius-md)",
           padding: "var(--space-2) var(--space-3)",
         }}
@@ -59,7 +59,7 @@ export function HelpFigure({ src, alt }: { src: string; alt?: string }) {
           role="note"
           style={{
             ...captionStyle,
-            border: "1px dashed var(--color-border)",
+            border: "1px dashed var(--neutral-control-border)",
             borderRadius: "var(--radius-md)",
             padding: "var(--space-3)",
             margin: 0,

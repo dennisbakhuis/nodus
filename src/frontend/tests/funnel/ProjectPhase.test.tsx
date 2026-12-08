@@ -53,7 +53,7 @@ describe("ProjectPhaseSection blocks", () => {
     expect(screen.queryByText(/step\(s\)/)).toBeNull();
   });
 
-  it("gives only the next checkpoint a filled button", () => {
+  it("marks only the next checkpoint and leaves the filled button to the next step block", () => {
     const second: CheckpointView = {
       ...teamCheckpoint,
       key: "second",
@@ -62,9 +62,11 @@ describe("ProjectPhaseSection blocks", () => {
     renderSection([teamCheckpoint, second]);
     const buttons = screen.getAllByRole("button", { name: "Record result" });
     expect(buttons).toHaveLength(2);
-    expect(buttons[0]!.getAttribute("style")).not.toBe(
-      buttons[1]!.getAttribute("style"),
-    );
+    for (const button of buttons) {
+      expect(button).toHaveClass("nd-btn--secondary");
+    }
+    expect(buttons[0]!.closest("[data-next]")).not.toBeNull();
+    expect(buttons[1]!.closest("[data-next]")).toBeNull();
   });
 
   it("collapses a passed checkpoint to one line and shows it on request", () => {

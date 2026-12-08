@@ -4,7 +4,7 @@
   min-height: 0;
   height: 100%;
   overflow: hidden;
-  background: var(--color-page-background);
+  background: var(--neutral-page);
   font-family: var(--font-family);
 }
 

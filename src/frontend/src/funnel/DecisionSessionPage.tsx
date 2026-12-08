@@ -5,6 +5,7 @@ import { closeSession, getSession } from "../api/decisions";
 import { getProject, recordCheckpointDecision } from "../api/funnel";
 import { Button } from "../shared/Button";
 import { EmptyState } from "../shared/EmptyState";
+import { Icon } from "../shared/Icon";
 import { LoadingState } from "../shared/LoadingState";
 import { Modal } from "../shared/Modal";
 import { AttemptEvidence } from "./AttemptEvidence";
@@ -217,32 +218,43 @@ export default function DecisionSessionPage() {
   return (
     <div className={styles.page}>
       <div className={styles.topBar}>
-        <Link to={funnelViewPath("decisions")}>Decisions</Link>
+        <Link to={funnelViewPath("decisions")} className={styles.back}>
+          <Icon name="arrow-left" size={14} />
+          Decisions
+        </Link>
         <h1 className={styles.topTitle}>{session.title}</h1>
         <span className={styles.progress}>
-          {formatDate(session.held_on)} · {session.team.name}
+          {formatDate(session.held_on)}, {session.team.name}
         </span>
         <span className={styles.progress} role="status">
           {decidedCount} of {items.length} decided
         </span>
         <div className={styles.nav}>
-          <Button
-            size="sm"
-            variant="secondary"
+          <button
+            type="button"
+            className="nd-icon-btn"
+            aria-label="Previous"
+            title="Previous"
             disabled={index === 0}
             onClick={() => go(-1)}
           >
-            Previous
-          </Button>
-          <Button
-            size="sm"
-            variant="secondary"
+            <Icon name="chevron-left" />
+          </button>
+          <button
+            type="button"
+            className="nd-icon-btn"
+            aria-label="Next"
+            title="Next"
             disabled={index >= items.length - 1}
             onClick={() => go(1)}
           >
-            Next
-          </Button>
-          <Button size="sm" onClick={() => setSummaryOpen(true)}>
+            <Icon name="chevron-right" />
+          </button>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => setSummaryOpen(true)}
+          >
             {isOpen ? "Close session" : "Summary"}
           </Button>
         </div>
@@ -277,11 +289,13 @@ export default function DecisionSessionPage() {
                       {item.attempt.project.title}
                     </span>
                     {isDecided(item) ? (
-                      <span className={styles.agendaResult}>
+                      <span className="nd-status" data-tone="success">
                         {item.attempt.decision?.outcome_label ?? "Decided"}
                       </span>
                     ) : skipped.has(item.attempt.id) ? (
-                      <span className={styles.muted}>Skipped</span>
+                      <span className="nd-status" data-tone="quiet">
+                        Skipped
+                      </span>
                     ) : null}
                   </button>
                 </li>
@@ -292,18 +306,21 @@ export default function DecisionSessionPage() {
           {current && attempt && (
             <main className={styles.item} aria-label="Agenda item">
               <div className={styles.itemHeader}>
-                <span className={styles.muted}>
+                <span className={styles.itemId}>
                   {attempt.project.identifier}
                 </span>
                 <h2 className={styles.itemTitle}>{attempt.project.title}</h2>
-                <Link to={projectPath(attempt.project.identifier)}>
+                <Link
+                  to={projectPath(attempt.project.identifier)}
+                  className={styles.itemLink}
+                >
                   Open project
                 </Link>
               </div>
-              <p className={styles.muted}>
-                {attempt.checkpoint_label} · {attempt.project.phase_label}
+              <p className={styles.itemMeta}>
+                {attempt.checkpoint_label}, {attempt.project.phase_label}
                 {attempt.paired_with.length > 0 &&
-                  ` · paired with ${attempt.paired_with.join(", ")}`}
+                  `, paired with ${attempt.paired_with.join(", ")}`}
               </p>
               <AttemptEvidence attempt={attempt} />
               {notice && (
@@ -313,7 +330,9 @@ export default function DecisionSessionPage() {
               )}
               {attempt.decision ? (
                 <section className={styles.decided} aria-label="Decision">
-                  <strong>{attempt.decision.outcome_label ?? "Decided"}</strong>{" "}
+                  <strong className={styles.decidedOutcome}>
+                    {attempt.decision.outcome_label ?? "Decided"}
+                  </strong>{" "}
                   <span className={styles.muted}>
                     {attempt.decision.decided_by_name &&
                       `by ${attempt.decision.decided_by_name} `}
@@ -383,7 +402,14 @@ export default function DecisionSessionPage() {
             </p>
           )}
           <ErrorNote message={closeError} />
-          <div className={styles.row}>
+          <div className="nd-dialog__actions">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => setSummaryOpen(false)}
+            >
+              Back to the meeting
+            </Button>
             <Button
               type="button"
               variant="secondary"
@@ -400,13 +426,6 @@ export default function DecisionSessionPage() {
                 Confirm close
               </Button>
             )}
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => setSummaryOpen(false)}
-            >
-              Back to the meeting
-            </Button>
           </div>
         </div>
       </Modal>

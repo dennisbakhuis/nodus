@@ -99,23 +99,22 @@ const LEAF_LABEL_MIN_ZOOM = 0.45;
 
 const CANVAS_CSS = `
 .tree-node { cursor: pointer; }
-.tree-node__mark {
-  transform-box: fill-box;
-  transform-origin: center;
-  transition: transform 120ms ease;
-}
+.tree-node__halo { opacity: 0; }
+.tree-node:hover .tree-node__halo,
+.tree-node:focus-visible .tree-node__halo { opacity: 0.2; }
+.tree-node:hover .tree-node__label,
+.tree-node[data-selected="true"] .tree-node__label { font-weight: 600; }
+.tree-node__disclosure:hover circle { fill: var(--neutral-tint); }
 /* Chrome paints its 5px UA outline on a focusable SVG group for plain :focus,
    not :focus-visible, so a click leaves a slab around the node. Suppress that
    and put a real indicator back for keyboard focus only. */
 .tree-node:focus { outline: none; }
 .tree-node:focus-visible {
-  outline: 2px solid var(--color-focus-ring);
+  outline: 2px solid var(--brand-link);
   outline-offset: 2px;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .tree-node:hover .tree-node__mark,
-  .tree-node:focus-visible .tree-node__mark { transform: scale(1.2); }
-  .tree-node, .tree-link { transition: opacity 160ms ease; }
+  .tree-node, .tree-link, .tree-node__halo { transition: opacity 160ms ease; }
 }
 [data-emphasis="dim"] { opacity: 0.18; }
 svg[data-zoom-band="far"] .tree-node[data-kind="technology"] .tree-node__label {
@@ -318,7 +317,7 @@ export function TreeView({
         flex: 1,
         position: "relative",
         overflow: "hidden",
-        background: "var(--color-page-background)",
+        background: "var(--data-radar-surface)",
         cursor: isDragging ? "grabbing" : picking ? "crosshair" : "default",
       }}
     >
@@ -335,27 +334,21 @@ export function TreeView({
             alignItems: "center",
             gap: "var(--space-2)",
             padding: "6px 8px 6px 12px",
-            borderRadius: 999,
-            background: "var(--color-brand-dark-blue)",
-            color: "var(--color-white)",
+            border: "1px solid var(--neutral-hairline)",
+            borderRadius: "var(--radius-lg)",
+            background: "var(--surface-float)",
+            color: "var(--neutral-ink)",
             fontFamily: "var(--font-family)",
-            fontSize: "var(--font-size-xs)",
-            boxShadow: "var(--shadow-md)",
+            fontSize: "var(--font-size-sm)",
+            boxShadow: "var(--shadow-float)",
           }}
         >
           Click a node to focus the tree on it
           <button
             type="button"
             onClick={() => onPickingChange?.(false)}
-            style={{
-              border: "1px solid rgba(255,255,255,0.5)",
-              borderRadius: 999,
-              background: "transparent",
-              color: "inherit",
-              font: "inherit",
-              padding: "1px 8px",
-              cursor: "pointer",
-            }}
+            className="nd-tag"
+            style={{ cursor: "pointer", font: "inherit" }}
           >
             Esc
           </button>
@@ -398,7 +391,7 @@ export function TreeView({
             y={backdrop.y}
             width={backdrop.width}
             height={backdrop.height}
-            fill="var(--color-page-background)"
+            fill="var(--data-radar-surface)"
           />
 
           {/* Column lanes are deliberately taller than the content, so they
@@ -406,7 +399,7 @@ export function TreeView({
               zoom out to frame the lanes rather than the tree. */}
           {layout.shape === "columns" && (
             <g>
-              {layout.columns.map((column, index) => (
+              {layout.columns.map((column) => (
                 <rect
                   key={`lane-${column.level}`}
                   x={column.x - column.width / 2}
@@ -422,12 +415,13 @@ export function TreeView({
                     column.level,
                     layout.linkPalette,
                   )}
+                  data-column-mark={
+                    layout.linkPalette === "depth" ? "" : undefined
+                  }
                   fill={
                     layout.linkPalette === "relation" && column.level === 0
-                      ? "color-mix(in srgb, var(--color-brand-orange) 7%, var(--color-white))"
-                      : index % 2 === 0
-                        ? "var(--color-white)"
-                        : "var(--color-page-background)"
+                      ? "var(--neutral-tint)"
+                      : "var(--data-radar-surface)"
                   }
                 />
               ))}
@@ -438,8 +432,9 @@ export function TreeView({
                   x2={column.x + column.width / 2}
                   y1={laneTop}
                   y2={laneBottom}
-                  stroke="var(--color-border)"
+                  stroke="var(--data-radar-leader)"
                   strokeWidth={1}
+                  vectorEffect="non-scaling-stroke"
                 />
               ))}
             </g>
@@ -452,16 +447,12 @@ export function TreeView({
                 two rings, which centres each generation in its own band. */}
             {layout.shape === "radial" && (
               <g>
-                {[...layout.rings].reverse().map((ring, index) => (
+                {[...layout.rings].reverse().map((ring) => (
                   <circle
                     key={`band-${ring.level}`}
                     r={ring.radius + RING_STEP / 2}
-                    fill={
-                      index % 2 === 0
-                        ? "var(--color-white)"
-                        : "var(--color-page-background)"
-                    }
-                    stroke="var(--color-border)"
+                    fill="var(--data-radar-surface)"
+                    stroke="var(--data-radar-leader)"
                     strokeWidth={1}
                   />
                 ))}
@@ -471,12 +462,11 @@ export function TreeView({
                     x={0}
                     y={-ring.radius - RING_STEP / 2 + 16}
                     textAnchor="middle"
-                    fontSize={11}
-                    fontWeight="var(--font-weight-bold)"
-                    letterSpacing="0.08em"
-                    fill="var(--color-muted-text)"
+                    fontSize={12}
+                    fontWeight="var(--font-weight-medium)"
+                    fill="var(--data-radar-ring-label)"
                     paintOrder="stroke"
-                    stroke="var(--color-white)"
+                    stroke="var(--data-radar-surface)"
                     strokeWidth={3}
                     strokeLinejoin="round"
                   >
@@ -490,9 +480,10 @@ export function TreeView({
               {layout.links.map((edge) => {
                 const key = `${edge.from}-${edge.to}-${edge.kind}`;
                 const stroke = STROKE_BY_KIND[edge.kind];
-                const depthTint = `color-mix(in srgb, ${groupDepthColor(
-                  Math.abs(edge.sourceLevel),
-                )} 55%, var(--color-white))`;
+                const depthTint =
+                  edge.targetKind === "technology"
+                    ? "var(--data-radar-line)"
+                    : "var(--data-radar-line-strong)";
                 // A forward link always steps exactly one generation in the
                 // direction the layout already reads, so an arrowhead on it is
                 // 300 repetitions of what the columns say. Back edges are the
@@ -516,7 +507,7 @@ export function TreeView({
                         ? 1.25
                         : edge.targetKind === "technology"
                           ? 1.25
-                          : 2
+                          : 1.5
                     }
                     strokeDasharray={dash}
                     strokeLinecap={edge.back ? "round" : undefined}
@@ -586,9 +577,8 @@ export function TreeView({
             height: 30,
             pointerEvents: "none",
             overflow: "hidden",
-            background: "var(--color-white)",
-            borderBottom: "1px solid var(--color-border)",
-            boxShadow: "var(--shadow-sm)",
+            background: "var(--data-radar-surface)",
+            borderBottom: "1px solid var(--neutral-hairline)",
           }}
         >
           {layout.columns.map((column) => (
@@ -604,19 +594,25 @@ export function TreeView({
                 whiteSpace: "nowrap",
                 overflow: "hidden",
                 textOverflow: "ellipsis",
-                fontSize: "11px",
-                fontWeight: "var(--font-weight-bold)",
-                letterSpacing: "0.08em",
-                textTransform: "uppercase",
-                color: "var(--color-muted-text)",
+                fontSize: "var(--font-size-xs)",
+                fontWeight: "var(--font-weight-medium)",
+                lineHeight: "18px",
+                color: "var(--data-radar-ring-label)",
                 fontFamily: "var(--font-family)",
-                paddingBottom: 5,
-                borderBottom: `2px solid ${columnAccent(
-                  column.level,
-                  layout.linkPalette,
-                )}`,
               }}
             >
+              {layout.linkPalette === "depth" && (
+                <span
+                  style={{
+                    display: "inline-block",
+                    width: 8,
+                    height: 8,
+                    marginRight: 6,
+                    borderRadius: "50%",
+                    background: columnAccent(column.level, layout.linkPalette),
+                  }}
+                />
+              )}
               {column.label}
             </div>
           ))}
@@ -709,9 +705,7 @@ function ColumnResizeHandle({
         cursor: "col-resize",
         pointerEvents: "auto",
         touchAction: "none",
-        background: active
-          ? "color-mix(in srgb, var(--color-brand-blue) 35%, transparent)"
-          : "transparent",
+        background: active ? "var(--brand-primary-soft)" : "transparent",
       }}
     />
   );
@@ -763,6 +757,7 @@ function TreeNodeMark({
     Math.round((HIT_HALF_W * laneWidth) / COLUMN_W),
   );
   const outer = mark.outerRadius ?? mark.radius;
+  const stateColor = node.entry ? theme.dot : accent;
   const radial = node.angle !== undefined;
   const flip = radial && node.angle! > Math.PI;
   // Only leaves get a caption rotated onto their own radius. A parent labelled
@@ -787,25 +782,21 @@ function TreeNodeMark({
         radialLeaf ? (flip ? "end" : "start") : radial ? parentAnchor : "middle"
       }
       dominantBaseline={radial ? "middle" : undefined}
-      fontSize={node.kind === "technology" ? 12 : 12.5}
+      fontSize={node.kind === "technology" ? 12 : 13}
       fontWeight={
-        mark.bold ? "var(--font-weight-bold)" : "var(--font-weight-regular)"
+        mark.bold ? "var(--font-weight-semibold)" : "var(--font-weight-regular)"
       }
       fill={
         node.kind === "labelGroup"
-          ? "var(--color-muted-text)"
-          : "var(--color-dark-text)"
+          ? "var(--data-radar-ring-label)"
+          : "var(--data-radar-label)"
       }
       // A cheap fill/stroke reorder rather than a filter: the caption keeps its
       // own ground where a link passes beneath it, at no compositing cost.
       paintOrder="stroke"
-      stroke="var(--color-white)"
+      stroke="var(--data-radar-surface)"
       strokeWidth={3}
       strokeLinejoin="round"
-      style={{
-        textTransform: node.kind === "labelGroup" ? "uppercase" : "none",
-        letterSpacing: node.kind === "labelGroup" ? "0.04em" : "normal",
-      }}
     >
       <title>{node.name}</title>
       {truncateLabel(node.name, laneWidth)}
@@ -818,6 +809,7 @@ function TreeNodeMark({
       data-topic-id={node.topicId}
       data-kind={node.kind}
       data-emphasis={emphasis}
+      data-selected={selected || anchored ? "true" : undefined}
       transform={`translate(${node.x}, ${node.y})`}
       opacity={node.connector ? 0.45 : 1}
       tabIndex={0}
@@ -894,17 +886,17 @@ function TreeNodeMark({
           <title>{node.collapsed ? "Unfold branch" : "Fold branch"}</title>
           <circle
             r={8}
-            fill="var(--color-white)"
-            stroke={accent}
-            strokeWidth={1.5}
+            fill="var(--data-radar-surface)"
+            stroke="var(--data-radar-line-strong)"
+            strokeWidth={1}
           />
           <line
             x1={-3.5}
             x2={3.5}
             y1={0}
             y2={0}
-            stroke={accent}
-            strokeWidth={1.75}
+            stroke="var(--data-radar-ring-label)"
+            strokeWidth={1.5}
             strokeLinecap="round"
           />
           {node.collapsed && (
@@ -913,43 +905,30 @@ function TreeNodeMark({
               x2={0}
               y1={-3.5}
               y2={3.5}
-              stroke={accent}
-              strokeWidth={1.75}
+              stroke="var(--data-radar-ring-label)"
+              strokeWidth={1.5}
               strokeLinecap="round"
             />
           )}
         </g>
       )}
 
+      <circle className="tree-node__halo" r={outer + 5} fill={stateColor} />
       {anchored && (
-        <>
-          <circle
-            r={mark.radius + 11}
-            fill="var(--color-brand-orange)"
-            fillOpacity={0.14}
-          />
-          <circle
-            r={mark.radius + 7}
-            fill="none"
-            stroke="var(--color-brand-orange)"
-            strokeWidth={2}
-          />
-        </>
+        <circle
+          r={outer + 5.5}
+          fill="none"
+          stroke="var(--data-radar-label)"
+          strokeWidth={1.5}
+        />
       )}
       {selected && !anchored && (
-        <>
-          <circle
-            r={mark.radius + 9}
-            fill="var(--color-brand-bright-blue)"
-            fillOpacity={0.14}
-          />
-          <circle
-            r={mark.radius + 5}
-            fill="none"
-            stroke="var(--color-brand-bright-blue)"
-            strokeWidth={2}
-          />
-        </>
+        <circle
+          r={outer + 4}
+          fill="none"
+          stroke={stateColor}
+          strokeWidth={1.25}
+        />
       )}
 
       <g className="tree-node__mark">
@@ -972,7 +951,7 @@ function TreeNodeMark({
             width={mark.radius * 2}
             height={mark.radius * 2}
             rx={2}
-            fill={`color-mix(in srgb, ${accent} 12%, var(--color-white))`}
+            fill={`color-mix(in srgb, ${accent} 12%, var(--data-radar-surface))`}
             stroke={accent}
             strokeWidth={1.5}
             strokeDasharray="3,2"
@@ -980,7 +959,7 @@ function TreeNodeMark({
         ) : (
           <>
             {/* Separates the dot from any link running beneath it. */}
-            <circle r={mark.radius + 2.5} fill="var(--color-white)" />
+            <circle r={mark.radius + 2.5} fill="var(--data-radar-surface)" />
             <circle
               r={mark.radius}
               fill={node.entry ? theme.dot : "transparent"}

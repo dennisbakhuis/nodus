@@ -99,7 +99,9 @@ export function DecisionsView() {
     <FunnelView title="Decisions">
       <div className={styles.stack}>
         {nothingWaits && (
-          <p className={styles.allClear}>Nothing is waiting for a decision.</p>
+          <p className={`nd-empty nd-empty--inline ${styles.allClear}`}>
+            Nothing is waiting for a decision.
+          </p>
         )}
 
         {reviews.length > 0 && (
@@ -146,7 +148,11 @@ export function DecisionsView() {
             count={sessionRows.length}
             actions={
               canCreate && (
-                <Button size="sm" onClick={() => setCreating(true)}>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => setCreating(true)}
+                >
                   New session
                 </Button>
               )
@@ -163,11 +169,14 @@ export function DecisionsView() {
                     {s.title}
                   </Link>
                   <span>{formatDate(s.held_on)}</span>
-                  <span className={styles.muted}>{s.team.name}</span>
-                  <span className={styles.muted}>
+                  <span>{s.team.name}</span>
+                  <span>
                     {s.decided_count} of {s.item_count} decided
                   </span>
-                  <span className={styles.muted}>
+                  <span
+                    className={`nd-status ${styles.sessionState}`}
+                    data-tone={s.closed_at ? "quiet" : "info"}
+                  >
                     {s.closed_at ? "Closed" : "Open"}
                   </span>
                 </li>

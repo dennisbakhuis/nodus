@@ -673,7 +673,7 @@ export function Sidebar({
                 <div
                   style={{
                     fontSize: "var(--font-size-xs)",
-                    color: "var(--color-dark-text)",
+                    color: "var(--neutral-ink)",
                     padding: "2px 0",
                   }}
                 >
@@ -704,7 +704,7 @@ export function Sidebar({
                         : "var(--neutral-page)",
                       color: focusPicking
                         ? "var(--color-white)"
-                        : "var(--color-dark-text)",
+                        : "var(--neutral-ink)",
                       fontFamily: "var(--font-family)",
                       fontSize: "var(--font-size-xs)",
                       cursor: "pointer",
@@ -715,7 +715,7 @@ export function Sidebar({
                   <div
                     style={{
                       fontSize: "var(--font-size-xs)",
-                      color: "var(--color-muted-text)",
+                      color: "var(--neutral-ink-muted)",
                       padding: "3px 0 0",
                       lineHeight: 1.4,
                     }}
@@ -839,8 +839,8 @@ export function Sidebar({
                 style={{
                   fontSize: "var(--font-size-xs)",
                   color: anchorName
-                    ? "var(--color-dark-text)"
-                    : "var(--color-muted-text)",
+                    ? "var(--neutral-ink)"
+                    : "var(--neutral-ink-muted)",
                   padding: "2px 0",
                 }}
               >
@@ -973,11 +973,7 @@ export function Sidebar({
                 active={filters.visibility === v}
                 onClick={() => onFiltersChange({ ...filters, visibility: v })}
                 label={
-                  v === "all"
-                    ? "All"
-                    : v === "public"
-                      ? "🌐 Public"
-                      : "🔒 Private"
+                  v === "all" ? "All" : v === "public" ? "Public" : "Private"
                 }
               />
             ))}
@@ -1225,7 +1221,7 @@ export function Sidebar({
         <div
           style={{
             fontSize: "var(--font-size-sm)",
-            color: "var(--color-muted-text)",
+            color: "var(--neutral-ink-muted)",
             fontStyle: "italic",
             padding: "2px 0",
           }}
@@ -1264,7 +1260,7 @@ export function Sidebar({
               alignItems: "center",
               gap: 6,
               fontSize: "var(--font-size-sm)",
-              color: "var(--color-dark-text)",
+              color: "var(--neutral-ink)",
               cursor: "pointer",
             }}
           >
@@ -1394,7 +1390,7 @@ function TriStateChip({
         style={{
           color:
             value === null
-              ? "var(--color-muted-text)"
+              ? "var(--neutral-ink-muted)"
               : "var(--color-link-text)",
         }}
       >
@@ -1534,7 +1530,7 @@ function ZoomRow({
             top: "50%",
             transform: "translateY(-50%)",
             fontSize: "11px",
-            color: "var(--color-muted-text)",
+            color: "var(--neutral-ink-muted)",
             pointerEvents: "none",
           }}
         >
@@ -1616,7 +1612,7 @@ function LevelSlider({
         style={{
           fontSize: "var(--font-size-xs)",
           fontWeight: "var(--font-weight-medium)",
-          color: "var(--color-dark-text)",
+          color: "var(--neutral-ink)",
         }}
       >
         {readout}
@@ -1746,7 +1742,7 @@ function PersonFilter({
           padding: "0 10px",
           border: "1px solid var(--color-rule-control)",
           borderRadius: "var(--radius-md)",
-          color: "var(--color-dark-text)",
+          color: "var(--neutral-ink)",
         }}
       />
       {selected.length > 0 && (
@@ -1782,14 +1778,14 @@ function PersonFilter({
                   fontSize: 11,
                   cursor: "pointer",
                   borderRadius: 4,
-                  color: "var(--color-dark-text)",
+                  color: "var(--neutral-ink)",
                 }}
               >
                 {p.full_name}
                 {p.company && (
                   <span
                     style={{
-                      color: "var(--color-muted-text)",
+                      color: "var(--neutral-ink-muted)",
                       marginLeft: 4,
                     }}
                   >
@@ -1915,7 +1911,7 @@ function SegmentAdminPanel({
 
   if (loading) {
     return (
-      <div style={{ fontSize: 11, color: "var(--color-muted-text)" }}>
+      <div style={{ fontSize: 11, color: "var(--neutral-ink-muted)" }}>
         Loading…
       </div>
     );
@@ -2106,6 +2102,6 @@ const btnArrow: React.CSSProperties = {
   padding: "1px 4px",
   fontSize: 11,
   cursor: "pointer",
-  color: "var(--color-dark-text)",
+  color: "var(--neutral-ink)",
   fontFamily: "var(--font-family)",
 };

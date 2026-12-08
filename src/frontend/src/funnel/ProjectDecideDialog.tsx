@@ -48,7 +48,14 @@ export function ProjectDecideDialog({
     >
       <div className={styles.form}>
         <AttemptEvidence attempt={attempt} />
-        <hr style={{ width: "100%" }} />
+        <hr
+          style={{
+            width: "100%",
+            margin: 0,
+            border: "none",
+            borderTop: "var(--rule)",
+          }}
+        />
         <DecisionForm
           attemptId={attempt.id}
           outcomes={checkpoint.outcomes}

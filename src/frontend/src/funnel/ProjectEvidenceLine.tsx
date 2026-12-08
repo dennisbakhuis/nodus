@@ -68,9 +68,9 @@ export function ProjectEvidenceLine({ technologyId }: Props) {
               </a>{" "}
               {p.title}
               <p className={styles.meta}>
-                {p.phase_label} · {PROJECT_STATUS_LABELS[p.status] ?? p.status}
+                {p.phase_label}, {PROJECT_STATUS_LABELS[p.status] ?? p.status}
                 {p.last_decision?.outcome_label
-                  ? ` · Last decision: ${p.last_decision.outcome_label}${
+                  ? `. Last decision: ${p.last_decision.outcome_label}${
                       p.last_decision.checkpoint_label
                         ? ` at ${p.last_decision.checkpoint_label}`
                         : ""

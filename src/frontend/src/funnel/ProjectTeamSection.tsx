@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "../shared/Button";
+import { Icon } from "../shared/Icon";
 import {
   ErrorNote,
   SectionCard,
@@ -15,7 +16,6 @@ import {
   searchPersonOptions,
   transferProjectOwner,
 } from "../api/funnel";
-import { Chip } from "./Chip";
 import { ProjectAddReveal } from "./ProjectAddReveal";
 import styles from "./ProjectPage.module.css";
 import lower from "./ProjectLower.module.css";
@@ -150,8 +150,8 @@ function PersonChip({
     <li className={lower.person}>
       <span className={lower.personName}>{name}</span>
       {badge && (
-        <span title="RACI letter in the current phase">
-          <Chip tone="info">{badge}</Chip>
+        <span className="nd-tag" title="RACI letter in the current phase">
+          {badge}
         </span>
       )}
       {children}
@@ -171,13 +171,13 @@ function RemoveButton({
   return (
     <button
       type="button"
-      className={lower.personAction}
+      className={`${lower.personAction} ${lower.personRemove}`}
       aria-label={label}
       title={label}
       disabled={disabled}
       onClick={onClick}
     >
-      <span aria-hidden="true">×</span>
+      <Icon name="close" size={12} />
     </button>
   );
 }
@@ -335,7 +335,7 @@ export function ProjectTeamSection({ detail, apply }: SectionProps) {
                 <>
                   <select
                     aria-label="Role"
-                    className={styles.input}
+                    className="nd-input nd-input--md"
                     style={{ width: 200 }}
                     value={chosenRole}
                     onChange={(e) => setRoleKey(e.target.value)}

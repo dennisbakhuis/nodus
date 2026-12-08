@@ -26,7 +26,7 @@ export function PhaseChip({ index, label, total }: Props) {
       data-phase={step}
       title={total ? `Phase ${index + 1} of ${total}` : undefined}
     >
-      {index + 1} · {label}
+      {index + 1} {label}
     </span>
   );
 }

@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "../shared/Button";
+import { Icon } from "../shared/Icon";
 import { RingBadge } from "../shared/RingBadge";
 import { DetailPanel } from "../radar/DetailPanel";
 import { ALL_REGISTRY_STATUSES } from "../radar/filterParams";
@@ -115,12 +116,8 @@ function TechnologyRow({
         <ErrorNote message={error} />
       </div>
       {canEdit && !editing && (
-        <div className={styles.row}>
-          <Button
-            size="xs"
-            variant="secondary"
-            onClick={() => setEditing(true)}
-          >
+        <div className={lower.rowActions}>
+          <Button size="xs" variant="ghost" onClick={() => setEditing(true)}>
             Edit relevance
           </Button>
           <Button
@@ -192,7 +189,7 @@ function OtherLinks({
               {canEdit && (
                 <button
                   type="button"
-                  className={lower.personAction}
+                  className={`${lower.personAction} ${lower.personRemove}`}
                   disabled={busy}
                   aria-label={`Remove link ${l.label}`}
                   title={`Remove link ${l.label}`}
@@ -202,7 +199,7 @@ function OtherLinks({
                     )
                   }
                 >
-                  <span aria-hidden="true">×</span>
+                  <Icon name="close" size={12} />
                 </button>
               )}
             </li>
@@ -289,10 +286,10 @@ function Relations({
             <li key={r.id} className={lower.entry}>
               <div className={lower.entryMain}>
                 <div className={lower.entryTitle}>
-                  <Chip tone="neutral">
+                  <span className="nd-tag">
                     {RELATION_KIND_LABELS[r.kind]}
                     {r.direction === "incoming" ? " (incoming)" : ""}
-                  </Chip>
+                  </span>
                   <Link to={projectPath(r.other.identifier)}>
                     {r.other.identifier} {r.other.title}
                   </Link>
@@ -329,7 +326,7 @@ function Relations({
             >
               <select
                 aria-label="Relation kind"
-                className={styles.input}
+                className="nd-input nd-input--md"
                 style={{ width: 160 }}
                 value={kind}
                 onChange={(e) => setKind(e.target.value as RelationKind)}

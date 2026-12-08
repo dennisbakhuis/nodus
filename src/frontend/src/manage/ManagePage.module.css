@@ -1,5 +1,81 @@
+/* The frame every Manage page shares: the shell, the navigation, and the
+ * page recipe (title, lead, sections on hairlines, tables on the page). */
+
+.shell {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+  background: var(--neutral-page);
+}
+
+.main {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  padding: var(--space-6) var(--space-8) var(--space-12);
+  color: var(--neutral-ink);
+}
+
+/* === Navigation === */
+
+.nav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.navGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.navHeading {
+  margin-bottom: var(--space-1);
+  font-size: var(--type-label);
+  font-weight: var(--font-weight-semibold);
+  line-height: 20px;
+  color: var(--neutral-ink-muted);
+}
+
+.navLink {
+  display: flex;
+  align-items: center;
+  min-height: var(--control-sm);
+  margin: 0 calc(var(--space-2) * -1);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-md);
+  color: var(--neutral-ink);
+  font-size: var(--type-body);
+  text-decoration: none;
+  transition: background-color var(--transition-fast);
+}
+
+.navLink:hover {
+  background: var(--neutral-hover);
+  text-decoration: none;
+}
+
+.navLink:active {
+  background: var(--neutral-pressed);
+}
+
+.navLink:focus-visible {
+  outline: 2px solid var(--brand-link);
+  outline-offset: 1px;
+}
+
+.navLink[aria-current="page"],
+.navLink[aria-current="page"]:hover {
+  background: var(--brand-primary-soft);
+  font-weight: var(--font-weight-semibold);
+}
+
+/* === Page === */
+
 .subPage {
-  max-width: 920px;
+  max-width: 1040px;
 }
 
 .header {
@@ -7,134 +83,465 @@
 }
 
 .header h1 {
-  font-size: var(--font-size-detail-h2);
-  font-weight: var(--font-weight-bold);
-  color: var(--color-dark-blue);
-  margin: 0 0 var(--space-2) 0;
+  margin: 0;
+  font-size: var(--type-title);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.15;
+  letter-spacing: -0.012em;
+  color: var(--neutral-ink);
 }
 
 .header p {
-  color: var(--color-muted-text);
-  font-size: var(--font-size-body);
-  margin: 0;
+  max-width: 75ch;
+  margin: var(--space-2) 0 0;
+  color: var(--neutral-ink-muted);
+  font-size: var(--type-body);
+}
+
+/* A title with the page's one filled action on the right. */
+.headerRow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
 }
 
 .section {
-  background: var(--color-white);
-  border: 1px solid rgba(0, 53, 132, 0.1);
-  border-radius: 8px;
-  padding: var(--space-5) var(--space-6);
-  margin-bottom: var(--space-5);
-  box-shadow: var(--shadow-sm);
+  padding: var(--space-5) 0;
+  border-top: 1px solid var(--neutral-hairline);
+}
+
+.sectionHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: var(--control-md);
+  margin-bottom: var(--space-3);
+}
+
+.sectionHead > .sectionTitle {
+  margin: 0;
 }
 
 .sectionTitle {
-  font-size: 16px;
-  font-weight: var(--font-weight-bold);
-  color: var(--color-dark-blue);
   margin: 0 0 var(--space-3) 0;
+  font-size: var(--type-section);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-tight);
+  color: var(--neutral-ink);
 }
 
 .sectionDesc {
-  color: var(--color-muted-text);
-  font-size: var(--font-size-body);
+  max-width: 75ch;
   margin: 0 0 var(--space-4) 0;
+  color: var(--neutral-ink-muted);
+  font-size: var(--type-body);
+}
+
+.hint {
+  max-width: 75ch;
+  margin: 0;
+  color: var(--neutral-ink-muted);
+  font-size: var(--type-label);
 }
 
 .actionsRow {
   display: flex;
-  gap: var(--space-3);
+  gap: var(--space-2);
   align-items: center;
   margin-top: var(--space-4);
   flex-wrap: wrap;
 }
 
-.btnPrimary {
-  background: var(--color-brand-dark-blue);
-  color: var(--color-white);
-  border: none;
-  border-radius: 6px;
-  padding: 8px 14px;
-  font-size: var(--font-size-body);
-  font-weight: var(--font-weight-bold);
-  cursor: pointer;
+/* A form that opens inside a section: a tinted area, not a box. */
+.inlineForm {
+  margin-bottom: var(--space-4);
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--neutral-tint);
 }
 
-.btnPrimary:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.toolbar label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--type-label);
+  color: var(--neutral-ink-muted);
+}
+
+/* === Controls === the shared recipes at the size Manage forms use */
+
+.btnPrimary,
+.btnSecondary,
+.btnDanger {
+  height: var(--control-md);
+  padding: 0 var(--space-4);
+  font-size: var(--type-body);
+}
+
+.btnPrimary {
+  composes: nd-btn nd-btn--primary from global;
 }
 
 .btnSecondary {
-  background: var(--color-white);
-  color: var(--color-brand-dark-blue);
-  border: 1px solid var(--color-brand-dark-blue);
-  border-radius: 6px;
-  padding: 8px 14px;
-  font-size: var(--font-size-body);
-  font-weight: var(--font-weight-bold);
-  cursor: pointer;
+  composes: nd-btn nd-btn--secondary from global;
 }
 
 .btnDanger {
-  background: var(--color-brand-orange);
-  color: var(--color-white);
-  border: none;
-  border-radius: 6px;
-  padding: 8px 14px;
-  font-size: var(--font-size-body);
-  font-weight: var(--font-weight-bold);
-  cursor: pointer;
+  composes: nd-btn nd-btn--secondary from global;
+}
+
+.btnDanger.btnDanger {
+  color: var(--color-danger-text);
+}
+
+.btnSm.btnSm {
+  height: var(--control-sm);
+  padding: 0 var(--space-3);
+  font-size: var(--type-label);
 }
 
 .input {
-  padding: 8px 10px;
-  border: 1px solid var(--color-ring-boundary);
-  border-radius: 4px;
-  font-size: var(--font-size-body);
-  background: var(--color-white);
+  composes: nd-input nd-input--md from global;
+}
+
+select.input {
+  padding-right: var(--space-8);
+}
+
+textarea.input {
+  width: 100%;
+}
+
+.inputSm {
+  composes: nd-input from global;
 }
 
 .statusOk {
-  color: var(--color-brand-green);
-  font-size: var(--font-size-body);
+  color: var(--color-success-text);
+  font-size: var(--type-body);
 }
 
 .statusErr {
-  color: var(--color-brand-orange);
-  font-size: var(--font-size-body);
+  color: var(--color-danger-text);
+  font-size: var(--type-body);
+}
+
+/* === Tables === directly on the page */
+
+.tableWrap {
+  composes: nd-table-wrap from global;
 }
 
 .table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--font-size-body);
+  composes: nd-table from global;
 }
 
-.table th,
-.table td {
-  text-align: left;
-  padding: 10px 12px;
-  border-bottom: 1px solid var(--color-ring-boundary);
+/* The actions of one row: text-level, never a row of boxes. */
+.rowActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1) var(--space-4);
 }
 
-.table th {
-  background: rgba(0, 53, 132, 0.04);
-  color: var(--color-dark-blue);
-  font-weight: var(--font-weight-bold);
+.rowAction {
+  composes: nd-action from global;
+  white-space: nowrap;
+}
+
+.rowAction.rowAction:disabled {
+  color: var(--neutral-ink-faint);
+  cursor: not-allowed;
+  text-decoration: none;
+}
+
+.rowActionDanger {
+  composes: nd-action from global;
+  white-space: nowrap;
+}
+
+.rowActionDanger.rowActionDanger {
+  color: var(--color-danger-text);
+}
+
+.rowActionDanger.rowActionDanger:disabled {
+  color: var(--neutral-ink-faint);
+  cursor: not-allowed;
+  text-decoration: none;
 }
 
 .chip {
-  display: inline-block;
-  padding: 2px 10px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: var(--font-weight-bold);
-  background: rgba(0, 53, 132, 0.08);
-  color: var(--color-dark-blue);
+  composes: nd-tag from global;
 }
 
-.chipMuted {
-  background: rgba(0, 0, 0, 0.06);
-  color: var(--color-muted-text);
+.chipMuted.chipMuted {
+  color: var(--neutral-ink-muted);
+}
+
+.muted {
+  color: var(--neutral-ink-muted);
+}
+
+/* === Forms and dialogs === */
+
+.btnDangerFilled {
+  composes: nd-btn nd-btn--danger from global;
+  height: var(--control-md);
+  padding: 0 var(--space-4);
+  font-size: var(--type-body);
+}
+
+.formGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+
+.spanAll {
+  grid-column: 1 / -1;
+}
+
+.formActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.dialogForm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.dialogForm > p {
+  margin: 0;
+}
+
+.fieldBlock {
+  margin-bottom: var(--space-3);
+}
+
+.checkRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--type-body);
+  color: var(--neutral-ink);
+}
+
+.checkbox {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+
+.choiceList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.linkList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+}
+
+/* Rows to pick from inside a dialog or section: hairlines, action right. */
+.pickList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--neutral-hairline);
+}
+
+.pickList > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--neutral-hairline);
+}
+
+/* An active filter that came from another page, with its remove button. */
+.filterNote {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--type-label);
+  color: var(--neutral-ink);
+}
+
+.filterNote > button {
+  width: 22px;
+  height: 22px;
+}
+
+/* A short form on one line: fields, then its button. */
+.formRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 112px;
+  gap: var(--space-3);
+  align-items: end;
+  max-width: 760px;
+}
+
+.formRow > button {
+  justify-self: start;
+}
+
+.fieldLabel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  font-size: var(--type-label);
+  font-weight: var(--font-weight-medium);
+  line-height: 20px;
+  color: var(--neutral-ink);
+}
+
+.fieldLabel > input,
+.fieldLabel > select,
+.fieldLabel > textarea {
+  width: 100%;
+  font-weight: var(--font-weight-regular);
+}
+
+/* A name in a table that turns into an input when clicked. */
+.nameButton {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--neutral-ink);
+  font-size: var(--type-body);
+  font-weight: var(--font-weight-semibold);
+  text-align: left;
+  cursor: text;
+}
+
+.nameButton:hover {
+  text-decoration: underline;
+  text-decoration-color: var(--neutral-rule-control);
+  text-underline-offset: 3px;
+}
+
+.formRowWide {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 220px auto auto;
+  gap: var(--space-3);
+  align-items: end;
+}
+
+.orderButtons {
+  display: flex;
+  gap: 2px;
+}
+
+.orderButtons > button {
+  width: 26px;
+  height: 26px;
+}
+
+.dialogStack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+  width: 100%;
+}
+
+.dialogStack > :global(.nd-dialog__actions) {
+  margin-top: var(--space-2);
+}
+
+.tagRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.tagRemove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--neutral-ink-muted);
+  cursor: pointer;
+}
+
+.tagRemove:hover {
+  background: var(--neutral-hover);
+  color: var(--neutral-ink);
+}
+
+.pickerWell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--neutral-tint);
+}
+
+.inlineLabel {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--type-label);
+  color: var(--neutral-ink-muted);
+}
+
+/* The section heading already names the table; keep the caption for
+ * assistive technology only. */
+.captionHidden :global(.nd-table) caption {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.table .checkCell {
+  width: 110px;
+  text-align: center;
+}
+
+.table strong {
+  font-weight: var(--font-weight-semibold);
+}
+
+.table code {
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-xs);
 }

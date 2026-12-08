@@ -76,7 +76,7 @@ export function ProjectVersionsPanel({
 
   return (
     <section aria-label="Projects by version">
-      <h3 style={{ margin: "var(--space-4) 0 var(--space-2)" }}>
+      <h3 className={`nd-section-title ${styles.panelTitle}`}>
         Projects by version
       </h3>
       <StatusBanner variant="error" message={error} />

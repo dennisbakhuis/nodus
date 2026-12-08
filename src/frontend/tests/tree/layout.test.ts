@@ -58,9 +58,9 @@ describe("xForLevel", () => {
 
 describe("levelHeaderLabel", () => {
   it("captions the anchor and both directions", () => {
-    expect(levelHeaderLabel(0)).toBe("ANCHOR");
-    expect(levelHeaderLabel(1)).toBe("UPSTREAM · LEVEL +1");
-    expect(levelHeaderLabel(-1)).toBe("DOWNSTREAM · LEVEL -1");
+    expect(levelHeaderLabel(0)).toBe("Anchor");
+    expect(levelHeaderLabel(1)).toBe("Upstream, level +1");
+    expect(levelHeaderLabel(-1)).toBe("Downstream, level -1");
   });
 });
 
@@ -103,7 +103,7 @@ describe("layoutGroupTree", () => {
 
   it("emits one column per occupied depth", () => {
     const { columns } = layoutGroupTree(forest, expanded, NO_FILTER);
-    expect(columns.map((c) => c.label)).toEqual(["LEVEL 1", "LEVEL 2"]);
+    expect(columns.map((c) => c.label)).toEqual(["Level 1", "Level 2"]);
   });
 
   // The forest is laid out under a synthetic root, so d3 puts depth 0 one
@@ -157,9 +157,9 @@ describe("layoutLineage", () => {
       NO_FILTER,
     );
     expect(columns.map((c) => c.label)).toEqual([
-      "UPSTREAM · LEVEL +1",
-      "ANCHOR",
-      "DOWNSTREAM · LEVEL -1",
+      "Upstream, level +1",
+      "Anchor",
+      "Downstream, level -1",
     ]);
     expect(columns[0]!.x).toBeLessThan(columns[2]!.x);
   });

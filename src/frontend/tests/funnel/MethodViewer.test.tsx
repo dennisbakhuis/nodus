@@ -191,7 +191,7 @@ describe("MethodViewer", () => {
     render(<MethodViewer definition={definition} />);
     const backings = screen.getAllByTestId("edge-label-backing");
     expect(backings.length).toBeGreaterThan(0);
-    expect(backings[0]).toHaveAttribute("fill", "var(--color-page-background)");
+    expect(backings[0]).toHaveAttribute("fill", "var(--neutral-page)");
   });
 
   it("marks the current phase and earlier ones as done", () => {

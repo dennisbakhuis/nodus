@@ -456,7 +456,6 @@ export function AssessmentsTab() {
         <AddInline
           label="Add self-assessment"
           nameLabel="Self-assessment"
-          variant="primary"
           onAdd={(name) => {
             const result = addQuestionnaire(def, name);
             apply(() => result.definition);

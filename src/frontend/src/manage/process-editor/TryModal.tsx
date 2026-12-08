@@ -136,7 +136,8 @@ export function TryModal({ open, onClose, def }: Props) {
                       item.applies ? styles.tryStep : styles.trySkipped
                     }
                   >
-                    <strong>Step:</strong> {item.step.label}
+                    <span className={styles.tryKind}>Step:</span>
+                    {item.step.label}
                     {!item.applies && " (does not apply to this track or path)"}
                     {item.applies &&
                       (item.step.deliverables ?? []).length > 0 &&
@@ -150,7 +151,8 @@ export function TryModal({ open, onClose, def }: Props) {
                     }
                   >
                     <div>
-                      <strong>Checkpoint:</strong> {item.checkpoint.label}{" "}
+                      <span className={styles.tryKind}>Checkpoint:</span>
+                      {item.checkpoint.label}{" "}
                       <Chip>{RULE_NAMES[item.checkpoint.rule]}</Chip>
                       {!item.applies &&
                         " (does not apply to this track or path)"}
@@ -178,6 +180,7 @@ export function TryModal({ open, onClose, def }: Props) {
                           passingOutcome(item.checkpoint) && (
                             <Button
                               size="sm"
+                              variant="secondary"
                               disabled={isFinished(started)}
                               onClick={() => {
                                 const o = passingOutcome(item.checkpoint);
@@ -214,6 +217,7 @@ export function TryModal({ open, onClose, def }: Props) {
                 </span>
                 <Button
                   size="sm"
+                  variant="secondary"
                   onClick={() => setRun(advanceWithoutCheckpoint(def, started))}
                 >
                   Editors advance the phase

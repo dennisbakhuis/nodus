@@ -15,6 +15,8 @@ import { Link } from "react-router-dom";
 import { useAuth } from "../shared/AuthContext";
 import { useFunnelAccess } from "../shared/CapabilityRoute";
 import { MovementIndicator } from "../shared/MovementIndicator";
+import { RingBadge } from "../shared/RingBadge";
+import { Icon } from "../shared/Icon";
 import { themeByKey } from "./segmentThemes";
 import { funnelViewPath } from "../funnel/paths";
 
@@ -72,13 +74,6 @@ type MovementEvent = {
   to_value: string | null;
   rationale: string;
   timestamp: string;
-};
-
-const RING_BADGE_COLORS: Record<string, string> = {
-  Invest: "var(--color-ring-invest)",
-  Pilot: "var(--color-ring-trial)",
-  Explore: "var(--color-ring-assess)",
-  Monitor: "var(--color-ring-watch)",
 };
 
 export function DetailPanel({
@@ -213,10 +208,10 @@ export function DetailPanel({
 
   const panelStyle: React.CSSProperties = {
     position: "fixed",
-    top: 76,
+    top: 56,
     right: 0,
     width: "clamp(320px, 420px, 520px)",
-    height: "calc(100vh - 76px)",
+    height: "calc(100vh - 56px)",
     background: "var(--neutral-page)",
     borderLeft: "1px solid var(--neutral-hairline)",
     boxShadow: entry ? "var(--shadow-float)" : "none",
@@ -253,30 +248,6 @@ export function DetailPanel({
             heroImageId={heroImageId}
             altText={entry?.canonical_name}
           />
-          {ring && (
-            <div
-              style={{
-                position: "absolute",
-                top: 10,
-                left: 10,
-                zIndex: 1,
-              }}
-            >
-              <span
-                style={{
-                  background:
-                    RING_BADGE_COLORS[ring.name] ?? "var(--neutral-ink-muted)",
-                  color: "white",
-                  fontSize: "11px",
-                  padding: "3px 10px",
-                  borderRadius: "var(--radius-sm)",
-                  fontWeight: "var(--font-weight-semibold)",
-                }}
-              >
-                {ring.name}
-              </span>
-            </div>
-          )}
           <div
             style={{
               position: "absolute",
@@ -289,100 +260,38 @@ export function DetailPanel({
           >
             {entry && syncUrl && (
               <button
+                className="nd-float-btn"
                 onClick={copyLink}
                 aria-label="Copy link to this technology"
                 title="Copy a link to this technology"
-                style={{
-                  background: "rgba(0,0,0,0.5)",
-                  border: "1px solid rgba(255,255,255,0.25)",
-                  color: "var(--color-white)",
-                  cursor: "pointer",
-                  fontSize: 13,
-                  lineHeight: 1,
-                  padding: "6px 10px",
-                  borderRadius: "6px",
-                  fontWeight: "var(--font-weight-medium)",
-                  fontFamily: "var(--font-family)",
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "4px",
-                  backdropFilter: "blur(4px)",
-                  transition: "background 150ms",
-                }}
-                onMouseEnter={(e) => {
-                  (e.currentTarget as HTMLButtonElement).style.background =
-                    "rgba(0,0,0,0.7)";
-                }}
-                onMouseLeave={(e) => {
-                  (e.currentTarget as HTMLButtonElement).style.background =
-                    "rgba(0,0,0,0.5)";
-                }}
               >
-                {copied ? "✓ Copied" : "🔗 Copy link"}
+                <Icon name={copied ? "check" : "link"} size={14} />
+                {copied ? "Copied" : "Copy link"}
               </button>
             )}
             {onExpand && entry && canExpand && (
               <button
+                className="nd-float-btn"
                 onClick={onExpand}
                 aria-label="Open full detail view"
                 title="Open full detail view"
-                style={{
-                  background: "rgba(0,0,0,0.5)",
-                  border: "1px solid rgba(255,255,255,0.25)",
-                  color: "var(--color-white)",
-                  cursor: "pointer",
-                  fontSize: 13,
-                  lineHeight: 1,
-                  padding: "6px 10px",
-                  borderRadius: "6px",
-                  fontWeight: "var(--font-weight-medium)",
-                  fontFamily: "var(--font-family)",
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "4px",
-                  backdropFilter: "blur(4px)",
-                  transition: "background 150ms",
-                }}
-                onMouseEnter={(e) => {
-                  (e.currentTarget as HTMLButtonElement).style.background =
-                    "rgba(0,0,0,0.7)";
-                }}
-                onMouseLeave={(e) => {
-                  (e.currentTarget as HTMLButtonElement).style.background =
-                    "rgba(0,0,0,0.5)";
-                }}
               >
-                ⛶ Open
+                <Icon name="expand" size={14} />
+                Open
               </button>
             )}
             <button
               ref={closeBtnRef}
+              className="nd-float-btn"
               onClick={onClose}
               aria-label="Close detail panel"
               style={{
-                background: "rgba(0,0,0,0.5)",
-                border: "1px solid rgba(255,255,255,0.25)",
-                color: "var(--color-white)",
-                cursor: "pointer",
-                fontSize: 18,
-                lineHeight: 1,
-                padding: "4px 9px",
-                borderRadius: "6px",
-                flexShrink: 0,
-                backdropFilter: "blur(4px)",
-                transition: "background 150ms",
-                outline: "none",
-              }}
-              onMouseEnter={(e) => {
-                (e.currentTarget as HTMLButtonElement).style.background =
-                  "rgba(0,0,0,0.7)";
-              }}
-              onMouseLeave={(e) => {
-                (e.currentTarget as HTMLButtonElement).style.background =
-                  "rgba(0,0,0,0.5)";
+                width: "var(--control-sm)",
+                padding: 0,
+                justifyContent: "center",
               }}
             >
-              ×
+              <Icon name="close" />
             </button>
           </div>
         </div>
@@ -403,7 +312,6 @@ export function DetailPanel({
               fontSize: "var(--font-size-xl)",
               fontWeight: "var(--font-weight-semibold)",
               lineHeight: 1.25,
-              letterSpacing: "-0.01em",
               color: "var(--neutral-ink)",
             }}
           >
@@ -413,95 +321,81 @@ export function DetailPanel({
           <div
             style={{
               display: "flex",
-              gap: "6px",
+              alignItems: "center",
+              gap: "var(--space-1) var(--space-4)",
               flexWrap: "wrap",
-              marginTop: "var(--space-1)",
+              fontSize: "var(--font-size-sm)",
             }}
           >
-            {segment &&
-              (() => {
-                const theme = themeByKey(segment.theme_key);
-                return (
-                  <span
-                    style={{
-                      background: theme.chipBg,
-                      color: theme.chipText,
-                      fontSize: "var(--font-size-xs)",
-                      padding: "2px 8px",
-                      borderRadius: "var(--radius-sm)",
-                      fontWeight: "var(--font-weight-medium)",
-                    }}
-                  >
-                    {segment.name}
-                  </span>
-                );
-              })()}
-            {entry?.movement && entry.movement !== "unchanged" && (
+            {ring && <RingBadge ring={ring.name} />}
+            {segment && (
               <span
-                style={{
-                  background: "var(--neutral-tint)",
-                  fontSize: "var(--font-size-xs)",
-                  padding: "2px 8px",
-                  borderRadius: "var(--radius-sm)",
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 6,
-                }}
+                className="nd-status"
+                data-tone="segment"
+                style={
+                  {
+                    "--mark": themeByKey(segment.theme_key).dot,
+                  } as React.CSSProperties
+                }
               >
-                <MovementIndicator
-                  movement={entry.movement}
-                  showLabel
-                  style={{ fontSize: "11px", gap: 4 }}
-                />
+                {segment.name}
               </span>
             )}
-            {detail &&
-              (() => {
-                const norm = (s: string) =>
-                  s
-                    .toLowerCase()
-                    .replace(/[^a-z0-9]+/g, "")
-                    .trim();
-                const excluded = norm(entry?.canonical_name ?? "");
-                const seen = new Set<string>();
-                const visible = detail.aliases.filter((a) => {
-                  const n = norm(a.alias_name);
-                  if (!n || n === excluded || seen.has(n)) return false;
-                  seen.add(n);
-                  return true;
-                });
-                const ALIAS_CAP = 3;
-                const shown = visible.slice(0, ALIAS_CAP);
-                const overflow = visible.length - shown.length;
-                const chipStyle = {
-                  fontSize: "var(--font-size-xs)",
-                  padding: "2px 8px",
-                  borderRadius: "var(--radius-sm)",
-                  background: "var(--neutral-tint)",
-                  color: "var(--color-neutral-text)",
-                } as const;
-                return (
-                  <>
-                    {shown.map((a) => (
-                      <span key={a.alias_name} style={chipStyle}>
-                        {a.alias_name}
-                      </span>
-                    ))}
-                    {overflow > 0 && (
-                      <span
-                        style={chipStyle}
-                        title={visible
-                          .slice(ALIAS_CAP)
-                          .map((a) => a.alias_name)
-                          .join(", ")}
-                      >
-                        +{overflow} more
-                      </span>
-                    )}
-                  </>
-                );
-              })()}
+            {entry?.movement && entry.movement !== "unchanged" && (
+              <MovementIndicator
+                movement={entry.movement}
+                showLabel
+                style={{ fontSize: "var(--font-size-sm)", gap: 4 }}
+              />
+            )}
           </div>
+          {detail &&
+            (() => {
+              const norm = (s: string) =>
+                s
+                  .toLowerCase()
+                  .replace(/[^a-z0-9]+/g, "")
+                  .trim();
+              const excluded = norm(entry?.canonical_name ?? "");
+              const seen = new Set<string>();
+              const visible = detail.aliases.filter((a) => {
+                const n = norm(a.alias_name);
+                if (!n || n === excluded || seen.has(n)) return false;
+                seen.add(n);
+                return true;
+              });
+              if (visible.length === 0) return null;
+              const ALIAS_CAP = 3;
+              const shown = visible.slice(0, ALIAS_CAP);
+              const overflow = visible.length - shown.length;
+              return (
+                <div
+                  style={{
+                    display: "flex",
+                    gap: "6px",
+                    flexWrap: "wrap",
+                    marginTop: "var(--space-2)",
+                  }}
+                >
+                  {shown.map((a) => (
+                    <span key={a.alias_name} className="nd-tag">
+                      {a.alias_name}
+                    </span>
+                  ))}
+                  {overflow > 0 && (
+                    <span
+                      className="nd-tag"
+                      title={visible
+                        .slice(ALIAS_CAP)
+                        .map((a) => a.alias_name)
+                        .join(", ")}
+                    >
+                      +{overflow} more
+                    </span>
+                  )}
+                </div>
+              );
+            })()}
         </div>
 
         <div
@@ -513,9 +407,7 @@ export function DetailPanel({
           }}
         >
           {loading && (
-            <p
-              style={{ color: "var(--color-muted-text)", fontStyle: "italic" }}
-            >
+            <p style={{ margin: 0, color: "var(--neutral-ink-muted)" }}>
               Loading…
             </p>
           )}
@@ -525,7 +417,7 @@ export function DetailPanel({
               style={{
                 marginBottom: "var(--space-5)",
                 paddingBottom: "var(--space-4)",
-                borderBottom: "1px solid var(--color-border)",
+                borderBottom: "1px solid var(--neutral-hairline)",
               }}
             >
               {extraSection}

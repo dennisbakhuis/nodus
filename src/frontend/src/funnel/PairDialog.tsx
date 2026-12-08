@@ -67,12 +67,12 @@ export function PairDialog({ open, detail, onClose }: Props) {
           onChange={(e) => setEditedTitle(e.target.value)}
         />
         <ErrorNote message={error} />
-        <div className={styles.row}>
-          <Button type="submit" disabled={busy || !title.trim() || !chosen}>
-            Create the pair
-          </Button>
+        <div className="nd-dialog__actions">
           <Button type="button" variant="secondary" onClick={onClose}>
             Cancel
+          </Button>
+          <Button type="submit" disabled={busy || !title.trim() || !chosen}>
+            Create the pair
           </Button>
         </div>
       </form>

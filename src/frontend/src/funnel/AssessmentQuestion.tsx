@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { Chip } from "./Chip";
 import {
   formatAnswer,
   questionAnchor,
@@ -77,7 +76,7 @@ function Control({
     return (
       <input
         type="number"
-        className={styles.input}
+        className={`nd-input nd-input--md ${styles.input}`}
         aria-label={question.text}
         disabled={readOnly}
         value={draft}
@@ -93,8 +92,7 @@ function Control({
   }
   return (
     <textarea
-      className={styles.input}
-      style={{ maxWidth: "none" }}
+      className={`nd-input nd-input--md ${styles.input} ${styles.inputWide}`}
       rows={3}
       aria-label={question.text}
       disabled={readOnly}
@@ -111,8 +109,11 @@ function Control({
 export function EvaluationNote({ question }: { question: QuestionData }) {
   if (question.evaluation === "safe") {
     return (
-      <p className={`${styles.evaluation} ${styles.safe}`}>
-        <span aria-hidden="true">✓</span> No review needed
+      <p
+        className={`nd-status ${styles.evaluation} ${styles.safe}`}
+        data-tone="success"
+      >
+        No review needed
       </p>
     );
   }
@@ -149,7 +150,9 @@ export function AssessmentQuestion({
     >
       <p className={styles.questionHeader}>
         <span>{question.text}</span>
-        {!question.required && <Chip>Optional</Chip>}
+        {!question.required && (
+          <span className={styles.required}>Optional</span>
+        )}
       </p>
       {question.guidance && (
         <p className={styles.guidance}>
@@ -171,7 +174,9 @@ export function AssessmentQuestion({
       />
       {question.changed && (
         <>
-          <span className={styles.changed}>Changed since last time</span>
+          <span className={`nd-status ${styles.changed}`} data-tone="info">
+            Changed since last time
+          </span>
           <p className={styles.previous}>
             Previously: {formatAnswer(question, question.previous_answer)}
           </p>
@@ -182,8 +187,7 @@ export function AssessmentQuestion({
         <label className={styles.noteField}>
           Note
           <textarea
-            className={styles.input}
-            style={{ maxWidth: "none" }}
+            className={`nd-input nd-input--md ${styles.input} ${styles.inputWide}`}
             rows={2}
             disabled={readOnly || !onNote}
             value={noteDraft}
@@ -197,17 +201,7 @@ export function AssessmentQuestion({
         !readOnly && (
           <button
             type="button"
-            className={styles.noteField}
-            style={{
-              alignSelf: "flex-start",
-              background: "none",
-              border: "none",
-              padding: 0,
-              color: "var(--color-brand-dark-blue)",
-              cursor: "pointer",
-              textDecoration: "underline",
-              font: "inherit",
-            }}
+            className={`nd-action ${styles.noteAction}`}
             onClick={() => setNoteOpen(true)}
           >
             Add a note

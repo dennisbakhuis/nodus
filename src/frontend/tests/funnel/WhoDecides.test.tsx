@@ -112,7 +112,7 @@ describe("ProcessMapDialog", () => {
     );
     const dialog = screen.getByRole("dialog");
     expect(dialog).toHaveTextContent(
-      "Your project is in Evaluation, shown in blue. Earlier phases are done. Track: Technical services.",
+      "Your project is in Evaluation, the highlighted phase. Earlier phases are done. Track: Technical services.",
     );
     expect(within(dialog).queryByLabelText("Route")).toBeNull();
     expect(

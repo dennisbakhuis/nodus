@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { getSimilarItems, type SimilarItem } from "../api/funnelOverview";
-import { Chip } from "./Chip";
 import { projectPath } from "./paths";
 import { PROJECT_STATUS_LABELS, type ProjectStatus } from "./projectTypes";
 import styles from "./SimilarItems.module.css";
@@ -29,9 +28,7 @@ function Row({ item }: { item: SimilarItem }) {
   ].filter(Boolean);
   return (
     <li className={styles.row}>
-      <Chip tone={isProject ? "info" : "neutral"}>
-        {isProject ? "Project" : "Proposal"}
-      </Chip>
+      <span className="nd-tag">{isProject ? "Project" : "Proposal"}</span>
       {item.identifier && (
         <span className={styles.identifier}>{item.identifier}</span>
       )}
@@ -45,7 +42,7 @@ function Row({ item }: { item: SimilarItem }) {
       ) : (
         <span className={styles.title}>{item.title}</span>
       )}
-      <span className={styles.meta}>{meta.join(" · ")}</span>
+      <span className={styles.meta}>{meta.join(", ")}</span>
     </li>
   );
 }

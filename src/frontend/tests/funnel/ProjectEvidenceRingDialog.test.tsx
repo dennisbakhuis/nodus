@@ -31,7 +31,7 @@ describe("RingPlacementDialog project evidence", () => {
     expect(await screen.findByText(evidence.summary)).toBeInTheDocument();
     expect(screen.getByRole("combobox")).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Confirm Placement" }),
+      screen.getByRole("button", { name: "Confirm placement" }),
     ).toBeDisabled();
   });
 

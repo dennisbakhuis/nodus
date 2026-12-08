@@ -24,6 +24,7 @@ import type { TreeNodeKind } from "./groupForest";
  * Every entry clears 4.5:1 against white. Chroma is whatever each hue can
  * carry at that lightness, which is why the ambers are quieter than the
  * blues — there is no vivid dark yellow, and faking one costs legibility.
+ * The values live in `tokens.css` as `--data-depth-1` to `--data-depth-12`.
  *
  * The twelve are then listed in a 150°-apart order rather than around the
  * wheel. Neighbouring levels are the pair a reader has to tell apart — they
@@ -32,20 +33,10 @@ import type { TreeNodeKind } from "./groupForest";
  * twelve (5 and 12 are coprime) while putting the wheel's full width between
  * any two adjacent levels.
  */
-const GROUP_DEPTH_COLORS = [
-  "#1c78b1", // 1  blue
-  "#bd4045", // 2  red
-  "#1d846b", // 3  teal
-  "#944fb0", // 4  purple
-  "#767719", // 5  olive
-  "#456ace", // 6  indigo
-  "#b05318", // 7  orange
-  "#1d8085", // 8  cyan
-  "#ab448e", // 9  magenta
-  "#1d882d", // 10 green
-  "#735cc7", // 11 violet
-  "#936919", // 12 amber
-];
+const GROUP_DEPTH_COLORS = Array.from(
+  { length: 12 },
+  (_, index) => `var(--data-depth-${index + 1})`,
+);
 
 /** How many distinct level accents exist before `groupDepthColor` wraps. */
 export const GROUP_DEPTH_COLOR_COUNT = GROUP_DEPTH_COLORS.length;
@@ -104,14 +95,14 @@ export const NODE_MARKS: Record<TreeNodeKind, NodeMarkSpec> = {
  * decreases as the level rises.
  */
 export function levelHeaderLabel(level: number): string {
-  if (level === 0) return "ANCHOR";
-  if (level > 0) return `UPSTREAM · LEVEL +${level}`;
-  return `DOWNSTREAM · LEVEL ${level}`;
+  if (level === 0) return "Anchor";
+  if (level > 0) return `Upstream, level +${level}`;
+  return `Downstream, level ${level}`;
 }
 
 /** Column caption for a group depth (0-based). */
 export function depthHeaderLabel(depth: number): string {
-  return `LEVEL ${depth + 1}`;
+  return `Level ${depth + 1}`;
 }
 
 /**
@@ -123,8 +114,6 @@ export function depthHeaderLabel(depth: number): string {
  */
 export function columnAccent(level: number, palette: "depth" | "relation") {
   if (palette === "depth") return groupDepthColor(level);
-  if (level === 0) return "var(--color-brand-orange)";
-  return level > 0
-    ? "var(--color-brand-dark-blue)"
-    : "var(--color-brand-light-blue)";
+  if (level === 0) return "var(--data-radar-line-strong)";
+  return "var(--data-radar-line)";
 }

@@ -47,15 +47,17 @@ export function resolvePath(
 
 const sectionTitle = {
   margin: "var(--space-3) 0 var(--space-1)",
-  fontSize: "var(--font-size-sm)",
-  fontWeight: "var(--font-weight-bold)",
-  color: "var(--color-brand-dark-blue)",
+  fontSize: "var(--type-label)",
+  fontWeight: "var(--font-weight-medium)",
+  color: "var(--neutral-ink-muted)",
 } as const;
 
 const list = {
   margin: 0,
   paddingLeft: "var(--space-4)",
   fontSize: "var(--font-size-sm)",
+  lineHeight: "var(--line-height-body)",
+  listStyle: "disc",
 } as const;
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -146,7 +148,13 @@ export function MethodDetailPanel({
   let title = "Details";
   if (!resolved) {
     body = (
-      <p style={{ fontSize: "var(--font-size-sm)" }}>
+      <p
+        style={{
+          margin: "var(--space-2) 0 0",
+          fontSize: "var(--font-size-sm)",
+          color: "var(--neutral-ink-muted)",
+        }}
+      >
         Select a phase, step or checkpoint to see its details.
       </p>
     );
@@ -174,7 +182,7 @@ export function MethodDetailPanel({
           </Section>
         )}
         <Section title="Steps">
-          <ol style={list}>
+          <ol style={{ ...list, listStyle: "decimal" }}>
             {(phase.steps ?? []).map((s) => (
               <li key={s.key}>{s.label}</li>
             ))}
@@ -313,28 +321,26 @@ export function MethodDetailPanel({
   }
 
   return (
-    <aside
-      aria-label="Details"
-      className={className}
-      style={{
-        padding: "var(--space-3) var(--space-4)",
-        border: "1px solid var(--color-border)",
-        borderRadius: "var(--radius-lg)",
-        background: "var(--color-white)",
-        color: "var(--color-dark-text)",
-      }}
-    >
+    <aside aria-label="Details" className={className}>
       <h3
         style={{
           margin: 0,
-          fontSize: "var(--font-size-md)",
-          color: "var(--color-brand-dark-blue)",
+          fontSize: "var(--type-section)",
+          fontWeight: "var(--font-weight-semibold)",
+          lineHeight: "var(--line-height-tight)",
+          color: "var(--neutral-ink)",
         }}
       >
         {title}
       </h3>
       {!applies && (
-        <p style={{ fontSize: "var(--font-size-sm)", fontStyle: "italic" }}>
+        <p
+          style={{
+            margin: "var(--space-2) 0",
+            fontSize: "var(--font-size-sm)",
+            color: "var(--neutral-ink-muted)",
+          }}
+        >
           This does not apply to the selected track or route.
         </p>
       )}

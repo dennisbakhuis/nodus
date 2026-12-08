@@ -1,5 +1,6 @@
 import { forwardRef, type KeyboardEvent, type ReactNode } from "react";
 import { Button } from "../../../shared/Button";
+import { Icon } from "../../../shared/Icon";
 import { AssessmentsTab } from "../AssessmentsTab";
 import { useEditor } from "../context";
 import { IntakeTab } from "../IntakeTab";
@@ -128,7 +129,7 @@ export const SidePanel = forwardRef<HTMLElement, Props>(function SidePanel(
           title="Show the side panel"
           onClick={onToggleCollapsed}
         >
-          «
+          <Icon name="chevron-left" />
         </button>
       </aside>
     );
@@ -151,7 +152,8 @@ export const SidePanel = forwardRef<HTMLElement, Props>(function SidePanel(
             aria-label={`Back to ${backTo}`}
             title={`Back to ${backTo}`}
           >
-            ← Back
+            <Icon name="arrow-left" />
+            Back
           </Button>
         )}
         <h2 id={HEADING_ID} className={styles.sideTitle} tabIndex={-1}>
@@ -160,7 +162,7 @@ export const SidePanel = forwardRef<HTMLElement, Props>(function SidePanel(
         </h2>
         <span className={styles.sideHeadActions}>
           {(section || selected) && (
-            <Button variant="secondary" size="xs" onClick={onClose}>
+            <Button variant="ghost" size="xs" onClick={onClose}>
               Close
             </Button>
           )}
@@ -172,7 +174,7 @@ export const SidePanel = forwardRef<HTMLElement, Props>(function SidePanel(
             title="Hide the side panel"
             onClick={onToggleCollapsed}
           >
-            »
+            <Icon name="chevron-right" />
           </button>
         </span>
       </div>

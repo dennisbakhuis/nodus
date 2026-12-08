@@ -47,7 +47,7 @@ function PriorityRow({
     <li className={lower.entry}>
       <div className={lower.entryMain}>
         <div className={lower.entryTitle}>
-          <strong>{link.name}</strong>
+          <span className={lower.subhead}>{link.name}</span>
           {link.archived && <Chip tone="neutral">Archived</Chip>}
         </div>
         {editing ? (
@@ -82,10 +82,10 @@ function PriorityRow({
         <ErrorNote message={error} />
       </div>
       {canEdit && !editing && (
-        <div className={styles.row}>
+        <div className={lower.rowActions}>
           <Button
             size="xs"
-            variant="secondary"
+            variant="ghost"
             aria-label={`Edit contribution to ${link.name}`}
             onClick={() => {
               setContribution(link.contribution);
@@ -164,7 +164,7 @@ function AddPriority({
     <form className={styles.row} onSubmit={add}>
       <select
         aria-label="Strategic priority"
-        className={styles.input}
+        className="nd-input nd-input--md"
         style={{ width: 220 }}
         value={priorityId}
         onChange={(e) => setPriorityId(e.target.value)}

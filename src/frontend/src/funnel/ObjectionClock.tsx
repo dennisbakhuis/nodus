@@ -77,7 +77,7 @@ export function ObjectionClock({
         : ` (${remainingDays} working ${remainingDays === 1 ? "day" : "days"} left)`;
     return (
       <span className={styles.clock} role="timer" aria-label="Objection clock">
-        <span className={`${styles.badge} ${styles.paused}`}>
+        <span className={`nd-status ${styles.badge}`} data-tone="neutral">
           {audience === "submitter"
             ? "Paused: waiting for your answer"
             : "Paused: waiting for the team's answer"}
@@ -90,10 +90,12 @@ export function ObjectionClock({
     );
   }
   const days = workingDaysLeft(dueAt as string, now ?? new Date());
-  const tone = days < 0 ? styles.overdue : days <= SOON_DAYS ? styles.soon : "";
+  const tone = days < 0 ? "danger" : days <= SOON_DAYS ? "warning" : "info";
   return (
     <span className={styles.clock} role="timer" aria-label="Objection clock">
-      <span className={`${styles.badge} ${tone}`}>{daysLeftText(days)}</span>
+      <span className={`nd-status ${styles.badge}`} data-tone={tone}>
+        {daysLeftText(days)}
+      </span>
       <span className={styles.date}>until {formatDate(dueAt)}</span>
       {startAt && (
         <Timeline startAt={startAt} dueAt={dueAt as string} remaining={days} />

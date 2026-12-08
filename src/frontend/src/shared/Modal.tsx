@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useRef } from "react";
 import { useLocation } from "react-router-dom";
 import { Icon } from "./Icon";
 
@@ -50,7 +50,10 @@ export function Modal({
     }
   }, [open, location.key, onClose]);
 
-  useEffect(() => {
+  // A layout effect, so the dialog is open in the same commit that adds it.
+  // The stylesheet lays a dialog out even before it is open, and a passive
+  // effect would leave it in the page for a moment as a closed dialog.
+  useLayoutEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
     if (open) {

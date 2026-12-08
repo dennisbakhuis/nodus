@@ -44,7 +44,7 @@ describe("PhaseChip", () => {
     const { container, rerender } = render(
       <PhaseChip index={0} label="Ideation" />,
     );
-    expect(screen.getByText("1 · Ideation")).toBeInTheDocument();
+    expect(screen.getByText("1 Ideation")).toBeInTheDocument();
     expect(container.querySelector('[data-phase="1"]')).not.toBeNull();
     rerender(<PhaseChip index={4} label="Scale" total={5} />);
     expect(container.querySelector('[data-phase="5"]')).not.toBeNull();

@@ -7,6 +7,7 @@ import {
 } from "react";
 import { usePanZoom } from "../tree/usePanZoom";
 import { Button } from "../shared/Button";
+import { Icon } from "../shared/Icon";
 import { CheckpointDiamond } from "./CheckpointGlyph";
 import { Select } from "../shared/Select";
 import { MethodDetailPanel, resolvePath } from "./MethodDetailPanel";
@@ -40,10 +41,10 @@ const EDGE_STYLE: Record<
   EdgeKind,
   { stroke: string; dash?: string; width: number }
 > = {
-  advance: { stroke: "var(--color-brand-dark-blue)", width: 1.8 },
-  return: { stroke: "var(--color-brand-orange)", dash: "6 4", width: 1.6 },
-  stop: { stroke: "var(--color-status-backlog)", dash: "3 4", width: 1.2 },
-  complete: { stroke: "var(--color-brand-green)", width: 1.8 },
+  advance: { stroke: "var(--data-process-line)", width: 1.5 },
+  return: { stroke: "var(--data-process-return)", dash: "6 4", width: 1.5 },
+  stop: { stroke: "var(--data-process-stop)", dash: "3 4", width: 1.25 },
+  complete: { stroke: "var(--data-process-complete)", width: 1.5 },
 };
 
 const RULE_ORDER: CheckpointRule[] = [
@@ -143,8 +144,8 @@ function edgePath(edge: LayoutEdge): string {
  * highlightPhaseKey
  *     Phase to emphasise, for example the phase a project is in.
  * currentPhaseKey
- *     Phase the project is in: drawn in the brand colour, with earlier
- *     phases marked as done.
+ *     Phase the project is in: its header is filled with the brand colour,
+ *     and earlier phases are marked as done.
  * compact
  *     Hide the details panel, for embedding.
  * paths
@@ -302,7 +303,8 @@ export function MethodViewer({
     `Checkpoint ${c.label}, ${RULE_LABELS[c.rule]}${c.badge ? `, route ${c.badge}` : ""}`;
 
   const selectStyle = { width: "auto", minWidth: 160 } as const;
-  const rail = "var(--color-brand-bright-blue)";
+  const rail = "var(--data-process-line)";
+  const selectedStroke = "var(--brand-link)";
 
   return (
     <div className={styles.root}>
@@ -358,22 +360,22 @@ export function MethodViewer({
         )}
         <div className={styles.spacer} />
         <div className={styles.zoomGroup} role="group" aria-label="Zoom">
-          <Button
-            variant="secondary"
-            size="sm"
+          <button
+            type="button"
+            className="nd-icon-btn"
             aria-label="Zoom out"
             onClick={() => controls.zoomBy(1 / ZOOM_STEP)}
           >
-            −
-          </Button>
-          <Button
-            variant="secondary"
-            size="sm"
+            <Icon name="minus" />
+          </button>
+          <button
+            type="button"
+            className="nd-icon-btn"
             aria-label="Zoom in"
             onClick={() => controls.zoomBy(ZOOM_STEP)}
           >
-            +
-          </Button>
+            <Icon name="plus" />
+          </button>
           <Button
             variant="secondary"
             size="sm"
@@ -426,7 +428,7 @@ export function MethodViewer({
                   y={bounds.y}
                   width={bounds.width}
                   height={bounds.height}
-                  fill="var(--color-page-background)"
+                  fill="var(--neutral-page)"
                 />
                 <g ref={contentGRef} aria-hidden="true" pointerEvents="none">
                   <rect
@@ -446,16 +448,15 @@ export function MethodViewer({
                         width={g.width}
                         height={g.height}
                         rx={4}
-                        fill="color-mix(in srgb, var(--color-brand-dark-blue) 8%, var(--color-white))"
-                        stroke="var(--color-border-strong)"
+                        fill="var(--neutral-tint)"
                       />
                       <text
                         x={g.x + g.width / 2}
-                        y={g.y + g.height / 2 + 5}
+                        y={g.y + g.height / 2 + 4.5}
                         textAnchor="middle"
-                        fontSize={14}
-                        fontWeight={700}
-                        fill="var(--color-brand-dark-blue)"
+                        fontSize={13}
+                        fontWeight={500}
+                        fill="var(--neutral-ink-muted)"
                       >
                         {g.label}
                       </text>
@@ -497,7 +498,7 @@ export function MethodViewer({
                           width={boxWidth}
                           height={boxHeight}
                           rx={4}
-                          fill="var(--color-page-background)"
+                          fill="var(--neutral-page)"
                           data-testid="edge-label-backing"
                         />
                         <text
@@ -505,7 +506,7 @@ export function MethodViewer({
                           textAnchor="middle"
                           fontSize={12}
                           fontWeight={edge.kind === "advance" ? 600 : 400}
-                          fill="var(--color-dark-text)"
+                          fill="var(--neutral-ink)"
                         >
                           {lines.map((line, n) => (
                             <tspan
@@ -535,7 +536,7 @@ export function MethodViewer({
                         ([role, letter]) =>
                           `${definition.roles?.find((r) => r.key === role)?.label ?? role} ${letter}`,
                       )
-                      .join(" · ");
+                      .join(", ");
                     return (
                       <g key={phase.path}>
                         <g
@@ -559,42 +560,58 @@ export function MethodViewer({
                             y={phase.y}
                             width={phase.width}
                             height={phase.height}
-                            rx={8}
-                            fill="var(--color-white)"
+                            rx={6}
+                            fill="var(--neutral-page)"
                             stroke={
                               isSelected || highlighted
-                                ? "var(--color-brand-orange)"
+                                ? selectedStroke
                                 : isCurrent
-                                  ? "var(--color-brand-bright-blue)"
-                                  : "var(--color-brand-dark-blue)"
+                                  ? "var(--brand-primary)"
+                                  : isDone
+                                    ? "var(--neutral-ink)"
+                                    : "var(--data-process-frame)"
                             }
                             strokeWidth={
-                              isSelected || highlighted || isCurrent ? 3 : 1.5
+                              isSelected || highlighted
+                                ? 3
+                                : isCurrent
+                                  ? 2
+                                  : isDone
+                                    ? 1.5
+                                    : 1
                             }
                           />
                           <path
-                            d={`M ${phase.x} ${phase.y + phase.headerHeight} V ${phase.y + 8} Q ${phase.x} ${phase.y} ${phase.x + 8} ${phase.y} H ${phase.x + phase.width - 8} Q ${phase.x + phase.width} ${phase.y} ${phase.x + phase.width} ${phase.y + 8} V ${phase.y + phase.headerHeight} Z`}
+                            d={`M ${phase.x} ${phase.y + phase.headerHeight} V ${phase.y + 6} Q ${phase.x} ${phase.y} ${phase.x + 6} ${phase.y} H ${phase.x + phase.width - 6} Q ${phase.x + phase.width} ${phase.y} ${phase.x + phase.width} ${phase.y + 6} V ${phase.y + phase.headerHeight} Z`}
                             fill={
                               isCurrent
-                                ? "var(--color-brand-bright-blue)"
-                                : isDone
-                                  ? "color-mix(in srgb, var(--color-brand-green) 18%, var(--color-white))"
-                                  : "color-mix(in srgb, var(--color-brand-dark-blue) 12%, var(--color-white))"
+                                ? "var(--brand-primary)"
+                                : "var(--neutral-tint)"
                             }
                           />
+                          {isDone && (
+                            <path
+                              d={`M ${phase.x + 12} ${phase.y + (showRaci || phaseLabelLines.length > 1 ? 16.5 : 25.5)} l 3.5 3.5 l 6 -7`}
+                              fill="none"
+                              stroke="var(--neutral-ink)"
+                              strokeWidth={1.75}
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            />
+                          )}
                           <text
                             fontSize={15}
-                            fontWeight={700}
+                            fontWeight={600}
                             fill={
                               isCurrent
-                                ? "var(--color-white)"
-                                : "var(--color-brand-dark-blue)"
+                                ? "var(--brand-on-primary)"
+                                : "var(--neutral-ink)"
                             }
                           >
                             {phaseLabelLines.map((line, n) => (
                               <tspan
                                 key={`${line}-${n}`}
-                                x={phase.x + 12}
+                                x={phase.x + (isDone && n === 0 ? 28 : 12)}
                                 y={
                                   phase.y +
                                   (showRaci
@@ -604,9 +621,7 @@ export function MethodViewer({
                                       : 30)
                                 }
                               >
-                                {n === 0
-                                  ? `${isDone ? "✓ " : ""}${phase.index + 1}. ${line}`
-                                  : line}
+                                {n === 0 ? `${phase.index + 1}. ${line}` : line}
                               </tspan>
                             ))}
                           </text>
@@ -617,8 +632,8 @@ export function MethodViewer({
                               fontSize={12}
                               fill={
                                 isCurrent
-                                  ? "var(--color-white)"
-                                  : "var(--color-muted-text)"
+                                  ? "var(--brand-on-primary)"
+                                  : "var(--neutral-ink-muted)"
                               }
                             >
                               {raci
@@ -644,7 +659,7 @@ export function MethodViewer({
                               <path
                                 d={`M ${mid} ${branch.y} V ${branch.forkY} M ${left} ${branch.forkY} H ${right} M ${mid} ${branch.joinY} V ${branch.y + branch.height} M ${left} ${branch.joinY} H ${right}`}
                                 stroke={rail}
-                                strokeWidth={1.6}
+                                strokeWidth={1.25}
                                 fill="none"
                               />
                               {branch.lanes.map((lane) => {
@@ -659,7 +674,7 @@ export function MethodViewer({
                                     <path
                                       d={`M ${cx} ${branch.forkY} V ${lane.y} M ${cx} ${lane.y + lane.height} V ${branch.joinY}`}
                                       stroke={rail}
-                                      strokeWidth={1.6}
+                                      strokeWidth={1.25}
                                       fill="none"
                                     />
                                     <rect
@@ -667,9 +682,9 @@ export function MethodViewer({
                                       y={lane.y}
                                       width={lane.width + 4}
                                       height={lane.height}
-                                      rx={6}
-                                      fill="color-mix(in srgb, var(--color-brand-bright-blue) 7%, var(--color-white))"
-                                      stroke={rail}
+                                      rx={4}
+                                      fill="var(--neutral-tint)"
+                                      stroke="var(--data-process-frame)"
                                       strokeDasharray="4 3"
                                     />
                                     <text
@@ -677,8 +692,8 @@ export function MethodViewer({
                                       y={lane.y + 15}
                                       textAnchor="middle"
                                       fontSize={12}
-                                      fontWeight={700}
-                                      fill="var(--color-brand-dark-blue)"
+                                      fontWeight={600}
+                                      fill="var(--neutral-ink-muted)"
                                     >
                                       {trunc(
                                         lane.label,
@@ -728,15 +743,17 @@ export function MethodViewer({
                                 rx={4}
                                 fill={
                                   stepSelected
-                                    ? "color-mix(in srgb, var(--color-brand-orange) 18%, var(--color-white))"
-                                    : "var(--color-page-background)"
+                                    ? "var(--brand-primary-soft)"
+                                    : "var(--neutral-page)"
                                 }
-                                stroke="var(--color-border)"
+                                stroke={
+                                  stepSelected
+                                    ? selectedStroke
+                                    : "var(--neutral-hairline)"
+                                }
+                                strokeWidth={stepSelected ? 2 : 1}
                               />
-                              <text
-                                fontSize={12.5}
-                                fill="var(--color-dark-text)"
-                              >
+                              <text fontSize={12.5} fill="var(--neutral-ink)">
                                 {stepLines.map((line, n) => (
                                   <tspan
                                     key={`${line}-${n}`}
@@ -765,14 +782,14 @@ export function MethodViewer({
                                       30 + step.badge.length * 5.6,
                                     )}
                                     height={15}
-                                    rx={7.5}
-                                    fill="color-mix(in srgb, var(--color-brand-bright-blue) 20%, var(--color-white))"
+                                    rx={3}
+                                    fill="var(--neutral-tint)"
                                   />
                                   <text
                                     x={step.x + 14}
                                     y={step.y + step.height - 10}
                                     fontSize={12}
-                                    fill="var(--color-brand-dark-blue)"
+                                    fill="var(--neutral-ink-muted)"
                                   >
                                     Route:{" "}
                                     {trunc(
@@ -821,7 +838,7 @@ export function MethodViewer({
                             cy={c.y}
                             r={c.size * 0.8}
                             fill="none"
-                            stroke="var(--color-brand-orange)"
+                            stroke={selectedStroke}
                             strokeWidth={3}
                           />
                         )}
@@ -846,7 +863,7 @@ export function MethodViewer({
                               textAnchor="middle"
                               fontSize={12}
                               fontWeight={chipLine && n === 0 ? 400 : 600}
-                              fill="var(--color-dark-text)"
+                              fill="var(--neutral-ink)"
                             >
                               {line}
                             </text>
@@ -857,8 +874,8 @@ export function MethodViewer({
                             y={c.y - c.size / 2 - 4}
                             textAnchor="middle"
                             fontSize={12}
-                            fill="var(--color-brand-dark-blue)"
-                            stroke="var(--color-white)"
+                            fill="var(--neutral-ink-muted)"
+                            stroke="var(--neutral-page)"
                             strokeWidth={4}
                             paintOrder="stroke"
                           >
@@ -896,23 +913,23 @@ export function MethodViewer({
                           y={e.y}
                           width={e.width}
                           height={e.height}
-                          rx={e.height / 2}
-                          fill="var(--color-white)"
+                          rx={6}
+                          fill="var(--neutral-page)"
                           stroke={
                             isSelected
-                              ? "var(--color-brand-orange)"
+                              ? selectedStroke
                               : done
-                                ? "var(--color-brand-green)"
-                                : "var(--color-status-backlog)"
+                                ? "var(--data-process-complete)"
+                                : "var(--data-process-stop)"
                           }
-                          strokeWidth={isSelected ? 3 : 2}
+                          strokeWidth={isSelected ? 3 : 1.5}
                           strokeDasharray={done ? undefined : "5 3"}
                         />
                         <text
                           textAnchor="middle"
                           fontSize={endLines.length > 1 ? 12 : 14}
-                          fontWeight={700}
-                          fill="var(--color-dark-text)"
+                          fontWeight={600}
+                          fill="var(--neutral-ink)"
                         >
                           {endLines.map((line, n) => (
                             <tspan
@@ -957,14 +974,54 @@ export function MethodViewer({
             {RULE_LABELS[rule]}
           </li>
         ))}
+        {currentIndex >= 0 && (
+          <li>
+            <svg width={18} height={14} aria-hidden="true">
+              <rect
+                x={1}
+                y={1}
+                width={16}
+                height={12}
+                rx={2}
+                fill="var(--brand-primary)"
+              />
+            </svg>
+            Current phase
+          </li>
+        )}
+        {currentIndex > 0 && (
+          <li>
+            <svg width={18} height={14} aria-hidden="true">
+              <rect
+                x={1}
+                y={1}
+                width={16}
+                height={12}
+                rx={2}
+                fill="var(--neutral-page)"
+                stroke="var(--neutral-ink)"
+                strokeWidth={1.5}
+              />
+              <path
+                d="M 5.5 7 l 2.5 2.5 l 4.5 -5"
+                fill="none"
+                stroke="var(--neutral-ink)"
+                strokeWidth={1.5}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+            Phase done
+          </li>
+        )}
         {showExits && (
           <li>
             <svg width={30} height={10} aria-hidden="true">
               <path
                 d="M 0 5 H 28"
-                stroke="var(--color-brand-orange)"
+                stroke="var(--data-process-return)"
                 strokeDasharray="6 4"
-                strokeWidth={2}
+                strokeWidth={1.5}
               />
             </svg>
             Return to an earlier phase

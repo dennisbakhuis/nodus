@@ -106,7 +106,7 @@ export function NewSessionDialog({ open, isAdmin, onCreated, onClose }: Props) {
         <label className={styles.label}>
           Title
           <input
-            className={styles.input}
+            className="nd-input nd-input--md"
             value={title}
             maxLength={200}
             onChange={(e) => setTitle(e.target.value)}
@@ -116,7 +116,7 @@ export function NewSessionDialog({ open, isAdmin, onCreated, onClose }: Props) {
           Date
           <input
             type="date"
-            className={styles.input}
+            className="nd-input nd-input--md"
             value={heldOn}
             onChange={(e) => setHeldOn(e.target.value)}
           />
@@ -125,7 +125,7 @@ export function NewSessionDialog({ open, isAdmin, onCreated, onClose }: Props) {
         <label className={styles.label}>
           Team
           <select
-            className={styles.input}
+            className="nd-input nd-input--md"
             value={teamId}
             onChange={(e) => {
               setTeamId(e.target.value);
@@ -139,7 +139,7 @@ export function NewSessionDialog({ open, isAdmin, onCreated, onClose }: Props) {
             ))}
           </select>
         </label>
-        <fieldset style={{ border: "none", padding: 0, margin: 0 }}>
+        <fieldset className={styles.picks}>
           <legend className={styles.label}>Open submissions to include</legend>
           {eligible.length === 0 && (
             <p className={styles.muted}>
@@ -193,12 +193,12 @@ export function NewSessionDialog({ open, isAdmin, onCreated, onClose }: Props) {
           </ol>
         )}
         <ErrorNote message={error} />
-        <div className={styles.row}>
-          <Button type="submit" disabled={busy || !title.trim() || !teamId}>
-            Create session
-          </Button>
+        <div className="nd-dialog__actions">
           <Button type="button" variant="secondary" onClick={onClose}>
             Cancel
+          </Button>
+          <Button type="submit" disabled={busy || !title.trim() || !teamId}>
+            Create session
           </Button>
         </div>
       </form>

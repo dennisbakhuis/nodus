@@ -71,7 +71,7 @@ function NominateForm({
       <label className={styles.fieldLabel}>
         Short description
         <textarea
-          className={styles.field}
+          className="nd-input nd-input--md"
           rows={2}
           maxLength={1000}
           value={summary}
@@ -81,14 +81,14 @@ function NominateForm({
       <label className={styles.fieldLabel}>
         Why is it relevant to this project? (required)
         <textarea
-          className={styles.field}
+          className="nd-input nd-input--md"
           rows={2}
           maxLength={500}
           value={relevance}
           onChange={(e) => setRelevance(e.target.value)}
         />
       </label>
-      <div className={styles.actions}>
+      <div className="nd-dialog__actions">
         <Button type="button" variant="secondary" onClick={onClose}>
           Cancel
         </Button>

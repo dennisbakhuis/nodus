@@ -139,14 +139,14 @@ function ConvertForm({
       <label className={styles.fieldLabel}>
         Why is the technology relevant to this project?
         <textarea
-          className={styles.field}
+          className="nd-input nd-input--md"
           rows={3}
           maxLength={RELEVANCE_MAX}
           value={relevance}
           onChange={(e) => setRelevance(e.target.value)}
         />
       </label>
-      <div className={styles.actions}>
+      <div className="nd-dialog__actions">
         <Button type="button" variant="secondary" onClick={onClose}>
           Cancel
         </Button>

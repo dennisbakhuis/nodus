@@ -442,7 +442,7 @@ function ProposeForm({
           maxLength={120}
           onChange={(e) => setDivision(e.target.value)}
         />
-        <div style={{ position: "relative" }}>
+        <div className={styles.suggestionsAnchor}>
           <Input
             label="Business owner"
             value={ownerText}
@@ -454,20 +454,27 @@ function ProposeForm({
             }}
           />
           {options.length > 0 && (
-            <ul aria-label="Matching people" className={styles.suggestions}>
+            <ul
+              aria-label="Matching people"
+              className={`nd-listbox ${styles.suggestions}`}
+            >
               {options.map((person) => (
                 <li key={person.person_id}>
                   <button
                     type="button"
-                    className={styles.suggestion}
+                    className={`nd-listbox__option ${styles.suggestion}`}
                     onClick={() => {
                       setOwnerPersonId(person.person_id);
                       setOwnerText(person.name);
                       setOptions([]);
                     }}
                   >
-                    {person.name}
-                    {person.department ? ` · ${person.department}` : ""}
+                    {person.name}{" "}
+                    {person.department && (
+                      <span className={styles.suggestionDetail}>
+                        {person.department}
+                      </span>
+                    )}
                   </button>
                 </li>
               ))}
@@ -476,7 +483,7 @@ function ProposeForm({
         </div>
         {tech && (
           <>
-            <p style={{ margin: 0 }}>
+            <p className={styles.plain}>
               Technology: <strong>{tech.name}</strong>
             </p>
             <Input

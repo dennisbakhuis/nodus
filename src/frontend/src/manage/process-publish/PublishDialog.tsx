@@ -228,7 +228,7 @@ export function PublishDialog({
         {result ? (
           <>
             <ResultSummary result={result} />
-            <div className={styles.actions}>
+            <div className="nd-dialog__actions">
               <Button onClick={finish}>Close</Button>
             </div>
           </>
@@ -282,15 +282,15 @@ export function PublishDialog({
                 </>
               )}
               <StatusBanner variant="error" message={error} />
-              <div className={styles.actions}>
+              <div className="nd-dialog__actions">
+                <Button variant="secondary" onClick={finish}>
+                  {blocked ? "Close" : "Cancel"}
+                </Button>
                 {!blocked && (
                   <Button onClick={() => void publish()} disabled={!canPublish}>
                     {strategy === "migrate" ? "Publish and migrate" : "Publish"}
                   </Button>
                 )}
-                <Button variant="secondary" onClick={finish}>
-                  {blocked ? "Close" : "Cancel"}
-                </Button>
               </div>
             </>
           )

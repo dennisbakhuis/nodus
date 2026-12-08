@@ -522,7 +522,7 @@ export function AssessmentPage() {
               </Button>
               <Link
                 to={`${projectPath(identifier)}#checkpoint-${checkpointKey}`}
-                className={`${styles.linkButton} ${styles.linkSecondary}`}
+                className="nd-action"
               >
                 Back to the project
               </Link>
@@ -546,20 +546,20 @@ export function AssessmentPage() {
                 onChange={(e) => setRecommendation(e.target.value)}
               />
             )}
-            <div className={styles.actionsRow}>
-              <Button
-                type="button"
-                disabled={submitting}
-                onClick={() => void submit()}
-              >
-                Confirm and submit
-              </Button>
+            <div className="nd-dialog__actions">
               <Button
                 type="button"
                 variant="secondary"
                 onClick={() => setConfirming(false)}
               >
                 Cancel
+              </Button>
+              <Button
+                type="button"
+                disabled={submitting}
+                onClick={() => void submit()}
+              >
+                Confirm and submit
               </Button>
             </div>
           </div>

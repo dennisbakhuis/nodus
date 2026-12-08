@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "../shared/AuthContext";
+import { Icon } from "../shared/Icon";
 import { useHelp } from "./HelpContext";
 import { HelpMarkdown } from "./HelpMarkdown";
 import { useHelpPage } from "./useHelpPage";
@@ -110,7 +111,7 @@ export function HelpPanel() {
           left: 0,
           right: 0,
           bottom: 0,
-          backgroundColor: "rgba(0, 0, 0, 0.45)",
+          backgroundColor: "var(--neutral-scrim)",
           zIndex: "var(--z-modal, 1000)",
           display: "none",
         }}
@@ -128,9 +129,9 @@ export function HelpPanel() {
           height: `calc(100vh - ${HEADER_HEIGHT}px)`,
           width: PANEL_WIDTH,
           maxWidth: "100vw",
-          backgroundColor: "var(--color-white)",
-          boxShadow: "var(--shadow-panel)",
-          borderLeft: "1px solid var(--color-border, #e5e5e5)",
+          backgroundColor: "var(--surface-float)",
+          boxShadow: "var(--shadow-float)",
+          borderLeft: "1px solid var(--neutral-hairline)",
           display: "flex",
           flexDirection: "column",
           zIndex: "var(--z-modal, 1000)",
@@ -142,32 +143,34 @@ export function HelpPanel() {
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
-            padding: "var(--space-4) var(--space-5)",
-            backgroundColor: "var(--color-brand-dark-blue)",
-            color: "var(--color-white)",
+            gap: "var(--space-3)",
+            minHeight: 52,
+            padding:
+              "var(--space-2) var(--space-3) var(--space-2) var(--space-5)",
+            borderBottom: "1px solid var(--neutral-hairline)",
             flexShrink: 0,
           }}
         >
-          <div style={{ minWidth: 0 }}>
+          <div
+            style={{
+              minWidth: 0,
+              display: "flex",
+              alignItems: "baseline",
+              flexWrap: "wrap",
+              gap: "0 var(--space-3)",
+            }}
+          >
             <h2
               id="help-panel-title"
-              style={{
-                fontSize: "var(--font-size-md)",
-                fontWeight: "var(--font-weight-bold)",
-                color: "var(--color-white)",
-                margin: 0,
-              }}
+              className="nd-label"
+              style={{ margin: 0 }}
             >
               {title}
             </h2>
             {isAdmin && (
               <Link
                 to={`/manage/help/${encodeURIComponent(slug)}`}
-                style={{
-                  color: "var(--color-white)",
-                  fontSize: "var(--font-size-sm)",
-                  textDecoration: "underline",
-                }}
+                className="nd-action"
               >
                 Edit this page
               </Link>
@@ -178,30 +181,9 @@ export function HelpPanel() {
             type="button"
             onClick={() => setOpen(false)}
             aria-label="Close help"
-            style={{
-              background: "none",
-              border: "none",
-              color: "var(--color-white)",
-              fontSize: "var(--font-size-xl)",
-              cursor: "pointer",
-              lineHeight: 1,
-              width: 36,
-              height: 36,
-              display: "inline-flex",
-              alignItems: "center",
-              justifyContent: "center",
-              borderRadius: "var(--radius-md)",
-              transition: "background-color var(--transition-fast)",
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.backgroundColor =
-                "rgba(255, 255, 255, 0.15)";
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.backgroundColor = "transparent";
-            }}
+            className="nd-icon-btn nd-icon-btn--bare"
           >
-            ✕
+            <Icon name="close" />
           </button>
         </header>
         <div
@@ -215,18 +197,11 @@ export function HelpPanel() {
             <button
               type="button"
               onClick={() => setTrail((current) => current.slice(0, -1))}
-              style={{
-                background: "none",
-                border: "none",
-                padding: 0,
-                marginBottom: "var(--space-3)",
-                color: "var(--color-brand-dark-blue)",
-                textDecoration: "underline",
-                cursor: "pointer",
-                fontSize: "var(--font-size-sm)",
-              }}
+              className="nd-action"
+              style={{ marginBottom: "var(--space-3)" }}
             >
-              ← Back to {backTitle}
+              <Icon name="arrow-left" size={14} />
+              Back to {backTitle}
             </button>
           )}
           <HelpMarkdown source={source} onHelpLink={openHelpPage} />
@@ -234,7 +209,7 @@ export function HelpPanel() {
             <p
               style={{
                 marginTop: "var(--space-5)",
-                color: "var(--color-muted-text)",
+                color: "var(--neutral-ink-muted)",
                 fontSize: "var(--font-size-sm)",
               }}
             >

@@ -9,7 +9,10 @@ import {
 } from "./api";
 import { useConfirm } from "../shared/ConfirmDialog";
 import { StatusBanner } from "../shared/StatusBanner";
+import { Button } from "../shared/Button";
+import { Icon } from "../shared/Icon";
 import styles from "./BackupPage.module.css";
+import pageStyles from "./ManagePage.module.css";
 
 type RestoreMode = "fresh" | "addon";
 type Resolution = "skip" | "overwrite";
@@ -168,8 +171,8 @@ export function BackupPage() {
   }
 
   return (
-    <div className={styles.page}>
-      <div className={styles.header}>
+    <div className={pageStyles.subPage}>
+      <div className={pageStyles.header}>
         <h1>Backup &amp; Restore</h1>
         <p>
           Download the entire database (topics, technologies, factsheets,
@@ -179,9 +182,9 @@ export function BackupPage() {
         </p>
       </div>
 
-      <section className={styles.section}>
-        <h2 className={styles.sectionTitle}>Download backup</h2>
-        <p className={styles.sectionDesc}>
+      <section className={pageStyles.section}>
+        <h2 className={pageStyles.sectionTitle}>Download backup</h2>
+        <p className={pageStyles.sectionDesc}>
           Leave the password blank for a plain zip. Setting a password wraps the
           zip in an encrypted envelope; you'll need the same password to restore
           it.
@@ -192,7 +195,7 @@ export function BackupPage() {
           </label>
           <input
             id="download-password"
-            className={styles.input}
+            className={pageStyles.input}
             type="password"
             placeholder="Leave blank for plain .zip"
             value={downloadPwd}
@@ -205,28 +208,27 @@ export function BackupPage() {
           message={downloadErr}
           onDismiss={() => setDownloadErr(null)}
         />
-        <div className={styles.actions}>
-          {downloading && downloadProgress && (
-            <span className={styles.actionsLeft + " " + styles.progress}>
-              {downloadProgress.total === null
-                ? `Streaming ${formatBytes(downloadProgress.loaded)}…`
-                : `${formatBytes(downloadProgress.loaded)} / ${formatBytes(downloadProgress.total)}`}
-            </span>
-          )}
-          <button
-            className={styles.primaryBtn}
+        <div className={pageStyles.actionsRow}>
+          <Button
             onClick={() => void handleDownload()}
             disabled={downloading}
             type="button"
           >
             {downloading ? "Preparing…" : "Download backup"}
-          </button>
+          </Button>
+          {downloading && downloadProgress && (
+            <span className={styles.progress}>
+              {downloadProgress.total === null
+                ? `Streaming ${formatBytes(downloadProgress.loaded)}…`
+                : `${formatBytes(downloadProgress.loaded)} / ${formatBytes(downloadProgress.total)}`}
+            </span>
+          )}
         </div>
       </section>
 
-      <section className={styles.section}>
-        <h2 className={styles.sectionTitle}>Restore from backup</h2>
-        <p className={styles.sectionDesc}>
+      <section className={pageStyles.section}>
+        <h2 className={pageStyles.sectionTitle}>Restore from backup</h2>
+        <p className={pageStyles.sectionDesc}>
           Apply a previously downloaded backup file.{" "}
           <strong>Fresh install</strong> wipes existing data first;{" "}
           <strong>add-on</strong> merges new rows and lets you decide what
@@ -236,22 +238,13 @@ export function BackupPage() {
         <div className={styles.step}>
           <h3 className={styles.stepTitle}>1. Choose file</h3>
           <div className={styles.fileRow}>
-            <button
+            <Button
               type="button"
-              className={styles.fileButton}
+              variant="secondary"
               onClick={() => fileInputRef.current?.click()}
             >
               {restoreFile ? "Replace file…" : "Choose file…"}
-            </button>
-            {restoreFile && (
-              <button
-                type="button"
-                className={styles.fileButton}
-                onClick={clearFile}
-              >
-                Clear
-              </button>
-            )}
+            </Button>
             <input
               ref={fileInputRef}
               type="file"
@@ -266,8 +259,15 @@ export function BackupPage() {
             />
             {restoreFile && (
               <span className={styles.fileMeta}>
-                <strong>{restoreFile.name}</strong> ·{" "}
-                {formatBytes(restoreFile.size)}
+                <strong>{restoreFile.name}</strong>
+                <span>{formatBytes(restoreFile.size)}</span>
+                <button
+                  type="button"
+                  className={pageStyles.rowAction}
+                  onClick={clearFile}
+                >
+                  Clear
+                </button>
               </span>
             )}
           </div>
@@ -280,7 +280,7 @@ export function BackupPage() {
                 </label>
                 <input
                   id="restore-password"
-                  className={styles.input}
+                  className={pageStyles.input}
                   type="password"
                   placeholder="Leave blank for plain .zip"
                   value={restorePwd}
@@ -338,19 +338,19 @@ export function BackupPage() {
 
         <div className={styles.step}>
           <h3 className={styles.stepTitle}>2. Inspect</h3>
-          <p className={styles.sectionDesc}>
+          <p className={pageStyles.sectionDesc}>
             Read the backup's manifest and detect conflicts. Nothing is written
             yet.
           </p>
-          <div className={styles.actions}>
-            <button
-              className={styles.secondaryBtn}
+          <div className={pageStyles.actionsRow}>
+            <Button
+              variant="secondary"
               onClick={() => void handleInspect()}
               disabled={!restoreFile || inspecting}
               type="button"
             >
               {inspecting ? "Reading…" : "Inspect"}
-            </button>
+            </Button>
           </div>
 
           <StatusBanner
@@ -406,8 +406,8 @@ export function BackupPage() {
             <h3 className={styles.stepTitle}>3. Apply</h3>
 
             {restoreMode === "addon" && report.conflicts.length === 0 && (
-              <p className={styles.empty}>
-                No conflicts — every row in the file is new.
+              <p className={pageStyles.hint}>
+                No conflicts, every row in the file is new.
               </p>
             )}
 
@@ -415,27 +415,24 @@ export function BackupPage() {
               <>
                 <div className={styles.tableToolbar}>
                   <span className={styles.toolbarLeft}>
-                    <strong>{conflictStats.total}</strong> conflict
-                    {conflictStats.total === 1 ? "" : "s"}
-                    <span>·</span>
-                    <span className={styles.chip + " " + styles.chipMuted}>
-                      Skip: {conflictStats.skip}
+                    <span>
+                      <strong>{conflictStats.total}</strong> conflict
+                      {conflictStats.total === 1 ? "" : "s"}
                     </span>
-                    <span className={styles.chip + " " + styles.chipWarn}>
-                      Overwrite: {conflictStats.overwrite}
-                    </span>
+                    <span>Skip: {conflictStats.skip}</span>
+                    <span>Overwrite: {conflictStats.overwrite}</span>
                   </span>
                   <span className={styles.toolbarLeft}>
                     <button
                       type="button"
-                      className={styles.toolbarLink}
+                      className={pageStyles.rowAction}
                       onClick={() => setAllResolutions("skip")}
                     >
                       Set all skip
                     </button>
                     <button
                       type="button"
-                      className={styles.toolbarLink}
+                      className={pageStyles.rowAction}
                       onClick={() => setAllResolutions("overwrite")}
                     >
                       Set all overwrite
@@ -443,8 +440,8 @@ export function BackupPage() {
                   </span>
                 </div>
 
-                <div className={styles.tableWrap}>
-                  <table className={styles.table}>
+                <div className={styles.tableScroll}>
+                  <table className={pageStyles.table}>
                     <thead>
                       <tr>
                         <th>Table</th>
@@ -460,17 +457,13 @@ export function BackupPage() {
                         return (
                           <tr key={key}>
                             <td>
-                              <span className={styles.chip}>{c.table}</span>
+                              <span className="nd-mono">{c.table}</span>
                             </td>
                             <td>
                               <span className={styles.keyCell}>
                                 <code>{value}</code>
                                 {c.natural_key && (
-                                  <span
-                                    className={
-                                      styles.chip + " " + styles.chipMuted
-                                    }
-                                  >
+                                  <span className="nd-tag">
                                     {c.natural_key}
                                   </span>
                                 )}
@@ -480,12 +473,7 @@ export function BackupPage() {
                               <span className={styles.toggleGroup}>
                                 <button
                                   type="button"
-                                  className={
-                                    styles.toggleBtn +
-                                    (choice === "skip"
-                                      ? " " + styles.toggleBtnActive
-                                      : "")
-                                  }
+                                  className="nd-choice"
                                   onClick={() =>
                                     setResolutions((prev) => ({
                                       ...prev,
@@ -498,14 +486,7 @@ export function BackupPage() {
                                 </button>
                                 <button
                                   type="button"
-                                  className={
-                                    styles.toggleBtn +
-                                    " " +
-                                    styles.toggleBtnDanger +
-                                    (choice === "overwrite"
-                                      ? " " + styles.toggleBtnActive
-                                      : "")
-                                  }
+                                  className="nd-choice"
                                   onClick={() =>
                                     setResolutions((prev) => ({
                                       ...prev,
@@ -528,31 +509,25 @@ export function BackupPage() {
             )}
 
             {restoreMode === "fresh" && (
-              <div className={styles.wipeCallout}>
-                <strong>Fresh restore will wipe these tables first.</strong>{" "}
-                Every row will be deleted before the backup is applied.
-                <ul className={styles.wipeCalloutList}>
-                  {Object.keys(report.table_counts)
-                    .sort()
-                    .map((t) => (
-                      <li key={t}>{t}</li>
-                    ))}
-                </ul>
+              <div className="nd-banner" data-tone="danger">
+                <Icon name="warning" size={16} />
+                <div className="nd-banner__text">
+                  <strong>Fresh restore will wipe these tables first.</strong>{" "}
+                  Every row will be deleted before the backup is applied.
+                  <ul className={styles.wipeList}>
+                    {Object.keys(report.table_counts)
+                      .sort()
+                      .map((t) => (
+                        <li key={t}>{t}</li>
+                      ))}
+                  </ul>
+                </div>
               </div>
             )}
 
-            <div className={styles.actions}>
-              {restoreMode === "addon" && conflictStats.overwrite > 0 && (
-                <span className={styles.actionsLeft}>
-                  {conflictStats.overwrite} existing row
-                  {conflictStats.overwrite === 1 ? "" : "s"} will be
-                  overwritten.
-                </span>
-              )}
-              <button
-                className={
-                  restoreMode === "fresh" ? styles.dangerBtn : styles.primaryBtn
-                }
+            <div className={pageStyles.actionsRow}>
+              <Button
+                variant={restoreMode === "fresh" ? "danger" : "secondary"}
                 onClick={() => void handleRestore()}
                 disabled={restoring}
                 type="button"
@@ -562,7 +537,14 @@ export function BackupPage() {
                   : restoreMode === "fresh"
                     ? "Wipe and restore"
                     : "Apply restore"}
-              </button>
+              </Button>
+              {restoreMode === "addon" && conflictStats.overwrite > 0 && (
+                <span className={pageStyles.hint}>
+                  {conflictStats.overwrite} existing row
+                  {conflictStats.overwrite === 1 ? "" : "s"} will be
+                  overwritten.
+                </span>
+              )}
             </div>
           </div>
         )}

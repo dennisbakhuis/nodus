@@ -174,7 +174,7 @@ export function ListPage() {
   if (!data.cycle) {
     return (
       <EmptyState>
-        No active cycle. Create one in Manage → Cycles to start tracking
+        No active cycle. Create one in Manage, Cycles to start tracking
         technologies on the radar.
       </EmptyState>
     );
@@ -189,7 +189,7 @@ export function ListPage() {
           minHeight: 0,
           height: "100%",
           overflow: "hidden",
-          background: "var(--color-page-background)",
+          background: "var(--neutral-page)",
           fontFamily: "var(--font-family)",
         }}
       >

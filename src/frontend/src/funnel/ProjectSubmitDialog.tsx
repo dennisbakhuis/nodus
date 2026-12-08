@@ -205,12 +205,12 @@ export function ProjectSubmitDialog({
         </label>
         <ChosenDate value={targetDate} />
         <ErrorNote message={error} />
-        <div className={styles.row}>
-          <Button type="submit" disabled={!valid || busy}>
-            Submit for decision
-          </Button>
+        <div className="nd-dialog__actions">
           <Button type="button" variant="secondary" onClick={onClose}>
             Cancel
+          </Button>
+          <Button type="submit" disabled={!valid || busy}>
+            Submit for decision
           </Button>
         </div>
       </form>

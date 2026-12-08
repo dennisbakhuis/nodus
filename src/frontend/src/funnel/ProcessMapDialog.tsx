@@ -60,7 +60,7 @@ export function ProcessMapDialog({
         <div className={styles.intro}>
           <p className={styles.text}>
             {phase
-              ? `Your project is in ${phase.label}, shown in blue. Earlier phases are done.`
+              ? `Your project is in ${phase.label}, the highlighted phase. Earlier phases are done.`
               : "Every phase, step and checkpoint of the process."}
             {trackLabel ? ` Track: ${trackLabel}.` : ""}
           </p>

@@ -33,6 +33,7 @@ import type {
 } from "../../funnel/methodTypes";
 import { Button } from "../../shared/Button";
 import { useConfirm } from "../../shared/ConfirmDialog";
+import { Icon } from "../../shared/Icon";
 import { LoadingState } from "../../shared/LoadingState";
 import { StatusBanner } from "../../shared/StatusBanner";
 import { AssessmentsTab } from "./AssessmentsTab";
@@ -456,7 +457,8 @@ function ProcessEditorPage() {
     return (
       <div className={styles.page}>
         <Link className={styles.back} to="/manage/process">
-          ← Back to Manage
+          <Icon name="arrow-left" />
+          Back to Manage
         </Link>
         <StatusBanner variant="error" message={loadError} />
       </div>
@@ -477,7 +479,8 @@ function ProcessEditorPage() {
       <div className={styles.workspacePage}>
         <header className={styles.topbar}>
           <Link className={styles.back} to="/manage/process">
-            ← Back to Manage
+            <Icon name="arrow-left" />
+            Back to Manage
           </Link>
           <div className={styles.titleBlock}>
             <h1 className={styles.title}>
@@ -511,24 +514,28 @@ function ProcessEditorPage() {
             ))}
           </div>
           <span className={styles.topActions}>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => dispatch({ type: "undo" })}
-              disabled={state.past.length === 0}
-              title="Undo (Ctrl or Cmd + Z)"
-            >
-              Undo
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => dispatch({ type: "redo" })}
-              disabled={state.future.length === 0}
-              title="Redo (Ctrl or Cmd + Shift + Z)"
-            >
-              Redo
-            </Button>
+            <span className={styles.history}>
+              <button
+                type="button"
+                className="nd-icon-btn nd-icon-btn--bare"
+                onClick={() => dispatch({ type: "undo" })}
+                disabled={state.past.length === 0}
+                aria-label="Undo"
+                title="Undo (Ctrl or Cmd + Z)"
+              >
+                <Icon name="undo" />
+              </button>
+              <button
+                type="button"
+                className="nd-icon-btn nd-icon-btn--bare"
+                onClick={() => dispatch({ type: "redo" })}
+                disabled={state.future.length === 0}
+                aria-label="Redo"
+                title="Redo (Ctrl or Cmd + Shift + Z)"
+              >
+                <Icon name="undo" className={styles.redoIcon} />
+              </button>
+            </span>
             <Button
               variant="secondary"
               size="sm"

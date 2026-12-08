@@ -46,7 +46,7 @@ function ReviewQuestionCard({
           </Chip>
         </p>
       )}
-      <p style={{ margin: 0 }}>
+      <p className={styles.plain}>
         Answer: <strong>{formatAnswer(question, question.answer)}</strong>
       </p>
       {flagged && question.safe_text && (
@@ -54,14 +54,12 @@ function ReviewQuestionCard({
           Answer that needs no review: {question.safe_text}
         </p>
       )}
-      {question.note && (
-        <p style={{ margin: 0, whiteSpace: "pre-wrap" }}>
-          Note: {question.note}
-        </p>
-      )}
+      {question.note && <p className={styles.pre}>Note: {question.note}</p>}
       {previous && (
         <>
-          <span className={styles.changed}>Changed</span>
+          <span className={`nd-status ${styles.changed}`} data-tone="info">
+            Changed
+          </span>
           <p className={styles.previous}>
             Previously: {formatAnswer(question, previous.value)}
           </p>
@@ -170,12 +168,12 @@ export function ReviewPage() {
       {breadcrumb}
       <header className={styles.group}>
         <h1 className={styles.heading}>Review: {attempt.checkpoint_label}</h1>
-        <p style={{ margin: 0 }}>
+        <p className={styles.subject}>
           <strong>
             {attempt.project.identifier} {attempt.project.title}
           </strong>
         </p>
-        {attempt.ask && <p style={{ margin: 0 }}>{attempt.ask}</p>}
+        {attempt.ask && <p className={styles.plain}>{attempt.ask}</p>}
         {(submission || attempt.submitted_by_name || attempt.submitted_at) && (
           <p className={styles.groupIntro}>
             {[
@@ -214,9 +212,7 @@ export function ReviewPage() {
       {attempt.recommendation && (
         <section className={styles.panel} aria-label="Message from the team">
           <strong>Message from the team</strong>
-          <p style={{ margin: 0, whiteSpace: "pre-wrap" }}>
-            {attempt.recommendation}
-          </p>
+          <p className={styles.pre}>{attempt.recommendation}</p>
         </section>
       )}
       {assessment && (
@@ -276,7 +272,7 @@ export function ReviewPage() {
               ))}
             </section>
           )}
-          <details>
+          <details className={styles.disclosure}>
             <summary>All other answers ({assessment.others.length})</summary>
             <div className={styles.group}>
               {assessment.others.map((q) => (
@@ -290,7 +286,10 @@ export function ReviewPage() {
           </details>
         </>
       )}
-      <section className={styles.panel} aria-label="Your review">
+      <section
+        className={`${styles.panel} ${styles.response}`}
+        aria-label="Your review"
+      >
         <h2 className={styles.sectionTitle}>
           {windowMode ? "Your response" : "Your review"}
         </h2>
