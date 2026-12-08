@@ -97,7 +97,7 @@ describe("ProjectPage", () => {
     expect(screen.getByText("Eddie Editor")).toBeInTheDocument();
     expect(screen.getByText("Digital twin")).toBeInTheDocument();
     expect(screen.getByText("Core enabler")).toBeInTheDocument();
-    expect(screen.getByText("Confluence page")).toBeInTheDocument();
+    expect(screen.getByText("Project wiki page")).toBeInTheDocument();
     expect(screen.getByText(/INN-0007 Sister project/)).toBeInTheDocument();
     expect(
       screen.getByText("Recorded by an administrator"),

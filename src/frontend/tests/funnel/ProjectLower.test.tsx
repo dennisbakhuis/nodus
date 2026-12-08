@@ -203,7 +203,7 @@ describe("ProjectTeamSection", () => {
 describe("ProjectLinksSection", () => {
   it("hides link and relation inputs until requested", () => {
     renderSection(<ProjectLinksSection detail={makeDetail()} apply={apply} />);
-    expect(screen.getByText("Confluence page")).toBeInTheDocument();
+    expect(screen.getByText("Project wiki page")).toBeInTheDocument();
     expect(screen.queryByLabelText("Link URL")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "+ Add link" }));
     expect(screen.getByLabelText("Link URL")).toBeInTheDocument();

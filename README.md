@@ -9,7 +9,7 @@
 
 A self-hosted **Technology Radar** webapp. Curate technologies into rings (Invest / Pilot / Explore / Monitor) and segments, map how they group and depend on each other, track movement across cycles, attach peer references and people, and export the result for stakeholder communication.
 
-Nodus is for teams who have outgrown a spreadsheet of "things we're watching" but don't want a third-party SaaS to own their scouting data. You get the ThoughtWorks-style visual radar, plus a structured catalog (factsheets, immutable assessments, peer references, people), role-based access, and reproducible exports — all running on your own infrastructure.
+Nodus is for teams who have outgrown a spreadsheet of "things we're watching" but don't want a third-party SaaS to own their scouting data. You get the familiar visual radar, plus a structured catalog (factsheets, immutable assessments, peer references, people), role-based access, and reproducible exports — all running on your own infrastructure.
 
 ![Nodus radar overview](assets/screenshots/radar-overview.png)
 
@@ -281,7 +281,7 @@ This project is licensed under the Apache License, Version 2.0 — see [LICENSE]
 
 **Why was this app built?**
 
-For visualization of innovations at TenneT we wanted a tech radar, similar to commercial tools like [Itonics](https://www.itonics-innovation.com/) and others. For this Nodus was built, which is open source and free to use by all.
+We wanted a technology radar that we could run ourselves and adapt to our own way of working. Nodus is the result: open source and free to use by all. TenneT is experimenting with it.
 
 **Was this application [vibe-coded](https://en.wikipedia.org/wiki/Vibe_coding)?**
 

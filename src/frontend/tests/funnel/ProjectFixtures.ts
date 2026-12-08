@@ -248,7 +248,7 @@ export function makeDetail(
     links: [
       {
         id: "k1",
-        label: "Confluence page",
+        label: "Project wiki page",
         url: "https://example.org/wiki",
         kind: "link",
         created_at: "2026-10-02T10:00:00Z",

@@ -209,9 +209,8 @@ export function MfaSetupPanel({ open, onClose }: Props) {
                 color: "var(--neutral-ink)",
               }}
             >
-              Scan the QR code below with your authenticator app (1Password,
-              Authy, Google Authenticator, …) and enter the 6-digit code it
-              generates to confirm.
+              Scan the QR code below with your authenticator app and enter the
+              6-digit code it generates to confirm.
             </p>
             <div
               style={{
