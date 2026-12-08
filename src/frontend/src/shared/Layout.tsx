@@ -349,6 +349,7 @@ export function Layout({ children }: Props) {
       <main
         className="app-main"
         style={{
+          position: "relative",
           flex: 1,
           minHeight: 0,
           display: "flex",

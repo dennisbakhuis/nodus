@@ -70,6 +70,8 @@
 }
 
 .main {
+  /* Anchors visually hidden text inside figures, so it cannot stretch the page. */
+  position: relative;
   flex: 1;
   min-width: 0;
   overflow-y: auto;
@@ -78,7 +80,7 @@
 }
 
 .content {
-  max-width: 760px;
+  max-width: 960px;
 }
 
 .content :is(h1, h2, h3, h4, p, ul, ol, blockquote) {
@@ -86,5 +88,11 @@
 }
 
 .content :is(td, th, figure) :is(p, ul, ol, blockquote) {
+  max-width: none;
+}
+
+/* The generated process strips are drawings, not prose: they use the full
+ * column. */
+.content section :is(ul, ol) {
   max-width: none;
 }
