@@ -83,7 +83,10 @@ and header style under Manage, Branding.
 26. The signature objects are the radar and the phase stepper on the project
     page. They are the most considered things on their screens.
 27. The funnel board is the one place where tinted columns and cards are the
-    main structure.
+    main structure. The list of phases above the columns stays: it is the
+    funnel at a glance and carries the stopped and completed totals.
+28. In a list of rows that each have an action (proposals to validate), the
+    row action is outlined, so a list never shows a column of filled buttons.
 
 ## What polish must not break
 
@@ -114,10 +117,6 @@ Open matters of taste and known gaps, not yet decided or built.
 - The radar drawing is very small on a phone.
 - The settings request at start-up carries the logo as a data URL and can be
   large.
-- The funnel board shows the count per phase twice: in the list above the
-  columns and in the column headings.
-- In a list of proposals, Accept is an outlined button so that a list has no
-  row of filled buttons. It may be too quiet.
 - The breadcrumb separator and the counts inside buttons ("On hold (1)") keep
   their older form.
 - About 240 uses of the older `--color-*` alias names remain.

@@ -154,7 +154,7 @@ export async function inlineExternalImages(svg: SVGSVGElement): Promise<void> {
  *
  * Positioned as if it were a fifth ring-label slot, one band-step to the
  * right of the rightmost Monitor label and aligned to the same baseline
- * (y = CY + 13) used by every Invest / Pilot / Explore / Monitor label.
+ * (y = CY + 14) used by every Invest / Pilot / Explore / Monitor label.
  * Sized at half the in-app header brand (logo 32 → 16, font 16 → 8), with
  * the same 4 px gap between mark and wordmark.
  *
@@ -175,14 +175,14 @@ export function addNodusWatermark(svg: SVGSVGElement): void {
   const gap = 4;
 
   // The 4 standard rings (Invest / Pilot / Explore / Monitor) have their
-  // labels at x = CX + (R_INNER + (i + 0.5) * bandStep), y = CY + 13. Place
+  // labels at x = CX + (R_INNER + (i + 0.5) * bandStep), y = CY + 14. Place
   // the watermark in the next slot (i = 4) so it visually continues the
   // ring-label row, one band-step to the right of "Monitor", plus an
   // extra `markSize` of breathing room so the logo doesn't crowd Monitor.
   const N_RINGS = 4;
   const bandStep = (R_OUTER - R_INNER) / N_RINGS;
   const slotCenterX = CX + R_INNER + (N_RINGS + 0.5) * bandStep + markSize;
-  const slotBaselineY = CY + 13;
+  const slotBaselineY = CY + 14;
 
   // Wordmark centered on the slot, sharing the ring-labels' baseline and
   // size so the row reads as one continuous strip.

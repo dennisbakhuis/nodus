@@ -277,18 +277,18 @@ describe("addNodusWatermark", () => {
     // bandStep = (360 - 55) / 4 = 76.25.
     // Slot center x = CX + R_INNER + 4.5 * bandStep + markSize
     //              = 550 + 55 + 343.125 + 16 = 964.125.
-    // Slot baseline y = CY + 13 = 563 (matches Invest/Pilot/Explore/Monitor labels).
+    // Slot baseline y = CY + 14 = 564 (matches Invest/Pilot/Explore/Monitor labels).
     // approxTextWidth("Nodus", 8 px) = 8 * 0.55 * 5 = 22.
     expect(Number(text.getAttribute("x"))).toBe(964.125);
-    expect(Number(text.getAttribute("y"))).toBe(563);
+    expect(Number(text.getAttribute("y"))).toBe(564);
     expect(text.getAttribute("text-anchor")).toBe("middle");
     expect(Number(text.getAttribute("font-size"))).toBe(8);
 
     // Logo: gap 4 to the left of the wordmark, size 16.
     // markX = 964.125 - 11 - 4 - 16 = 933.125
-    // markY = 563 - 0.35*8 - 8 = 552.2
+    // markY = 564 - 0.35*8 - 8 = 553.2
     expect(Number(image.getAttribute("x"))).toBe(933.125);
-    expect(Number(image.getAttribute("y"))).toBeCloseTo(552.2, 5);
+    expect(Number(image.getAttribute("y"))).toBeCloseTo(553.2, 5);
     expect(Number(image.getAttribute("width"))).toBe(16);
     expect(Number(image.getAttribute("height"))).toBe(16);
   });
