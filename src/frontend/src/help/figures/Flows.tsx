@@ -247,7 +247,7 @@ export const projectStatusMeta: Meta = {
 export function ProjectStatus() {
   return (
     <Diagram
-      height={284}
+      height={300}
       title={projectStatusMeta.title}
       desc={projectStatusMeta.description}
     >
@@ -420,7 +420,7 @@ export function ProposalFlow() {
           [62, 160],
         ]}
       />
-      <Caps x={GRID} y={152}>
+      <Caps x={72} y={152}>
         Submit and validate
       </Caps>
       <Box x={8} y={160} w={108} h={36} lines={["Proposer", "submits"]} />

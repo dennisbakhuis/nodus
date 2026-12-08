@@ -283,7 +283,7 @@ export function ProjectTable({ filters, onSortChange }: Props) {
       {loading && <LoadingState block>Loading projects…</LoadingState>}
 
       {!loading && !error && (
-        <div className="nd-table-wrap">
+        <div className={`nd-table-wrap ${styles.tableWrap}`}>
           {items.length === 0 ? (
             <div className="nd-empty nd-empty--inline">
               No projects match the current filters.

@@ -11,7 +11,11 @@ import type { TopicRead } from "../manage/types";
 
 export type ParentOptionKind = "group" | "techGroup" | "tech";
 
-export type ParentOption = { id: string; label: string; kind: ParentOptionKind };
+export type ParentOption = {
+  id: string;
+  label: string;
+  kind: ParentOptionKind;
+};
 
 /**
  * Build sorted parent options. A topic with no ``technology_id`` is a label

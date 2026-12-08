@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
+import { Icon } from "../shared/Icon";
 import { readPreference, writePreference } from "../shared/prefsStore";
 import { CheckpointGlyph } from "./CheckpointGlyph";
 import { methodOverviewPath } from "./paths";
@@ -46,7 +47,14 @@ export function HowThisWorks() {
             >
               a stage of the project, from first idea to running service.
             </Item>
-            <Item icon={<span className={styles.iconStep}>✓</span>} term="Step">
+            <Item
+              icon={
+                <span className={styles.iconStep}>
+                  <Icon name="check" size={12} />
+                </span>
+              }
+              term="Step"
+            >
               a piece of work your team does and ticks off.
             </Item>
             <Item
@@ -63,7 +71,11 @@ export function HowThisWorks() {
               reviewer.
             </Item>
             <Item
-              icon={<span className={styles.iconDecision}>✓</span>}
+              icon={
+                <span className={styles.iconDecision}>
+                  <Icon name="check" size={12} />
+                </span>
+              }
               term="Decision"
             >
               the result of a checkpoint, with who decided and when.

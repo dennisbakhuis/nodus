@@ -25,9 +25,22 @@
     color var(--transition-fast);
 }
 
+/* A disabled button is a tinted block with a muted label: no border, no
+ * brand, and the label still readable. */
 .nd-btn:disabled {
   cursor: not-allowed;
-  opacity: 0.5;
+  background-color: var(--neutral-disabled-fill);
+  border-color: transparent;
+  color: var(--neutral-disabled-ink);
+}
+
+.nd-btn--ghost:disabled {
+  background-color: transparent;
+}
+
+.nd-btn--header:disabled {
+  background-color: var(--header-hover);
+  color: var(--header-muted);
 }
 
 .nd-btn--primary {
@@ -48,13 +61,13 @@
 
 .nd-btn--secondary {
   background-color: var(--neutral-page);
-  border-color: var(--neutral-control-border);
+  border-color: var(--neutral-rule-control);
   color: var(--neutral-ink);
 }
 
 .nd-btn--secondary:hover:not(:disabled) {
   background-color: var(--neutral-tint);
-  border-color: var(--neutral-rule-control);
+  border-color: var(--neutral-ink-muted);
 }
 
 .nd-btn--secondary:active:not(:disabled) {
@@ -138,7 +151,7 @@
   width: var(--control-sm);
   height: var(--control-sm);
   padding: 0;
-  border: 1px solid var(--neutral-control-border);
+  border: 1px solid var(--neutral-rule-control);
   border-radius: var(--radius-md);
   background: var(--neutral-page);
   color: var(--neutral-ink);
@@ -150,7 +163,7 @@
 
 .nd-icon-btn:hover:not(:disabled) {
   background: var(--neutral-tint);
-  border-color: var(--neutral-rule-control);
+  border-color: var(--neutral-ink-muted);
 }
 
 .nd-icon-btn:active:not(:disabled) {
@@ -158,8 +171,14 @@
 }
 
 .nd-icon-btn:disabled {
-  opacity: 0.45;
+  border-color: transparent;
+  background: var(--neutral-disabled-fill);
+  color: var(--neutral-disabled-ink);
   cursor: not-allowed;
+}
+
+.nd-icon-btn--bare:disabled {
+  background: transparent;
 }
 
 .nd-icon-btn--bare {
@@ -272,8 +291,17 @@
 }
 
 .nd-option:disabled {
-  opacity: 0.5;
+  color: var(--neutral-disabled-ink);
   cursor: not-allowed;
+}
+
+.nd-option:disabled .nd-option__box {
+  border-color: transparent;
+  background: var(--neutral-disabled-fill);
+}
+
+.nd-option[aria-pressed="true"]:disabled .nd-option__box {
+  color: var(--neutral-disabled-ink);
 }
 
 .nd-option[aria-pressed="true"] {
@@ -341,7 +369,7 @@
 }
 
 .nd-menu__item:disabled {
-  color: var(--neutral-ink-faint);
+  color: var(--neutral-disabled-ink);
   cursor: not-allowed;
 }
 
@@ -818,8 +846,9 @@ th[aria-sort="descending"] .nd-table__sort > svg {
 }
 
 .nd-input:disabled {
-  background: var(--neutral-disabled-bg);
-  color: var(--neutral-ink-muted);
+  border-color: transparent;
+  background-color: var(--neutral-disabled-fill);
+  color: var(--neutral-disabled-ink);
   cursor: not-allowed;
 }
 
@@ -832,14 +861,24 @@ th[aria-sort="descending"] .nd-table__sort > svg {
   font-size: var(--type-body);
 }
 
+/* Every drop-down select draws the same arrow, with or without the class.
+ * Marked important so a select styled in place, whose own background would
+ * drop the arrow, still gets it. */
+select:not([multiple]):not([size]) {
+  padding-right: var(--space-8) !important;
+  appearance: none !important;
+  background-image: var(--icon-select-chevron) !important;
+  background-repeat: no-repeat !important;
+  background-position: right var(--space-3) center !important;
+  background-size: 12px 12px !important;
+}
+
 select.nd-input {
-  padding-right: var(--space-8);
-  appearance: none;
-  background-image: var(--icon-select-chevron);
-  background-repeat: no-repeat;
-  background-position: right var(--space-3) center;
-  background-size: 12px 12px;
   cursor: pointer;
+}
+
+select.nd-input:disabled {
+  cursor: not-allowed;
 }
 
 textarea.nd-input {
@@ -899,7 +938,7 @@ textarea.nd-input {
   gap: 6px;
   height: var(--control-sm);
   padding: 0 var(--space-3);
-  border: 1px solid var(--neutral-control-border);
+  border: 1px solid var(--neutral-rule-control);
   border-radius: var(--radius-md);
   background: var(--neutral-page);
   color: var(--neutral-ink);
@@ -913,7 +952,7 @@ textarea.nd-input {
 
 .nd-choice:hover:not(:disabled) {
   background: var(--neutral-tint);
-  border-color: var(--neutral-rule-control);
+  border-color: var(--neutral-ink-muted);
 }
 
 .nd-choice[aria-checked="true"],
@@ -925,7 +964,10 @@ textarea.nd-input {
 }
 
 .nd-choice:disabled {
-  opacity: 0.5;
+  border-color: transparent;
+  box-shadow: none;
+  background: var(--neutral-disabled-fill);
+  color: var(--neutral-disabled-ink);
   cursor: not-allowed;
 }
 
@@ -943,7 +985,7 @@ textarea.nd-input {
   gap: var(--space-2);
   height: var(--control-sm);
   padding: 0 var(--space-3);
-  border: 1px solid var(--neutral-control-border);
+  border: 1px solid var(--neutral-rule-control);
   border-radius: var(--radius-md);
   background: var(--surface-float);
   box-shadow: var(--shadow-float);
@@ -956,7 +998,7 @@ textarea.nd-input {
 
 .nd-float-btn:hover {
   background: var(--neutral-tint);
-  border-color: var(--neutral-rule-control);
+  border-color: var(--neutral-ink-muted);
 }
 
 /* === Sidebar resize handle === */

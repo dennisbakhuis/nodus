@@ -11,6 +11,7 @@ import { useConfirm } from "../shared/ConfirmDialog";
 import { StatusBanner } from "../shared/StatusBanner";
 import { Button } from "../shared/Button";
 import { Icon } from "../shared/Icon";
+import { AboutThisPage } from "./AboutThisPage";
 import styles from "./BackupPage.module.css";
 import pageStyles from "./ManagePage.module.css";
 
@@ -173,13 +174,14 @@ export function BackupPage() {
   return (
     <div className={pageStyles.subPage}>
       <div className={pageStyles.header}>
-        <h1>Backup &amp; Restore</h1>
-        <p>
+        <h1>Backup and restore</h1>
+        <p>Download the entire database as a single file, or restore one.</p>
+        <AboutThisPage>
           Download the entire database (topics, technologies, factsheets,
           persons, settings, media images) as a single file. Optionally
           password-protect with AES-256-GCM. Restore can replace everything
           (fresh) or merge new rows with per-row conflict choices (add-on).
-        </p>
+        </AboutThisPage>
       </div>
 
       <section className={pageStyles.section}>

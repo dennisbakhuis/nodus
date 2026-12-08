@@ -58,6 +58,39 @@ describe("SidebarShell", () => {
     expect(onCollapse).toHaveBeenCalled();
   });
 
+  it("folds to one button on a narrow screen and opens as an overlay", () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: true,
+      media: query,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+    const onCollapse = vi.fn();
+    render(
+      <MemoryRouter>
+        <SidebarShell widthStorageKey="k" onCollapse={onCollapse}>
+          <p>content</p>
+        </SidebarShell>
+      </MemoryRouter>,
+    );
+    const open = screen.getByRole("button", { name: "Show sidebar" });
+    expect(open).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByText("content")).not.toBeVisible();
+    expect(screen.queryByRole("separator")).toBeNull();
+
+    fireEvent.click(open);
+    expect(open).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByText("content")).toBeVisible();
+
+    fireEvent.click(screen.getByRole("button", { name: "Hide sidebar" }));
+    expect(screen.getByText("content")).not.toBeVisible();
+    expect(onCollapse).not.toHaveBeenCalled();
+
+    fireEvent.click(open);
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.getByText("content")).not.toBeVisible();
+  });
+
   it("renders reset affordances", () => {
     const onReset = vi.fn();
     render(

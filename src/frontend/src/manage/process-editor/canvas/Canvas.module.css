@@ -2,8 +2,9 @@
 .workspace {
   display: grid;
   grid-template-columns: 200px minmax(0, 1fr) auto;
-  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr) auto;
   grid-template-areas:
+    "left options side"
     "left canvas side"
     "strip strip strip";
   height: 100%;
@@ -174,12 +175,15 @@
 }
 
 .viewOptions {
+  grid-area: options;
   display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--neutral-hairline);
-  border-radius: var(--radius-md);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-5);
+  min-width: 0;
+  min-height: 44px;
+  padding: var(--space-1) var(--space-4);
+  border-bottom: 1px solid var(--neutral-hairline);
   background: var(--neutral-page);
   font-size: var(--font-size-sm);
   color: var(--neutral-ink);
@@ -193,18 +197,13 @@
 }
 
 .viewOption input {
+  margin: 0;
   accent-color: var(--brand-primary);
 }
 
 .viewOption select {
-  max-width: 220px;
-  height: 28px;
-  padding: 0 var(--space-1);
-  border: 1px solid var(--neutral-rule-control);
-  border-radius: var(--radius-md);
-  background: var(--neutral-page);
-  color: var(--neutral-ink);
-  font: inherit;
+  width: auto;
+  max-width: 240px;
 }
 
 .dimmed {

@@ -26,7 +26,10 @@ and header style under Manage, Branding.
    fill of an area and never text on white.
 5. Data colours are independent of the brand, so a radar means the same in
    every organisation.
-6. No literal colours outside `tokens.css`. Add a token instead.
+6. No literal colours outside `tokens.css`. Add a token instead. Two
+   exceptions: the radar palettes in `radar/segmentThemes.ts` and
+   `radar/encodings.ts`, because exported images need literal values, and
+   the preset and fallback values of the branding code.
 7. The older `--color-*` names are aliases. New and converted code uses the
    group names.
 
@@ -68,8 +71,9 @@ and header style under Manage, Branding.
 21. Plain British English, sentence case.
 22. No middle dots as separators, no arrows glued to labels, no decorative
     dots before text, no em or en dashes in interface text.
-23. An explainer never sits above the real content. It is a quiet disclosure
-    or lives in Help.
+23. An explainer never sits above the real content. A page has a lead of one
+    sentence; anything longer is a closed disclosure ("About this page") or
+    lives in Help.
 24. An empty state says what belongs here and offers the one action. No drawn
     illustration.
 
@@ -103,6 +107,20 @@ Matters of taste that remain go to the backlog, not into another round.
 
 ## Backlog
 
-- Exported radar images use the fallback font; the chosen font is not embedded.
+Open matters of taste and known gaps, not yet decided or built.
+
+- Exported radar images use the fallback font, and the longest label at the
+  top can be clipped.
+- The radar drawing is very small on a phone.
 - The settings request at start-up carries the logo as a data URL and can be
   large.
+- The funnel board shows the count per phase twice: in the list above the
+  columns and in the column headings.
+- In a list of proposals, Accept is an outlined button so that a list has no
+  row of filled buttons. It may be too quiet.
+- The breadcrumb separator and the counts inside buttons ("On hold (1)") keep
+  their older form.
+- About 240 uses of the older `--color-*` alias names remain.
+- Screens that the test data could not show were checked with simulated data
+  only: self-assessment, review, decision session, on-hold and stopped
+  projects, the signed-in account menu.

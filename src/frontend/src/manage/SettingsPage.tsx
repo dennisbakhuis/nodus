@@ -500,16 +500,16 @@ export function SettingsPage() {
       </div>
 
       <section className={styles.section}>
-        <h2 className={styles.sectionTitle}>Organization details</h2>
+        <h2 className={styles.sectionTitle}>Organisation details</h2>
         <p className={styles.sectionDesc}>
-          Identity of this radar's owning organization. Used as default values
+          Identity of this radar's owning organisation. Used as default values
           for peer-reference exports and shown on other surfaces (e.g. exports,
-          shared payloads) where an authoritative organization identity is
+          shared payloads) where an authoritative organisation identity is
           needed.
         </p>
 
         <div className={styles.field}>
-          <Field label="Organization name" helper="Display name, e.g. Acme Co.">
+          <Field label="Organisation name" helper="Display name, e.g. Acme Co.">
             {({ id, describedBy }) => (
               <input
                 id={id}
@@ -542,7 +542,7 @@ export function SettingsPage() {
         </div>
 
         <div className={styles.field}>
-          <Field label="Website" helper="Public organization URL.">
+          <Field label="Website" helper="Public organisation URL.">
             {({ id, describedBy }) => (
               <input
                 id={id}
@@ -602,7 +602,7 @@ export function SettingsPage() {
         />
         <div className={styles.actions}>
           <button
-            className={styles.saveBtn}
+            className={orgDirty ? styles.saveBtnDirty : styles.saveBtn}
             onClick={handleSaveOrg}
             disabled={savingOrg || !orgDirty}
           >
@@ -727,7 +727,7 @@ export function SettingsPage() {
         />
         <div className={styles.actions}>
           <button
-            className={styles.saveBtn}
+            className={dirty ? styles.saveBtnDirty : styles.saveBtn}
             onClick={handleSave}
             disabled={saving || !dirty}
           >
@@ -777,7 +777,7 @@ export function SettingsPage() {
         />
         <div className={styles.actions}>
           <button
-            className={styles.saveBtn}
+            className={groupsDirty ? styles.saveBtnDirty : styles.saveBtn}
             onClick={handleSaveGroups}
             disabled={savingGroups || !groupsDirty}
           >
@@ -840,7 +840,7 @@ export function SettingsPage() {
         />
         <div className={styles.actions}>
           <button
-            className={styles.saveBtn}
+            className={funnelDirty ? styles.saveBtnDirty : styles.saveBtn}
             onClick={handleSaveFunnel}
             disabled={savingFunnel || !funnelDirty}
           >
@@ -976,7 +976,7 @@ export function SettingsPage() {
         />
         <div className={styles.actions}>
           <button
-            className={styles.saveBtn}
+            className={demoDirty ? styles.saveBtnDirty : styles.saveBtn}
             onClick={handleSaveDemo}
             disabled={savingDemo || !demoDirty}
           >

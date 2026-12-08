@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useInRouterContext, useLocation } from "react-router-dom";
 import { Icon } from "./Icon";
 import { NodusFooterLink } from "./NodusFooterLink";
 import { ResizeHandle, useResizableWidth } from "./useResizableWidth";
@@ -14,9 +15,42 @@ export type SidebarShellProps = {
   children: ReactNode;
 };
 
+const NARROW_QUERY = "(max-width: 700px)";
+const HEADER_HEIGHT = 56;
+
+function useNarrowViewport(): boolean {
+  const [narrow, setNarrow] = useState(
+    () =>
+      typeof window !== "undefined" &&
+      !!window.matchMedia &&
+      window.matchMedia(NARROW_QUERY).matches,
+  );
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.matchMedia) return;
+    const mq = window.matchMedia(NARROW_QUERY);
+    setNarrow(mq.matches);
+    const onChange = (e: MediaQueryListEvent) => setNarrow(e.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+  return narrow;
+}
+
+/** Calls `onNavigate` when the route path changes after mounting. */
+function CloseOnNavigate({ onNavigate }: { onNavigate: () => void }) {
+  const { pathname } = useLocation();
+  const first = useRef(pathname);
+  useEffect(() => {
+    if (pathname !== first.current) onNavigate();
+  }, [pathname, onNavigate]);
+  return null;
+}
+
 /**
  * Resizable sidebar frame: bordered column, optional collapse bubble, scroll
- * area for the filter content, footer link and drag handle.
+ * area for the filter content, footer link and drag handle. On a narrow
+ * screen it folds to a slim rail with one button that opens the same content
+ * as an overlay.
  */
 export function SidebarShell({
   widthStorageKey,
@@ -31,14 +65,56 @@ export function SidebarShell({
     max: maxWidth,
     initial: initialWidth,
   });
+  const narrow = useNarrowViewport();
+  const [overlayOpen, setOverlayOpen] = useState(false);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const openButtonRef = useRef<HTMLButtonElement>(null);
+  const panelId = useId();
+  const inRouter = useInRouterContext();
+  const overlay = narrow && overlayOpen;
+
+  useEffect(() => {
+    setOverlayOpen(false);
+  }, [narrow]);
+
+  useEffect(() => {
+    if (!overlay) return;
+    const onPointer = (e: PointerEvent) => {
+      const target = e.target as Node | null;
+      if (target && panelRef.current?.contains(target)) return;
+      if (target && openButtonRef.current?.contains(target)) return;
+      setOverlayOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setOverlayOpen(false);
+      openButtonRef.current?.focus();
+    };
+    document.addEventListener("pointerdown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [overlay]);
+
+  const hide = narrow
+    ? () => {
+        setOverlayOpen(false);
+        openButtonRef.current?.focus();
+      }
+    : onCollapse;
 
   return (
     <aside
+      data-narrow={narrow ? "true" : undefined}
       style={{
-        width,
+        width: narrow ? undefined : width,
         flexShrink: 0,
         display: "flex",
         flexDirection: "column",
+        alignItems: narrow ? "flex-start" : undefined,
+        padding: narrow ? "var(--space-2) 6px" : undefined,
         background: "var(--neutral-page)",
         borderRight: "var(--rule)",
         // visible (not hidden) so the floating collapse bubble can straddle the
@@ -48,44 +124,100 @@ export function SidebarShell({
         position: "relative",
       }}
     >
-      {onCollapse && (
+      {narrow && (
         <button
+          ref={openButtonRef}
           type="button"
-          onClick={onCollapse}
-          aria-label="Hide sidebar"
-          title="Hide sidebar"
+          onClick={() => setOverlayOpen((o) => !o)}
+          aria-label="Show sidebar"
+          title="Show sidebar"
+          aria-expanded={overlayOpen}
+          aria-controls={panelId}
           className="nd-icon-btn"
-          style={{
-            position: "absolute",
-            top: 18,
-            right: -12,
-            width: 24,
-            height: 24,
-            borderRadius: "var(--radius-round)",
-            borderColor: "var(--neutral-hairline)",
-            color: "var(--neutral-ink-muted)",
-            zIndex: 2,
-          }}
         >
-          <Icon name="chevron-left" size={12} />
+          <Icon name="panel-left" size={16} />
         </button>
       )}
+      {overlay && inRouter && (
+        <CloseOnNavigate onNavigate={() => setOverlayOpen(false)} />
+      )}
+      {overlay && (
+        <div
+          aria-hidden="true"
+          style={{
+            position: "fixed",
+            inset: `${HEADER_HEIGHT}px 0 0 0`,
+            background: "var(--neutral-scrim)",
+            zIndex: "calc(var(--z-dropdown) - 2)",
+          }}
+        />
+      )}
       <div
-        style={{
-          flex: 1,
-          minHeight: 0,
-          overflowY: "auto",
-          display: "flex",
-          flexDirection: "column",
-          gap: "var(--space-1)",
-          padding: "var(--space-4)",
-        }}
+        ref={panelRef}
+        id={panelId}
+        style={
+          narrow
+            ? {
+                display: overlayOpen ? "flex" : "none",
+                flexDirection: "column",
+                position: "fixed",
+                top: HEADER_HEIGHT,
+                left: 0,
+                bottom: 0,
+                width: "min(320px, calc(100vw - 56px))",
+                background: "var(--neutral-page)",
+                borderRight: "var(--rule)",
+                boxShadow: "var(--shadow-float)",
+                zIndex: "calc(var(--z-dropdown) - 2)",
+              }
+            : {
+                display: "flex",
+                flexDirection: "column",
+                flex: 1,
+                minHeight: 0,
+              }
+        }
       >
-        {children}
+        {hide && (
+          <button
+            type="button"
+            onClick={hide}
+            aria-label="Hide sidebar"
+            title="Hide sidebar"
+            className="nd-icon-btn"
+            style={{
+              position: "absolute",
+              top: 18,
+              right: -12,
+              width: 24,
+              height: 24,
+              borderRadius: "var(--radius-round)",
+              color: "var(--neutral-ink-muted)",
+              zIndex: 2,
+            }}
+          >
+            <Icon name="chevron-left" size={12} />
+          </button>
+        )}
+        <div
+          style={{
+            flex: 1,
+            minHeight: 0,
+            overflowY: "auto",
+            display: "flex",
+            flexDirection: "column",
+            gap: "var(--space-1)",
+            padding: "var(--space-4)",
+          }}
+        >
+          {children}
+        </div>
+        <NodusFooterLink />
       </div>
-      <NodusFooterLink />
 
-      <ResizeHandle onPointerDown={onPointerDown} onDoubleClick={reset} />
+      {!narrow && (
+        <ResizeHandle onPointerDown={onPointerDown} onDoubleClick={reset} />
+      )}
     </aside>
   );
 }

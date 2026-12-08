@@ -26,6 +26,6 @@ undone.
 
 ## Deleting
 
-**Delete** removes a person — but only once they're no longer linked to any
+**Delete** removes a person, but only once they're no longer linked to any
 technology. If links remain, the app tells you how many; unlink them from those
 technology cards first.

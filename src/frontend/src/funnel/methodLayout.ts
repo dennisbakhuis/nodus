@@ -142,6 +142,10 @@ const GAP_CHECKPOINT = 104;
 const GAP_FAN = 150;
 const DIAMOND_OFFSET = 56;
 const FAN_SPREAD = 30;
+const FAN_ELBOW = 26;
+const FAN_LABEL_CHARS = 14;
+const FAN_LABEL_CHAR_WIDTH = 6.6;
+const FAN_LABEL_MARGIN = 22;
 
 type Selection = {
   track?: string | null;
@@ -228,6 +232,19 @@ function edgeLabel(
     ? ` (route: ${index.get(outcome.sets_path)?.label ?? outcome.sets_path})`
     : "";
   return `${outcome.label}${set}`;
+}
+
+/** Width between a phase and the next one that leaves room for the route labels on the fanned arrows. */
+function fanGap(labels: string[]): number {
+  const widest = Math.min(
+    FAN_LABEL_CHARS,
+    Math.max(0, ...labels.map((l) => l.length)),
+  );
+  const elbow = DIAMOND_OFFSET + DIAMOND / 2 + FAN_ELBOW;
+  return Math.max(
+    GAP_FAN,
+    Math.ceil(elbow + widest * FAN_LABEL_CHAR_WIDTH + FAN_LABEL_MARGIN),
+  );
 }
 
 type Segment =
@@ -383,9 +400,12 @@ export function layoutMethod(definition: MethodDefinition): MethodLayout {
     const x = cursorX;
     const y = centreY - plan.height / 2;
     const hasEnd = (phaseEndIndex[i] ?? -1) >= 0;
+    const fanLabels = (fanOutcomes[i] ?? []).map((o) =>
+      o.sets_path ? (index.get(o.sets_path)?.label ?? o.label) : o.label,
+    );
     const gap =
-      (fanOutcomes[i]?.length ?? 0) > 0
-        ? GAP_FAN
+      fanLabels.length > 0
+        ? fanGap(fanLabels)
         : hasEnd
           ? GAP_CHECKPOINT
           : GAP_PLAIN;
@@ -533,7 +553,7 @@ export function layoutMethod(definition: MethodDefinition): MethodLayout {
       : { x: thisPhase.x + thisPhase.width, y: centreY };
     const fromPath = cpLayout?.path ?? thisPhase.path;
     if (fan.length > 0) {
-      const midX = startPoint.x + 26;
+      const midX = startPoint.x + FAN_ELBOW;
       fan.forEach((outcome, n) => {
         const ty =
           nextPhase.y +

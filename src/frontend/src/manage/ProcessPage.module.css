@@ -1,5 +1,15 @@
+/* The page keeps the Manage cap; only the flow diagram may run wider. */
 .page {
   max-width: 1240px;
+  container-type: inline-size;
+}
+
+.page > * {
+  max-width: 1040px;
+}
+
+.flowWide {
+  width: 100cqw;
 }
 
 .headerActions {

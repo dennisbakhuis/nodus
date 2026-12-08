@@ -86,7 +86,7 @@ describe("deriveBrand", () => {
   it("handles a very light primary", () => {
     const { variables } = deriveBrand({ [BRAND_KEYS.primary]: "#ffe680" });
     expect(variables["--brand-primary"]).toBe("#ffe680");
-    expect(variables["--brand-on-primary"]).toBe("#111111");
+    expect(variables["--brand-on-primary"]).toBe("#171a1f");
     expect(
       contrastRatio(variables["--brand-on-primary"]!, "#ffe680"),
     ).toBeGreaterThanOrEqual(4.5);

@@ -503,6 +503,47 @@ function Workspace({
           }
         />
         <div
+          className={styles.viewOptions}
+          role="group"
+          aria-label="Diagram options"
+        >
+          {filters.length > 0 && (
+            <label className={styles.viewOption}>
+              <span>Highlight</span>
+              <select
+                className="nd-input"
+                value={chosen}
+                onChange={(e) => setHighlight(e.target.value)}
+              >
+                <option value="">All tracks and routes</option>
+                {filters.map((f) => (
+                  <option key={f.value} value={f.value}>
+                    {f.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {comparison && (
+            <label className={styles.viewOption}>
+              <input
+                type="checkbox"
+                checked={showChanges}
+                onChange={(e) => setShowChanges(e.target.checked)}
+              />
+              <span>Mark changes since the published version</span>
+            </label>
+          )}
+          <label className={styles.viewOption}>
+            <input
+              type="checkbox"
+              checked={showExits}
+              onChange={(e) => setShowExits(e.target.checked)}
+            />
+            <span>Show stops, holds and returns</span>
+          </label>
+        </div>
+        <div
           ref={canvasRef}
           className={`${styles.canvas} ${dropActive ? styles.dropActive : ""}`}
           onKeyDown={onKeyDown}
@@ -565,48 +606,6 @@ function Workspace({
               >
                 {notice}
               </p>
-            </Panel>
-            <Panel position="top-right">
-              <div
-                className={styles.viewOptions}
-                role="group"
-                aria-label="Diagram options"
-              >
-                {filters.length > 0 && (
-                  <label className={styles.viewOption}>
-                    <span>Highlight</span>
-                    <select
-                      value={chosen}
-                      onChange={(e) => setHighlight(e.target.value)}
-                    >
-                      <option value="">All tracks and routes</option>
-                      {filters.map((f) => (
-                        <option key={f.value} value={f.value}>
-                          {f.label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                )}
-                {comparison && (
-                  <label className={styles.viewOption}>
-                    <input
-                      type="checkbox"
-                      checked={showChanges}
-                      onChange={(e) => setShowChanges(e.target.checked)}
-                    />
-                    <span>Mark changes since the published version</span>
-                  </label>
-                )}
-                <label className={styles.viewOption}>
-                  <input
-                    type="checkbox"
-                    checked={showExits}
-                    onChange={(e) => setShowExits(e.target.checked)}
-                  />
-                  <span>Show stops, holds and returns</span>
-                </label>
-              </div>
             </Panel>
             <Controls
               className={styles.controls}

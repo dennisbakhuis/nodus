@@ -86,7 +86,7 @@ describe("RadarLinksView", () => {
     api.listRadarMismatches.mockResolvedValue({ items, total: items.length });
     renderView();
     const heading = await screen.findByRole("heading", {
-      name: "Invest without an active project (7)",
+      name: "Invest without an active project 7",
     });
     const card = heading.closest("li") as HTMLElement;
     expect(

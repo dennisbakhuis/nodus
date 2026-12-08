@@ -75,7 +75,11 @@ const routes: Route[] = [
   },
   { match: /^\/manage\/branding/, slug: "manage-branding", title: "Branding" },
   { match: /^\/manage\/segments/, slug: "manage-segments", title: "Segments" },
-  { match: /^\/manage\/groups/, slug: "manage-groups", title: "Groups" },
+  {
+    match: /^\/manage\/groups/,
+    slug: "manage-groups",
+    title: "Technology groups",
+  },
   { match: /^\/manage\/persons/, slug: "manage-persons", title: "People" },
   {
     match: /^\/manage\/process\/[^/]+\/edit/,
@@ -88,17 +92,17 @@ const routes: Route[] = [
   {
     match: /^\/manage\/visibility/,
     slug: "manage-visibility",
-    title: "Data Visibility",
+    title: "Data visibility",
   },
   {
     match: /^\/manage\/backup/,
     slug: "manage-backup",
-    title: "Backup & Restore",
+    title: "Backup and restore",
   },
   {
     match: /^\/manage\/import/,
     slug: "manage-import",
-    title: "Import References",
+    title: "Import references",
   },
   { match: /^\/manage\/api/, slug: "manage-api", title: "API" },
   { match: /^\/manage\/help/, slug: "manage-help", title: "Help pages" },

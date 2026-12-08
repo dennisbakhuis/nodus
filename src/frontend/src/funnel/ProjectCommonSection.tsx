@@ -67,15 +67,17 @@ export function ErrorNote({ message }: { message: string | null }) {
 
 type SectionCardProps = {
   title: string;
+  count?: ReactNode;
   children: ReactNode;
   actions?: ReactNode;
   id?: string;
   prominent?: boolean;
 };
 
-/** A titled block of the project page. */
+/** A titled block of the project page; `count` follows the title as a muted number. */
 export function SectionCard({
   title,
+  count,
   children,
   actions,
   id,
@@ -89,6 +91,12 @@ export function SectionCard({
       <div className={styles.cardHeader}>
         <h2 id={id} className={styles.cardTitle}>
           {title}
+          {count !== undefined && (
+            <>
+              {" "}
+              <span className={styles.cardCount}>{count}</span>
+            </>
+          )}
         </h2>
         {actions}
       </div>

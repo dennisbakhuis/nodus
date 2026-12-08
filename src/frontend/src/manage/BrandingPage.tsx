@@ -13,6 +13,7 @@ import {
 } from "../shared/brand";
 import { useBrand, type BrandSettings } from "../shared/BrandProvider";
 import { FONT_OPTIONS } from "../styles/fonts";
+import { AboutThisPage } from "./AboutThisPage";
 import styles from "./BrandingPage.module.css";
 
 type Draft = Record<BrandField, string>;
@@ -311,9 +312,13 @@ function BrandingForm() {
       <div className={styles.header}>
         <h1>Branding</h1>
         <p>
+          Change the logo area, the header, primary buttons, links and the
+          selected state.
+        </p>
+        <AboutThisPage>
           These settings change the logo area, the header, primary buttons,
           links and the selected state. Data colours on the radar do not change.
-        </p>
+        </AboutThisPage>
       </div>
 
       <StatusBanner

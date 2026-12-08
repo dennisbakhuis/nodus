@@ -13,7 +13,7 @@ import { ReviewsList } from "./ReviewsList";
 import { NewSessionDialog } from "./NewSessionDialog";
 import { formatDate } from "./ProjectCommonSection";
 import type { DecisionSession } from "./decisionTypes";
-import { FunnelView } from "./FunnelView";
+import { FunnelView, ViewEmpty } from "./FunnelView";
 import landing from "./Landing.module.css";
 import styles from "./Decisions.module.css";
 import { sessionPath } from "./paths";
@@ -33,7 +33,7 @@ function Section({
     <section aria-label={title} className={landing.section}>
       <div className={landing.sectionHeader}>
         <h2 className={landing.sectionTitle}>
-          {title} <span className={landing.count}>({count})</span>
+          {title} <span className={landing.count}>{count}</span>
         </h2>
         {actions}
       </div>
@@ -99,9 +99,10 @@ export function DecisionsView() {
     <FunnelView title="Decisions">
       <div className={styles.stack}>
         {nothingWaits && (
-          <p className={`nd-empty nd-empty--inline ${styles.allClear}`}>
-            Nothing is waiting for a decision.
-          </p>
+          <ViewEmpty title="Nothing is waiting for a decision.">
+            Checkpoints submitted to you, your own submissions and reviews for
+            your team appear here.
+          </ViewEmpty>
         )}
 
         {reviews.length > 0 && (

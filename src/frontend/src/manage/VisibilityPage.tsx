@@ -273,7 +273,7 @@ export function VisibilityPage() {
   return (
     <div className={styles.subPage}>
       <div className={styles.header}>
-        <h1>Data Visibility</h1>
+        <h1>Data visibility</h1>
         <p>
           Choose which roles can see each sensitive field on a technology card.
           Admins always see everything. Anonymous visitors are treated as
@@ -340,7 +340,7 @@ export function VisibilityPage() {
             </span>
           )}
           <button
-            className={styles.btnSecondary}
+            className={dirty ? styles.btnPrimary : styles.btnSecondary}
             onClick={() => void handleSave()}
             disabled={saving || !dirty}
             type="button"
@@ -419,7 +419,7 @@ export function VisibilityPage() {
             </span>
           )}
           <button
-            className={styles.btnSecondary}
+            className={capDirty ? styles.btnPrimary : styles.btnSecondary}
             onClick={() => void handleCapSave()}
             disabled={capSaving || !capDirty}
             type="button"

@@ -1,7 +1,9 @@
+import { Icon } from "../shared/Icon";
 import { useHelpFigureContext } from "./HelpFigureContext";
 import { getFigure, parseFigureSrc } from "./figures/registry";
 
 const FORCED_COLOURS = `
+.help-figure > details.nd-disclosure > summary::before { content: none; display: none; }
 @media (forced-colors: active) {
   .help-figure svg [fill]:not([fill="none"]) { fill: Canvas; }
   .help-figure svg [stroke]:not([stroke="none"]) { stroke: CanvasText; }
@@ -73,8 +75,20 @@ export function HelpFigure({ src, alt }: { src: string; alt?: string }) {
       )}
       {alt ? <figcaption style={captionStyle}>{alt}</figcaption> : null}
       {text ? (
-        <details style={{ ...captionStyle, marginTop: "var(--space-1)" }}>
-          <summary style={{ cursor: "pointer" }}>Show as text</summary>
+        <details
+          className="nd-disclosure"
+          style={{ ...captionStyle, marginTop: "var(--space-1)" }}
+        >
+          <summary
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "var(--space-1)",
+            }}
+          >
+            <Icon name="chevron-right" size={12} className="nd-chevron" />
+            Show as text
+          </summary>
           <p style={{ margin: "var(--space-1) 0 0 0" }}>{text}</p>
         </details>
       ) : null}

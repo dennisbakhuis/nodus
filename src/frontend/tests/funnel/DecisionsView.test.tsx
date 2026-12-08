@@ -166,9 +166,7 @@ describe("DecisionsView", () => {
     const all = await screen.findByRole("region", {
       name: "All open decisions",
     });
-    await waitFor(() =>
-      expect(within(all).getByText("(3)")).toBeInTheDocument(),
-    );
+    await waitFor(() => expect(within(all).getByText("3")).toBeInTheDocument());
   });
 
   it("lists sessions with open ones first", async () => {

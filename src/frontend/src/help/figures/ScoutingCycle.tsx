@@ -1,5 +1,4 @@
 import {
-  ACCENT,
   ArrowMarker,
   Frame,
   INK,
@@ -58,7 +57,7 @@ export function ScoutingCycle() {
       })}
 
       <text x={cx} y={cy - 4} textAnchor="middle" {...caps}>
-        ONE CYCLE
+        One cycle
       </text>
       <text x={cx} y={cy + 16} textAnchor="middle" fontSize={12} fill={MUTED}>
         quarterly or biannual
@@ -77,8 +76,8 @@ export function ScoutingCycle() {
               cx={at.x}
               cy={at.y}
               r={21}
-              fill={first ? ACCENT : PAPER}
-              stroke={first ? ACCENT : INK}
+              fill={first ? INK : PAPER}
+              stroke={INK}
               strokeWidth={2}
             />
             <text

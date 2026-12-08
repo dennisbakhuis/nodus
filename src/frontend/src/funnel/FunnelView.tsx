@@ -9,6 +9,34 @@ type Props = {
   children: ReactNode;
 };
 
+type ViewEmptyProps = {
+  title: string;
+  children?: ReactNode;
+  action?: ReactNode;
+};
+
+/**
+ * Empty state shared by the project views.
+ *
+ * Parameters
+ * ----------
+ * title
+ *     The plain statement that nothing is here.
+ * children
+ *     One sentence on what belongs here.
+ * action
+ *     The one action that fills the view, if there is one.
+ */
+export function ViewEmpty({ title, children, action }: ViewEmptyProps) {
+  return (
+    <div role="status" className="nd-empty nd-empty--inline">
+      <p className={styles.emptyTitle}>{title}</p>
+      {children && <p className={styles.emptyText}>{children}</p>}
+      {action && <div className="nd-empty__actions">{action}</div>}
+    </div>
+  );
+}
+
 /**
  * Page wrapper shared by the project views.
  *

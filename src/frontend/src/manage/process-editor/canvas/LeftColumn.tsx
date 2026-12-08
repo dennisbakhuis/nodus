@@ -1,6 +1,7 @@
 import type { DragEvent } from "react";
 import type { PaletteItem } from "../Palette";
 import { SECTIONS, type SectionTab } from "./SidePanel";
+import { Icon } from "../../../shared/Icon";
 import styles from "./Canvas.module.css";
 
 export const BLOCK_MIME = "application/x-nodus-block";
@@ -38,7 +39,8 @@ export function LeftColumn({
             }}
             onClick={() => onAdd(item.id)}
           >
-            + {item.label}
+            <Icon name="plus" />
+            {item.label}
           </button>
         ))}
         <p className={styles.leftHint}>

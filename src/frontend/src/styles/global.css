@@ -77,6 +77,28 @@ textarea {
   font-size: var(--font-size-body);
 }
 
+select {
+  height: var(--control-sm);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--neutral-rule-control);
+  border-radius: var(--radius-md);
+  background-color: var(--neutral-page);
+  color: var(--neutral-ink);
+  font-size: var(--font-size-sm);
+}
+
+select[multiple],
+select[size] {
+  height: auto;
+}
+
+select:disabled {
+  border-color: transparent;
+  background-color: var(--neutral-disabled-fill);
+  color: var(--neutral-disabled-ink);
+  cursor: not-allowed;
+}
+
 input[type="checkbox"],
 input[type="radio"],
 input[type="range"] {

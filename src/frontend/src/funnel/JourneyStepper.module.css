@@ -264,8 +264,10 @@
   border-radius: var(--radius-md);
   background: none;
   color: var(--neutral-ink-muted);
-  font-size: var(--font-size-lg);
-  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
   cursor: pointer;
 }
 

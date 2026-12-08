@@ -12,6 +12,7 @@ import { Icon } from "../shared/Icon";
 import { LoadingState } from "../shared/LoadingState";
 import { StatusBanner } from "../shared/StatusBanner";
 import type { GroupTreeNode, TopicRead } from "./types";
+import { AboutThisPage } from "./AboutThisPage";
 import styles from "./ManagePage.module.css";
 
 type FlatNode = { node: GroupTreeNode; depth: number };
@@ -166,14 +167,15 @@ export function GroupsPage() {
   return (
     <div className={styles.subPage}>
       <div className={styles.header}>
-        <h1>Groups</h1>
-        <p>
+        <h1>Technology groups</h1>
+        <p>Organise technologies into a multi-level taxonomy.</p>
+        <AboutThisPage>
           Organise technologies into a multi-level taxonomy (e.g. Generative AI,
           then Agentic AI). Groups are a metadata layer distinct from segments:
           they never change a dot&apos;s radar position; selecting a group in
           the sidebar highlights its members. A group can be a pure label or an
           on-radar technology that also acts as a parent.
-        </p>
+        </AboutThisPage>
       </div>
 
       <StatusBanner

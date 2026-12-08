@@ -42,7 +42,9 @@ describe("CyclesPage", () => {
   it("renders the page heading", async () => {
     renderComponent();
     await waitFor(() => {
-      expect(screen.getByText("Cycle management")).toBeInTheDocument();
+      expect(
+        screen.getByRole("heading", { name: "Cycles" }),
+      ).toBeInTheDocument();
     });
   });
 
@@ -194,7 +196,7 @@ describe("CyclesPage", () => {
 
     renderComponent();
     await waitFor(() => screen.getByText(/Active: 2026-Q1/));
-    const editButtons = screen.getAllByText(/Edit name & color/i);
+    const editButtons = screen.getAllByText(/Edit name and colour/i);
     const firstEdit = editButtons[0];
     expect(firstEdit).toBeDefined();
     fireEvent.click(firstEdit!);

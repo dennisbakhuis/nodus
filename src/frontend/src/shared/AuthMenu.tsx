@@ -169,47 +169,21 @@ export function AuthMenu() {
           <div
             style={{
               display: "flex",
-              gap: 6,
+              gap: "var(--space-3)",
+              alignItems: "center",
               flexWrap: "wrap",
               marginBottom: "var(--space-3)",
             }}
           >
+            <span className="nd-tag">{ROLE_LABEL[user.role] ?? user.role}</span>
             <span
-              style={{
-                display: "inline-block",
-                fontSize: "10px",
-                fontWeight: "var(--font-weight-bold)",
-                textTransform: "uppercase",
-                letterSpacing: "0.05em",
-                padding: "2px 8px",
-                borderRadius: "10px",
-                background: "var(--color-page-background)",
-                color: "var(--neutral-ink)",
-              }}
-            >
-              {ROLE_LABEL[user.role] ?? user.role}
-            </span>
-            <span
+              className="nd-status"
+              data-tone={user.mfa_enabled ? "success" : "quiet"}
               title={
                 user.mfa_enabled
                   ? "Two-factor authentication is enabled"
                   : "Two-factor authentication is not enabled"
               }
-              style={{
-                display: "inline-block",
-                fontSize: "10px",
-                fontWeight: "var(--font-weight-bold)",
-                textTransform: "uppercase",
-                letterSpacing: "0.05em",
-                padding: "2px 8px",
-                borderRadius: "10px",
-                background: user.mfa_enabled
-                  ? "rgba(20,140,80,0.15)"
-                  : "var(--color-page-background)",
-                color: user.mfa_enabled
-                  ? "rgb(20,100,60)"
-                  : "var(--color-muted-text)",
-              }}
             >
               {user.mfa_enabled ? "2FA on" : "2FA off"}
             </span>

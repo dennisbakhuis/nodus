@@ -40,13 +40,13 @@ describe("routeToHelp", () => {
   it("maps /manage/groups to its own help page (not the generic manage fallback)", () => {
     expect(routeToHelp("/manage/groups")).toEqual({
       slug: "manage-groups",
-      title: "Groups",
+      title: "Technology groups",
     });
   });
 
   it("aligns sub-page titles with the nav labels", () => {
     expect(routeToHelp("/manage/persons").title).toBe("People");
-    expect(routeToHelp("/manage/visibility").title).toBe("Data Visibility");
+    expect(routeToHelp("/manage/visibility").title).toBe("Data visibility");
     expect(routeToHelp("/manage/api").title).toBe("API");
   });
 
@@ -71,7 +71,7 @@ describe("routeToHelp", () => {
 describe("loadHelpContent", () => {
   it("loads the new groups help content", () => {
     const md = loadHelpContent("manage-groups");
-    expect(md).toContain("# Groups");
+    expect(md).toContain("# Technology groups");
     expect(md).toContain("On-radar groups");
   });
 

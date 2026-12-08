@@ -238,7 +238,8 @@ export function ProjectActionsSection({ detail, apply }: SectionProps) {
   return (
     <SectionCard
       id="project-actions"
-      title={`Actions (${open.length} open)`}
+      title="Actions"
+      count={`${open.length} open`}
       actions={
         canEdit && !adding ? (
           <Button size="sm" variant="secondary" onClick={() => setAdding(true)}>

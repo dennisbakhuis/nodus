@@ -171,10 +171,10 @@ export function TreeLayouts() {
       })}
 
       <text x={150} y={226} textAnchor="middle" {...caps}>
-        COLUMNS — A GENERATION PER LANE
+        Columns: a generation per lane
       </text>
       <text x={468} y={226} textAnchor="middle" {...caps}>
-        RADIAL — DEPTH AS DISTANCE
+        Radial: depth as distance
       </text>
     </Frame>
   );

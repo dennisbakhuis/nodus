@@ -79,7 +79,8 @@ describe("JourneyStepper", () => {
     const items = within(list).getAllByRole("listitem");
     expect(items).toHaveLength(5);
     expect(items[0]).toHaveAttribute("data-state", "done");
-    expect(within(items[0]!).getByText("✓")).toBeInTheDocument();
+    expect(items[0]!.querySelector("svg:not([data-rule])")).not.toBeNull();
+    expect(items[2]!.querySelector("svg:not([data-rule])")).toBeNull();
     expect(within(items[0]!).getByText("Done 10 Oct 2026")).toBeInTheDocument();
     expect(items[1]).toHaveAttribute("aria-current", "step");
     expect(within(items[1]!).getByText("Current")).toBeInTheDocument();
@@ -106,7 +107,7 @@ describe("JourneyStepper", () => {
     renderStepper();
     expect(
       screen.getByText(
-        "Phase 2 of 5 · 0 of 5 steps done · next: Pilot review (your team)",
+        "Phase 2 of 5, 0 of 5 steps done, next: Pilot review (your team)",
       ),
     ).toBeInTheDocument();
     expect(
@@ -118,10 +119,10 @@ describe("JourneyStepper", () => {
         nextCheckpoint: boardCheckpoint,
       }),
     ).toBe(
-      "Phase 1 of 5 · 1 of 1 step done · next: Board decision (Decision board)",
+      "Phase 1 of 5, 1 of 1 step done, next: Board decision (Decision board)",
     );
     expect(journeySummary({ position: 5, total: 5, status: "completed" })).toBe(
-      "Completed · all 5 phases done",
+      "Completed, all 5 phases done",
     );
     expect(journeySummary({ position: 2, total: 5, status: "stopped" })).toBe(
       "Stopped in phase 2 of 5",

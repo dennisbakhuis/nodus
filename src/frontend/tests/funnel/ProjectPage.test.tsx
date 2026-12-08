@@ -86,7 +86,7 @@ describe("ProjectPage", () => {
     expect(within(phases).getByText("Done 10 Oct 2026")).toBeInTheDocument();
     expect(
       screen.getByText(
-        "Phase 2 of 3 · 0 of 1 step done · next: Pilot review (your team)",
+        "Phase 2 of 3, 0 of 1 step done, next: Pilot review (your team)",
       ),
     ).toBeInTheDocument();
     expect(screen.getByText("Build the demo")).toBeInTheDocument();
@@ -138,7 +138,9 @@ describe("ProjectPage", () => {
     expect(
       screen.getByText("Nothing for you to do right now"),
     ).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Actions" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Actions" }),
+    ).not.toBeInTheDocument();
     expect(screen.queryByText("Record result")).not.toBeInTheDocument();
     expect(screen.queryByText("Add action")).not.toBeInTheDocument();
     expect(screen.queryByText("Save fields")).not.toBeInTheDocument();

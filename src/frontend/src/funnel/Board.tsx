@@ -297,7 +297,7 @@ export function Board({ filters, method, definition, summary }: Props) {
                       <div className={styles.colTitleRow}>
                         <h3 className={styles.colTitle}>
                           <span className={styles.colNumber}>{index + 1}</span>
-                          <span className={styles.colSep}> · </span>
+                          <span className={styles.colSep}>. </span>
                           {column.label}
                         </h3>
                         <span className={styles.colCount}>

@@ -98,6 +98,37 @@
   font-size: var(--type-body);
 }
 
+/* The longer explanation, closed under the lead. */
+.about {
+  max-width: 75ch;
+  margin-top: var(--space-2);
+}
+
+.about > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  border-radius: var(--radius-sm);
+  color: var(--neutral-ink-muted);
+  font-size: var(--type-label);
+  line-height: 20px;
+}
+
+.about > summary:hover {
+  color: var(--neutral-ink);
+}
+
+.about > summary:focus-visible {
+  outline: 2px solid var(--brand-link);
+  outline-offset: 2px;
+}
+
+.about.about > p {
+  margin: var(--space-1) 0 0;
+  color: var(--neutral-ink-muted);
+  font-size: var(--type-label);
+}
+
 /* A title with the page's one filled action on the right. */
 .headerRow {
   display: flex;

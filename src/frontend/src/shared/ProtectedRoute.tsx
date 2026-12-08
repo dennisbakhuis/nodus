@@ -15,7 +15,11 @@ type Props = {
  * Rendering nothing while the initial auth check is in flight avoids a
  * redirect-flash before the session token has been validated.
  */
-export function ProtectedRoute({ requireRole, redirectTo = "/radar", children }: Props) {
+export function ProtectedRoute({
+  requireRole,
+  redirectTo = "/radar",
+  children,
+}: Props) {
   const { isLoading, isWriter, isAdmin } = useAuth();
   if (isLoading) return null;
   const ok = requireRole === "admin" ? isAdmin : isWriter;

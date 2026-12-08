@@ -6,6 +6,9 @@
  * that segment, and complementary label/chip styling. Segments persist a
  * `theme_key` referring to one of these entries, so the visual appearance is
  * decoupled from segment ordering.
+ *
+ * The values are literal colours, not tokens, because an exported image has
+ * to carry the colour itself.
  */
 
 export type SegmentTheme = {

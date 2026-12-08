@@ -6,9 +6,9 @@ checkpoint.
 
 ## Managing teams
 
-- **New team** — give it a name (required) and an optional description.
-- **Edit** — rename the team, change its description, and manage its members.
-- **Delete** — removes the team. A team that is still in use cannot be deleted;
+- **New team**: give it a name (required) and an optional description.
+- **Edit**: rename the team, change its description, and manage its members.
+- **Delete**: removes the team. A team that is still in use cannot be deleted;
   the message explains what is using it.
 
 ## Members

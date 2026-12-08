@@ -112,8 +112,8 @@ function RuleCard({
         width={width}
         height={176}
         rx={10}
-        fill="var(--color-white)"
-        stroke="var(--color-neutral-border)"
+        fill="var(--neutral-page)"
+        stroke="var(--neutral-control-border)"
         strokeWidth={1.5}
       />
       <Dia rule={rule} x={x + 22} y={y + 20} size={20} />

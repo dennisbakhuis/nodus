@@ -25,12 +25,7 @@ export function ProjectActivitySection({ activity, decisions }: Props) {
         )}
         <ol className={lower.timeline} aria-label="Activity">
           {rest.map((ev) => (
-            <TimelineStep
-              key={ev.id}
-              date={formatDate(ev.at)}
-              tone="neutral"
-              icon="·"
-            >
+            <TimelineStep key={ev.id} date={formatDate(ev.at)} tone="neutral">
               <span>{ev.summary}</span>
               <p className={lower.muted}>{ev.actor_name ?? "System"}</p>
             </TimelineStep>

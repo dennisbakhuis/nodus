@@ -8,6 +8,9 @@ import {
   PROCESS_SECTION_TITLE,
 } from "../funnel/MethodGuideSection";
 import type { VersionDetail } from "../funnel/methodTypes";
+import { useRadarCycle } from "../shared/RadarCycleContext";
+import { SidebarShell } from "../shared/SidebarShell";
+import styles from "./GuidePage.module.css";
 
 type Chapter = { id: string; title: string; level: 2 | 3 };
 
@@ -30,6 +33,11 @@ function parseChapters(md: string): Chapter[] {
 }
 
 export function GuidePage() {
+  const { setFullBleed } = useRadarCycle();
+  useEffect(() => {
+    setFullBleed(true);
+    return () => setFullBleed(false);
+  }, [setFullBleed]);
   const funnel = useFunnelAccess();
   const showFunnel = funnel.canView;
   const source = useHelpPage("guide-methodology").markdown;
@@ -128,7 +136,7 @@ export function GuidePage() {
 
   // Keep the highlighted entry visible by nudging only the nav's own scroll.
   useEffect(() => {
-    const nav = navRef.current;
+    const nav = navRef.current?.parentElement;
     if (!nav || !activeId) return;
     const btn = nav.querySelector<HTMLElement>(
       `[data-chapter-id="${CSS.escape(activeId)}"]`,
@@ -154,80 +162,38 @@ export function GuidePage() {
   }
 
   return (
-    <div
-      style={{
-        flex: 1,
-        minHeight: 0,
-        display: "flex",
-        gap: "var(--space-6)",
-        width: "100%",
-      }}
-    >
-      <nav
-        ref={navRef}
-        aria-label="Guide chapters"
-        style={{
-          flex: "0 0 220px",
-          alignSelf: "flex-start",
-          maxHeight: "100%",
-          overflowY: "auto",
-          paddingRight: "var(--space-2)",
-          borderRight: "1px solid var(--neutral-hairline)",
-        }}
+    <div className={styles.shell}>
+      <SidebarShell
+        widthStorageKey="guide.sidebar.width"
+        minWidth={200}
+        maxWidth={400}
+        initialWidth={240}
       >
-        <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
-          {chapters.map((c) => {
-            const active = c.id === activeId;
-            return (
-              <li key={c.id}>
-                <button
-                  type="button"
-                  data-chapter-id={c.id}
-                  onClick={() => goTo(c.id)}
-                  aria-current={active ? "true" : undefined}
-                  style={{
-                    display: "block",
-                    width: "100%",
-                    textAlign: "left",
-                    background: active
-                      ? "var(--brand-primary-soft)"
-                      : "transparent",
-                    border: "none",
-                    cursor: "pointer",
-                    padding: "5px 10px",
-                    paddingLeft:
-                      c.level === 3 ? "calc(10px + var(--space-4))" : "10px",
-                    fontFamily: "var(--font-family)",
-                    fontSize: "var(--font-size-sm)",
-                    fontWeight:
-                      active || c.level !== 3
-                        ? "var(--font-weight-semibold)"
-                        : "var(--font-weight-regular)",
-                    color:
-                      c.level === 3 && !active
-                        ? "var(--neutral-ink-muted)"
-                        : "var(--neutral-ink)",
-                    borderRadius: "var(--radius-sm)",
-                  }}
-                >
-                  {c.title}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      </nav>
+        <nav ref={navRef} aria-label="Guide chapters" className={styles.nav}>
+          <ul className={styles.navList}>
+            {chapters.map((c) => {
+              const active = c.id === activeId;
+              return (
+                <li key={c.id}>
+                  <button
+                    type="button"
+                    data-chapter-id={c.id}
+                    data-level={c.level}
+                    onClick={() => goTo(c.id)}
+                    aria-current={active ? "true" : undefined}
+                    className={styles.navLink}
+                  >
+                    {c.title}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+      </SidebarShell>
 
-      <div
-        ref={contentRef}
-        style={{
-          flex: 1,
-          minWidth: 0,
-          overflowY: "auto",
-          paddingRight: "var(--space-4)",
-        }}
-      >
-        <div style={{ maxWidth: 760 }}>
+      <div ref={contentRef} className={styles.main}>
+        <div className={styles.content}>
           <HelpMarkdown source={source} withAnchors />
           {showFunnel && funnelSource && (
             <HelpMarkdown source={funnelSource} withAnchors />

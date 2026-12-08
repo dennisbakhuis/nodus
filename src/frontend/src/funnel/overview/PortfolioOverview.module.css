@@ -109,12 +109,14 @@
   box-sizing: border-box;
   height: 100%;
   min-width: 3px;
-  border: 1px solid var(--neutral-rule-control);
-  border-left: none;
+}
+
+.active {
+  background: var(--data-phase-bar-4);
 }
 
 .onHold {
-  opacity: 0.45;
+  background: var(--data-phase-bar-1);
 }
 
 .rowNote {
@@ -149,11 +151,6 @@
   box-sizing: border-box;
   width: 10px;
   height: 10px;
-  border: 1px solid var(--neutral-rule-control);
-}
-
-.swatchHold {
-  opacity: 0.45;
 }
 
 .swatchAdvanced,
@@ -164,11 +161,6 @@
 .swatchStopped,
 .shareStopped {
   background: var(--data-mark-danger);
-}
-
-.swatchAdvanced,
-.swatchStopped {
-  border: none;
 }
 
 .table {

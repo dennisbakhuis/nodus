@@ -10,9 +10,9 @@
  * Marks are drawn from `NODE_MARKS` and `RELATION_STROKES` rather than
  * re-specified here, so a legend row cannot drift from the thing it explains.
  *
- * Folded by default: the canvas is the thing the reader came for, and a key
- * that covers the top-left corner of it on every visit earns its space only
- * once.
+ * Folded by default: the canvas is the thing the reader came for. The key is
+ * a flat strip above the canvas, so opening it moves the drawing down and never
+ * covers a node.
  */
 
 import { useState } from "react";
@@ -36,7 +36,6 @@ const NODE_ROWS: { kind: TreeNodeKind; label: string }[] = [
 ];
 
 const SECTION: React.CSSProperties = {
-  marginTop: "var(--space-3)",
   fontSize: "var(--font-size-xs)",
   color: "var(--neutral-ink-muted)",
 };
@@ -101,19 +100,12 @@ export function TreeLegend({ layout, data }: Props) {
   return (
     <div
       style={{
-        position: "absolute",
-        left: 12,
-        top: layout.shape === "columns" ? 42 : 20,
-        zIndex: 10,
-        minWidth: 168,
-        maxWidth: 240,
+        flex: "none",
         padding: open
           ? "var(--space-1) var(--space-3) var(--space-3)"
-          : "var(--space-1) var(--space-2)",
-        border: "1px solid var(--neutral-hairline)",
-        borderRadius: "var(--radius-lg)",
-        background: "var(--surface-float)",
-        boxShadow: "var(--shadow-float)",
+          : "var(--space-1) var(--space-3)",
+        borderBottom: "1px solid var(--neutral-hairline)",
+        background: "var(--neutral-page)",
         fontFamily: "var(--font-family)",
         fontSize: "var(--font-size-sm)",
       }}
@@ -129,147 +121,164 @@ export function TreeLegend({ layout, data }: Props) {
       </button>
 
       {open && (
-        <div>
-          <div style={{ ...SECTION, marginTop: "var(--space-2)" }}>Node</div>
-          {NODE_ROWS.map((row) => (
-            <div key={row.kind} style={ROW}>
-              <NodeMark kind={row.kind} />
-              <span style={TEXT}>{row.label}</span>
-            </div>
-          ))}
-
-          <div style={SECTION}>Fill</div>
-          {data.segments.map((segment) => {
-            const theme = themeByKey(segment.theme_key);
-            return (
-              <div key={segment.id} style={ROW}>
-                <span
-                  aria-hidden="true"
-                  style={{
-                    display: "inline-block",
-                    width: 10,
-                    height: 10,
-                    borderRadius: "50%",
-                    background: theme.dot,
-                    flexShrink: 0,
-                    marginLeft: 5,
-                    marginRight: 5,
-                  }}
-                />
-                <span style={TEXT}>{segment.name}</span>
+        <div
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            alignItems: "flex-start",
+            gap: "var(--space-3) var(--space-8)",
+            marginTop: "var(--space-2)",
+          }}
+        >
+          <div>
+            <div style={SECTION}>Node</div>
+            {NODE_ROWS.map((row) => (
+              <div key={row.kind} style={ROW}>
+                <NodeMark kind={row.kind} />
+                <span style={TEXT}>{row.label}</span>
               </div>
-            );
-          })}
-          <div style={ROW}>
-            <span
-              aria-hidden="true"
-              style={{
-                display: "inline-block",
-                boxSizing: "border-box",
-                width: 10,
-                height: 10,
-                borderRadius: "50%",
-                background: "transparent",
-                border: `1px solid ${MARK_NEUTRAL}`,
-                flexShrink: 0,
-                marginLeft: 5,
-                marginRight: 5,
-              }}
-            />
-            <span style={TEXT}>Not on the radar</span>
+            ))}
           </div>
-
-          {byDepth ? (
-            <>
-              <div style={SECTION}>
-                Level per {layout.shape === "radial" ? "ring" : "column"}
-              </div>
-              <div
-                style={{ ...ROW, flexWrap: "wrap", gap: "4px var(--space-3)" }}
-              >
-                {levels.map((level) => (
+          <div>
+            <div style={SECTION}>Fill</div>
+            {data.segments.map((segment) => {
+              const theme = themeByKey(segment.theme_key);
+              return (
+                <div key={segment.id} style={ROW}>
                   <span
-                    key={level}
-                    title={`Level ${level + 1}`}
-                    className="nd-status"
-                    style={
-                      {
-                        "--mark": groupDepthColor(level),
-                      } as React.CSSProperties
-                    }
-                    data-tone="level"
-                  >
-                    {level + 1}
-                  </span>
+                    aria-hidden="true"
+                    style={{
+                      display: "inline-block",
+                      width: 10,
+                      height: 10,
+                      borderRadius: "50%",
+                      background: theme.dot,
+                      flexShrink: 0,
+                      marginLeft: 5,
+                      marginRight: 5,
+                    }}
+                  />
+                  <span style={TEXT}>{segment.name}</span>
+                </div>
+              );
+            })}
+            <div style={ROW}>
+              <span
+                aria-hidden="true"
+                style={{
+                  display: "inline-block",
+                  boxSizing: "border-box",
+                  width: 10,
+                  height: 10,
+                  borderRadius: "50%",
+                  background: "transparent",
+                  border: `1px solid ${MARK_NEUTRAL}`,
+                  flexShrink: 0,
+                  marginLeft: 5,
+                  marginRight: 5,
+                }}
+              />
+              <span style={TEXT}>Not on the radar</span>
+            </div>
+          </div>
+          <div>
+            {byDepth ? (
+              <>
+                <div style={SECTION}>
+                  Level per {layout.shape === "radial" ? "ring" : "column"}
+                </div>
+                <div
+                  style={{
+                    ...ROW,
+                    flexWrap: "wrap",
+                    gap: "4px var(--space-3)",
+                  }}
+                >
+                  {levels.map((level) => (
+                    <span
+                      key={level}
+                      title={`Level ${level + 1}`}
+                      className="nd-status"
+                      style={
+                        {
+                          "--mark": groupDepthColor(level),
+                        } as React.CSSProperties
+                      }
+                      data-tone="level"
+                    >
+                      {level + 1}
+                    </span>
+                  ))}
+                </div>
+              </>
+            ) : (
+              <>
+                <div style={SECTION}>Links</div>
+                {Object.entries(RELATION_STROKES).map(([type, stroke]) => (
+                  <div key={type} style={ROW}>
+                    <svg width={24} height={14} aria-hidden="true">
+                      <line
+                        x1={0}
+                        y1={7}
+                        x2={24}
+                        y2={7}
+                        stroke={stroke.color}
+                        strokeWidth={1.5}
+                        strokeDasharray={stroke.dash}
+                      />
+                    </svg>
+                    <span style={TEXT}>{stroke.label}</span>
+                  </div>
                 ))}
-              </div>
-            </>
-          ) : (
-            <>
-              <div style={SECTION}>Links</div>
-              {Object.entries(RELATION_STROKES).map(([type, stroke]) => (
-                <div key={type} style={ROW}>
+                <div style={ROW}>
                   <svg width={24} height={14} aria-hidden="true">
                     <line
                       x1={0}
                       y1={7}
                       x2={24}
                       y2={7}
-                      stroke={stroke.color}
-                      strokeWidth={1.5}
-                      strokeDasharray={stroke.dash}
+                      stroke={MARK_NEUTRAL}
+                      strokeWidth={1.25}
+                      strokeDasharray="1,5"
+                      strokeLinecap="round"
                     />
                   </svg>
-                  <span style={TEXT}>{stroke.label}</span>
+                  <span style={TEXT}>Same level, or closes a cycle</span>
                 </div>
-              ))}
-              <div style={ROW}>
-                <svg width={24} height={14} aria-hidden="true">
-                  <line
-                    x1={0}
-                    y1={7}
-                    x2={24}
-                    y2={7}
-                    stroke={MARK_NEUTRAL}
-                    strokeWidth={1.25}
-                    strokeDasharray="1,5"
-                    strokeLinecap="round"
-                  />
-                </svg>
-                <span style={TEXT}>Same level, or closes a cycle</span>
-              </div>
-            </>
-          )}
-
-          <div style={SECTION}>State</div>
-          <div style={ROW}>
-            <svg
-              width={20}
-              height={20}
-              viewBox="-10 -10 20 20"
-              aria-hidden="true"
-            >
-              <circle
-                r={7}
-                fill="none"
-                stroke={groupDepthColor(0)}
-                strokeWidth={1.25}
-                strokeDasharray="2,2"
-              />
-              <circle r={4.5} fill={MARK_NEUTRAL} />
-            </svg>
-            <span style={TEXT}>Folded, has hidden children</span>
+              </>
+            )}
           </div>
-          <div style={ROW}>
-            <svg
-              width={20}
-              height={20}
-              viewBox="-10 -10 20 20"
-              aria-hidden="true"
-            >
-              <circle r={4.5} fill={MARK_NEUTRAL} opacity={0.45} />
-            </svg>
-            <span style={TEXT}>Kept only to connect a match</span>
+          <div>
+            <div style={SECTION}>State</div>
+            <div style={ROW}>
+              <svg
+                width={20}
+                height={20}
+                viewBox="-10 -10 20 20"
+                aria-hidden="true"
+              >
+                <circle
+                  r={7}
+                  fill="none"
+                  stroke={groupDepthColor(0)}
+                  strokeWidth={1.25}
+                  strokeDasharray="2,2"
+                />
+                <circle r={4.5} fill={MARK_NEUTRAL} />
+              </svg>
+              <span style={TEXT}>Folded, has hidden children</span>
+            </div>
+            <div style={ROW}>
+              <svg
+                width={20}
+                height={20}
+                viewBox="-10 -10 20 20"
+                aria-hidden="true"
+              >
+                <circle r={4.5} fill={MARK_NEUTRAL} opacity={0.45} />
+              </svg>
+              <span style={TEXT}>Kept only to connect a match</span>
+            </div>
           </div>
         </div>
       )}

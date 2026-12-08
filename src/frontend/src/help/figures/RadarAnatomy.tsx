@@ -111,7 +111,6 @@ export function RadarAnatomy() {
               textAnchor="middle"
               fontSize={11}
               fontWeight={700}
-              letterSpacing="0.06em"
               fill={ring.color}
             >
               {ring.name}
@@ -129,8 +128,8 @@ export function RadarAnatomy() {
         strokeWidth={1.5}
         markerEnd="url(#radar-arrow)"
       />
-      <text x={20} y={32} {...caps} fill={ACCENT}>
-        SEGMENT — AN AREA OF THE BUSINESS
+      <text x={20} y={32} {...caps}>
+        Segment: an area of the business
       </text>
 
       <path
@@ -140,8 +139,8 @@ export function RadarAnatomy() {
         strokeWidth={1.5}
         markerEnd="url(#radar-arrow)"
       />
-      <text x={600} y={32} textAnchor="end" {...caps} fill={ACCENT}>
-        RING — HOW COMMITTED WE ARE
+      <text x={600} y={32} textAnchor="end" {...caps}>
+        Ring: how committed we are
       </text>
     </Frame>
   );

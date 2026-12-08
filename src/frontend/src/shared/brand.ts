@@ -34,9 +34,14 @@ export type DerivedBrand = {
 
 export type BrandWarning = { field: BrandField; message: string };
 
+/**
+ * Colour data for the contrast sums; CSS cannot be read here. WHITE is the
+ * default of `--neutral-page` and `--brand-on-primary`, INK the default of
+ * `--neutral-ink` in `tokens.css`; BLACK is only the end point for darkening.
+ */
 const WHITE = "#ffffff";
 const BLACK = "#000000";
-const NEAR_BLACK = "#111111";
+const INK = "#171a1f";
 const TEXT_CONTRAST = 4.5;
 const MARK_CONTRAST = 3;
 const VERY_DARK_LUMINANCE = 0.03;
@@ -92,9 +97,7 @@ export function contrastRatio(a: string, b: string): number {
 
 /** White or near-black, whichever reads better on the given colour. */
 export function onColour(hex: string): string {
-  return contrastRatio(WHITE, hex) >= contrastRatio(NEAR_BLACK, hex)
-    ? WHITE
-    : NEAR_BLACK;
+  return contrastRatio(WHITE, hex) >= contrastRatio(INK, hex) ? WHITE : INK;
 }
 
 /** The colour darkened in steps until it has at least 4.5:1 on white. */

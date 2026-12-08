@@ -36,16 +36,16 @@ describe("Manage navigation grouping", () => {
       "Segments",
       "Technology groups",
       "People",
-      "Import References",
+      "Import references",
     ]);
     expect(groupLabels("Access")).toEqual([
       "Users",
       "Teams",
-      "Data Visibility",
+      "Data visibility",
       "API",
     ]);
     expect(groupLabels("System")).toEqual([
-      "Backup & Restore",
+      "Backup and restore",
       "Help pages",
       "Branding",
       "Settings",
@@ -63,7 +63,7 @@ describe("Manage navigation grouping", () => {
       "Cycles",
       "Technology groups",
       "People",
-      "Import References",
+      "Import references",
     ]);
     expect(groupLabels("Access")).toEqual(["API"]);
     expect(groupLabels("System")).toEqual(["Settings"]);

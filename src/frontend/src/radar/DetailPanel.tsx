@@ -206,6 +206,8 @@ export function DetailPanel({
     ? (detail.technology["hero_image_id"] as string | null | undefined)
     : null;
 
+  const shown = !!entry && !disabled;
+
   const panelStyle: React.CSSProperties = {
     position: "fixed",
     top: 56,
@@ -214,11 +216,11 @@ export function DetailPanel({
     height: "calc(100vh - 56px)",
     background: "var(--neutral-page)",
     borderLeft: "1px solid var(--neutral-hairline)",
-    boxShadow: entry ? "var(--shadow-float)" : "none",
+    boxShadow: shown ? "var(--shadow-float)" : "none",
     zIndex: 200,
     display: "flex",
     flexDirection: "column",
-    transform: entry ? "translateX(0)" : "translateX(100%)",
+    transform: shown ? "translateX(0)" : "translateX(100%)",
     transition: "transform 300ms ease-out",
     fontFamily: "var(--font-family)",
   };
@@ -228,8 +230,8 @@ export function DetailPanel({
     inset: 0,
     background: "var(--neutral-scrim)",
     zIndex: 199,
-    opacity: entry ? 1 : 0,
-    pointerEvents: entry ? "auto" : "none",
+    opacity: shown ? 1 : 0,
+    pointerEvents: shown ? "auto" : "none",
     transition: "opacity 300ms ease-out",
   };
 

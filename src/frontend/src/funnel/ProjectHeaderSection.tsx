@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Button } from "../shared/Button";
+import { Icon } from "../shared/Icon";
 import { Input } from "../shared/Input";
 import { Select } from "../shared/Select";
 import { Chip } from "./Chip";
@@ -259,16 +260,16 @@ export function ProjectHeaderSection({ detail, apply }: SectionProps) {
                 onClick={() => setMenuOpen((o) => !o)}
               >
                 Actions
-                <span className={styles.caret} aria-hidden="true" />
+                <Icon name="chevron-down" />
               </Button>
               {menuOpen && (
-                <div role="menu" className={styles.menuList}>
+                <div role="menu" className={`nd-menu ${styles.menuList}`}>
                   {visible.map((item) => (
                     <button
                       key={item.label}
                       role="menuitem"
                       type="button"
-                      className={styles.menuItem}
+                      className="nd-menu__item"
                       onClick={() => {
                         setMenuOpen(false);
                         item.onClick();

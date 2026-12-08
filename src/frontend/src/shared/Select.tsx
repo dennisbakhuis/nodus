@@ -48,26 +48,8 @@ export function Select({
         disabled={disabled}
         aria-invalid={error != null ? true : undefined}
         aria-describedby={error != null ? errorId : undefined}
-        style={{
-          height: "36px",
-          padding: "0 var(--space-3)",
-          border: `1px solid ${error != null ? "var(--color-danger)" : "var(--neutral-rule-control)"}`,
-          borderRadius: "var(--radius-md)",
-          fontSize: "var(--font-size-body)",
-          color: "var(--neutral-ink)",
-          backgroundColor: disabled
-            ? "var(--neutral-disabled-bg)"
-            : "var(--neutral-page)",
-          cursor: disabled ? "not-allowed" : "pointer",
-          appearance: "none",
-          backgroundImage: "var(--icon-select-chevron)",
-          backgroundRepeat: "no-repeat",
-          backgroundPosition: "right var(--space-3) center",
-          backgroundSize: "12px 12px",
-          paddingRight: "var(--space-8)",
-          width: "100%",
-          ...style,
-        }}
+        className="nd-input"
+        style={{ width: "100%", ...style }}
       >
         {options.map((opt) => (
           <option key={opt.value} value={opt.value}>

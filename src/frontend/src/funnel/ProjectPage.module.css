@@ -60,6 +60,12 @@
   line-height: var(--line-height-tight);
 }
 
+.cardCount {
+  margin-left: var(--space-1);
+  font-weight: var(--font-weight-regular);
+  color: var(--neutral-ink-muted);
+}
+
 .journey {
   padding-top: var(--space-4);
   border-top: var(--rule-strong);
@@ -182,29 +188,11 @@
 .menuList {
   position: absolute;
   right: 0;
-  top: 100%;
+  top: calc(100% + var(--space-1));
   z-index: var(--z-dropdown);
-  background: var(--neutral-page);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-md);
   min-width: 200px;
-  padding: var(--space-1) 0;
   display: flex;
   flex-direction: column;
-}
-
-.menuItem {
-  background: none;
-  border: none;
-  text-align: left;
-  padding: var(--space-2) var(--space-4);
-  font: inherit;
-  cursor: pointer;
-}
-
-.menuItem:hover {
-  background: var(--color-hover-bg);
 }
 
 .done {
@@ -330,14 +318,19 @@
   display: none;
 }
 
+/* Each fact carries its divider on the left; the strip is pulled left by one
+ * gap and clipped there, so the first fact of every wrapped row has none. */
 .facts {
+  --fact-gap: var(--space-6);
   display: flex;
   flex-wrap: wrap;
   align-items: stretch;
   row-gap: var(--space-3);
+  margin-left: calc(-1px - var(--fact-gap));
   padding: var(--space-3) 0;
   border-top: var(--rule);
   border-bottom: var(--rule);
+  clip-path: inset(-4px -4px -4px calc(1px + var(--fact-gap)));
 }
 
 .people {
@@ -352,15 +345,10 @@
   flex-direction: column;
   gap: 2px;
   min-width: 132px;
-  padding: 0 var(--space-6);
+  padding: 0 var(--fact-gap);
   border-left: var(--rule);
   font-size: var(--font-size-body);
   line-height: 1.35;
-}
-
-.facts > .fact:first-child {
-  padding-left: 0;
-  border-left: none;
 }
 
 .factLabel {
@@ -382,19 +370,11 @@
   font-size: inherit;
 }
 
-.caret {
-  width: 0;
-  height: 0;
-  border-left: 4px solid transparent;
-  border-right: 4px solid transparent;
-  border-top: 5px solid currentColor;
-}
-
 .factsAction {
   display: flex;
   align-items: flex-end;
   margin-left: auto;
-  padding-left: var(--space-6);
+  padding-left: var(--fact-gap);
 }
 
 .personRole {
@@ -489,8 +469,12 @@
     gap: var(--space-6);
   }
 
+  .facts {
+    --fact-gap: var(--space-4);
+  }
+
   .fact {
-    padding: 0 var(--space-4);
+    min-width: 0;
   }
 
   .headerTitle {

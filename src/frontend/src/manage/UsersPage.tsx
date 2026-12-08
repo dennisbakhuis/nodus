@@ -349,8 +349,8 @@ export function UsersPage() {
       <div className={styles.header}>
         <h1>Users</h1>
         <p>
-          Create users, edit their details, change roles, reset passwords,
-          deactivate, or permanently delete accounts.
+          Create and edit users, change roles, reset passwords, deactivate or
+          delete accounts.
         </p>
       </div>
 

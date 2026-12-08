@@ -146,7 +146,7 @@ describe("diagram workspace", () => {
   it("adds a block through the same apply as the outline", async () => {
     const spies = setup();
     await ready();
-    fireEvent.click(screen.getByRole("button", { name: "+ Phase" }));
+    fireEvent.click(screen.getByRole("button", { name: "Phase" }));
     expect(spies.latest.current.phases).toHaveLength(fixture.phases.length + 1);
   });
 

@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { HelpMarkdown } from "../help/HelpMarkdown";
+import { Icon } from "../shared/Icon";
 import { CheckpointGlyph } from "./CheckpointGlyph";
 import { formatDate } from "./ProjectCommonSection";
 import type { MethodDefinition } from "./methodTypes";
@@ -53,28 +54,25 @@ export function gateWho(checkpoint: CheckpointBrief): string {
   return deciderText(checkpoint.deciders);
 }
 
-/**
- * The one-line summary under the stepper.
- *
- * @returns For example "Phase 2 of 5 · 0 of 5 steps done · next: Pilot review (your team)".
- */
-export function journeySummary({
-  position,
-  total,
-  status,
-  steps,
-  nextCheckpoint,
-}: {
+type JourneyFacts = {
   position: number;
   total: number;
   status?: ProjectStatus;
   steps?: { done: number; total: number };
   nextCheckpoint?: CheckpointBrief | null;
-}): string {
+};
+
+function journeyParts({
+  position,
+  total,
+  status,
+  steps,
+  nextCheckpoint,
+}: JourneyFacts): string[] {
   if (status === "completed")
-    return `Completed · all ${pluralise(total, "phase")} done`;
+    return ["Completed", `all ${pluralise(total, "phase")} done`];
+  if (status === "stopped") return [`Stopped in phase ${position} of ${total}`];
   const parts = [`Phase ${position} of ${total}`];
-  if (status === "stopped") return `Stopped in phase ${position} of ${total}`;
   if (status === "on_hold") parts.push("on hold");
   if (steps && steps.total > 0) {
     parts.push(`${steps.done} of ${pluralise(steps.total, "step")} done`);
@@ -82,7 +80,16 @@ export function journeySummary({
   if (nextCheckpoint) {
     parts.push(`next: ${nextCheckpoint.label} (${nextWho(nextCheckpoint)})`);
   }
-  return parts.join(" · ");
+  return parts;
+}
+
+/**
+ * The one-line summary under the stepper.
+ *
+ * @returns For example "Phase 2 of 5, 0 of 5 steps done, next: Pilot review (your team)".
+ */
+export function journeySummary(facts: JourneyFacts): string {
+  return journeyParts(facts).join(", ");
 }
 
 function sentenceStart(text: string): string {
@@ -137,13 +144,14 @@ export function JourneyStepper({
     return "upcoming";
   };
 
-  const summary = journeySummary({
+  const summaryParts = journeyParts({
     position: currentIndex + 1,
     total: phases.length,
     status,
     steps,
     nextCheckpoint,
   });
+  const summary = summaryParts.join(", ");
   const open = phases.find((p) => p.key === openKey) ?? null;
   const openDefinition = definition?.phases.find((p) => p.key === openKey);
   const openGate = open?.end_checkpoint ?? null;
@@ -202,7 +210,7 @@ export function JourneyStepper({
                     />
                   )}
                   <span className={styles.circle} aria-hidden="true">
-                    {state === "done" ? "✓" : i + 1}
+                    {state === "done" ? <Icon name="check" size={14} /> : i + 1}
                   </span>
                   <span className={styles.label}>
                     <span className={styles.srOnly}>
@@ -255,7 +263,7 @@ export function JourneyStepper({
                 setOpenKey(null);
               }}
             >
-              ×
+              <Icon name="close" />
             </button>
           </div>
           {openDefinition?.description && (
@@ -281,7 +289,7 @@ export function JourneyStepper({
       )}
       <p className={styles.summary}>
         <span className={styles.srOnly}>{summary}</span>
-        {summary.split(" · ").map((part) => (
+        {summaryParts.map((part) => (
           <span key={part} className={styles.summaryPart} aria-hidden="true">
             {sentenceStart(part)}
           </span>

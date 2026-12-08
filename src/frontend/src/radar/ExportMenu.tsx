@@ -217,7 +217,11 @@ export function addNodusWatermark(svg: SVGSVGElement): void {
   text.setAttribute("font-family", "system-ui, -apple-system, sans-serif");
   text.setAttribute("font-size", String(fontSize));
   text.setAttribute("font-weight", "700");
-  text.setAttribute("fill", "#161616");
+  const wordmarkColour = window
+    .getComputedStyle(document.documentElement)
+    .getPropertyValue("--data-radar-wordmark")
+    .trim();
+  text.setAttribute("fill", wordmarkColour || "currentColor");
   text.textContent = "Nodus";
 
   group.appendChild(image);

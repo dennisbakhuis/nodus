@@ -175,7 +175,7 @@ export function RadarLinks() {
       <Txt x={66} y={118} fill={MUTED} fitWidth={300}>
         A project never moves a ring
       </Txt>
-      <Caps x={GRID} y={140}>
+      <Caps x={66} y={140}>
         Rings, from the centre outwards
       </Caps>
       {RINGS.map((ring, i) => (
@@ -197,7 +197,7 @@ export function RadarLinks() {
             weight={700}
             fitWidth={80}
           >
-            {ring.name.charAt(0) + ring.name.slice(1).toLowerCase()}
+            {ring.name}
           </Txt>
         </g>
       ))}
@@ -354,8 +354,8 @@ export function MyWorkAnatomy() {
               width={108}
               height={30}
               rx={6}
-              fill="var(--color-neutral-bg)"
-              stroke="var(--color-neutral-border)"
+              fill="var(--neutral-tint)"
+              stroke="var(--neutral-control-border)"
               strokeWidth={1.5}
             />
             <Placeholder x={28 + i * 122} y={186} w={70} />
@@ -514,14 +514,14 @@ export function ProjectPageAnatomy() {
           <g key={n}>
             <rect
               x={18 + i * 70}
-              y={98}
+              y={105}
               width={64}
-              height={18}
+              height={14}
               rx={4}
               fill={`var(--color-funnel-phase-${n})`}
               stroke={
                 i === 2
-                  ? "var(--color-brand-orange)"
+                  ? "var(--brand-accent)"
                   : `var(--color-funnel-phase-${n})`
               }
               strokeWidth={i === 2 ? 3 : 1}
@@ -529,7 +529,7 @@ export function ProjectPageAnatomy() {
             {i === 2 ? (
               <Txt
                 x={18 + i * 70 + 32}
-                y={111}
+                y={116}
                 anchor="middle"
                 weight={700}
                 fill={`var(--color-funnel-phase-${n}-text)`}

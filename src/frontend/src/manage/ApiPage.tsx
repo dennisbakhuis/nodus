@@ -15,6 +15,7 @@ import { StatusBanner } from "../shared/StatusBanner";
 import { Table } from "../shared/Table";
 import { Button } from "../shared/Button";
 import { Icon } from "../shared/Icon";
+import { AboutThisPage } from "./AboutThisPage";
 import styles from "./ApiPage.module.css";
 import pageStyles from "./ManagePage.module.css";
 
@@ -339,11 +340,12 @@ export function ApiPage() {
     <div className={pageStyles.subPage}>
       <div className={pageStyles.header}>
         <h1>API</h1>
-        <p>
+        <p>The REST API for agents and external tools, and its API keys.</p>
+        <AboutThisPage>
           The Technology Radar exposes a REST API for Agents and external tools.
           This page documents the most useful endpoints for read-only
           integration and lets you mint long-lived API keys.
-        </p>
+        </AboutThisPage>
       </div>
 
       <StatusBanner

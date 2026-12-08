@@ -302,7 +302,12 @@ export function MethodViewer({
   const cpAria = (c: LayoutCheckpoint) =>
     `Checkpoint ${c.label}, ${RULE_LABELS[c.rule]}${c.badge ? `, route ${c.badge}` : ""}`;
 
-  const selectStyle = { width: "auto", minWidth: 160 } as const;
+  const selectStyle = {
+    width: "auto",
+    minWidth: 160,
+    height: "var(--control-sm)",
+    fontSize: "var(--font-size-sm)",
+  } as const;
   const rail = "var(--data-process-line)";
   const selectedStroke = "var(--brand-link)";
 

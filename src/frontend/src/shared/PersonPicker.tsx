@@ -198,9 +198,7 @@ export function PersonPicker({
         className="nd-listbox"
         style={{ maxHeight: 200 }}
       >
-        {loading && (
-          <div className="nd-listbox__note">Searching…</div>
-        )}
+        {loading && <div className="nd-listbox__note">Searching…</div>}
         {!loading && results.length === 0 && (
           <div className="nd-listbox__note">No matches</div>
         )}

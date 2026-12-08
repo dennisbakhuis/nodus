@@ -351,7 +351,7 @@ export function ImportPage() {
   return (
     <div className={pageStyles.subPage}>
       <div className={pageStyles.header}>
-        <h1>Import References</h1>
+        <h1>Import references</h1>
         <p>
           Bring peer references in from a JSON file exported by another Nodus
           instance. Review each row, pick the local topic it should link to,

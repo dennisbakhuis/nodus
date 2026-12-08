@@ -33,8 +33,8 @@ export function PortfolioOverviewAnatomy() {
             width={38}
             height={20}
             rx={4}
-            fill="var(--color-neutral-bg)"
-            stroke="var(--color-neutral-border)"
+            fill="var(--neutral-tint)"
+            stroke="var(--neutral-control-border)"
           />
         ))}
       </WireBlock>

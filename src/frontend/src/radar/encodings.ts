@@ -4,6 +4,9 @@
  * Pure data + a small bucket helper. Single home so the legend component
  * and any future encoding-picker UI can reach for these directly without
  * pulling in the radar visualisation as a whole.
+ *
+ * The palettes are literal colours, not tokens, because an exported image has
+ * to carry the colour itself.
  */
 
 export type RelationCategory = "drives" | "relates_to" | "hinders";
@@ -36,7 +39,7 @@ export const RING_DOT_COLORS: Record<string, string> = {
 };
 
 /**
- * One color per TRL level. ColorBrewer RdYlGn-9 — vetted sequential
+ * One color per TRL level: a vetted nine-step sequential
  * stoplight from "concept / risky" (red) through "demonstrating" (yellow)
  * to "in service" (deep green). Each step is perceptibly distinct on a
  * white background and the ordering reads naturally as risk → readiness.

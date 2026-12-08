@@ -81,18 +81,10 @@
   margin: 2px 0 0 0;
 }
 
-.empty {
-  max-width: 68ch;
-  padding: var(--space-4) 0;
+.count {
+  margin-left: var(--space-1);
+  font-weight: var(--font-weight-regular);
   color: var(--neutral-ink-muted);
-  font-size: var(--type-body);
-  line-height: var(--line-height-body);
-}
-
-.emptyTitle {
-  margin: 0 0 var(--space-1);
-  font-weight: var(--font-weight-medium);
-  color: var(--neutral-ink);
 }
 
 .error {

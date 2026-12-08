@@ -38,6 +38,9 @@
   --table-row-hover: var(--neutral-tint);
   --table-row-selected: var(--brand-primary-soft);
   --neutral-disabled-bg: var(--neutral-tint);
+  /* A disabled control: this fill, no border, this ink (4.5:1 on the fill). */
+  --neutral-disabled-fill: var(--neutral-tint-strong);
+  --neutral-disabled-ink: #636b75;
   /* The arrow of a select, drawn in the muted ink. */
   --icon-select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%235a626c' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 6 8 10.5 12.5 6'/%3E%3C/svg%3E");
   --font-family-mono:
@@ -59,7 +62,7 @@
   --header-muted: var(--neutral-ink-muted);
   --header-rule: var(--neutral-hairline);
   --header-border: var(--neutral-hairline);
-  --header-control-border: var(--neutral-control-border);
+  --header-control-border: var(--neutral-rule-control);
   --header-hover: var(--neutral-hover);
   --header-pressed: var(--neutral-pressed);
   --header-mark: var(--brand-primary);
@@ -350,4 +353,14 @@
   --data-depth-11: #735cc7;
   --data-depth-12: #936919;
   --data-on-mark: #ffffff;
+}
+
+/* funnel: the phase ramp for bars on the page. Every step holds at least 3:1
+ * against the page, so the first phase never reads as an empty outline. */
+:root {
+  --data-phase-bar-1: #858e9a;
+  --data-phase-bar-2: #687280;
+  --data-phase-bar-3: #4e5965;
+  --data-phase-bar-4: #363f4a;
+  --data-phase-bar-5: #1f262e;
 }

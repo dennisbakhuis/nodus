@@ -729,12 +729,14 @@ export function ProcessPage() {
               </h3>
               <IssueList issues={version.issues} def={version.definition} />
               <h3 className={styles.subtitle}>Flow</h3>
-              <MethodViewer
-                definition={version.definition}
-                bindings={bindings}
-                selectedPath={selectedPath}
-                onSelect={setSelectedPath}
-              />
+              <div className={styles.flowWide}>
+                <MethodViewer
+                  definition={version.definition}
+                  bindings={bindings}
+                  selectedPath={selectedPath}
+                  onSelect={setSelectedPath}
+                />
+              </div>
             </>
           )}
 

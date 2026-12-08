@@ -59,6 +59,10 @@ function downloadJson(content: Record<string, unknown>, filename: string) {
   URL.revokeObjectURL(url);
 }
 
+function openDaysLabel(days: number): string {
+  return `${days} ${days === 1 ? "day" : "days"} open`;
+}
+
 function daysSince(isoDate: string): number {
   const start = new Date(isoDate).getTime();
   if (Number.isNaN(start)) return 0;
@@ -296,7 +300,7 @@ export function CyclesPage() {
   return (
     <div className={styles.page}>
       <div className={`${pageStyles.header} ${pageStyles.headerRow}`}>
-        <h1>Cycle management</h1>
+        <h1>Cycles</h1>
         {!showNewForm && (
           <button
             className={pageStyles.btnPrimary}
@@ -392,7 +396,7 @@ export function CyclesPage() {
               </p>
               <p className={styles.cycleMeta}>
                 Started {openCycle.start_date},{" "}
-                {daysSince(openCycle.start_date)} day(s) open
+                {openDaysLabel(daysSince(openCycle.start_date))}
               </p>
               <span
                 className={`nd-status ${styles.cycleStatus}`}
@@ -417,7 +421,7 @@ export function CyclesPage() {
                   type="button"
                   onClick={() => startEdit(openCycle)}
                 >
-                  Edit name &amp; color
+                  Edit name and colour
                 </button>
                 {mostRecentClosed && (
                   <button
@@ -485,7 +489,7 @@ export function CyclesPage() {
                         className={pageStyles.rowAction}
                         onClick={() => startEdit(cycle)}
                       >
-                        Edit name &amp; color
+                        Edit name and colour
                       </button>
                     </div>
                     <div className={styles.deliverables}>

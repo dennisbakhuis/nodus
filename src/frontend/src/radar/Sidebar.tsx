@@ -156,10 +156,10 @@ function timeRangeFromSelection(sel: string[]): [number, number] {
   return [Math.min(...idx), Math.max(...idx)];
 }
 
-/** "0-2 yr – 5-7 yr" readout for the current time-to-mainstream selection. */
+/** "0-2 yr to 5-7 yr" readout for the current time-to-mainstream selection. */
 function timeRangeLabel(sel: string[]): string {
   const [lo, hi] = timeRangeFromSelection(sel);
-  return `${TIME_TO_MAINSTREAM_OPTIONS[lo]} – ${TIME_TO_MAINSTREAM_OPTIONS[hi]}`;
+  return `${TIME_TO_MAINSTREAM_OPTIONS[lo]} to ${TIME_TO_MAINSTREAM_OPTIONS[hi]}`;
 }
 
 type Props = {
@@ -380,7 +380,12 @@ export function Sidebar({
               justifyContent: "center",
             }}
           >
-            {hasChildren ? (expanded ? "▾" : "▸") : "•"}
+            {hasChildren ? (
+              <Icon
+                name={expanded ? "chevron-down" : "chevron-right"}
+                size={12}
+              />
+            ) : null}
           </button>
           <button
             type="button"
@@ -411,13 +416,13 @@ export function Sidebar({
                 ? "var(--font-weight-bold)"
                 : "var(--font-weight-medium)",
               color: active ? "var(--color-white)" : "var(--color-text)",
+              fontStyle: node.on_radar ? "normal" : "italic",
               whiteSpace: "nowrap",
               overflow: "hidden",
               textOverflow: "ellipsis",
             }}
           >
             {node.canonical_name}
-            {node.on_radar ? "" : " ·"}
           </button>
         </div>
         {hasChildren &&
@@ -578,14 +583,14 @@ export function Sidebar({
           style={{
             fontSize: 11,
             fontWeight: 600,
-            color: "var(--brand-accent)",
-            background: "rgba(255, 165, 0, 0.08)",
+            color: "var(--color-warning-text)",
+            background: "var(--color-warning-bg)",
             padding: "4px 8px",
             borderRadius: 4,
             textAlign: "center",
           }}
         >
-          Read-only — closed cycle
+          Read-only: closed cycle
         </div>
       )}
 
@@ -1748,12 +1753,15 @@ function PersonFilter({
       {selected.length > 0 && (
         <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
           {selected.map((p) => (
-            <Chip
+            <SharedChip
               key={p.id}
+              variant="filter"
               active
               onClick={() => onToggle(p.id)}
-              label={`× ${p.full_name}`}
-            />
+            >
+              <Icon name="close" size={12} />
+              {p.full_name}
+            </SharedChip>
           ))}
         </div>
       )}
@@ -1789,7 +1797,7 @@ function PersonFilter({
                       marginLeft: 4,
                     }}
                   >
-                    · {p.company}
+                    ({p.company})
                   </span>
                 )}
               </button>
@@ -1874,7 +1882,7 @@ function SegmentAdminPanel({
   async function handleDelete(seg: SegmentAdmin) {
     if (seg.usage_count > 0) {
       setError(
-        `Cannot delete "${seg.name}" — still used by ${seg.usage_count} technologies.`,
+        `Cannot delete "${seg.name}" is still used by ${seg.usage_count} technologies.`,
       );
       return;
     }
@@ -1954,7 +1962,7 @@ function SegmentAdminPanel({
               onClick={() => void move(seg.id, -1)}
               style={btnArrow}
             >
-              ↑
+              <Icon name="arrow-up" size={12} />
             </button>
             <button
               type="button"
@@ -1963,7 +1971,7 @@ function SegmentAdminPanel({
               onClick={() => void move(seg.id, 1)}
               style={btnArrow}
             >
-              ↓
+              <Icon name="arrow-down" size={12} />
             </button>
             {isRenaming ? (
               <input
@@ -2017,7 +2025,7 @@ function SegmentAdminPanel({
               onClick={() => void handleDelete(seg)}
               style={btnArrow}
             >
-              ×
+              <Icon name="close" size={12} />
             </button>
           </div>
         );
@@ -2103,5 +2111,8 @@ const btnArrow: React.CSSProperties = {
   fontSize: 11,
   cursor: "pointer",
   color: "var(--neutral-ink)",
+  display: "inline-flex",
+  alignItems: "center",
+  justifyContent: "center",
   fontFamily: "var(--font-family)",
 };

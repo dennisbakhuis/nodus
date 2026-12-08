@@ -42,19 +42,19 @@ export const MANAGE_NAV: ManageNavItem[] = [
   { to: "/manage/teams", label: "Teams", role: "admin", group: "access" },
   {
     to: "/manage/visibility",
-    label: "Data Visibility",
+    label: "Data visibility",
     role: "admin",
     group: "access",
   },
   {
     to: "/manage/backup",
-    label: "Backup & Restore",
+    label: "Backup and restore",
     role: "admin",
     group: "system",
   },
   {
     to: "/manage/import",
-    label: "Import References",
+    label: "Import references",
     role: "writer",
     group: "radar",
   },

@@ -45,3 +45,14 @@
 .action {
   flex: none;
 }
+
+.emptyTitle {
+  margin: 0;
+  font-weight: var(--font-weight-medium);
+  color: var(--neutral-ink);
+}
+
+.emptyText {
+  margin: var(--space-1) 0 0;
+  font-size: var(--type-label);
+}

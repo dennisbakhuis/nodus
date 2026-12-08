@@ -1,7 +1,7 @@
 # Data Visibility
 
 Control what each role can see. There are two matrices, each with its own
-**Save** and **Reset to defaults**. **Admins always see everything** — the admin
+**Save** and **Reset to defaults**. **Admins always see everything**: the admin
 column is locked on.
 
 ## Field visibility
@@ -20,10 +20,10 @@ leaves the server.
 
 The second matrix controls _affordances_ rather than fields:
 
-- **Cycle selector** — whether a role can switch to historical cycles.
-- **List view** — whether a role can reach `/list` (the radar is always
+- **Cycle selector**: whether a role can switch to historical cycles.
+- **List view**: whether a role can reach `/list` (the radar is always
   available).
-- **View projects** — whether a role can see innovation projects and the
+- **View projects**: whether a role can see innovation projects and the
   process. Public readers can never see projects, so that box is locked off.
 
 ## Defaults

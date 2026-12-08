@@ -4,7 +4,7 @@ import { getIntake, listProposals } from "../api/proposals";
 import { useAuth } from "../shared/AuthContext";
 import { LoadingState } from "../shared/LoadingState";
 import { StatusBanner } from "../shared/StatusBanner";
-import { FunnelView } from "./FunnelView";
+import { FunnelView, ViewEmpty } from "./FunnelView";
 import { ProposalCard } from "./ProposalCard";
 import { ProposalValidateDialog } from "./ProposalValidateDialog";
 import type { IntakeMethod, Proposal } from "./proposalTypes";
@@ -107,7 +107,10 @@ export function ProposalsView() {
             <span className={styles.badge}>{toValidate.length}</span>
           </h2>
           {toValidate.length === 0 ? (
-            <p className={styles.sectionEmpty}>Nothing waits for validation.</p>
+            <ViewEmpty title="Nothing waits for validation.">
+              Proposals that people submit appear here until you accept or
+              decline them.
+            </ViewEmpty>
           ) : (
             toValidate.map((p) => (
               <ProposalCard
@@ -133,10 +136,16 @@ export function ProposalsView() {
           <span className={styles.badge}>{mine.length}</span>
         </h2>
         {mine.length === 0 ? (
-          <p className={styles.sectionEmpty}>
-            You have not proposed anything yet.{" "}
-            <Link to={proposePath()}>Propose a project</Link>
-          </p>
+          <ViewEmpty
+            title="You have not proposed anything yet."
+            action={
+              <Link to={proposePath()} className="nd-action">
+                Propose a project
+              </Link>
+            }
+          >
+            Ideas you propose appear here with their status.
+          </ViewEmpty>
         ) : (
           mine.map((p) => (
             <ProposalCard

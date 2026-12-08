@@ -150,9 +150,9 @@ describe("Board", () => {
     await screen.findByText("Alpha");
     const headings = screen.getAllByRole("heading", { level: 3 });
     expect(headings.map((h) => h.textContent)).toEqual([
-      "1 · Ideation",
-      "2 · Exploration",
-      "3 · Pilot",
+      "1. Ideation",
+      "2. Exploration",
+      "3. Pilot",
     ]);
     expect(headings[0]?.parentElement).toHaveTextContent("2");
     expect(headings[1]?.parentElement).toHaveTextContent("1");

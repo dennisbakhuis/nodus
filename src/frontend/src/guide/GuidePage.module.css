@@ -1,0 +1,90 @@
+/* The guide frame: the same shell and navigation recipe as Manage, and a
+ * reading column that keeps prose near 75 characters a line. */
+
+.shell {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+  width: 100%;
+  background: var(--neutral-page);
+}
+
+.nav {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.navList {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.navLink {
+  display: flex;
+  align-items: center;
+  width: calc(100% + var(--space-2) * 2);
+  min-height: var(--control-sm);
+  margin: 0 calc(var(--space-2) * -1);
+  padding: var(--space-1) var(--space-2);
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--neutral-ink);
+  font-family: var(--font-family);
+  font-size: var(--type-body);
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--transition-fast);
+}
+
+.navLink[data-level="3"] {
+  padding-left: calc(var(--space-2) + var(--space-4));
+  color: var(--neutral-ink-muted);
+}
+
+.navLink:hover {
+  background: var(--neutral-hover);
+}
+
+.navLink:active {
+  background: var(--neutral-pressed);
+}
+
+.navLink:focus-visible {
+  outline: 2px solid var(--brand-link);
+  outline-offset: 1px;
+}
+
+.navLink[aria-current="true"],
+.navLink[aria-current="true"]:hover {
+  background: var(--brand-primary-soft);
+  color: var(--neutral-ink);
+  font-weight: var(--font-weight-semibold);
+}
+
+.main {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  padding: var(--space-6) var(--space-8) var(--space-12);
+  color: var(--neutral-ink);
+}
+
+.content {
+  max-width: 760px;
+}
+
+.content :is(h1, h2, h3, h4, p, ul, ol, blockquote) {
+  max-width: 35rem;
+}
+
+.content :is(td, th, figure) :is(p, ul, ol, blockquote) {
+  max-width: none;
+}

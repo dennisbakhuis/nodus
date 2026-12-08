@@ -144,17 +144,6 @@
   color: var(--neutral-ink-muted);
 }
 
-.sectionEmpty {
-  margin: 0;
-  padding: var(--space-3) 0;
-  font-size: var(--type-label);
-  color: var(--neutral-ink-muted);
-}
-
-.sectionEmpty a {
-  color: var(--brand-link);
-}
-
 .proposalCard {
   display: flex;
   flex-direction: column;

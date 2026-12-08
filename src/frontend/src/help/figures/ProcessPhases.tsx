@@ -1,12 +1,4 @@
-import {
-  ACCENT,
-  INK,
-  MUTED,
-  PAPER,
-  SOFT,
-  Frame,
-  type FigureProps,
-} from "./common";
+import { INK, MUTED, PAPER, SOFT, Frame, type FigureProps } from "./common";
 
 export const processPhasesMeta = {
   title: "The phases of the process",
@@ -48,8 +40,8 @@ export function ProcessPhases({ context }: FigureProps) {
               width={BOX_WIDTH}
               height={48}
               rx={10}
-              fill={active ? ACCENT : PAPER}
-              stroke={active ? ACCENT : SOFT}
+              fill={active ? INK : PAPER}
+              stroke={active ? INK : SOFT}
               strokeWidth={2}
             />
             <text

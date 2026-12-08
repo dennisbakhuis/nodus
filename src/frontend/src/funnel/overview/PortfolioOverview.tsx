@@ -21,7 +21,7 @@ const PHASE_COLOURS = 5;
 
 function phaseColour(index: number): string {
   const step = Math.min(Math.max(index, 0), PHASE_COLOURS - 1) + 1;
-  return `var(--color-funnel-phase-${step})`;
+  return `var(--data-phase-bar-${step})`;
 }
 
 function plural(count: number, one: string, many: string): string {
@@ -91,23 +91,22 @@ function Tiles({ data }: { data: PortfolioOverviewData }) {
   );
 }
 
-function WhereProjectsAre({ phases }: { phases: OverviewPhase[] }) {
-  const max = Math.max(1, ...phases.map((p) => p.active + p.on_hold));
+function WhereProjectsAre({
+  phases,
+  max,
+}: {
+  phases: OverviewPhase[];
+  max: number;
+}) {
   return (
     <SectionCard title="Where projects are" id="overview-where">
       <ul className={styles.legend} aria-hidden="true">
         <li className={styles.legendItem}>
-          <span
-            className={styles.swatch}
-            style={{ background: phaseColour(2) }}
-          />
+          <span className={`${styles.swatch} ${styles.active}`} />
           Solid: active
         </li>
         <li className={styles.legendItem}>
-          <span
-            className={`${styles.swatch} ${styles.swatchHold}`}
-            style={{ background: phaseColour(2) }}
-          />
+          <span className={`${styles.swatch} ${styles.onHold}`} />
           Faded: on hold
         </li>
       </ul>
@@ -135,27 +134,20 @@ function WhereProjectsAre({ phases }: { phases: OverviewPhase[] }) {
       <ul className={styles.rows}>
         {phases.map((phase) => {
           const total = phase.active + phase.on_hold;
-          const colour = phaseColour(phase.index);
           return (
             <li key={phase.key} className={styles.row}>
               <span className={styles.rowName}>{phase.label}</span>
               <span className={styles.track} aria-hidden="true">
                 {phase.active > 0 && (
                   <span
-                    className={styles.segment}
-                    style={{
-                      width: `${(phase.active / max) * 100}%`,
-                      background: colour,
-                    }}
+                    className={`${styles.segment} ${styles.active}`}
+                    style={{ width: `${(phase.active / max) * 100}%` }}
                   />
                 )}
                 {phase.on_hold > 0 && (
                   <span
                     className={`${styles.segment} ${styles.onHold}`}
-                    style={{
-                      width: `${(phase.on_hold / max) * 100}%`,
-                      background: colour,
-                    }}
+                    style={{ width: `${(phase.on_hold / max) * 100}%` }}
                   />
                 )}
               </span>
@@ -257,15 +249,16 @@ function StackedBars({
   caption,
   rows,
   phases,
+  max,
 }: {
   caption: string;
   rows: { key: string; name: string; group: OverviewGroup }[];
   phases: OverviewPhase[];
+  max: number;
 }) {
   const sorted = [...rows].sort(
     (a, b) => b.group.count - a.group.count || a.name.localeCompare(b.name),
   );
-  const max = Math.max(1, ...sorted.map((r) => r.group.count));
   return (
     <>
       <ul className={styles.legend} aria-label="Phases">
@@ -318,12 +311,28 @@ function StackedBars({
   );
 }
 
-function ByDivision({ data }: { data: PortfolioOverviewData }) {
+type Scaled = { data: PortfolioOverviewData; max: number };
+
+/**
+ * One scale for every bar list on the page, so a bar for one project is never
+ * as long as a bar for three.
+ */
+function barScale(data: PortfolioOverviewData): number {
+  return Math.max(
+    1,
+    ...data.phases.map((p) => p.active + p.on_hold),
+    ...data.divisions.map((d) => d.count),
+    ...data.priorities.map((p) => p.count),
+  );
+}
+
+function ByDivision({ data, max }: Scaled) {
   return (
     <SectionCard title="By division" id="overview-division">
       <StackedBars
         caption="Projects per division, by phase"
         phases={data.phases}
+        max={max}
         rows={data.divisions.map((d) => ({
           key: `d-${d.name}`,
           name: d.name === "" ? "No division" : d.name,
@@ -334,13 +343,14 @@ function ByDivision({ data }: { data: PortfolioOverviewData }) {
   );
 }
 
-function ByPriority({ data }: { data: PortfolioOverviewData }) {
+function ByPriority({ data, max }: Scaled) {
   return (
     <SectionCard title="By strategic priority" id="overview-priority">
       {data.priorities.length > 0 && (
         <StackedBars
           caption="Projects per strategic priority, by phase"
           phases={data.phases}
+          max={max}
           rows={data.priorities.map((p) => ({
             key: p.id,
             name: p.name,
@@ -428,10 +438,10 @@ export default function PortfolioOverview({ methodKey }: Props) {
       {data && !isEmpty(data) && (
         <div className={styles.stack}>
           <Tiles data={data} />
-          <WhereProjectsAre phases={data.phases} />
+          <WhereProjectsAre phases={data.phases} max={barScale(data)} />
           <HowProjectsMove phases={data.phases} />
-          <ByDivision data={data} />
-          <ByPriority data={data} />
+          <ByDivision data={data} max={barScale(data)} />
+          <ByPriority data={data} max={barScale(data)} />
           <DecisionsExpected data={data} />
         </div>
       )}

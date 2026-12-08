@@ -68,10 +68,7 @@ export function AuthCallbackPage() {
           <div style={{ fontSize: "var(--font-size-body)" }}>
             Sign-in failed.
           </div>
-          <a
-            href="/radar"
-            className="nd-action"
-          >
+          <a href="/radar" className="nd-action">
             Return to the radar
           </a>
         </>

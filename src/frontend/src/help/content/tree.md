@@ -4,16 +4,16 @@ The tree shows how technologies relate to each other. Nodus records two
 different kinds of connection, and the **Hierarchy** switch in the sidebar
 chooses which one you are looking at.
 
-## Groups — "is a kind of"
+## Groups: "is a kind of"
 
-The grouping hierarchy, the same one curated under **Manage ▸ Groups**. Three
+The grouping hierarchy, the same one curated under **Manage, Groups**. Three
 kinds of node appear, and each has its own mark:
 
-- **Label group** — a hollow, dashed square. An umbrella with no technology
+- **Label group**: a hollow, dashed square. An umbrella with no technology
   behind it, such as _Artificial Intelligence_. It never appears on the radar.
-- **Technology group** — a filled dot inside a ring. A real technology that
+- **Technology group**: a filled dot inside a ring. A real technology that
   _also_ has children, so it is both a dot on the radar and a parent here.
-- **Technology** — a plain filled dot. A leaf with nothing filed under it.
+- **Technology**: a plain filled dot. A leaf with nothing filed under it.
 
 ![The three kinds of node in the group tree](figure:tree-nodes)
 
@@ -23,8 +23,8 @@ ring around a group node is coloured by its level, matching the column headers.
 A node with more beneath it than you can see says so: a collapsed label group
 carries a **+**, and a collapsed technology group's ring is drawn broken.
 
-All of this is spelled out in the **Legend** in the top-left corner of the
-canvas. It starts folded — click the header to open it — and follows whichever
+All of this is spelled out in the **Legend** strip above the
+canvas. It starts folded (click the header to open it) and follows whichever
 hierarchy you are in: node shapes, segment colours and levels in Groups,
 relation types in Dependencies.
 
@@ -35,19 +35,19 @@ that does. Clicking the node itself always opens what the node _is_.
 ### The group profile
 
 A family is more than a fork in the tree. Clicking a **label group** opens its
-profile — what the family covers, what belongs in it, who to ask, and how many
-technologies sit beneath it — with **Fold branch** and **Focus on this** at the
+profile (what the family covers, what belongs in it, who to ask, and how many
+technologies sit beneath it) with **Fold branch** and **Focus on this** at the
 foot of the panel. Clicking a **technology group** opens the usual detail
 panel with the same profile above the factsheet: the factsheet is about the
 technology, the profile is about the family it heads.
 
-Profiles are written under **Manage ▸ Groups ▸ Profile**. A family with none
+Profiles are written under **Manage, Groups, Profile**. A family with none
 says so rather than showing an empty panel.
 
 ### Choosing how much to show
 
-- **Layout** switches between **Columns** — generations left to right, one
-  lane each — and **Radial**, where depth becomes distance from the centre.
+- **Layout** switches between **Columns** (generations left to right, one
+  lane each) and **Radial**, where depth becomes distance from the centre.
   The two show the same tree; radial suits a wide, shallow forest, columns a
   deep one.
 - **Levels** opens the tree to a given number of generations. Slide it to the
@@ -56,12 +56,12 @@ says so rather than showing an empty panel.
   node…** in the sidebar and click the node you want; **Alt-click** (**⌥-click**
   on a Mac) and **press and hold** do the same without arming anything first.
   Then choose what counts as "its part": **Subtree** (the node and everything
-  under it), **Siblings** (the row it sits in, peers included — _Generative AI_
+  under it), **Siblings** (the row it sits in, peers included: _Generative AI_
   alongside _Federated Learning_), or **Lineage** (its path from the root, plus
   its subtree). Clear it from the sidebar.
 - **Ungrouped** decides where technologies belonging to no group go. Roughly
   half a registry can be ungrouped, and drawn as roots they crowd out the real
-  ones — so by default they sit in a tray at the foot of the canvas, one click
+  ones, so by default they sit in a tray at the foot of the canvas, one click
   from view. Switch to **As roots** to fold them back into the tree.
 
 Selecting a node dims everything that is not it or a direct neighbour, so a
@@ -70,8 +70,8 @@ branch stands out without losing its context.
 ### Moving around the canvas
 
 Drag to pan and scroll to zoom. The sidebar's zoom row does the same from the
-keyboard: **−** and **+** step, the box takes a percentage, and **⌂** re-frames
-the whole tree — worth reaching for after changing levels or focus.
+keyboard: **−** and **+** step, the box takes a percentage, and the home button re-frames
+the whole tree, worth reaching for after changing levels or focus.
 
 Nodes are ordinary controls, so **Tab** reaches them, **Enter** opens the one
 you are on, and **Alt-Enter** (**⌥-Enter** on a Mac) focuses on it. With
@@ -79,22 +79,22 @@ you are on, and **Alt-Enter** (**⌥-Enter** on a Mac) focuses on it. With
 
 A technology has **exactly one** parent here, so the tree never draws the same
 dot twice. Where a technology genuinely touches a second family, that is
-recorded as a **relation** instead and shows up under **Dependencies** — see
-**Manage ▸ Groups** for when to use which.
+recorded as a **relation** instead and shows up under **Dependencies**. See
+**Manage, Groups** for when to use which.
 
-## Dependencies — "influences"
+## Dependencies: "influences"
 
 The relation graph: `drives`, `hinders` and `relates to`. Pick an **anchor**
 technology and the tree traces its lineage outwards from it.
 
-- **Upstream** (`LEVEL +1`, `+2`, …) fans out to the **left** — what the anchor
+- **Upstream** (`Level +1`, `+2`, …) fans out to the **left**: what the anchor
   depends on, its prerequisites.
-- **Downstream** (`LEVEL -1`, `-2`, …) fans out to the **right** — what depends
+- **Downstream** (`Level -1`, `-2`, …) fans out to the **right**: what depends
   on the anchor, what it contributes to.
 - **Depth** controls how many steps are traced in each direction.
 
 Solid blue links are `drives`; dashed red links are `hinders`. A faint dotted
-link is a _back edge_ — a connection that skips a level or closes a loop,
+link is a _back edge_: a connection that skips a level or closes a loop,
 because technologies can genuinely depend on each other in a cycle.
 
 Only back edges carry an arrowhead. Every other link steps exactly one level in
@@ -117,7 +117,7 @@ The same filters as the list, and they behave slightly differently in each mode:
   filtered-out technology's dependencies are not the anchor's dependencies.
 
 Registry Status defaults to **On Radar**. Backlog, Adopted and Archive
-technologies are still part of the structure — switch them on to see them. Only
+technologies are still part of the structure: switch them on to see them. Only
 **On Radar** entries appear on the radar itself; the other three hold no ring or
 segment, so there is nowhere to draw them.
 
@@ -126,7 +126,7 @@ segment, so there is nowhere to draw them.
 **Export** in the header saves the canvas as **SVG** (vector, for editing),
 **PNG** (bitmap at 2× for slides and documents) or **PDF** (vector, with text
 that stays selectable). The file is always the whole tree, framed and at full
-strength — panning, zooming or selecting a node does not change what comes out.
+strength: panning, zooming or selecting a node does not change what comes out.
 
 > The view is shareable: mode, layout, levels, focus, anchor, depth and every
 > filter live in the URL, so a copied link reopens exactly what you were

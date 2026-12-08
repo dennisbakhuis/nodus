@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { listRadarMismatches } from "../api/funnelRadar";
 import { LoadingState } from "../shared/LoadingState";
 import { TopicDetailModal } from "../topic-detail/TopicDetailModal";
-import { FunnelView } from "./FunnelView";
+import { FunnelView, ViewEmpty } from "./FunnelView";
 import { PROJECT_STATUS_LABELS } from "./projectTypes";
 import type { MismatchReasonKey, RadarMismatch } from "./radarTypes";
 import styles from "./RadarLinks.module.css";
@@ -90,7 +90,7 @@ function ReasonCard({
   return (
     <li className={styles.reasonCard}>
       <h2 className={styles.reasonTitle}>
-        {group.title} ({group.items.length})
+        {group.title} <span className={styles.count}>{group.items.length}</span>
       </h2>
       {group.description && (
         <p className={styles.reasonText}>{group.description}</p>
@@ -191,18 +191,18 @@ export function RadarLinksView() {
   } else if (items === null) {
     body = <LoadingState />;
   } else if (items.length === 0) {
-    body = <div className={styles.empty}>Radar and projects agree</div>;
+    body = (
+      <ViewEmpty title="Radar and projects agree">
+        Technologies whose ring and linked projects tell a different story
+        appear here.
+      </ViewEmpty>
+    );
   } else if (noLinks) {
     body = (
-      <div className={styles.empty}>
-        <p className={styles.emptyTitle}>
-          No project is linked to a technology yet
-        </p>
-        <p className={styles.reasonText}>
-          Link technologies on a project page to see where radar and projects
-          disagree.
-        </p>
-      </div>
+      <ViewEmpty title="No project is linked to a technology yet">
+        Link technologies on a project page to see where radar and projects
+        disagree.
+      </ViewEmpty>
     );
   } else {
     body = (

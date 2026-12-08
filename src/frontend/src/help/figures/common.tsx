@@ -11,12 +11,12 @@ export type FigureProps = {
   context: HelpFigureContextValue;
 };
 
-export const INK = "var(--color-brand-dark-blue)";
-export const ACCENT = "var(--color-brand-orange)";
-export const SOFT = "var(--color-brand-light-blue)";
-export const WASH = "var(--color-brand-near-white)";
-export const MUTED = "var(--color-muted-text)";
-export const PAPER = "var(--color-white)";
+export const INK = "var(--neutral-ink)";
+export const ACCENT = "var(--brand-accent)";
+export const SOFT = "var(--data-radar-line)";
+export const WASH = "var(--neutral-tint)";
+export const MUTED = "var(--neutral-ink-muted)";
+export const PAPER = "var(--neutral-page)";
 
 /** Read from the tree's own ramp, so the figures can't drift from the canvas. */
 export const LEVEL = [0, 1, 2].map(groupDepthColor);
@@ -26,17 +26,16 @@ export const SEGMENT = [1, 2, 3, 4, 5].map((n) => `var(--color-segment-${n})`);
 
 /** Rings from the centre outwards, as the methodology orders them. */
 export const RINGS = [
-  { name: "INVEST", color: "var(--color-ring-invest)" },
-  { name: "PILOT", color: "var(--color-ring-pilot)" },
-  { name: "EXPLORE", color: "var(--color-ring-explore)" },
-  { name: "MONITOR", color: "var(--color-ring-monitor)" },
+  { name: "Invest", color: "var(--color-ring-invest)" },
+  { name: "Pilot", color: "var(--color-ring-pilot)" },
+  { name: "Explore", color: "var(--color-ring-explore)" },
+  { name: "Monitor", color: "var(--color-ring-monitor)" },
 ];
 
-/** Shared style for the small capitals that name a part of a figure. */
+/** Shared style for the small label that names a part of a figure. */
 export const caps = {
   fontSize: 11,
-  fontWeight: 700,
-  letterSpacing: "0.09em",
+  fontWeight: 600,
   fill: MUTED,
 } as const;
 
@@ -108,8 +107,8 @@ export function onCircle(cx: number, cy: number, r: number, deg: number) {
   return { x: cx + r * Math.sin(rad), y: cy - r * Math.cos(rad) };
 }
 
-export const DARK = "var(--color-dark-text)";
-export const LINE = "var(--color-neutral-border-strong)";
+export const DARK = "var(--neutral-ink)";
+export const LINE = "var(--neutral-rule-control)";
 
 /** Width of the drawing board every new figure is laid out on. */
 export const VIEW_W = 400;
@@ -138,29 +137,29 @@ export const TONES: Record<
 > = {
   plain: { fill: PAPER, stroke: LINE, text: DARK },
   quiet: {
-    fill: "var(--color-neutral-bg)",
-    stroke: "var(--color-neutral-border)",
-    text: "var(--color-neutral-text)",
+    fill: "var(--neutral-tint)",
+    stroke: "var(--neutral-control-border)",
+    text: "var(--neutral-ink)",
   },
   ink: { fill: INK, stroke: INK, text: PAPER },
   info: {
     fill: "var(--color-info-bg)",
-    stroke: "var(--color-info-border)",
+    stroke: "var(--data-mark-info)",
     text: "var(--color-info-text)",
   },
   success: {
     fill: "var(--color-success-bg)",
-    stroke: "var(--color-success)",
+    stroke: "var(--data-mark-success)",
     text: "var(--color-success-text)",
   },
   warning: {
     fill: "var(--color-warning-bg)",
-    stroke: "var(--color-warning)",
+    stroke: "var(--data-mark-warning)",
     text: "var(--color-warning-text)",
   },
   danger: {
     fill: "var(--color-danger-bg)",
-    stroke: "var(--color-danger)",
+    stroke: "var(--data-mark-danger)",
     text: "var(--color-danger-text)",
   },
   accent: { fill: PAPER, stroke: ACCENT, text: DARK },
@@ -170,9 +169,9 @@ export type ArrowKind = "flow" | "pass" | "return" | "stop" | "muted";
 
 const ARROW_STYLE: Record<ArrowKind, { color: string; dash?: string }> = {
   flow: { color: INK },
-  pass: { color: "var(--color-success)" },
-  return: { color: ACCENT, dash: "5 3" },
-  stop: { color: "var(--color-danger)", dash: "2 3" },
+  pass: { color: "var(--data-process-complete)" },
+  return: { color: "var(--data-process-return)", dash: "5 3" },
+  stop: { color: "var(--data-mark-danger)", dash: "2 3" },
   muted: { color: MUTED },
 };
 
@@ -301,7 +300,7 @@ export function Txt({
   );
 }
 
-/** Small capitals that name a lane or a band. */
+/** Small label that names a lane or a band. */
 export function Caps({
   x,
   y,
@@ -313,7 +312,7 @@ export function Caps({
 }) {
   return (
     <text x={x} y={y} {...caps} data-fit={VIEW_W - x - GRID}>
-      {children.toUpperCase()}
+      {children}
     </text>
   );
 }
@@ -396,7 +395,7 @@ export function Pill({
   );
 }
 
-/** Lane: a quiet container with a small-caps title. */
+/** Lane: a quiet container with a small title. */
 export function Lane({
   x,
   y,
@@ -419,7 +418,7 @@ export function Lane({
         height={h}
         rx={10}
         fill={WASH}
-        stroke="var(--color-neutral-border)"
+        stroke="var(--neutral-control-border)"
         strokeWidth={1.5}
         strokeDasharray="2 3"
       />
@@ -511,7 +510,7 @@ export function Placeholder({
       width={w}
       height={h}
       rx={h / 2}
-      fill="var(--color-neutral-border)"
+      fill="var(--neutral-tint-strong)"
       stroke="none"
     />
   );

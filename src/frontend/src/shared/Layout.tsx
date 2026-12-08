@@ -154,12 +154,14 @@ export function Layout({ children }: Props) {
             cursor: "pointer",
             padding: "var(--space-2)",
             marginLeft: "auto",
+            borderRadius: "var(--radius-md)",
           }}
         >
           <Icon name={navOpen ? "close" : "menu"} size={20} />
         </button>
 
         <div
+          className="app-header__panel"
           style={{
             display: "flex",
             alignItems: "stretch",
@@ -195,7 +197,11 @@ export function Layout({ children }: Props) {
                     }}
                   />
                 )}
-                <NavLink to={item.to} className="nd-nav-link">
+                <NavLink
+                  to={item.to}
+                  className="nd-nav-link"
+                  onClick={() => setNavOpen(false)}
+                >
                   {item.label}
                   {item.count !== undefined && (
                     <span
@@ -221,6 +227,7 @@ export function Layout({ children }: Props) {
             ))}
           </nav>
           <div
+            className="app-header__actions"
             style={{
               minWidth: 150,
               display: "flex",
@@ -230,7 +237,10 @@ export function Layout({ children }: Props) {
             }}
           >
             {showDemoBtn && demoTarget && (
-              <div style={{ position: "relative", display: "inline-flex" }}>
+              <div
+                className="app-header__demo"
+                style={{ position: "relative", display: "inline-flex" }}
+              >
                 <Button
                   type="button"
                   variant="header"
@@ -362,7 +372,16 @@ export function Layout({ children }: Props) {
           to { transform: scaleX(0); }
         }
         @media (max-width: 900px) {
-          .app-header__menu-toggle { display: block !important; }
+          .app-header {
+            gap: var(--space-3) !important;
+            z-index: calc(var(--z-dropdown) - 1) !important;
+          }
+          .app-header__menu-toggle {
+            display: inline-flex !important;
+            order: 2;
+            margin-left: 0 !important;
+          }
+          .app-header__panel { order: 1; justify-content: flex-end !important; }
           .app-header__divider { display: none !important; }
           #app-nav {
             display: ${navOpen ? "flex" : "none"} !important;
@@ -374,9 +393,49 @@ export function Layout({ children }: Props) {
             transform: none !important;
             background-color: var(--header-bg);
             border-bottom: 1px solid var(--header-border);
-            padding: var(--space-4);
+            padding: var(--space-2) var(--space-3) var(--space-3);
             z-index: var(--z-dropdown);
             box-shadow: var(--shadow-lg);
+          }
+          #app-nav .nd-nav-link {
+            min-height: 40px;
+            border-radius: var(--radius-md);
+          }
+          #app-nav .nd-nav-link::after { display: none; }
+          #app-nav .nd-nav-link[aria-current="page"] {
+            background: var(--header-hover);
+          }
+        }
+        @media (max-width: 640px) {
+          .app-header { padding: 0 var(--space-4) !important; }
+          .app-header__menu-toggle { margin-left: auto !important; }
+          .app-header__panel {
+            display: ${navOpen ? "flex" : "none"} !important;
+            flex: none !important;
+            flex-direction: column;
+            align-items: stretch !important;
+            position: absolute;
+            top: 56px;
+            left: 0;
+            right: 0;
+            background-color: var(--header-bg);
+            border-bottom: 1px solid var(--header-border);
+            box-shadow: var(--shadow-lg);
+            z-index: var(--z-dropdown);
+          }
+          #app-nav {
+            position: static;
+            border-bottom: none;
+            box-shadow: none;
+          }
+          .app-header__actions {
+            position: relative;
+            flex-wrap: wrap;
+            padding: var(--space-3) var(--space-4) var(--space-4);
+            border-top: 1px solid var(--header-rule);
+          }
+          .app-header__actions > div:not(.app-header__demo) {
+            position: static !important;
           }
         }
       `}</style>

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Button } from "../../shared/Button";
 import { Input } from "../../shared/Input";
+import { Icon } from "../../shared/Icon";
 import styles from "./ProcessEditor.module.css";
 
 export type PaletteItem = {
@@ -44,7 +45,8 @@ export function Palette({ title, items, onAdd }: Props) {
             setName(item.defaultName);
           }}
         >
-          + {item.label}
+          <Icon name="plus" />
+          {item.label}
         </Button>
       ))}
       {picked && (

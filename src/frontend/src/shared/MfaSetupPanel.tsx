@@ -134,11 +134,7 @@ export function MfaSetupPanel({ open, onClose }: Props) {
               onChange={(e) => setPassword(e.target.value)}
               required
             />
-            {error && (
-              <span className="nd-field__error">
-                {error}
-              </span>
-            )}
+            {error && <span className="nd-field__error">{error}</span>}
             <div
               style={{
                 display: "flex",
@@ -176,11 +172,7 @@ export function MfaSetupPanel({ open, onClose }: Props) {
               account. You'll be asked for a 6-digit code in addition to your
               password when signing in.
             </p>
-            {error && (
-              <span className="nd-field__error">
-                {error}
-              </span>
-            )}
+            {error && <span className="nd-field__error">{error}</span>}
             <div
               style={{
                 display: "flex",
@@ -275,11 +267,7 @@ export function MfaSetupPanel({ open, onClose }: Props) {
               }
               required
             />
-            {error && (
-              <span className="nd-field__error">
-                {error}
-              </span>
-            )}
+            {error && <span className="nd-field__error">{error}</span>}
             <div
               style={{
                 display: "flex",

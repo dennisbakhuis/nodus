@@ -409,7 +409,7 @@ export function ListView({
           style={{
             ...tdStyle,
             color: "var(--neutral-ink-muted)",
-            maxWidth: 280,
+            maxWidth: "clamp(280px, calc(100vw - 1140px), 520px)",
             overflow: "hidden",
             textOverflow: "ellipsis",
             whiteSpace: "nowrap",
@@ -593,7 +593,7 @@ export function ListView({
               {showVisibility && (
                 <th
                   scope="col"
-                  style={{ ...thStyle, width: 100 }}
+                  style={{ ...thStyle, width: 80 }}
                   title="Topic visibility flag"
                 >
                   Visibility
