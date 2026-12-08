@@ -100,9 +100,7 @@ def _topic_to_read(topic: Topic, session: SessionDep) -> TopicRead:
     )
 
 
-def _validate_parent(
-    session: SessionDep, topic_id: uuid.UUID, parent_topic_id: uuid.UUID
-) -> None:
+def _validate_parent(session: SessionDep, topic_id: uuid.UUID, parent_topic_id: uuid.UUID) -> None:
     """Reject self-parenting, missing parents, cycles, and over-deep nesting."""
     if parent_topic_id == topic_id:
         raise HTTPException(status_code=422, detail="A topic cannot be its own parent.")
@@ -111,9 +109,7 @@ def _validate_parent(
 
     parent_map = build_parent_map(session)
     if topic_id in ancestor_ids(parent_map, parent_topic_id):
-        raise HTTPException(
-            status_code=422, detail="Cannot set parent: this would create a cycle."
-        )
+        raise HTTPException(status_code=422, detail="Cannot set parent: this would create a cycle.")
 
     children_map = build_children_map(session)
     parent_depth = len(ancestor_ids(parent_map, parent_topic_id)) + 1
@@ -252,9 +248,7 @@ def get_groups_tree(session: SessionDep, user: OptionalUserDep) -> list[GroupTre
     topics = session.exec(select(Topic)).all()
     topic_map = {t.id: t for t in topics}
     # One query for the whole forest rather than a link lookup per node.
-    topics_with_people = {
-        row for row in session.exec(select(TopicPersonLink.topic_id)).all()
-    }
+    topics_with_people = {row for row in session.exec(select(TopicPersonLink.topic_id)).all()}
     on_radar_ids = {
         tech.topic_id
         for tech in session.exec(select(Technology)).all()
@@ -298,9 +292,7 @@ def get_groups_tree(session: SessionDep, user: OptionalUserDep) -> list[GroupTre
             )
         return nodes
 
-    roots = [
-        t.id for t in topics if t.parent_topic_id is None and t.id in participating
-    ]
+    roots = [t.id for t in topics if t.parent_topic_id is None and t.id in participating]
     return build(roots)
 
 
@@ -703,13 +695,14 @@ def delete_technology(
             # leave the umbrella's edges intact.
             for relation in session.exec(
                 select(Relation).where(
-                    or_(Relation.from_topic_id == topic_id, Relation.to_topic_id == topic_id)
+                    or_(
+                        col(Relation.from_topic_id) == topic_id,
+                        col(Relation.to_topic_id) == topic_id,
+                    )
                 )
             ).all():
                 session.delete(relation)
-            for child in session.exec(
-                select(Topic).where(Topic.parent_topic_id == topic_id)
-            ).all():
+            for child in session.exec(select(Topic).where(Topic.parent_topic_id == topic_id)).all():
                 child.parent_topic_id = topic.parent_topic_id
                 session.add(child)
             for alias in session.exec(select(Alias).where(Alias.topic_id == topic_id)).all():
@@ -723,9 +716,7 @@ def delete_technology(
             ).all()
             for ref in refs:
                 for url in session.exec(
-                    select(PeerReferenceUrl).where(
-                        PeerReferenceUrl.peer_reference_id == ref.id
-                    )
+                    select(PeerReferenceUrl).where(PeerReferenceUrl.peer_reference_id == ref.id)
                 ).all():
                     session.delete(url)
             # Children before parents. SQLite enforces foreign keys on every
@@ -835,8 +826,7 @@ def update_technology_header(
         if new_status == str(RegistryStatus.OnRadar):
             event_type = (
                 EventType.Reactivated
-                if old_status
-                in (str(RegistryStatus.Archive), str(RegistryStatus.Adopted))
+                if old_status in (str(RegistryStatus.Archive), str(RegistryStatus.Adopted))
                 else EventType.Added
             )
         else:

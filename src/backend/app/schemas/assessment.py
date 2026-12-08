@@ -11,7 +11,6 @@ from app.models.assessment import (
     TimeToMainstream,
 )
 
-
 TRL_MIN = 1
 TRL_MAX = 9
 

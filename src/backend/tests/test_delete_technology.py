@@ -18,7 +18,11 @@ def _make(client: TestClient, name: str) -> dict:
         f"/api/technologies/{tech_id}/factsheet",
         json={"summary": "s", "assessment": {"trl": 5}},
     )
-    return {"topic_id": created["topic"]["id"], "tech_id": tech_id, "slug": created["topic"]["slug"]}
+    return {
+        "topic_id": created["topic"]["id"],
+        "tech_id": tech_id,
+        "slug": created["topic"]["slug"],
+    }
 
 
 def test_on_radar_technology_cannot_be_deleted(client: TestClient) -> None:
@@ -79,9 +83,7 @@ def test_delete_removes_relations_touching_the_topic(client: TestClient) -> None
     client.delete(f"/api/technologies/{doomed['tech_id']}?delete_topic_too=true")
 
     remaining = client.get("/api/relations").json()
-    assert all(
-        doomed["topic_id"] not in (r["from_topic_id"], r["to_topic_id"]) for r in remaining
-    )
+    assert all(doomed["topic_id"] not in (r["from_topic_id"], r["to_topic_id"]) for r in remaining)
 
 
 def test_demoting_to_a_grouper_keeps_the_relations(client: TestClient) -> None:
@@ -147,9 +149,11 @@ def test_writer_cannot_delete(
 def _add_peer_reference_with_urls(client: TestClient, topic_id: str) -> str:
     """Attach a peer reference carrying URLs, as every imported topic has."""
     parties = client.get("/api/parties").json()
-    party_id = parties[0]["id"] if parties else client.post(
-        "/api/parties", json={"name": "Probe Party"}
-    ).json()["id"]
+    party_id = (
+        parties[0]["id"]
+        if parties
+        else client.post("/api/parties", json={"name": "Probe Party"}).json()["id"]
+    )
     resp = client.post(
         f"/api/manage/topics/{topic_id}/peer-references",
         json={

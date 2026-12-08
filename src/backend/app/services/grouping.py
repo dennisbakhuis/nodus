@@ -30,9 +30,7 @@ def max_group_depth(session: Session) -> int:
     Falls back to the default for a missing or non-numeric setting rather than
     raising: a malformed value should not make the grouping endpoints fail.
     """
-    row = session.exec(
-        select(Setting).where(Setting.key == GROUP_DEPTH_SETTING_KEY)
-    ).first()
+    row = session.exec(select(Setting).where(Setting.key == GROUP_DEPTH_SETTING_KEY)).first()
     try:
         value = int(row.value) if row is not None and row.value else DEFAULT_GROUP_DEPTH
     except ValueError:
@@ -86,17 +84,13 @@ def ancestor_path(
     return ids
 
 
-def root_group_id(
-    parent_map: dict[uuid.UUID, uuid.UUID | None], topic_id: uuid.UUID
-) -> uuid.UUID:
+def root_group_id(parent_map: dict[uuid.UUID, uuid.UUID | None], topic_id: uuid.UUID) -> uuid.UUID:
     """The top-most ancestor of ``topic_id``, or the topic itself if it has none."""
     ancestors = ancestor_ids(parent_map, topic_id)
     return ancestors[-1] if ancestors else topic_id
 
 
-def subtree_height(
-    children_map: dict[uuid.UUID, list[uuid.UUID]], topic_id: uuid.UUID
-) -> int:
+def subtree_height(children_map: dict[uuid.UUID, list[uuid.UUID]], topic_id: uuid.UUID) -> int:
     """Number of levels from ``topic_id`` down to its deepest descendant, inclusive."""
     kids = children_map.get(topic_id, [])
     if not kids:

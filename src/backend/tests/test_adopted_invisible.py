@@ -45,7 +45,9 @@ def test_adopted_and_archive_behave_the_same_on_the_radar(client: TestClient) ->
         f"Adopted and Archive must behave identically on the radar, got {counts}"
     )
 
-    for status, tech_id in ids.items():
-        tech = client.get(f"/api/topics/{'adopted-widget' if status == 'Adopted' else 'archived-widget'}").json()
+    for status in ids:
+        tech = client.get(
+            f"/api/topics/{'adopted-widget' if status == 'Adopted' else 'archived-widget'}"
+        ).json()
         assert tech["technology"]["current_ring"] is None
         assert tech["technology"]["current_segment_id"] is None

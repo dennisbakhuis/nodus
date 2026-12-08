@@ -54,9 +54,7 @@ class TestParentAssignment:
     def test_patch_sets_and_clears_parent(self, client: TestClient) -> None:
         parent = _create_topic(client, "Generative AI")
         child = _create_topic(client, "AI Agents")
-        resp = client.patch(
-            f"/api/topics/{child['id']}", json={"parent_topic_id": parent["id"]}
-        )
+        resp = client.patch(f"/api/topics/{child['id']}", json={"parent_topic_id": parent["id"]})
         assert resp.status_code == 200
         assert resp.json()["parent_topic_id"] == parent["id"]
 
@@ -68,9 +66,7 @@ class TestParentAssignment:
 class TestRejectedParents:
     def test_self_parent_422(self, client: TestClient) -> None:
         topic = _create_topic(client, "Generative AI")
-        resp = client.patch(
-            f"/api/topics/{topic['id']}", json={"parent_topic_id": topic["id"]}
-        )
+        resp = client.patch(f"/api/topics/{topic['id']}", json={"parent_topic_id": topic["id"]})
         assert resp.status_code == 422
 
     def test_missing_parent_404(self, client: TestClient) -> None:
@@ -100,9 +96,7 @@ class TestRejectedParents:
         for i in range(2, DEFAULT_GROUP_DEPTH + 1):
             prev = _create_topic(client, f"L{i}", parent_id=prev["id"])
         extra = _create_topic(client, f"L{DEFAULT_GROUP_DEPTH + 1}")
-        resp = client.patch(
-            f"/api/topics/{extra['id']}", json={"parent_topic_id": prev["id"]}
-        )
+        resp = client.patch(f"/api/topics/{extra['id']}", json={"parent_topic_id": prev["id"]})
         assert resp.status_code == 422
 
     def test_max_depth_follows_the_setting(self, client: TestClient) -> None:
@@ -112,30 +106,22 @@ class TestRejectedParents:
         for i in range(2, 4):
             prev = _create_topic(client, f"S{i}", parent_id=prev["id"])
         extra = _create_topic(client, "S4")
-        resp = client.patch(
-            f"/api/topics/{extra['id']}", json={"parent_topic_id": prev["id"]}
-        )
+        resp = client.patch(f"/api/topics/{extra['id']}", json={"parent_topic_id": prev["id"]})
         assert resp.status_code == 422
         assert "maximum depth of 3" in resp.json()["detail"]
 
-    def test_max_depth_setting_is_clamped_to_the_hard_limit(
-        self, client: TestClient
-    ) -> None:
+    def test_max_depth_setting_is_clamped_to_the_hard_limit(self, client: TestClient) -> None:
         """A setting past the ceiling is capped, not honoured."""
         client.put("/api/settings/groups.max_depth", json={"value": "999"})
         prev = _create_topic(client, "H1")
         for i in range(2, GROUP_DEPTH_HARD_LIMIT + 1):
             prev = _create_topic(client, f"H{i}", parent_id=prev["id"])
         extra = _create_topic(client, f"H{GROUP_DEPTH_HARD_LIMIT + 1}")
-        resp = client.patch(
-            f"/api/topics/{extra['id']}", json={"parent_topic_id": prev["id"]}
-        )
+        resp = client.patch(f"/api/topics/{extra['id']}", json={"parent_topic_id": prev["id"]})
         assert resp.status_code == 422
 
     def test_parent_requires_writer(self, anon_client: TestClient) -> None:
-        resp = anon_client.post(
-            "/api/topics", json={"canonical_name": "X", "force_create": True}
-        )
+        resp = anon_client.post("/api/topics", json={"canonical_name": "X", "force_create": True})
         assert resp.status_code in (401, 403)
 
 
@@ -152,9 +138,7 @@ class TestGroupsTree:
         assert len(roots) == 1
         gen_node = roots[0]
         assert gen_node["children"][0]["canonical_name"] == "AI Agents"
-        assert (
-            gen_node["children"][0]["children"][0]["canonical_name"] == "Multi-Agent Systems"
-        )
+        assert gen_node["children"][0]["children"][0]["canonical_name"] == "Multi-Agent Systems"
 
     def test_label_group_without_technology(self, client: TestClient) -> None:
         # A topic with no Technology is a pure label; it still appears as a parent.
@@ -261,9 +245,7 @@ class TestSeedHierarchy:
         links = {
             (by_id_slug, link.link_role)
             for link in session.exec(select(TopicPersonLink)).all()
-            for by_id_slug in [
-                next(s for s, t in by_slug.items() if t.id == link.topic_id)
-            ]
+            for by_id_slug in [next(s for s, t in by_slug.items() if t.id == link.topic_id)]
         }
         assert ("artificial-intelligence", "Owner") in links
         assert ("ai-agents", "SubjectMatterExpert") in links
@@ -283,7 +265,9 @@ class TestRadarPayloadGrouping:
         agents = _on_radar(session, "AI Agents", parent=gen)
         _on_radar(session, "Multi-Agent Systems", parent=agents)
 
-        entries = {e["canonical_name"]: e for e in client.get("/api/radar/current").json()["entries"]}
+        entries = {
+            e["canonical_name"]: e for e in client.get("/api/radar/current").json()["entries"]
+        }
         mas_entry = entries["Multi-Agent Systems"]
         assert mas_entry["ancestor_path"] == [str(gen.id), str(agents.id)]
         assert mas_entry["root_group_id"] == str(gen.id)
@@ -294,9 +278,7 @@ class TestRadarPayloadGrouping:
     def test_private_ancestor_collapsed_for_public(
         self, anon_client: TestClient, session: Session
     ) -> None:
-        session.add(
-            Segment(name="Pub", slug="pub", display_order=9, theme_key="dark-blue")
-        )
+        session.add(Segment(name="Pub", slug="pub", display_order=9, theme_key="dark-blue"))
         from datetime import date
 
         from app.models.cycle import Cycle
@@ -312,8 +294,7 @@ class TestRadarPayloadGrouping:
         child = _on_radar(session, "Public Child", parent=umbrella)
 
         entries = {
-            e["canonical_name"]: e
-            for e in anon_client.get("/api/radar/current").json()["entries"]
+            e["canonical_name"]: e for e in anon_client.get("/api/radar/current").json()["entries"]
         }
         assert "Private Umbrella" not in entries
         child_entry = entries["Public Child"]
