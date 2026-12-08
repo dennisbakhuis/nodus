@@ -15,12 +15,12 @@
   border-collapse: separate;
   border-spacing: 0;
   font-size: var(--font-size-sm);
-  color: var(--color-dark-text);
+  color: var(--neutral-ink);
 }
 
 .caption {
   text-align: left;
-  font-weight: var(--font-weight-bold);
+  font-weight: var(--font-weight-semibold);
   font-size: var(--font-size-body);
   padding-bottom: var(--space-2);
 }
@@ -35,8 +35,8 @@
 
 .table thead th {
   font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-bold);
-  color: var(--color-muted-text);
+  font-weight: var(--font-weight-semibold);
+  color: var(--neutral-ink-muted);
   border-bottom: 2px solid var(--color-border-strong);
   white-space: nowrap;
 }
@@ -68,13 +68,13 @@
 }
 
 .table thead th.current {
-  color: var(--color-brand-dark-blue);
-  border-bottom-color: var(--color-brand-dark-blue);
+  color: var(--neutral-ink);
+  border-bottom-color: var(--brand-primary);
 }
 
 .current .phaseNo {
-  background: var(--color-brand-dark-blue);
-  color: var(--color-white);
+  background: var(--brand-primary);
+  color: var(--brand-on-primary);
 }
 
 .mark {
@@ -94,7 +94,7 @@
 }
 
 .empty {
-  color: var(--color-muted-text);
+  color: var(--neutral-ink-muted);
 }
 
 .legend {
@@ -105,7 +105,7 @@
   margin: 0;
   padding: 0;
   font-size: var(--font-size-xs);
-  color: var(--color-muted-text);
+  color: var(--neutral-ink-muted);
 }
 
 .legend li {

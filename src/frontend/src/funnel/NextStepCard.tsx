@@ -466,7 +466,13 @@ export function NextStepCard({ detail, apply, definition }: Props) {
         </h2>
         <p className={styles.text}>{next.text}</p>
         {next.meta.length > 0 && (
-          <p className={styles.meta}>{next.meta.join(" · ")}</p>
+          <p className={styles.meta}>
+            {next.meta.map((part) => (
+              <span key={part} className={styles.metaPart}>
+                {part}
+              </span>
+            ))}
+          </p>
         )}
         <NextDecisionDate detail={detail} apply={apply} />
         {notice && (

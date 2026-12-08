@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Icon } from "../shared/Icon";
 import jsPDF from "jspdf";
 import { svg2pdf } from "svg2pdf.js";
 import type { RadarData } from "./types";
@@ -411,35 +412,37 @@ export function ExportMenu({
         title="Export view"
         variant={variant}
       >
-        {exporting ? "…" : "↓ Export"}
+        {exporting ? (
+          "…"
+        ) : (
+          <>
+            <Icon name="download" size={14} />
+            Export
+          </>
+        )}
       </ToolbarButton>
 
       {open && (
         <ul
           role="menu"
+          className="nd-menu"
           style={{
             position: "absolute",
-            top: "calc(100% + 4px)",
+            top: "calc(100% + 6px)",
             right: 0,
-            background: "var(--color-white)",
-            color: "var(--color-dark-text)",
-            border: "1px solid var(--color-ring-boundary)",
-            borderRadius: "var(--radius-md)",
-            boxShadow: "var(--shadow-md)",
             margin: 0,
-            padding: "var(--space-1) 0",
             listStyle: "none",
             zIndex: 200,
-            minWidth: 180,
+            minWidth: 220,
           }}
         >
-          <MenuItem onClick={exportSvg} hint="Vector source — best for editing">
+          <MenuItem onClick={exportSvg} hint="Vector source, best for editing">
             SVG (vector)
           </MenuItem>
-          <MenuItem onClick={exportPng} hint="Raster bitmap @2× pixel ratio">
+          <MenuItem onClick={exportPng} hint="Bitmap at twice the screen size">
             PNG
           </MenuItem>
-          <MenuItem onClick={exportPdf} hint="Vector PDF — selectable text">
+          <MenuItem onClick={exportPdf} hint="Vector PDF with selectable text">
             PDF (vector)
           </MenuItem>
         </ul>
@@ -462,32 +465,24 @@ function MenuItem({
       <button
         role="menuitem"
         onClick={onClick}
+        className="nd-menu__item"
         style={{
-          display: "flex",
           flexDirection: "column",
           alignItems: "flex-start",
-          gap: 2,
-          width: "100%",
-          textAlign: "left",
-          background: "none",
-          border: "none",
-          padding: "var(--space-2) var(--space-3)",
-          cursor: "pointer",
-          fontSize: "13px",
-          fontFamily: "var(--font-family)",
-          color: "var(--color-dark-text)",
-        }}
-        onMouseEnter={(e) => {
-          (e.currentTarget as HTMLButtonElement).style.background =
-            "var(--color-page-background)";
-        }}
-        onMouseLeave={(e) => {
-          (e.currentTarget as HTMLButtonElement).style.background = "none";
+          gap: 1,
+          padding: "6px var(--space-3)",
         }}
       >
-        <span>{children}</span>
+        <span style={{ fontWeight: "var(--font-weight-medium)" }}>
+          {children}
+        </span>
         {hint && (
-          <span style={{ fontSize: "10px", color: "var(--color-muted-text)" }}>
+          <span
+            style={{
+              fontSize: "var(--font-size-xs)",
+              color: "var(--neutral-ink-muted)",
+            }}
+          >
             {hint}
           </span>
         )}
@@ -524,10 +519,10 @@ function ToolbarButton({
     );
   }
   const sidebarStyle: React.CSSProperties = {
-    background: active ? "var(--color-active-filter)" : "var(--color-white)",
-    color: active ? "var(--color-white)" : "var(--color-dark-text)",
-    border: "1px solid var(--color-ring-boundary)",
-    borderRadius: "4px",
+    background: active ? "var(--neutral-tint)" : "var(--neutral-page)",
+    color: "var(--neutral-ink)",
+    border: "1px solid var(--neutral-control-border)",
+    borderRadius: "var(--radius-md)",
     padding: "5px 10px",
     cursor: disabled ? "default" : "pointer",
     fontSize: "12px",

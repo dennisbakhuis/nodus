@@ -60,7 +60,7 @@ export function CyclePicker() {
     <div className={styles.picker}>
       <select
         id="cycle-picker"
-        className={styles.select}
+        className={`nd-input ${styles.select}`}
         value={currentValue}
         onChange={handleChange}
         aria-label="Select cycle"
@@ -73,7 +73,7 @@ export function CyclePicker() {
           <optgroup label="Closed cycles">
             {closed.map((cycle) => (
               <option key={cycle.id} value={cycle.id}>
-                {cycle.name} ({cycle.start_date} → {cycle.end_date})
+                {cycle.name} ({cycle.start_date} to {cycle.end_date})
               </option>
             ))}
           </optgroup>

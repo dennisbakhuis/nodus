@@ -1,27 +1,25 @@
 .stepper {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
   vertical-align: middle;
 }
 
 .dot {
   box-sizing: border-box;
-  width: 10px;
-  height: 10px;
-  border: 2px solid var(--color-neutral-border-strong);
-  border-radius: var(--radius-full);
-  background: var(--color-white);
+  width: 14px;
+  height: 6px;
+  border: 1px solid var(--neutral-rule-control);
+  background: var(--neutral-page);
 }
 
 .done {
-  border-color: var(--color-funnel-phase-2);
-  background: var(--color-funnel-phase-2);
+  border-color: var(--neutral-ink);
+  background: var(--neutral-ink);
 }
 
 .current {
-  width: 12px;
-  height: 12px;
-  border-color: var(--color-brand-dark-blue);
-  background: var(--color-brand-dark-blue);
+  height: 10px;
+  border-color: var(--brand-primary);
+  background: var(--brand-primary);
 }

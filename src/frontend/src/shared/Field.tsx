@@ -62,29 +62,11 @@ export function Field({
   const describedBy = descriptors.length > 0 ? descriptors : undefined;
 
   return (
-    <div
-      style={{
-        display: "flex",
-        flexDirection: stacked ? "column" : "row",
-        alignItems: stacked ? "stretch" : "center",
-        gap: stacked ? "var(--space-1)" : "var(--space-3)",
-      }}
-    >
-      <label
-        htmlFor={id}
-        style={{
-          fontSize: "var(--font-size-sm)",
-          fontWeight: "var(--font-weight-medium)",
-          color: "var(--color-dark-text)",
-          flexShrink: 0,
-        }}
-      >
+    <div className={stacked ? "nd-field" : "nd-field nd-field--row"}>
+      <label htmlFor={id} className="nd-field__label">
         {label}
         {required && (
-          <span
-            aria-hidden="true"
-            style={{ color: "var(--color-danger)", marginLeft: 2 }}
-          >
+          <span aria-hidden="true" className="nd-field__required">
             *
           </span>
         )}
@@ -96,25 +78,12 @@ export function Field({
         required: required || undefined,
       })}
       {helper != null && error == null && (
-        <span
-          id={helperId}
-          style={{
-            fontSize: "var(--font-size-sm)",
-            color: "var(--color-muted-text)",
-          }}
-        >
+        <span id={helperId} className="nd-field__help">
           {helper}
         </span>
       )}
       {error != null && (
-        <span
-          id={errorId}
-          role="alert"
-          style={{
-            fontSize: "var(--font-size-sm)",
-            color: "var(--color-danger)",
-          }}
-        >
+        <span id={errorId} role="alert" className="nd-field__error">
           {error}
         </span>
       )}

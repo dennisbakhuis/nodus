@@ -22,12 +22,12 @@ describe("RingBadge", () => {
   it("Invest ring uses green color token", () => {
     render(<RingBadge ring="Invest" />);
     const badge = screen.getByLabelText("Ring: Invest");
-    expect(badge.style.color).toBe("var(--color-ring-invest)");
+    expect(badge.style.getPropertyValue("--mark")).toBe("var(--color-ring-invest)");
   });
 
   it("Monitor ring uses red/watch color token", () => {
     render(<RingBadge ring="Monitor" />);
     const badge = screen.getByLabelText("Ring: Monitor");
-    expect(badge.style.color).toBe("var(--color-ring-monitor)");
+    expect(badge.style.getPropertyValue("--mark")).toBe("var(--color-ring-monitor)");
   });
 });

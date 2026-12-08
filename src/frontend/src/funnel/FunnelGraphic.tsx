@@ -16,7 +16,7 @@ export function FunnelGraphic({ summary }: { summary: FunnelSummaryMethod }) {
   const rows = [
     ...summary.phases.map((phase, index) => ({
       key: phase.key,
-      label: `${index + 1} · ${phase.label}`,
+      label: `${index + 1}. ${phase.label}`,
       count: phase.total,
       tone: styles.barPhase,
     })),
@@ -36,13 +36,22 @@ export function FunnelGraphic({ summary }: { summary: FunnelSummaryMethod }) {
   return (
     <ol className={styles.funnel} aria-label="Projects per phase">
       {rows.map((row) => (
-        <li key={row.key} className={styles.funnelRow}>
+        <li
+          key={row.key}
+          className={
+            row.count > 0
+              ? styles.funnelRow
+              : `${styles.funnelRow} ${styles.funnelRowEmpty}`
+          }
+        >
           <span className={styles.funnelLabel}>{row.label}</span>
           <span className={styles.funnelTrack} aria-hidden="true">
-            <span
-              className={`${styles.funnelBar} ${row.tone}`}
-              style={{ width: `${Math.max(2, (row.count / max) * 100)}%` }}
-            />
+            {row.count > 0 && (
+              <span
+                className={`${styles.funnelBar} ${row.tone}`}
+                style={{ width: `${(row.count / max) * 100}%` }}
+              />
+            )}
           </span>
           <span className={styles.funnelCount}>{row.count}</span>
         </li>

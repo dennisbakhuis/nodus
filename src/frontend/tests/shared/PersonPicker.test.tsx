@@ -48,7 +48,7 @@ describe("PersonPicker", () => {
     await waitFor(() => {
       expect(screen.getByText("No matches")).toBeInTheDocument();
     });
-    fireEvent.click(screen.getByText("+ Create new person"));
+    fireEvent.click(screen.getByText("Create new person"));
     expect(screen.getByLabelText("Full name")).toBeInTheDocument();
     expect(screen.getByLabelText("Company")).toBeInTheDocument();
   });
@@ -60,7 +60,7 @@ describe("PersonPicker", () => {
     const onSelect = vi.fn();
     render(<PersonPicker onSelect={onSelect} searchDelayMs={0} />);
     await waitFor(() => screen.getByText("No matches"));
-    fireEvent.click(screen.getByText("+ Create new person"));
+    fireEvent.click(screen.getByText("Create new person"));
 
     fireEvent.change(screen.getByLabelText("Full name"), {
       target: { value: "Bob" },
@@ -80,7 +80,7 @@ describe("PersonPicker", () => {
     const createSpy = vi.spyOn(client, "createPerson");
     render(<PersonPicker onSelect={vi.fn()} searchDelayMs={0} />);
     await waitFor(() => screen.getByText("No matches"));
-    fireEvent.click(screen.getByText("+ Create new person"));
+    fireEvent.click(screen.getByText("Create new person"));
     fireEvent.click(screen.getByText("Create"));
     expect(createSpy).not.toHaveBeenCalled();
     expect(screen.getByRole("alert")).toHaveTextContent(/required/i);
@@ -90,7 +90,7 @@ describe("PersonPicker", () => {
     vi.spyOn(client, "listPersons").mockResolvedValue([]);
     render(<PersonPicker onSelect={vi.fn()} searchDelayMs={0} />);
     await waitFor(() => screen.getByText("No matches"));
-    fireEvent.click(screen.getByText("+ Create new person"));
+    fireEvent.click(screen.getByText("Create new person"));
     fireEvent.click(screen.getByText("Back to search"));
     await waitFor(() => screen.getByText("No matches"));
   });

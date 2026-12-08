@@ -11,27 +11,26 @@ type Props = {
 };
 
 /**
- * Small tinted pill that pairs a dot or icon with its text, never colour alone.
+ * State as plain text behind a small square marker, never colour alone.
  *
  * Parameters
  * ----------
  * tone
  *     Colour family; defaults to neutral.
  * icon
- *     Decorative icon shown before the text; a dot is drawn when omitted.
+ *     Kept for callers; the square marker is what is drawn.
  * title
  *     Optional tooltip text.
  */
 export function Chip({ tone = "neutral", icon, title, children }: Props) {
   return (
     <span className={`${styles.chip} ${styles[tone]}`} title={title}>
-      {icon ? (
+      {icon && (
         <span className={styles.icon} aria-hidden="true">
           {icon}
         </span>
-      ) : (
-        <span className={styles.dot} aria-hidden="true" />
       )}
+      <span className={styles.dot} aria-hidden="true" />
       {children}
     </span>
   );

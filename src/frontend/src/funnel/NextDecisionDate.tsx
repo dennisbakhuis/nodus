@@ -1,7 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { patchProject } from "../api/funnel";
 import { Button } from "../shared/Button";
-import { Chip } from "./Chip";
 import {
   ErrorNote,
   formatDate,
@@ -38,7 +37,9 @@ export function NextDecisionDate({ detail, apply }: SectionProps) {
       {date && (
         <span className={styles.decisionText}>
           Decision expected on {formatDate(date)}
-          {detail.next_decision_overdue && <Chip tone="warning">Overdue</Chip>}
+          {detail.next_decision_overdue && (
+            <span className={styles.overdue}>Overdue</span>
+          )}
         </span>
       )}
       {canEdit && !editing && (

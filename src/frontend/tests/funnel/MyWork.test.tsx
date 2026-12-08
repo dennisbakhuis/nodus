@@ -21,10 +21,15 @@ function renderMyWork(
 describe("MyWork", () => {
   it("shows a first-visit empty state with a primary button", () => {
     renderMyWork(myWork());
-    expect(screen.getByText("You have no projects yet")).toBeVisible();
-    expect(screen.getByRole("img", { name: /Three steps/ })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Waiting for you" })).toBeVisible();
+    expect(
+      screen.getByText(
+        "Nothing waits for you, and you do not own or edit a project yet.",
+      ),
+    ).toBeVisible();
+    expect(screen.queryByRole("img", { name: /Three steps/ })).toBeNull();
     const buttons = screen.getAllByRole("link", { name: "Propose a project" });
-    expect(buttons).toHaveLength(2);
+    expect(buttons).toHaveLength(1);
     expect(buttons[0]).toHaveAttribute("href", "/projects/propose");
     expect(screen.queryByText("Housekeeping")).toBeNull();
   });
@@ -58,7 +63,7 @@ describe("MyWork", () => {
       }),
     );
     const section = screen.getByRole("region", { name: "Your projects" });
-    expect(within(section).getByText("(2)")).toBeInTheDocument();
+    expect(within(section).getByText("2", { selector: "span" })).toBeInTheDocument();
     expect(
       within(section).getByRole("link", { name: "Alpha" }),
     ).toHaveAttribute("href", "/projects/INN-0001");
@@ -100,7 +105,7 @@ describe("MyWork", () => {
     const sections = screen.getAllByRole("region").map((r) => r.ariaLabel);
     expect(sections.slice(0, 2)).toEqual(["Waiting for you", "Your projects"]);
     const waiting = screen.getByRole("region", { name: "Waiting for you" });
-    expect(within(waiting).getByText("(3)")).toBeVisible();
+    expect(within(waiting).getByText("3", { selector: "span" })).toBeVisible();
     const decide = within(waiting).getByRole("link", { name: /^Decide:/ });
     expect(decide).toHaveAttribute(
       "href",

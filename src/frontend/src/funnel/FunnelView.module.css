@@ -1,10 +1,9 @@
 .view {
   box-sizing: border-box;
   width: 100%;
-  margin: 0 auto;
-  padding: var(--space-6) var(--space-6) var(--space-10);
+  padding: var(--space-8) var(--space-10) var(--space-12);
   font-family: var(--font-family);
-  color: var(--color-dark-text);
+  color: var(--neutral-ink);
 }
 
 .wide {
@@ -20,7 +19,7 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-4);
-  margin-bottom: var(--space-5);
+  margin-bottom: var(--space-6);
 }
 
 .heading {
@@ -29,17 +28,18 @@
 
 .title {
   margin: 0;
-  font-size: var(--font-size-xl);
-  font-weight: var(--font-weight-bold);
-  line-height: var(--line-height-tight);
-  color: var(--color-brand-dark-blue);
+  font-size: var(--type-title);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.15;
+  letter-spacing: -0.012em;
+  color: var(--neutral-ink);
 }
 
 .intro {
-  margin: var(--space-1) 0 0;
+  margin: var(--space-2) 0 0;
   font-size: var(--font-size-body);
   line-height: var(--line-height-body);
-  color: var(--color-muted-text);
+  color: var(--neutral-ink-muted);
 }
 
 .action {

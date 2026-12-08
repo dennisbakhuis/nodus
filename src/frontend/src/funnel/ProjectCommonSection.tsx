@@ -70,6 +70,7 @@ type SectionCardProps = {
   children: ReactNode;
   actions?: ReactNode;
   id?: string;
+  prominent?: boolean;
 };
 
 /** A titled block of the project page. */
@@ -78,9 +79,13 @@ export function SectionCard({
   children,
   actions,
   id,
+  prominent = false,
 }: SectionCardProps) {
   return (
-    <section className={styles.card} aria-labelledby={id}>
+    <section
+      className={prominent ? `${styles.card} ${styles.journey}` : styles.card}
+      aria-labelledby={id}
+    >
       <div className={styles.cardHeader}>
         <h2 id={id} className={styles.cardTitle}>
           {title}

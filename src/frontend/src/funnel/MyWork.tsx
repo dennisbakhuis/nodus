@@ -60,7 +60,7 @@ function Section({
     <section aria-label={title} className={styles.section}>
       <div className={styles.sectionHeader}>
         <h2 className={styles.sectionTitle}>
-          {title} <span className={styles.count}>({count})</span>
+          {title} <span className={styles.count}>{count}</span>
         </h2>
       </div>
       <ul className={cards ? styles.cards : styles.list}>{children}</ul>
@@ -116,11 +116,13 @@ function HousekeepingRow({
           {project.title}
         </Link>
       </span>
-      {sorted.map((reason) => (
-        <Chip key={reason} tone={REASONS[reason].tone}>
-          {REASONS[reason].label}
-        </Chip>
-      ))}
+      <span className={styles.reasons}>
+        {sorted.map((reason) => (
+          <Chip key={reason} tone={REASONS[reason].tone}>
+            {REASONS[reason].label}
+          </Chip>
+        ))}
+      </span>
       {first && (
         <Link
           to={projectPath(project.identifier)}
@@ -134,72 +136,22 @@ function HousekeepingRow({
   );
 }
 
-function EmptyIllustration() {
-  const steps = ["Propose an idea", "Assess it", "Decide together"];
-  return (
-    <svg
-      className={styles.illustration}
-      width="420"
-      height="96"
-      viewBox="0 0 420 96"
-      role="img"
-      aria-label="Three steps: propose an idea, assess it, decide together"
-    >
-      <line
-        x1="60"
-        y1="30"
-        x2="360"
-        y2="30"
-        stroke="var(--color-neutral-border-strong)"
-        strokeWidth="2"
-      />
-      {steps.map((text, i) => (
-        <g key={text} transform={`translate(${60 + i * 150} 30)`}>
-          <circle
-            r="16"
-            fill={
-              i === 0 ? "var(--color-brand-dark-blue)" : "var(--color-white)"
-            }
-            stroke="var(--color-brand-dark-blue)"
-            strokeWidth="2"
-          />
-          <text
-            textAnchor="middle"
-            y="5"
-            fontSize="14"
-            fontWeight="700"
-            fill={
-              i === 0 ? "var(--color-white)" : "var(--color-brand-dark-blue)"
-            }
-          >
-            {i + 1}
-          </text>
-          <text
-            textAnchor="middle"
-            y="62"
-            fontSize="13"
-            fill="var(--color-dark-text)"
-          >
-            {text}
-          </text>
-        </g>
-      ))}
-    </svg>
-  );
-}
-
 /** The inbox: what waits for me, my projects, and housekeeping. */
 export function MyWork({ data, loading, error, onAdd }: Props) {
+  const propose = (
+    <Link to={proposePath()} className={styles.primary}>
+      Propose a project
+    </Link>
+  );
+  const add = onAdd && (
+    <button type="button" className={styles.secondary} onClick={onAdd}>
+      Add a project (skip the proposal)
+    </button>
+  );
   const header = (
     <div className={styles.headerActions}>
-      <Link to={proposePath()} className={styles.primary}>
-        Propose a project
-      </Link>
-      {onAdd && (
-        <button type="button" className={styles.secondary} onClick={onAdd}>
-          Add a project (skip the proposal)
-        </button>
-      )}
+      {add}
+      {propose}
     </div>
   );
 
@@ -237,20 +189,19 @@ export function MyWork({ data, loading, error, onAdd }: Props) {
   return (
     <FunnelView
       title="My work"
-      intro="What needs you first, then your projects."
-      action={header}
+      intro="What waits for you first, then your projects."
+      action={isEmpty ? undefined : header}
     >
-      <HowThisWorks />
       {isEmpty && (
         <div className={styles.empty}>
-          <EmptyIllustration />
-          <h2 className={styles.emptyTitle}>You have no projects yet</h2>
+          <h2 className={styles.emptyTitle}>Waiting for you</h2>
           <p className={styles.emptyText}>
-            Propose an idea and it will show up here.
+            Nothing waits for you, and you do not own or edit a project yet.
           </p>
-          <Link to={proposePath()} className={styles.primary}>
-            Propose a project
-          </Link>
+          <div className={styles.emptyActions}>
+            {propose}
+            {add}
+          </div>
         </div>
       )}
       {showLists && (
@@ -334,8 +285,12 @@ export function MyWork({ data, loading, error, onAdd }: Props) {
             <details className={styles.housekeeping}>
               <summary>
                 Housekeeping{" "}
-                <span className={styles.count}>({data.attention.length})</span>
+                <span className={styles.count}>{data.attention.length}</span>
               </summary>
+              <p className={styles.sectionNote}>
+                Projects that have no owner, were not checked recently or are on
+                hold. They are not yours, but someone should look at them.
+              </p>
               <ul className={styles.list}>
                 {data.attention.map(({ project, reasons }) => (
                   <HousekeepingRow
@@ -349,6 +304,9 @@ export function MyWork({ data, loading, error, onAdd }: Props) {
           )}
         </div>
       )}
+      <div className={styles.aside}>
+        <HowThisWorks />
+      </div>
     </FunnelView>
   );
 }

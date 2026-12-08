@@ -7,8 +7,8 @@
 .blockTitle {
   margin: 0;
   font-size: var(--font-size-body);
-  font-weight: var(--font-weight-bold);
-  color: var(--color-brand-dark-blue);
+  font-weight: var(--font-weight-semibold);
+  color: var(--neutral-ink);
 }
 
 .progressLine {
@@ -16,22 +16,20 @@
   align-items: center;
   gap: var(--space-3);
   font-size: var(--font-size-sm);
-  color: var(--color-muted-text);
+  color: var(--neutral-ink-muted);
 }
 
 .bar {
   flex: 0 1 220px;
-  height: 6px;
-  border-radius: var(--radius-full);
-  background: var(--color-neutral-bg);
-  border: 1px solid var(--color-neutral-border);
+  height: 4px;
+  background: var(--neutral-hairline);
   overflow: hidden;
 }
 
 .barFill {
   display: block;
   height: 100%;
-  background: var(--color-brand-bright-blue);
+  background: var(--brand-link);
 }
 
 .steps {
@@ -105,10 +103,9 @@
   align-items: center;
   gap: 4px;
   padding: 1px 10px;
-  border: 1px dashed var(--color-border-strong);
-  border-radius: var(--radius-full);
-  background: var(--color-white);
-  color: var(--color-brand-dark-blue);
+  border: none;
+  background: none;
+  color: var(--brand-link);
   font: inherit;
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-medium);
@@ -128,9 +125,38 @@
 }
 
 .disclosure summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: max-content;
   cursor: pointer;
-  color: var(--color-brand-dark-blue);
+  list-style: none;
+  color: var(--brand-link);
   padding: 2px 0;
+}
+
+.disclosure summary::-webkit-details-marker {
+  display: none;
+}
+
+.disclosure summary::before {
+  content: "";
+  flex: none;
+  width: 12px;
+  height: 12px;
+  background: var(--neutral-ink-muted);
+  -webkit-mask: var(--icon-chevron-right) center / 12px 12px no-repeat;
+  mask: var(--icon-chevron-right) center / 12px 12px no-repeat;
+  transition: transform var(--transition-fast);
+}
+
+.disclosure[open] > summary::before {
+  transform: rotate(90deg);
+}
+
+.disclosure summary:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .disclosureBody {
@@ -162,9 +188,8 @@
   gap: var(--space-2);
   font-size: var(--font-size-sm);
   padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  background: var(--color-brand-near-white);
+  background: var(--neutral-tint);
 }
 
 .textButton {
@@ -172,8 +197,9 @@
   border: none;
   padding: 0;
   font: inherit;
-  color: var(--color-brand-dark-blue);
+  color: var(--brand-link);
   text-decoration: underline;
+  text-underline-offset: 3px;
   cursor: pointer;
 }
 
@@ -217,13 +243,13 @@
   flex: none;
   width: 1.1em;
   text-align: center;
-  color: var(--color-muted-text);
+  color: var(--neutral-ink-muted);
 }
 
 .hint {
   margin: 0;
   font-size: var(--font-size-xs);
-  color: var(--color-muted-text);
+  color: var(--neutral-ink-muted);
 }
 
 .choice {

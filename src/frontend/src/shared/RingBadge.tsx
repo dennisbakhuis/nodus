@@ -18,41 +18,19 @@ function ringColor(ring: string): string {
     case "Monitor":
       return "var(--color-ring-monitor)";
     default:
-      return "var(--color-muted-text)";
+      return "var(--data-mark-neutral)";
   }
 }
 
+/** A ring as its name behind a dot in the ring colour. */
 export function RingBadge({ ring, style }: Props) {
-  const color = ringColor(ring);
-
   return (
     <span
       aria-label={`Ring: ${ring}`}
-      style={{
-        display: "inline-flex",
-        alignItems: "center",
-        gap: "var(--space-1)",
-        padding: "2px var(--space-2)",
-        borderRadius: "var(--radius-full)",
-        fontSize: "var(--font-size-xs)",
-        fontWeight: "var(--font-weight-bold)",
-        border: `1px solid ${color}`,
-        color,
-        backgroundColor: "var(--color-white)",
-        whiteSpace: "nowrap",
-        ...style,
-      }}
+      className="nd-status"
+      data-tone="ring"
+      style={{ "--mark": ringColor(ring), ...style } as CSSProperties}
     >
-      <span
-        aria-hidden="true"
-        style={{
-          width: "8px",
-          height: "8px",
-          borderRadius: "var(--radius-full)",
-          backgroundColor: color,
-          flexShrink: 0,
-        }}
-      />
       {ring}
     </span>
   );

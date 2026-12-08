@@ -146,16 +146,12 @@ export function ProjectPage() {
       {breadcrumb}
       <ProjectHeaderSection {...sectionProps} />
       <NextStepCard {...sectionProps} definition={definition} />
-      <HowThisWorks />
       <SectionCard
         id="project-phases"
+        prominent
         title="Where the project is"
         actions={
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={() => setMapOpen(true)}
-          >
+          <Button size="sm" variant="ghost" onClick={() => setMapOpen(true)}>
             Show the whole process
           </Button>
         }
@@ -171,15 +167,18 @@ export function ProjectPage() {
             total: detail.next_step.steps_total,
           }}
         />
-        {definition && (
-          <details className={styles.disclosure}>
-            <summary>Who decides</summary>
-            <WhoDecides
-              definition={definition}
-              currentPhaseKey={detail.phase_key}
-            />
-          </details>
-        )}
+        <div className={styles.disclosures}>
+          {definition && (
+            <details className={styles.disclosure}>
+              <summary>Who decides</summary>
+              <WhoDecides
+                definition={definition}
+                currentPhaseKey={detail.phase_key}
+              />
+            </details>
+          )}
+          <HowThisWorks />
+        </div>
       </SectionCard>
       <div className={styles.layout}>
         <div className={styles.workColumn}>

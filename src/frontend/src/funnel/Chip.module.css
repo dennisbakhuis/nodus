@@ -1,55 +1,57 @@
 .chip {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 1px 9px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-full);
-  font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-medium);
+  gap: 6px;
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-regular);
   line-height: 1.5;
   white-space: nowrap;
+  color: var(--neutral-ink);
+}
+
+.chip[data-phase] {
+  padding: 0 6px;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
 }
 
 .icon {
-  display: inline-flex;
-  align-items: center;
-  flex: none;
+  display: none;
 }
 
 .dot {
-  width: 7px;
-  height: 7px;
-  border-radius: var(--radius-full);
-  background: currentColor;
+  flex: none;
+  box-sizing: border-box;
+  width: 8px;
+  height: 8px;
+  border: 1.5px solid var(--mark);
+  border-radius: 50%;
+  background: var(--mark);
 }
 
 .neutral {
-  background: var(--color-neutral-bg);
-  border-color: var(--color-neutral-border);
-  color: var(--color-neutral-text);
+  --mark: var(--neutral-rule-control);
+}
+
+.neutral .dot {
+  background: none;
 }
 
 .info {
-  background: var(--color-info-bg);
-  border-color: var(--color-info-border);
-  color: var(--color-info-text);
+  --mark: var(--color-info);
 }
 
 .success {
-  background: var(--color-success-bg);
-  border-color: var(--color-success-border);
-  color: var(--color-success-text);
+  --mark: var(--color-success);
 }
 
 .warning {
-  background: var(--color-warning-bg);
-  border-color: var(--color-warning-border);
-  color: var(--color-warning-text);
+  --mark: var(--color-warning);
+  font-weight: var(--font-weight-medium);
 }
 
 .danger {
-  background: var(--color-danger-bg);
-  border-color: var(--color-danger-border);
-  color: var(--color-danger-text);
+  --mark: var(--color-danger);
+  font-weight: var(--font-weight-medium);
 }

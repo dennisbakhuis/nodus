@@ -21,10 +21,10 @@ export function LoadingState({ children = "Loading…", block }: Props) {
       role="status"
       aria-live="polite"
       style={{
-        color: "var(--color-muted-text)",
-        fontSize: "var(--font-size-body)",
+        color: "var(--neutral-ink-muted)",
+        fontSize: "var(--type-body)",
         padding: block ? "var(--space-6) var(--space-4)" : "var(--space-4)",
-        textAlign: block ? "center" : "left",
+        textAlign: "left",
       }}
     >
       {children}

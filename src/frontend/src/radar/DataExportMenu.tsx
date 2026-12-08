@@ -315,7 +315,7 @@ function ToolbarButton({
     );
   }
   const sidebarStyle: React.CSSProperties = {
-    background: active ? "var(--color-active-filter)" : "var(--color-white)",
+    background: active ? "var(--neutral-tint)" : "var(--neutral-page)",
     color: active ? "var(--color-white)" : "var(--color-dark-text)",
     border: "1px solid var(--color-ring-boundary)",
     borderRadius: "4px",

@@ -47,6 +47,7 @@ describe("Manage navigation grouping", () => {
     expect(groupLabels("System")).toEqual([
       "Backup & Restore",
       "Help pages",
+      "Branding",
       "Settings",
     ]);
     expect(groupLabels("Projects")).toEqual([
@@ -70,7 +71,7 @@ describe("Manage navigation grouping", () => {
   });
 
   it("assigns every item to a group and keeps routes", () => {
-    expect(MANAGE_NAV).toHaveLength(14);
+    expect(MANAGE_NAV).toHaveLength(15);
     expect(MANAGE_NAV.every((i) => i.group)).toBe(true);
     expect(MANAGE_NAV.find((i) => i.to === "/manage/groups")?.label).toBe(
       "Technology groups",

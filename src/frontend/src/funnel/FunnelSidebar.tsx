@@ -48,19 +48,27 @@ const SEARCH_DEBOUNCE_MS = 250;
 
 const controlStyle: CSSProperties = {
   fontFamily: "var(--font-family)",
-  fontSize: 13,
-  padding: "4px 8px",
-  border: "1px solid rgba(0, 53, 132, 0.3)",
-  borderRadius: 4,
-  background: "var(--color-white)",
-  color: "var(--color-dark-blue)",
+  fontSize: "var(--font-size-sm)",
+  height: "var(--control-sm)",
+  padding: "0 8px",
+  border: "1px solid var(--neutral-rule-control)",
+  borderRadius: "var(--radius-md)",
+  background: "var(--neutral-page)",
+  color: "var(--neutral-ink)",
   width: "100%",
   boxSizing: "border-box",
 };
 
 function Group({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+    <div
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        gap: 4,
+        marginBottom: "var(--space-3)",
+      }}
+    >
       <SectionLabel>{label}</SectionLabel>
       {children}
     </div>
@@ -69,26 +77,20 @@ function Group({ label, children }: { label: string; children: ReactNode }) {
 
 function CheckRow({
   label,
+  ariaLabel,
   checked,
   onChange,
 }: {
   label: string;
+  ariaLabel?: string;
   checked: boolean;
   onChange: (checked: boolean) => void;
 }) {
   return (
-    <label
-      style={{
-        display: "flex",
-        alignItems: "center",
-        gap: 6,
-        fontSize: 13,
-        color: "var(--color-dark-text)",
-        cursor: "pointer",
-      }}
-    >
+    <label className={styles.check}>
       <input
         type="checkbox"
+        aria-label={ariaLabel}
         checked={checked}
         onChange={(e) => onChange(e.target.checked)}
       />
@@ -268,7 +270,8 @@ export function FunnelSidebar({
                 {phases.map((phase, index) => (
                   <CheckRow
                     key={phase.key}
-                    label={`${index + 1} · ${phase.label}`}
+                    label={`${index + 1} ${phase.label}`}
+                    ariaLabel={`${index + 1} · ${phase.label}`}
                     checked={filters.phase.includes(phase.key)}
                     onChange={(on) =>
                       onChange({ phase: toggle(filters.phase, phase.key, on) })

@@ -20,11 +20,11 @@ describe("StatusBadge", () => {
     expect(screen.getByLabelText("Status: Archive")).toBeInTheDocument();
   });
 
-  it("OnRadar uses dark blue background", () => {
+  it("OnRadar is text with the on-radar mark, not a pill", () => {
     render(<StatusBadge status="OnRadar" />);
     const badge = screen.getByLabelText("Status: On Radar");
-    expect(badge.style.backgroundColor).toBe("var(--color-brand-dark-blue)");
-    expect(badge.style.color).toBe("var(--color-white)");
+    expect(badge).toHaveClass("nd-status");
+    expect(badge).toHaveAttribute("data-tone", "on-radar");
   });
 
   it("renders unknown status without crashing", () => {

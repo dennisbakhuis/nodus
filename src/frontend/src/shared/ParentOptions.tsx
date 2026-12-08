@@ -44,7 +44,7 @@ export function topicsToParentOptions(
 /** Renders the <option>/<optgroup> children to place inside a parent <select>. */
 export function ParentOptionGroups({
   options,
-  noneLabel = "— None —",
+  noneLabel = "None",
 }: {
   options: ParentOption[];
   noneLabel?: string;

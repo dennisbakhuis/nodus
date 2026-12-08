@@ -7,20 +7,20 @@
   border-radius: var(--radius-md);
   background: var(--color-neutral-bg);
   font-family: var(--font-family);
-  color: var(--color-dark-text);
+  color: var(--neutral-ink);
 }
 
 .heading {
   margin: 0;
   font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-bold);
-  color: var(--color-brand-dark-blue);
+  font-weight: var(--font-weight-semibold);
+  color: var(--neutral-ink);
 }
 
 .purpose {
   margin: 0;
   font-size: var(--font-size-xs);
-  color: var(--color-muted-text);
+  color: var(--neutral-ink-muted);
 }
 
 .list {
@@ -42,16 +42,16 @@
 
 .identifier {
   font-weight: var(--font-weight-medium);
-  color: var(--color-muted-text);
+  color: var(--neutral-ink-muted);
 }
 
 .title {
   min-width: 0;
-  color: var(--color-brand-dark-blue);
+  color: var(--neutral-ink);
   overflow-wrap: anywhere;
 }
 
 .meta {
   font-size: var(--font-size-xs);
-  color: var(--color-muted-text);
+  color: var(--neutral-ink-muted);
 }

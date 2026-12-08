@@ -134,11 +134,11 @@ describe("ProjectPage", () => {
     expect(
       screen.queryByText("Confirm it is up to date"),
     ).not.toBeInTheDocument();
-    expect(screen.queryByText("+ Add details")).not.toBeInTheDocument();
+    expect(screen.queryByText("Add details")).not.toBeInTheDocument();
     expect(
       screen.getByText("Nothing for you to do right now"),
     ).toBeInTheDocument();
-    expect(screen.queryByText("Actions ▾")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Actions" })).not.toBeInTheDocument();
     expect(screen.queryByText("Record result")).not.toBeInTheDocument();
     expect(screen.queryByText("Add action")).not.toBeInTheDocument();
     expect(screen.queryByText("Save fields")).not.toBeInTheDocument();
@@ -295,7 +295,7 @@ describe("ProjectPage", () => {
   it("requires a reason and a lesson to stop", async () => {
     funnel.stopProject.mockResolvedValue(makeDetail({ status: "stopped" }));
     renderPage();
-    fireEvent.click(await screen.findByText("Actions ▾"));
+    fireEvent.click(await screen.findByRole("button", { name: "Actions" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Stop project" }));
     const submit = screen.getByRole("button", { name: "Stop project" });
     expect(submit).toBeDisabled();
@@ -378,14 +378,14 @@ describe("ProjectPage", () => {
       name: "Project header",
     });
     expect(within(header).getByText("Phase 2 of 3")).toBeInTheDocument();
-    expect(within(header).getByText("2 · Demonstration")).toBeInTheDocument();
+    expect(within(header).getByText("Demonstration")).toBeInTheDocument();
     const people = within(header).getByRole("list", { name: "People" });
     expect(within(people).getByText("Olga Owner")).toBeInTheDocument();
     expect(within(people).getByText("Bo Owner")).toBeInTheDocument();
-    expect(within(people).getByText("BO")).toBeInTheDocument();
+    expect(within(people).queryByText("BO")).toBeNull();
     expect(
-      within(header).getByText(/Last checked:/).parentElement,
-    ).toHaveTextContent("Last checked: 1 Nov 2026");
+      within(header).getByText("Last checked").parentElement,
+    ).toHaveTextContent("Last checked1 Nov 2026");
     expect(within(header).getByText("Edit details")).toBeInTheDocument();
   });
 
@@ -405,9 +405,9 @@ describe("ProjectPage", () => {
     expect(within(header).queryByText("Division")).not.toBeInTheDocument();
     expect(within(header).queryByText("Not set")).not.toBeInTheDocument();
     expect(
-      within(header).getByText(/Last checked:/).parentElement,
-    ).toHaveTextContent("Last checked: not yet");
-    fireEvent.click(within(header).getByText("+ Add details"));
+      within(header).getByText("Last checked").parentElement,
+    ).toHaveTextContent("Last checkedNot yet");
+    fireEvent.click(within(header).getByText("Add details"));
     fireEvent.change(within(header).getByLabelText("Division"), {
       target: { value: "Grid" },
     });

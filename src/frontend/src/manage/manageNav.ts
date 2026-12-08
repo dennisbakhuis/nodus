@@ -59,6 +59,7 @@ export const MANAGE_NAV: ManageNavItem[] = [
     group: "radar",
   },
   { to: "/manage/help", label: "Help pages", role: "admin", group: "system" },
+  { to: "/manage/branding", label: "Branding", role: "admin", group: "system" },
   {
     to: "/manage/settings",
     label: "Settings",

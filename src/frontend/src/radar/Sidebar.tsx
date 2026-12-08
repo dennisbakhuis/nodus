@@ -32,6 +32,7 @@ import { GroupDepthPicker } from "./GroupDepthPicker";
 // tree view.
 import { groupDepthColor } from "../tree/treeEncodings";
 import { useConfirm } from "../shared/ConfirmDialog";
+import { Icon } from "../shared/Icon";
 import {
   createSegment,
   deleteSegment,
@@ -577,7 +578,7 @@ export function Sidebar({
           style={{
             fontSize: 11,
             fontWeight: 600,
-            color: "var(--color-brand-orange)",
+            color: "var(--brand-accent)",
             background: "rgba(255, 165, 0, 0.08)",
             padding: "4px 8px",
             borderRadius: 4,
@@ -615,7 +616,7 @@ export function Sidebar({
             style={{
               display: "flex",
               flexWrap: "wrap",
-              gap: "var(--space-1)",
+              gap: "0 var(--space-4)",
             }}
           >
             <Chip
@@ -637,7 +638,7 @@ export function Sidebar({
                 style={{
                   display: "flex",
                   flexWrap: "wrap",
-                  gap: "var(--space-1)",
+                  gap: "0 var(--space-4)",
                 }}
               >
                 <Chip
@@ -694,13 +695,13 @@ export function Sidebar({
                       padding: "4px 8px",
                       border: `1px solid ${
                         focusPicking
-                          ? "var(--color-brand-dark-blue)"
-                          : "var(--color-border-strong)"
+                          ? "var(--brand-primary)"
+                          : "var(--neutral-control-border)"
                       }`,
                       borderRadius: "var(--radius-sm)",
                       background: focusPicking
-                        ? "var(--color-brand-dark-blue)"
-                        : "var(--color-white)",
+                        ? "var(--brand-primary)"
+                        : "var(--neutral-page)",
                       color: focusPicking
                         ? "var(--color-white)"
                         : "var(--color-dark-text)",
@@ -728,7 +729,7 @@ export function Sidebar({
                   style={{
                     display: "flex",
                     flexWrap: "wrap",
-                    gap: "var(--space-1)",
+                    gap: "0 var(--space-4)",
                     marginTop: "var(--space-1)",
                   }}
                 >
@@ -772,7 +773,7 @@ export function Sidebar({
                     style={{
                       display: "flex",
                       flexWrap: "wrap",
-                      gap: "var(--space-1)",
+                      gap: "0 var(--space-4)",
                     }}
                   >
                     <Chip
@@ -853,7 +854,7 @@ export function Sidebar({
       {showColorPicker && (
         <>
           <SectionHeader
-            label="Color dots by"
+            label="Colour dots by"
             onReset={
               colorMode !== "segment"
                 ? () => onColorModeChange?.("segment")
@@ -865,7 +866,7 @@ export function Sidebar({
             style={{
               display: "flex",
               flexWrap: "wrap",
-              gap: "var(--space-1)",
+              gap: "0 var(--space-4)",
             }}
           >
             {(Object.keys(COLOR_MODE_LABELS) as ColorMode[]).map((m) => (
@@ -894,7 +895,7 @@ export function Sidebar({
             style={{
               display: "flex",
               flexWrap: "wrap",
-              gap: "var(--space-1)",
+              gap: "0 var(--space-4)",
             }}
           >
             {(Object.keys(SHAPE_MODE_LABELS) as ShapeMode[]).map((m) => (
@@ -914,7 +915,7 @@ export function Sidebar({
           {/* ── Registry Status (first list filter — no divider directly
                  under the Filters label) ── */}
           <SectionHeader
-            label="Registry Status"
+            label="Registry status"
             onReset={
               filters.registryStatuses.length !== 1 ||
               filters.registryStatuses[0] !== "On Radar"
@@ -931,7 +932,7 @@ export function Sidebar({
             style={{
               display: "flex",
               flexWrap: "wrap",
-              gap: "var(--space-1)",
+              gap: "0 var(--space-4)",
             }}
           >
             {REGISTRY_STATUS_OPTIONS.map(({ value, label }) => (
@@ -963,7 +964,7 @@ export function Sidebar({
             style={{
               display: "flex",
               flexWrap: "wrap",
-              gap: "var(--space-1)",
+              gap: "0 var(--space-4)",
             }}
           >
             {(["all", "public", "private"] as const).map((v) => (
@@ -1013,7 +1014,7 @@ export function Sidebar({
         />
       ) : (
         <div
-          style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-1)" }}
+          style={{ display: "flex", flexWrap: "wrap", gap: "0 var(--space-4)" }}
         >
           {sorted.map((seg) => {
             const theme = themeByKey(seg.theme_key);
@@ -1043,7 +1044,9 @@ export function Sidebar({
         }
         resetLabel="Reset ring filter"
       />
-      <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-1)" }}>
+      <div
+        style={{ display: "flex", flexWrap: "wrap", gap: "0 var(--space-4)" }}
+      >
         {RING_NAMES.map((r) => (
           <Chip
             key={r}
@@ -1066,7 +1069,9 @@ export function Sidebar({
         }
         resetLabel="Reset movement filter"
       />
-      <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-1)" }}>
+      <div
+        style={{ display: "flex", flexWrap: "wrap", gap: "0 var(--space-4)" }}
+      >
         {MOVEMENT_OPTIONS.map(({ value, label }) => (
           <Chip
             key={value}
@@ -1080,7 +1085,7 @@ export function Sidebar({
       <Hr />
       {/* ── Strategic Relevance ── */}
       <SectionHeader
-        label="Strategic Relevance"
+        label="Strategic relevance"
         onReset={
           filters.strategicRelevance.length > 0
             ? () => onFiltersChange({ ...filters, strategicRelevance: [] })
@@ -1092,7 +1097,7 @@ export function Sidebar({
         style={{
           display: "flex",
           flexWrap: "wrap",
-          gap: "var(--space-1)",
+          gap: "0 var(--space-4)",
         }}
       >
         {STRATEGIC_RELEVANCE_OPTIONS.map(({ value, label }) => (
@@ -1154,7 +1159,7 @@ export function Sidebar({
       <Hr />
       {/* ── TRL range (dual-handle slider) ── */}
       <SectionHeader
-        label={`TRL range (${filters.minTrl ?? TRL_MIN} – ${filters.maxTrl ?? TRL_MAX})`}
+        label={`TRL range, ${filters.minTrl ?? TRL_MIN} to ${filters.maxTrl ?? TRL_MAX}`}
         onReset={
           filters.minTrl != null || filters.maxTrl != null
             ? () => onFiltersChange({ ...filters, minTrl: null, maxTrl: null })
@@ -1332,15 +1337,16 @@ function RangeSlider({
       />
       <style>{`
         .nodus-range { position: relative; height: 20px; flex: 0 0 20px; padding: 0 1px; }
-        .nodus-range__rail { position: absolute; left: 0; right: 0; top: 8px; height: 4px; border-radius: 2px; background: var(--color-ring-boundary); }
-        .nodus-range__fill { position: absolute; top: 8px; height: 4px; border-radius: 2px; background: var(--color-brand-bright-blue); }
+        .nodus-range__rail { position: absolute; left: 0; right: 0; top: 9px; height: 2px; border-radius: 1px; background: var(--neutral-tint-strong); }
+        .nodus-range__fill { position: absolute; top: 9px; height: 2px; background: var(--brand-primary); }
         .nodus-range__input { position: absolute; left: 0; right: 0; top: 2px; width: 100%; height: 16px; margin: 0; background: transparent; -webkit-appearance: none; appearance: none; pointer-events: none; }
         .nodus-range__input:focus { outline: none; }
-        .nodus-range__input::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; pointer-events: auto; width: 14px; height: 14px; border-radius: 50%; background: var(--color-white); border: 2px solid var(--color-brand-bright-blue); cursor: pointer; box-shadow: 0 1px 3px rgba(0,0,0,0.3); }
-        .nodus-range__input::-moz-range-thumb { pointer-events: auto; width: 14px; height: 14px; border-radius: 50%; background: var(--color-white); border: 2px solid var(--color-brand-bright-blue); cursor: pointer; box-shadow: 0 1px 3px rgba(0,0,0,0.3); }
+        .nodus-range__input::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; pointer-events: auto; width: 14px; height: 14px; border-radius: 50%; box-shadow: 0 0 0 2px var(--neutral-page); background: var(--brand-primary); border: none; cursor: pointer; }
+        .nodus-range__input::-moz-range-thumb { pointer-events: auto; width: 14px; height: 14px; border-radius: 50%; box-shadow: 0 0 0 2px var(--neutral-page); background: var(--brand-primary); border: none; cursor: pointer; }
         .nodus-range__input::-webkit-slider-runnable-track { background: transparent; border: none; }
         .nodus-range__input::-moz-range-track { background: transparent; border: none; }
-        .nodus-range__input:focus::-webkit-slider-thumb { box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brand-bright-blue) 35%, transparent); }
+        .nodus-range__input:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--brand-link); outline-offset: 2px; }
+        .nodus-range__input:focus-visible::-moz-range-thumb { outline: 2px solid var(--brand-link); outline-offset: 2px; }
       `}</style>
     </div>
   );
@@ -1357,14 +1363,6 @@ function TriStateChip({
 }) {
   const stateLabel =
     value === null ? "Any" : value === true ? "Has" : "Missing";
-  const symbol = value === null ? "•" : value === true ? "✓" : "✕";
-  const bg =
-    value === null
-      ? "var(--color-page-background)"
-      : value === true
-        ? "var(--color-active-filter)"
-        : "var(--color-ring-watch)";
-  const fg = value === null ? "var(--color-dark-text)" : "var(--color-white)";
   return (
     <button
       type="button"
@@ -1375,41 +1373,52 @@ function TriStateChip({
         alignItems: "center",
         justifyContent: "space-between",
         gap: 6,
-        padding: "4px 10px",
+        minHeight: 24,
+        padding: "3px 0",
         border: "none",
-        borderRadius: "12px",
-        background: bg,
-        color: fg,
+        background: "transparent",
+        color: value === null ? "var(--neutral-ink)" : "var(--neutral-ink)",
         fontFamily: "var(--font-family)",
-        fontSize: "11px",
-        fontWeight: "var(--font-weight-medium)",
+        fontSize: "var(--font-size-sm)",
+        fontWeight:
+          value === null
+            ? "var(--font-weight-regular)"
+            : "var(--font-weight-medium)",
         cursor: "pointer",
         textAlign: "left",
       }}
     >
       <span>{label}</span>
-      <span aria-hidden="true" style={{ fontSize: "10px" }}>
-        {symbol} {stateLabel}
+      <span
+        aria-hidden="true"
+        style={{
+          color:
+            value === null
+              ? "var(--color-muted-text)"
+              : "var(--color-link-text)",
+        }}
+      >
+        {stateLabel}
       </span>
     </button>
   );
 }
 
-const ZOOM_CELL_HEIGHT = 26;
+const ZOOM_CELL_HEIGHT = 32;
 
 const zoomCellBaseStyle: React.CSSProperties = {
   flex: 1,
   minWidth: 0,
   height: ZOOM_CELL_HEIGHT,
   boxSizing: "border-box",
-  border: "1px solid var(--color-ring-boundary)",
-  borderRadius: "6px",
+  border: "1px solid var(--neutral-control-border)",
+  borderRadius: "var(--radius-md)",
   fontFamily: "var(--font-family)",
-  fontSize: "12px",
+  fontSize: "var(--font-size-sm)",
   lineHeight: 1,
   padding: 0,
-  background: "var(--color-white)",
-  color: "var(--color-dark-text)",
+  background: "var(--neutral-page)",
+  color: "var(--neutral-ink)",
 };
 
 function SideButton({
@@ -1428,21 +1437,8 @@ function SideButton({
       onClick={onClick}
       aria-label={ariaLabel}
       aria-pressed={active}
-      style={{
-        ...zoomCellBaseStyle,
-        // Fixed square so the buttons never stretch when the sidebar widens —
-        // they stay at the smallest size and the row stays left-aligned.
-        flex: "0 0 auto",
-        width: ZOOM_CELL_HEIGHT,
-        background: active
-          ? "var(--color-active-filter)"
-          : "var(--color-white)",
-        color: active ? "var(--color-white)" : "var(--color-dark-text)",
-        cursor: "pointer",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-      }}
+      className="nd-icon-btn"
+      style={{ width: ZOOM_CELL_HEIGHT, height: ZOOM_CELL_HEIGHT }}
     >
       {children}
     </button>
@@ -1481,18 +1477,23 @@ function ZoomRow({
 
   return (
     <div
-      style={{ display: "flex", alignItems: "center", gap: "var(--space-1)" }}
+      style={{
+        display: "flex",
+        alignItems: "center",
+        gap: "var(--space-1)",
+        marginBottom: "var(--space-1)",
+      }}
     >
       <SideButton
         onClick={() => onZoomSet?.(displayPercent - ZOOM_STEP_PERCENT)}
         aria-label="Zoom out"
       >
-        −
+        <Icon name="minus" size={14} />
       </SideButton>
       <div
         style={{
           ...zoomCellBaseStyle,
-          flex: "0 0 50px",
+          flex: "1 1 50px",
           position: "relative",
           padding: 0,
         }}
@@ -1541,13 +1542,13 @@ function ZoomRow({
         </span>
       </div>
       <SideButton onClick={onZoomReset} aria-label="Reset zoom">
-        ⌂
+        <Icon name="home" size={14} />
       </SideButton>
       <SideButton
         onClick={() => onZoomSet?.(displayPercent + ZOOM_STEP_PERCENT)}
         aria-label="Zoom in"
       >
-        +
+        <Icon name="plus" size={14} />
       </SideButton>
     </div>
   );
@@ -1635,7 +1636,7 @@ function LevelSlider({
         style={{
           width: "100%",
           minWidth: 0,
-          accentColor: "var(--color-active-filter)",
+          accentColor: "var(--brand-primary)",
         }}
       />
     </div>
@@ -1740,10 +1741,12 @@ function PersonFilter({
         placeholder="Search people…"
         style={{
           fontFamily: "var(--font-family)",
-          fontSize: 11,
-          padding: "4px 8px",
-          border: "1px solid var(--color-ring-boundary)",
-          borderRadius: 4,
+          fontSize: "var(--font-size-sm)",
+          height: "var(--control-sm)",
+          padding: "0 10px",
+          border: "1px solid var(--color-rule-control)",
+          borderRadius: "var(--radius-md)",
+          color: "var(--color-dark-text)",
         }}
       />
       {selected.length > 0 && (
@@ -1924,7 +1927,7 @@ function SegmentAdminPanel({
       {error && (
         <div
           style={{
-            color: "var(--color-brand-orange)",
+            color: "var(--brand-accent)",
             fontSize: 11,
           }}
         >

@@ -15,8 +15,7 @@ export function HeroImage({
         style={{
           width: "100%",
           height,
-          background:
-            "linear-gradient(135deg, var(--color-brand-dark-blue) 0%, color-mix(in srgb, var(--color-brand-dark-blue) 60%, var(--color-brand-bright-blue)) 100%)",
+          background: "var(--neutral-tint-strong)",
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
@@ -70,7 +69,7 @@ export function HeroImage({
         target.style.display = "none";
         const placeholder = document.createElement("div");
         placeholder.style.cssText =
-          "width:100%;height:140px;background:var(--color-brand-dark-blue);";
+          "width:100%;height:140px;background:var(--neutral-tint-strong);";
         target.parentElement?.appendChild(placeholder);
       }}
       data-testid="hero-image"

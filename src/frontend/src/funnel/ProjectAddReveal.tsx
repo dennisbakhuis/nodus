@@ -8,13 +8,13 @@ type Props = {
 };
 
 /**
- * A "+ Add" button that reveals its inputs on demand instead of showing them
+ * A quiet add action that reveals its inputs on demand instead of showing them
  * as an always-open empty row.
  *
  * Parameters
  * ----------
  * label
- *     Text after the plus sign, for example "Add editor".
+ *     The action, for example "Add editor"; read out with a leading plus.
  * children
  *     Render function for the inputs; receives a function that hides them.
  */
@@ -26,12 +26,13 @@ export function ProjectAddReveal({ label, children }: Props) {
       <Button
         type="button"
         size="xs"
-        variant="secondary"
+        variant="ghost"
+        aria-label={open ? undefined : `+ ${label}`}
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen((v) => !v)}
       >
-        {open ? "Cancel" : `+ ${label}`}
+        {open ? "Cancel" : label}
       </Button>
       {open && (
         <div id={panelId} className={lower.reveal}>

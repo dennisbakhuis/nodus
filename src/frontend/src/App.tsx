@@ -27,6 +27,8 @@ import { StrategicPrioritiesPage } from "./manage/StrategicPrioritiesPage";
 import { VisibilityPage } from "./manage/VisibilityPage";
 import { ProcessPage } from "./manage/ProcessPage";
 import { BackupPage } from "./manage/BackupPage";
+import { BrandingPage } from "./manage/BrandingPage";
+import { BrandProvider } from "./shared/BrandProvider";
 import { ImportPage } from "./manage/ImportPage";
 import { HelpPagesPage } from "./manage/HelpPagesPage";
 import { GuidePage } from "./guide/GuidePage";
@@ -280,6 +282,14 @@ function RoutedContent() {
             }
           />
           <Route
+            path="branding"
+            element={
+              <ProtectedRoute requireRole="admin" redirectTo="/manage/cycles">
+                <BrandingPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
             path="help/*"
             element={
               <ProtectedRoute requireRole="admin" redirectTo="/manage/cycles">
@@ -298,23 +308,25 @@ function RoutedContent() {
 export function App() {
   return (
     <AuthProvider>
-      <ExportProvider>
-        <AddActionProvider>
-          <DemoModeProvider>
-            <RadarCycleProvider>
-              <ConfirmProvider>
-                <HelpProvider>
-                  <ErrorBoundary name="root">
-                    <Layout>
-                      <RoutedContent />
-                    </Layout>
-                  </ErrorBoundary>
-                </HelpProvider>
-              </ConfirmProvider>
-            </RadarCycleProvider>
-          </DemoModeProvider>
-        </AddActionProvider>
-      </ExportProvider>
+      <BrandProvider>
+        <ExportProvider>
+          <AddActionProvider>
+            <DemoModeProvider>
+              <RadarCycleProvider>
+                <ConfirmProvider>
+                  <HelpProvider>
+                    <ErrorBoundary name="root">
+                      <Layout>
+                        <RoutedContent />
+                      </Layout>
+                    </ErrorBoundary>
+                  </HelpProvider>
+                </ConfirmProvider>
+              </RadarCycleProvider>
+            </DemoModeProvider>
+          </AddActionProvider>
+        </ExportProvider>
+      </BrandProvider>
     </AuthProvider>
   );
 }

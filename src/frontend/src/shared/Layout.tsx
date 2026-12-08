@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { NavLink } from "react-router-dom";
 import { Button } from "./Button";
+import { Icon } from "./Icon";
 import { useRadarCycle } from "./RadarCycleContext";
 import { useAuth } from "./AuthContext";
 import { AuthMenu } from "./AuthMenu";
@@ -99,14 +100,15 @@ export function Layout({ children }: Props) {
       <header
         className="app-header"
         style={{
-          backgroundColor: "var(--color-brand-dark-blue)",
-          color: "var(--color-white)",
+          backgroundColor: "var(--header-bg)",
+          color: "var(--header-fg)",
+          borderBottom: "1px solid var(--header-border)",
           padding: "0 var(--space-6)",
           display: "flex",
           alignItems: "center",
-          justifyContent: "space-between",
+          gap: "var(--space-8)",
           height: "56px",
-          boxShadow: "var(--shadow-md)",
+          flexShrink: 0,
           position: "sticky",
           top: 0,
           zIndex: "var(--z-above)",
@@ -117,21 +119,21 @@ export function Layout({ children }: Props) {
           style={{
             display: "flex",
             alignItems: "center",
-            gap: "var(--space-1)",
+            gap: "var(--space-2)",
           }}
         >
           <img
             src="/nodus_mark.svg"
             alt=""
             aria-hidden="true"
-            style={{ height: "32px", width: "32px", display: "block" }}
+            style={{ height: "28px", width: "28px", display: "block" }}
           />
           <span
             style={{
-              fontSize: "var(--font-size-md)",
-              fontWeight: "var(--font-weight-bold)",
-              color: "var(--color-white)",
-              letterSpacing: "0.02em",
+              fontSize: "var(--font-size-lg)",
+              fontWeight: "var(--font-weight-semibold)",
+              letterSpacing: "-0.01em",
+              color: "var(--header-fg)",
             }}
           >
             Nodus
@@ -148,20 +150,24 @@ export function Layout({ children }: Props) {
             display: "none",
             background: "none",
             border: "none",
-            color: "var(--color-white)",
-            fontSize: "var(--font-size-xl)",
+            color: "var(--header-fg)",
             cursor: "pointer",
             padding: "var(--space-2)",
+            marginLeft: "auto",
           }}
         >
-          {navOpen ? "✕" : "☰"}
+          <Icon name={navOpen ? "close" : "menu"} size={20} />
         </button>
 
         <div
           style={{
             display: "flex",
-            alignItems: "center",
-            gap: "var(--space-4)",
+            alignItems: "stretch",
+            alignSelf: "stretch",
+            justifyContent: "space-between",
+            flex: 1,
+            minWidth: 0,
+            gap: "var(--space-5)",
           }}
         >
           <nav
@@ -170,6 +176,7 @@ export function Layout({ children }: Props) {
             className="app-header__nav"
             style={{
               display: "flex",
+              alignItems: "stretch",
               gap: "var(--space-1)",
             }}
           >
@@ -183,41 +190,27 @@ export function Layout({ children }: Props) {
                     style={{
                       width: 1,
                       alignSelf: "stretch",
-                      margin: "var(--space-2) var(--space-1)",
-                      backgroundColor: "rgba(255,255,255,0.25)",
+                      margin: "18px var(--space-2)",
+                      backgroundColor: "var(--header-rule)",
                     }}
                   />
                 )}
-                <NavLink
-                  to={item.to}
-                  style={({ isActive }) => ({
-                    color: "var(--color-white)",
-                    textDecoration: "none",
-                    padding: "var(--space-2) var(--space-3)",
-                    borderRadius: "var(--radius-md)",
-                    fontWeight: isActive
-                      ? "var(--font-weight-bold)"
-                      : "var(--font-weight-regular)",
-                    borderBottom: isActive
-                      ? "2px solid var(--color-brand-orange)"
-                      : "2px solid transparent",
-                    fontSize: "var(--font-size-body)",
-                    transition: "background-color var(--transition-fast)",
-                    backgroundColor: isActive
-                      ? "rgba(255,255,255,0.1)"
-                      : "transparent",
-                  })}
-                >
+                <NavLink to={item.to} className="nd-nav-link">
                   {item.label}
                   {item.count !== undefined && (
                     <span
                       className="app-header__count"
                       style={{
-                        marginLeft: "var(--space-2)",
-                        padding: "0 var(--space-2)",
-                        borderRadius: "var(--radius-md)",
-                        backgroundColor: "rgba(255,255,255,0.2)",
+                        marginLeft: 6,
+                        minWidth: 18,
+                        padding: "0 5px",
+                        borderRadius: "var(--radius-round)",
+                        background: "var(--header-hover)",
                         fontSize: "var(--font-size-xs)",
+                        lineHeight: "18px",
+                        textAlign: "center",
+                        fontWeight: "var(--font-weight-medium)",
+                        color: "var(--header-muted)",
                       }}
                     >
                       {item.count}
@@ -255,7 +248,11 @@ export function Layout({ children }: Props) {
                       : "Start presentation mode"
                   }
                 >
-                  {demoTarget.running ? "⏸ Stop" : "▶ Demo"}
+                  <Icon
+                    name={demoTarget.running ? "pause" : "play"}
+                    size={14}
+                  />
+                  {demoTarget.running ? "Stop" : "Demo"}
                 </Button>
                 {demoTarget.dwell && (
                   <div
@@ -266,8 +263,7 @@ export function Layout({ children }: Props) {
                       right: 0,
                       bottom: -6,
                       height: 3,
-                      borderRadius: 2,
-                      background: "rgba(255,255,255,0.18)",
+                      background: "var(--header-hover)",
                       overflow: "hidden",
                       pointerEvents: "none",
                     }}
@@ -277,7 +273,7 @@ export function Layout({ children }: Props) {
                       style={{
                         height: "100%",
                         width: "100%",
-                        background: "var(--color-brand-orange)",
+                        background: "var(--brand-accent)",
                         transformOrigin: "left center",
                         animation: `nodus-demo-timer ${demoTarget.dwell.duration}ms linear forwards`,
                       }}
@@ -294,7 +290,7 @@ export function Layout({ children }: Props) {
                 onClick={addTarget.onClick}
                 title={addTarget.label ?? "Add a new technology"}
               >
-                + Add
+                Add
               </Button>
             )}
             {isAuthenticated && exportTarget?.mode === "radar" && (
@@ -376,7 +372,8 @@ export function Layout({ children }: Props) {
             left: 0;
             right: 0;
             transform: none !important;
-            background-color: var(--color-brand-dark-blue);
+            background-color: var(--header-bg);
+            border-bottom: 1px solid var(--header-border);
             padding: var(--space-4);
             z-index: var(--z-dropdown);
             box-shadow: var(--shadow-lg);

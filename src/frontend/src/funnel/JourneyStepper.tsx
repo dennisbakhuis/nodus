@@ -85,6 +85,10 @@ export function journeySummary({
   return parts.join(" · ");
 }
 
+function sentenceStart(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 /**
  * The project's journey through the phases: numbered circles on a line, the
  * checkpoint that closes each phase between them, and a summary line.
@@ -133,6 +137,13 @@ export function JourneyStepper({
     return "upcoming";
   };
 
+  const summary = journeySummary({
+    position: currentIndex + 1,
+    total: phases.length,
+    status,
+    steps,
+    nextCheckpoint,
+  });
   const open = phases.find((p) => p.key === openKey) ?? null;
   const openDefinition = definition?.phases.find((p) => p.key === openKey);
   const openGate = open?.end_checkpoint ?? null;
@@ -269,13 +280,12 @@ export function JourneyStepper({
         </div>
       )}
       <p className={styles.summary}>
-        {journeySummary({
-          position: currentIndex + 1,
-          total: phases.length,
-          status,
-          steps,
-          nextCheckpoint,
-        })}
+        <span className={styles.srOnly}>{summary}</span>
+        {summary.split(" · ").map((part) => (
+          <span key={part} className={styles.summaryPart} aria-hidden="true">
+            {sentenceStart(part)}
+          </span>
+        ))}
       </p>
     </div>
   );

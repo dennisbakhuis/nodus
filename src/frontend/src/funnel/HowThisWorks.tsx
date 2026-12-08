@@ -28,7 +28,7 @@ function Item({
   );
 }
 
-/** A dismissible strip that explains the five core ideas in one line each. */
+/** A quiet, dismissible disclosure that explains the five core ideas in one line each. */
 export function HowThisWorks() {
   const [hidden, setHidden] = useState(() =>
     readPreference<boolean>(HOW_KEY, false),
@@ -36,49 +36,56 @@ export function HowThisWorks() {
   if (hidden) return null;
   return (
     <aside className={styles.how} aria-label="How this works">
-      <div className={styles.howHead}>
-        <strong>How this works</strong>
-        <Link to={methodOverviewPath()} className={styles.howLink}>
-          Read how the process works
-        </Link>
-        <button
-          type="button"
-          className={styles.howHide}
-          onClick={() => {
-            writePreference(HOW_KEY, true);
-            setHidden(true);
-          }}
-        >
-          Hide
-        </button>
-      </div>
-      <ul className={styles.howList}>
-        <Item icon={<span className={styles.iconPhase}>1</span>} term="Phase">
-          a stage of the project, from first idea to running service.
-        </Item>
-        <Item icon={<span className={styles.iconStep}>✓</span>} term="Step">
-          a piece of work your team does and ticks off.
-        </Item>
-        <Item
-          icon={<CheckpointGlyph rule="authority_decides" size={16} />}
-          term="Checkpoint"
-        >
-          a moment where the project is checked before it moves on.
-        </Item>
-        <Item
-          icon={<CheckpointGlyph rule="auto_if_safe" size={16} />}
-          term="Self-assessment"
-        >
-          questions your team answers; only answers that need review go to a
-          reviewer.
-        </Item>
-        <Item
-          icon={<span className={styles.iconDecision}>✓</span>}
-          term="Decision"
-        >
-          the result of a checkpoint, with who decided and when.
-        </Item>
-      </ul>
+      <details className={styles.howDetails}>
+        <summary>How this works</summary>
+        <div className={styles.howBody}>
+          <ul className={styles.howList}>
+            <Item
+              icon={<span className={styles.iconPhase}>1</span>}
+              term="Phase"
+            >
+              a stage of the project, from first idea to running service.
+            </Item>
+            <Item icon={<span className={styles.iconStep}>✓</span>} term="Step">
+              a piece of work your team does and ticks off.
+            </Item>
+            <Item
+              icon={<CheckpointGlyph rule="authority_decides" size={16} />}
+              term="Checkpoint"
+            >
+              a moment where the project is checked before it moves on.
+            </Item>
+            <Item
+              icon={<CheckpointGlyph rule="auto_if_safe" size={16} />}
+              term="Self-assessment"
+            >
+              questions your team answers; only answers that need review go to a
+              reviewer.
+            </Item>
+            <Item
+              icon={<span className={styles.iconDecision}>✓</span>}
+              term="Decision"
+            >
+              the result of a checkpoint, with who decided and when.
+            </Item>
+          </ul>
+          <div className={styles.howHead}>
+            <Link to={methodOverviewPath()} className={styles.howLink}>
+              Read how the process works
+            </Link>
+            <button
+              type="button"
+              className={styles.howHide}
+              onClick={() => {
+                writePreference(HOW_KEY, true);
+                setHidden(true);
+              }}
+            >
+              Hide
+            </button>
+          </div>
+        </div>
+      </details>
     </aside>
   );
 }

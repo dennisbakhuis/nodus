@@ -1,4 +1,5 @@
 import { useState, type CSSProperties } from "react";
+import { Button } from "./Button";
 import { Chip } from "./Chip";
 
 type Props = {
@@ -71,7 +72,7 @@ export function AliasList({
         {aliases.length === 0 && (
           <span
             style={{
-              color: "var(--color-muted-text)",
+              color: "var(--neutral-ink-muted)",
               fontSize: "var(--font-size-sm)",
             }}
           >
@@ -96,43 +97,21 @@ export function AliasList({
           }}
           placeholder={placeholder}
           aria-label="New alias"
-          style={{
-            flex: 1,
-            padding: "var(--space-1) var(--space-2)",
-            border: "1px solid var(--color-border)",
-            borderRadius: "var(--radius-sm)",
-            fontSize: "var(--font-size-sm)",
-          }}
+          className="nd-input"
+          style={{ flex: 1, minWidth: 0 }}
         />
-        <button
+        <Button
           type="button"
+          variant="secondary"
+          size="sm"
           onClick={handleAdd}
           disabled={disabled === true || draft.trim() === ""}
-          style={{
-            padding: "var(--space-1) var(--space-3)",
-            border: "1px solid var(--color-brand-dark-blue)",
-            backgroundColor: "var(--color-brand-dark-blue)",
-            color: "var(--color-white)",
-            borderRadius: "var(--radius-sm)",
-            fontSize: "var(--font-size-sm)",
-            cursor:
-              disabled === true || draft.trim() === ""
-                ? "not-allowed"
-                : "pointer",
-            opacity: disabled === true || draft.trim() === "" ? 0.5 : 1,
-          }}
         >
           Add
-        </button>
+        </Button>
       </div>
       {error !== null && (
-        <span
-          role="alert"
-          style={{
-            color: "var(--color-danger)",
-            fontSize: "var(--font-size-xs)",
-          }}
-        >
+        <span role="alert" className="nd-field__error">
           {error}
         </span>
       )}

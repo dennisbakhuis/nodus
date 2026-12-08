@@ -7,6 +7,7 @@ import { LoadingState } from "../shared/LoadingState";
 import { StatusBanner } from "../shared/StatusBanner";
 import { BoardCard, BoardCompactRow } from "./BoardCard";
 import { ExportButton } from "./ExportButton";
+import { Icon } from "../shared/Icon";
 import { FunnelGraphic } from "./FunnelGraphic";
 import { FunnelView } from "./FunnelView";
 import styles from "./Board.module.css";
@@ -100,6 +101,7 @@ function StripSection({
         aria-controls={id}
         onClick={onToggle}
       >
+        <Icon name="chevron-right" size={12} className="nd-chevron" />
         {label} ({items.length})
       </button>
       {open && (
@@ -294,7 +296,9 @@ export function Board({ filters, method, definition, summary }: Props) {
                       )}
                       <div className={styles.colTitleRow}>
                         <h3 className={styles.colTitle}>
-                          {index + 1} · {column.label}
+                          <span className={styles.colNumber}>{index + 1}</span>
+                          <span className={styles.colSep}> · </span>
+                          {column.label}
                         </h3>
                         <span className={styles.colCount}>
                           {slot?.cards.length ?? 0}

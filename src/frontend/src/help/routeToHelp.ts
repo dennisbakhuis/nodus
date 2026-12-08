@@ -73,6 +73,7 @@ const routes: Route[] = [
     slug: "manage-strategic-priorities",
     title: "Strategic priorities",
   },
+  { match: /^\/manage\/branding/, slug: "manage-branding", title: "Branding" },
   { match: /^\/manage\/segments/, slug: "manage-segments", title: "Segments" },
   { match: /^\/manage\/groups/, slug: "manage-groups", title: "Groups" },
   { match: /^\/manage\/persons/, slug: "manage-persons", title: "People" },

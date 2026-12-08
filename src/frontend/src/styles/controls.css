@@ -1,0 +1,1014 @@
+/* Shared control recipes. Components carry the class; sizes that vary per
+ * instance stay with the component. */
+
+:root {
+  --icon-chevron-right: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 3.5 10.5 8 6 12.5'/%3E%3C/svg%3E");
+  --icon-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5 6.5 11.5 12.5 4.75'/%3E%3C/svg%3E");
+}
+
+/* === Buttons === */
+.nd-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  font-family: var(--font-family);
+  font-weight: var(--font-weight-medium);
+  line-height: 1;
+  white-space: nowrap;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.nd-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.nd-btn--primary {
+  background-color: var(--brand-primary);
+  border-color: var(--brand-primary);
+  color: var(--brand-on-primary);
+  font-weight: var(--font-weight-semibold);
+}
+
+.nd-btn--primary:hover:not(:disabled) {
+  background-color: var(--brand-primary-hover);
+  border-color: var(--brand-primary-hover);
+}
+
+.nd-btn--primary:active:not(:disabled) {
+  background-color: color-mix(in srgb, var(--brand-primary-hover) 88%, black);
+}
+
+.nd-btn--secondary {
+  background-color: var(--neutral-page);
+  border-color: var(--neutral-control-border);
+  color: var(--neutral-ink);
+}
+
+.nd-btn--secondary:hover:not(:disabled) {
+  background-color: var(--neutral-tint);
+  border-color: var(--neutral-rule-control);
+}
+
+.nd-btn--secondary:active:not(:disabled) {
+  background-color: var(--neutral-tint-strong);
+}
+
+.nd-btn--danger {
+  background-color: var(--color-danger);
+  border-color: var(--color-danger);
+  color: var(--data-on-danger);
+  font-weight: var(--font-weight-semibold);
+}
+
+.nd-btn--danger:hover:not(:disabled) {
+  background-color: color-mix(in srgb, var(--color-danger) 86%, black);
+}
+
+.nd-btn--ghost {
+  background-color: transparent;
+  color: var(--brand-link);
+  font-weight: var(--font-weight-regular);
+  text-underline-offset: 3px;
+}
+
+.nd-btn--ghost:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
+.nd-btn--header {
+  background-color: transparent;
+  border-color: var(--header-control-border);
+  color: var(--header-fg);
+}
+
+.nd-btn--header:hover:not(:disabled),
+.nd-btn--header[aria-expanded="true"] {
+  background-color: var(--header-hover);
+}
+
+.nd-btn--header:active:not(:disabled),
+.nd-btn--header[aria-pressed="true"] {
+  background-color: var(--header-pressed);
+}
+
+.app-header :focus-visible {
+  outline-color: var(--header-focus);
+}
+
+/* === Text actions === a quiet action set in the link colour */
+.nd-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: none;
+  background: none;
+  font-family: var(--font-family);
+  font-size: var(--font-size-sm);
+  line-height: 20px;
+  color: var(--brand-link);
+  text-decoration: none;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+}
+
+.nd-action:hover {
+  text-decoration: underline;
+}
+
+.nd-action:active {
+  color: var(--brand-primary-hover);
+}
+
+/* === Icon buttons === */
+.nd-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: var(--control-sm);
+  height: var(--control-sm);
+  padding: 0;
+  border: 1px solid var(--neutral-control-border);
+  border-radius: var(--radius-md);
+  background: var(--neutral-page);
+  color: var(--neutral-ink);
+  cursor: pointer;
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast);
+}
+
+.nd-icon-btn:hover:not(:disabled) {
+  background: var(--neutral-tint);
+  border-color: var(--neutral-rule-control);
+}
+
+.nd-icon-btn:active:not(:disabled) {
+  background: var(--neutral-tint-strong);
+}
+
+.nd-icon-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.nd-icon-btn--bare {
+  border-color: transparent;
+  background: transparent;
+  color: var(--neutral-ink-muted);
+}
+
+.nd-icon-btn--bare:hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--neutral-hover);
+  color: var(--neutral-ink);
+}
+
+/* === Text inputs === */
+.nd-input {
+  height: var(--control-sm);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--neutral-rule-control);
+  border-radius: var(--radius-md);
+  background: var(--neutral-page);
+  color: var(--neutral-ink);
+  font-family: var(--font-family);
+  font-size: var(--font-size-sm);
+  transition: border-color var(--transition-fast);
+}
+
+.nd-input:hover {
+  border-color: var(--neutral-ink-muted);
+}
+
+.nd-input:focus-visible {
+  outline: 2px solid var(--brand-link);
+  outline-offset: 1px;
+}
+
+/* === Header navigation === */
+.nd-nav-link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 var(--space-3);
+  color: var(--header-muted);
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-medium);
+  text-decoration: none;
+  transition: color var(--transition-fast);
+}
+
+.nd-nav-link::after {
+  content: "";
+  position: absolute;
+  left: var(--space-3);
+  right: var(--space-3);
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: transparent;
+  transition: background-color var(--transition-fast);
+}
+
+.nd-nav-link:hover {
+  color: var(--header-fg);
+  text-decoration: none;
+}
+
+.nd-nav-link:hover::after {
+  background: var(--header-rule);
+}
+
+.nd-nav-link[aria-current="page"] {
+  color: var(--header-fg);
+  font-weight: var(--font-weight-semibold);
+}
+
+.nd-nav-link[aria-current="page"]::after {
+  background: var(--header-mark);
+}
+
+.nd-nav-link:focus-visible {
+  outline-offset: -4px;
+  border-radius: var(--radius-md);
+}
+
+/* === Filter options === a small box and a label; the box fills when on */
+.nd-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 24px;
+  padding: 1px 6px 1px 4px;
+  margin-left: -4px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--neutral-ink);
+  font-family: var(--font-family);
+  font-size: var(--font-size-sm);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--transition-fast);
+}
+
+.nd-option:hover:not(:disabled) {
+  background: var(--neutral-hover);
+}
+
+.nd-option:active:not(:disabled) {
+  background: var(--neutral-pressed);
+}
+
+.nd-option:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.nd-option[aria-pressed="true"] {
+  font-weight: var(--font-weight-semibold);
+}
+
+.nd-option__box {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 13px;
+  height: 13px;
+  border: 1px solid var(--neutral-rule-control);
+  border-radius: 3px;
+  background: var(--neutral-page);
+  color: transparent;
+}
+
+:root[data-corners="square"] .nd-option__box {
+  border-radius: 1px;
+}
+
+.nd-option[aria-pressed="true"] .nd-option__box {
+  border-color: var(--brand-primary);
+  background: var(--brand-primary);
+  color: var(--brand-on-primary);
+}
+
+/* === Floating menu === */
+.nd-menu {
+  background: var(--neutral-page);
+  border: 1px solid var(--neutral-hairline);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-float);
+  padding: var(--space-1);
+}
+
+.nd-menu__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--control-sm);
+  padding: 0 var(--space-3);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--neutral-ink);
+  font-family: var(--font-family);
+  font-size: var(--font-size-sm);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.nd-menu__item:hover:not(:disabled),
+.nd-menu__item:focus-visible {
+  background: var(--neutral-tint);
+  text-decoration: none;
+}
+
+.nd-menu__item:active:not(:disabled) {
+  background: var(--neutral-tint-strong);
+}
+
+.nd-menu__item:disabled {
+  color: var(--neutral-ink-faint);
+  cursor: not-allowed;
+}
+
+/* === Containers === used only for true objects (a card you can pick up, a
+ * column that holds cards). One hairline, one radius, no shadow. */
+.nd-card {
+  background: var(--neutral-page);
+  border: 1px solid var(--neutral-hairline);
+  border-radius: var(--radius-lg);
+}
+
+.nd-well {
+  background: var(--neutral-tint);
+  border-radius: var(--radius-lg);
+}
+
+/* === Disclosure === a summary row with a chevron that turns when open */
+.nd-disclosure > summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.nd-disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+
+.nd-chevron {
+  flex: none;
+  transition: transform var(--transition-fast);
+}
+
+details[open] > summary .nd-chevron,
+[aria-expanded="true"] > .nd-chevron {
+  transform: rotate(90deg);
+}
+
+/* === Dialog === the one container with a title bar. Use the Modal
+ * component; these classes are for its inside. */
+.nd-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--neutral-hairline);
+  border-radius: var(--radius-xl);
+  background: var(--surface-dialog);
+  color: var(--neutral-ink);
+  box-shadow: var(--shadow-float);
+}
+
+.nd-dialog:focus-visible {
+  outline: none;
+}
+
+.nd-dialog__header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 52px;
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-6);
+  border-bottom: 1px solid var(--neutral-hairline);
+}
+
+.nd-dialog__title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--type-section);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-tight);
+  color: var(--neutral-ink);
+}
+
+.nd-dialog__tools {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.nd-dialog__body {
+  padding: var(--space-5) var(--space-6) var(--space-6);
+  overflow-y: auto;
+  font-size: var(--type-body);
+}
+
+/* The row of buttons that ends a dialog or a form: the one filled action
+ * last, cancel before it. */
+.nd-dialog__actions,
+.nd-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-6);
+}
+
+.nd-actions--start {
+  justify-content: flex-start;
+}
+
+/* === Table === rows on hairlines, no box, no stripes */
+.nd-table-wrap {
+  overflow-x: auto;
+}
+
+.nd-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--type-body);
+  color: var(--neutral-ink);
+}
+
+.nd-table caption {
+  padding: 0 0 var(--space-2);
+  text-align: left;
+  font-size: var(--type-section);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-tight);
+  color: var(--neutral-ink);
+}
+
+.nd-table th {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--table-head-rule);
+  background: var(--table-head-bg);
+  color: var(--table-head-ink);
+  font-size: var(--type-label);
+  font-weight: var(--font-weight-medium);
+  line-height: 20px;
+  text-align: left;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+
+.nd-table td {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--table-row-rule);
+  vertical-align: middle;
+}
+
+.nd-table th:first-child,
+.nd-table td:first-child {
+  padding-left: var(--space-2);
+}
+
+.nd-table th:last-child,
+.nd-table td:last-child {
+  padding-right: var(--space-2);
+}
+
+.nd-table th[aria-sort] {
+  cursor: pointer;
+  user-select: none;
+}
+
+.nd-table th[aria-sort]:hover,
+.nd-table th[aria-sort="ascending"],
+.nd-table th[aria-sort="descending"] {
+  color: var(--neutral-ink);
+}
+
+.nd-table th:focus-visible,
+.nd-table tr:focus-visible {
+  outline-offset: -2px;
+}
+
+.nd-table__sort {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.nd-table__sort > svg {
+  opacity: 0.45;
+}
+
+th[aria-sort="ascending"] .nd-table__sort > svg,
+th[aria-sort="descending"] .nd-table__sort > svg {
+  opacity: 1;
+}
+
+.nd-table tbody tr[role="button"],
+.nd-table tbody tr[data-clickable="true"] {
+  cursor: pointer;
+  transition: background-color var(--transition-fast);
+}
+
+.nd-table tbody tr[role="button"]:hover,
+.nd-table tbody tr[data-clickable="true"]:hover {
+  background: var(--table-row-hover);
+}
+
+.nd-table tbody tr[aria-selected="true"],
+.nd-table tbody tr[data-selected="true"] {
+  background: var(--table-row-selected);
+}
+
+.nd-table__empty {
+  padding: var(--space-5) var(--space-2) !important;
+  color: var(--neutral-ink-muted);
+  text-align: left;
+}
+
+.nd-table__num {
+  text-align: right !important;
+}
+
+/* === Status === text behind a small mark; never a pill. Set the tone with
+ * data-tone: neutral, info, success, warning, danger. */
+.nd-status {
+  --mark: var(--data-mark-neutral);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--type-label);
+  font-weight: var(--font-weight-regular);
+  line-height: 20px;
+  color: var(--neutral-ink);
+  white-space: nowrap;
+}
+
+.nd-status::before {
+  content: "";
+  flex: none;
+  box-sizing: border-box;
+  width: 8px;
+  height: 8px;
+  border: 1.5px solid var(--mark);
+  border-radius: 50%;
+  background: var(--mark);
+}
+
+.nd-status[data-tone="neutral"]::before,
+.nd-status:not([data-tone])::before {
+  background: none;
+}
+
+.nd-status[data-tone="quiet"] {
+  color: var(--neutral-ink-muted);
+}
+
+.nd-status[data-tone="quiet"]::before {
+  background: none;
+}
+
+.nd-status[data-tone="info"] {
+  --mark: var(--data-mark-info);
+}
+
+.nd-status[data-tone="success"] {
+  --mark: var(--data-mark-success);
+}
+
+.nd-status[data-tone="warning"] {
+  --mark: var(--data-mark-warning);
+}
+
+.nd-status[data-tone="danger"] {
+  --mark: var(--data-mark-danger);
+}
+
+.nd-status[data-tone="on-radar"] {
+  --mark: var(--color-status-on-radar);
+}
+
+/* The current or selected item; the one tone that follows the brand. */
+.nd-status[data-tone="current"] {
+  --mark: var(--brand-primary);
+}
+
+/* A plain label on a hairline box, for a tag that is not a status and not
+ * clickable (a role, an alias). */
+.nd-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0 6px;
+  border: 1px solid var(--neutral-hairline);
+  border-radius: var(--radius-sm);
+  background: var(--neutral-page);
+  color: var(--neutral-ink);
+  font-size: var(--font-size-xs);
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+/* === Banner === a message about what just happened. A tinted line with
+ * a mark; data-tone: success, info, warning, error. */
+.nd-banner {
+  --mark: var(--data-mark-info);
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-info-bg);
+  color: var(--color-info-text);
+  font-size: var(--type-label);
+  line-height: 20px;
+}
+
+.nd-banner > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--mark);
+}
+
+.nd-banner__text {
+  flex: 1;
+  min-width: 0;
+  color: var(--neutral-ink);
+}
+
+.nd-banner[data-tone="success"] {
+  --mark: var(--data-mark-success);
+  background: var(--color-success-bg);
+}
+
+.nd-banner[data-tone="warning"] {
+  --mark: var(--color-warning-text);
+  background: var(--color-warning-bg);
+}
+
+.nd-banner[data-tone="error"],
+.nd-banner[data-tone="danger"] {
+  --mark: var(--data-mark-danger);
+  background: var(--color-danger-bg);
+}
+
+.nd-banner[data-tone="neutral"] {
+  --mark: var(--neutral-ink-muted);
+  background: var(--neutral-tint);
+}
+
+.nd-banner__close {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--neutral-ink-muted);
+  cursor: pointer;
+}
+
+.nd-banner__close:hover {
+  background: var(--neutral-hover);
+  color: var(--neutral-ink);
+}
+
+/* === Empty state and loading === one sentence on what belongs here, then
+ * the one action. Left aligned, no drawing. */
+.nd-empty {
+  max-width: 68ch;
+  padding: var(--space-6) var(--space-4);
+  color: var(--neutral-ink-muted);
+  font-size: var(--type-body);
+  line-height: var(--line-height-body);
+  text-align: left;
+}
+
+.nd-empty--inline {
+  padding: var(--space-4) 0;
+}
+
+.nd-empty__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+/* === Headings and labels === */
+.nd-page-title {
+  margin: 0;
+  font-size: var(--type-title);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.15;
+  letter-spacing: -0.012em;
+  color: var(--neutral-ink);
+}
+
+.nd-page-lead {
+  max-width: 75ch;
+  margin: var(--space-2) 0 0;
+  color: var(--neutral-ink-muted);
+  font-size: var(--type-body);
+}
+
+.nd-section-title {
+  margin: 0;
+  font-size: var(--type-section);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-tight);
+  color: var(--neutral-ink);
+}
+
+/* A section heading on its hairline, with room for one quiet action on the
+ * right. */
+.nd-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-bottom: var(--space-2);
+  margin-bottom: var(--space-3);
+  border-bottom: 1px solid var(--neutral-hairline);
+}
+
+.nd-label {
+  font-size: var(--type-label);
+  font-weight: var(--font-weight-regular);
+  line-height: 20px;
+  color: var(--neutral-ink-muted);
+}
+
+.nd-mono {
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-xs);
+}
+
+/* === Form fields === label above the control, help or error under it.
+ * Use the Input, Select, Textarea or Field components; the classes are for
+ * controls those do not cover. */
+.nd-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.nd-field--row {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.nd-field__label {
+  flex: none;
+  font-size: var(--type-label);
+  font-weight: var(--font-weight-medium);
+  line-height: 20px;
+  color: var(--neutral-ink);
+}
+
+.nd-field__required {
+  margin-left: 2px;
+  color: var(--color-danger);
+}
+
+.nd-field__help {
+  font-size: var(--type-label);
+  line-height: 18px;
+  color: var(--neutral-ink-muted);
+}
+
+.nd-field__error {
+  font-size: var(--type-label);
+  line-height: 18px;
+  color: var(--color-danger-text);
+}
+
+.nd-input:disabled {
+  background: var(--neutral-disabled-bg);
+  color: var(--neutral-ink-muted);
+  cursor: not-allowed;
+}
+
+.nd-input[aria-invalid="true"] {
+  border-color: var(--color-danger);
+}
+
+.nd-input--md {
+  height: var(--control-md);
+  font-size: var(--type-body);
+}
+
+select.nd-input {
+  padding-right: var(--space-8);
+  appearance: none;
+  background-image: var(--icon-select-chevron);
+  background-repeat: no-repeat;
+  background-position: right var(--space-3) center;
+  background-size: 12px 12px;
+  cursor: pointer;
+}
+
+textarea.nd-input {
+  height: auto;
+  min-height: 72px;
+  padding: var(--space-2) var(--space-3);
+  line-height: var(--line-height-body);
+  resize: vertical;
+}
+
+/* === Option list === results under a search box: rows on hairlines in a
+ * hairline box that scrolls. */
+.nd-listbox {
+  overflow-y: auto;
+  border: 1px solid var(--neutral-hairline);
+  border-radius: var(--radius-md);
+  background: var(--neutral-page);
+}
+
+.nd-listbox__note {
+  padding: var(--space-2) var(--space-3);
+  color: var(--neutral-ink-muted);
+  font-size: var(--type-label);
+}
+
+.nd-listbox__option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  padding: 6px var(--space-3);
+  border: none;
+  border-bottom: 1px solid var(--neutral-hairline);
+  background: none;
+  color: var(--neutral-ink);
+  font-size: var(--type-label);
+  text-align: left;
+  cursor: pointer;
+}
+
+.nd-listbox__option:last-child {
+  border-bottom: none;
+}
+
+.nd-listbox__option:hover {
+  background: var(--neutral-tint);
+}
+
+.nd-listbox__option:focus-visible {
+  outline-offset: -2px;
+}
+
+/* === Segmented choice === a row of options where one is on */
+.nd-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: var(--control-sm);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--neutral-control-border);
+  border-radius: var(--radius-md);
+  background: var(--neutral-page);
+  color: var(--neutral-ink);
+  font-family: var(--font-family);
+  font-size: var(--type-label);
+  cursor: pointer;
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast);
+}
+
+.nd-choice:hover:not(:disabled) {
+  background: var(--neutral-tint);
+  border-color: var(--neutral-rule-control);
+}
+
+.nd-choice[aria-checked="true"],
+.nd-choice[aria-pressed="true"] {
+  border-color: var(--brand-primary);
+  background: var(--brand-primary-soft);
+  box-shadow: inset 0 0 0 1px var(--brand-primary);
+  font-weight: var(--font-weight-semibold);
+}
+
+.nd-choice:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.nd-choice__swatch {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+/* === Floating button === a control that sits on top of a drawing */
+.nd-float-btn {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--control-sm);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--neutral-control-border);
+  border-radius: var(--radius-md);
+  background: var(--surface-float);
+  box-shadow: var(--shadow-float);
+  color: var(--neutral-ink);
+  font-family: var(--font-family);
+  font-size: var(--type-label);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+}
+
+.nd-float-btn:hover {
+  background: var(--neutral-tint);
+  border-color: var(--neutral-rule-control);
+}
+
+/* === Sidebar resize handle === */
+.nd-resize-handle {
+  position: absolute;
+  top: 0;
+  right: -3px;
+  bottom: 0;
+  width: 6px;
+  z-index: 1;
+  cursor: col-resize;
+}
+
+.nd-resize-handle::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 2px;
+  width: 2px;
+  background: transparent;
+  transition: background-color var(--transition-fast);
+}
+
+.nd-resize-handle:hover::after,
+.nd-resize-handle:active::after {
+  background: var(--neutral-rule-control);
+}
+
+/* === Radar === */
+.radar-seg-label:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.radar-legend-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 4px 6px 4px 2px;
+  margin-left: -2px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--neutral-ink);
+  font-family: var(--font-family);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+
+.radar-legend-toggle:hover {
+  background: var(--neutral-hover);
+}

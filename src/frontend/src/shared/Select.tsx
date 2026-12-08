@@ -37,9 +37,7 @@ export function Select({
         style={{
           fontSize: "var(--font-size-sm)",
           fontWeight: "var(--font-weight-medium)",
-          color: disabled
-            ? "var(--color-muted-text)"
-            : "var(--color-dark-text)",
+          color: disabled ? "var(--neutral-ink-muted)" : "var(--neutral-ink)",
         }}
       >
         {label}
@@ -53,19 +51,19 @@ export function Select({
         style={{
           height: "36px",
           padding: "0 var(--space-3)",
-          border: `1px solid ${error != null ? "var(--color-danger)" : "var(--color-border-strong)"}`,
+          border: `1px solid ${error != null ? "var(--color-danger)" : "var(--neutral-rule-control)"}`,
           borderRadius: "var(--radius-md)",
           fontSize: "var(--font-size-body)",
-          color: "var(--color-dark-text)",
+          color: "var(--neutral-ink)",
           backgroundColor: disabled
-            ? "var(--color-hover-bg)"
-            : "var(--color-white)",
+            ? "var(--neutral-disabled-bg)"
+            : "var(--neutral-page)",
           cursor: disabled ? "not-allowed" : "pointer",
           appearance: "none",
-          backgroundImage:
-            "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23003584' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E\")",
+          backgroundImage: "var(--icon-select-chevron)",
           backgroundRepeat: "no-repeat",
           backgroundPosition: "right var(--space-3) center",
+          backgroundSize: "12px 12px",
           paddingRight: "var(--space-8)",
           width: "100%",
           ...style,

@@ -107,18 +107,10 @@ export function ResizeHandle({
       role="separator"
       aria-orientation="vertical"
       aria-label="Resize sidebar"
-      title="Drag to resize · double-click to reset"
+      title="Drag to resize, double-click to reset"
       onPointerDown={onPointerDown}
       onDoubleClick={onDoubleClick}
-      style={{
-        position: "absolute",
-        top: 0,
-        right: -3,
-        bottom: 0,
-        width: 6,
-        cursor: "col-resize",
-        zIndex: 1,
-      }}
+      className="nd-resize-handle"
     />
   );
 }

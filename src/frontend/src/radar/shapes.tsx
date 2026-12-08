@@ -61,8 +61,8 @@ export function renderEntryShape(
         cy={cy}
         r={r}
         fill={fill}
-        stroke="white"
-        strokeWidth={1.5}
+        stroke="var(--data-radar-surface)"
+        strokeWidth={1.25}
       />
     );
   }
@@ -72,7 +72,7 @@ export function renderEntryShape(
       <polygon
         points={starPolygonPoints(r * 1.35)}
         fill={fill}
-        stroke="white"
+        stroke="var(--data-radar-surface)"
         strokeWidth={1}
         transform={`translate(${cx},${cy})`}
       />
@@ -88,7 +88,7 @@ export function renderEntryShape(
     <polygon
       points={arrowPolygonPoints(r * 1.25)}
       fill={fill}
-      stroke="white"
+      stroke="var(--data-radar-surface)"
       strokeWidth={1}
       transform={`translate(${cx},${cy}) rotate(${angleDeg})`}
     />

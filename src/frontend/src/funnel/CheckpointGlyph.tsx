@@ -25,8 +25,8 @@ export function CheckpointDiamond({
         <polygon
           className={className}
           points={pts(1)}
-          fill="var(--color-brand-dark-blue)"
-          stroke="var(--color-brand-dark-blue)"
+          fill="var(--data-checkpoint-authority)"
+          stroke="var(--data-checkpoint-authority)"
           strokeWidth={2}
         />
       );
@@ -35,8 +35,8 @@ export function CheckpointDiamond({
         <polygon
           className={className}
           points={pts(1)}
-          fill="var(--color-white)"
-          stroke="var(--color-brand-bright-blue)"
+          fill="var(--neutral-page)"
+          stroke="var(--data-checkpoint-team)"
           strokeWidth={3}
         />
       );
@@ -45,8 +45,8 @@ export function CheckpointDiamond({
         <polygon
           className={className}
           points={pts(1)}
-          fill="var(--color-white)"
-          stroke="var(--color-brand-green)"
+          fill="var(--neutral-page)"
+          stroke="var(--data-checkpoint-auto)"
           strokeWidth={2.5}
           strokeDasharray="4 3"
         />
@@ -57,14 +57,14 @@ export function CheckpointDiamond({
           <polygon
             className={className}
             points={pts(1)}
-            fill="var(--color-white)"
-            stroke="var(--color-brand-orange)"
+            fill="var(--neutral-page)"
+            stroke="var(--data-checkpoint-objection)"
             strokeWidth={2.5}
           />
           <polygon
             points={pts(0.5)}
             fill="none"
-            stroke="var(--color-brand-orange)"
+            stroke="var(--data-checkpoint-objection)"
             strokeWidth={1.5}
           />
         </>

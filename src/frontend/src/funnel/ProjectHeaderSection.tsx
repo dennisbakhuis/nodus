@@ -3,7 +3,6 @@ import { Button } from "../shared/Button";
 import { Input } from "../shared/Input";
 import { Select } from "../shared/Select";
 import { Chip } from "./Chip";
-import { PhaseChip } from "./PhaseChip";
 import {
   ErrorNote,
   formatDate,
@@ -29,28 +28,11 @@ import styles from "./ProjectPage.module.css";
 
 type DialogKind = "hold" | "resume" | "stop" | "reopen" | "archive" | "phase";
 
-/**
- * Initials of a full name, for a person chip.
- *
- * @param name - The person's name.
- */
-export function initialsOf(name: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  const first = words[0]?.charAt(0) ?? "";
-  const last = words.length > 1 ? (words.at(-1)?.charAt(0) ?? "") : "";
-  return `${first}${last}`.toUpperCase() || "?";
-}
-
-function PersonChip({ role, name }: { role: string; name: string }) {
+function PersonFact({ role, name }: { role: string; name: string }) {
   return (
-    <li className={styles.person}>
-      <span className={styles.initials} aria-hidden="true">
-        {initialsOf(name)}
-      </span>
-      <span className={styles.personText}>
-        <span className={styles.personRole}>{role}</span>
-        <span>{name}</span>
-      </span>
+    <li className={styles.fact}>
+      <span className={styles.factLabel}>{role}</span>
+      <span className={styles.factValue}>{name}</span>
     </li>
   );
 }
@@ -199,7 +181,7 @@ function DetailsForm({
   );
 }
 
-/** Identifier, title, status, phase, people, check state and the actions menu. */
+/** Document head: identifier, title, one line of facts and the actions menu. */
 export function ProjectHeaderSection({ detail, apply }: SectionProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [dialog, setDialog] = useState<DialogKind | null>(null);
@@ -260,7 +242,7 @@ export function ProjectHeaderSection({ detail, apply }: SectionProps) {
           {canEdit && (
             <Button
               size="sm"
-              variant="secondary"
+              variant="ghost"
               disabled={busy}
               onClick={() => void run(() => apply(markProjectReviewed(id)))}
             >
@@ -276,7 +258,8 @@ export function ProjectHeaderSection({ detail, apply }: SectionProps) {
                 aria-expanded={menuOpen}
                 onClick={() => setMenuOpen((o) => !o)}
               >
-                Actions ▾
+                Actions
+                <span className={styles.caret} aria-hidden="true" />
               </Button>
               {menuOpen && (
                 <div role="menu" className={styles.menuList}>
@@ -301,17 +284,63 @@ export function ProjectHeaderSection({ detail, apply }: SectionProps) {
         </div>
       </div>
 
+      <div className={styles.facts}>
+        <div className={styles.fact}>
+          <span className={styles.factLabel}>Status</span>
+          <span className={styles.factValue}>
+            <ProjectStatusChip status={detail.status} />
+            {archived && <Chip tone="neutral">Archived</Chip>}
+          </span>
+        </div>
+        <div className={styles.fact}>
+          <span className={styles.factLabel}>
+            Phase {detail.phase_index + 1} of {total}
+          </span>
+          <span className={styles.factValue}>{detail.phase_label}</span>
+        </div>
+        <ul className={styles.people} aria-label="People">
+          {owner && <PersonFact role="Owner" name={owner.name} />}
+          {detail.business_owner && (
+            <PersonFact
+              role="Business owner"
+              name={detail.business_owner.name}
+            />
+          )}
+          {detail.maintainer && (
+            <PersonFact role="Maintainer" name={detail.maintainer.name} />
+          )}
+        </ul>
+        {detail.division && (
+          <div className={styles.fact}>
+            <span className={styles.factLabel}>Division</span>
+            <span className={styles.factValue}>{detail.division}</span>
+          </div>
+        )}
+        <div className={styles.fact}>
+          <span className={styles.factLabel}>Last checked</span>
+          <span className={styles.factValue}>
+            {detail.last_reviewed_at
+              ? formatDate(detail.last_reviewed_at)
+              : "Not yet"}
+            {detail.is_stale && (
+              <Chip tone="warning">Not checked recently</Chip>
+            )}
+          </span>
+        </div>
+        {canEdit && !editingDetails && (
+          <div className={styles.factsAction}>
+            <Button
+              size="xs"
+              variant="ghost"
+              onClick={() => setEditingDetails(true)}
+            >
+              {missingDetails ? "Add details" : "Edit details"}
+            </Button>
+          </div>
+        )}
+      </div>
+
       <div className={styles.headerChips}>
-        <ProjectStatusChip status={detail.status} />
-        {archived && <Chip tone="neutral">Archived</Chip>}
-        <PhaseChip
-          index={detail.phase_index}
-          label={detail.phase_label}
-          total={total}
-        />
-        <span className={styles.position}>
-          Phase {detail.phase_index + 1} of {total}
-        </span>
         {detail.track_label && (
           <Chip tone="info">Track: {detail.track_label}</Chip>
         )}
@@ -324,42 +353,6 @@ export function ProjectHeaderSection({ detail, apply }: SectionProps) {
           <Chip tone={detail.status === "stopped" ? "danger" : "success"}>
             {detail.end_state_label}
           </Chip>
-        )}
-      </div>
-
-      <div className={styles.peopleRow}>
-        <ul className={styles.people} aria-label="People">
-          {owner && <PersonChip role="Owner" name={owner.name} />}
-          {detail.business_owner && (
-            <PersonChip
-              role="Business owner"
-              name={detail.business_owner.name}
-            />
-          )}
-          {detail.maintainer && (
-            <PersonChip role="Maintainer" name={detail.maintainer.name} />
-          )}
-        </ul>
-        {detail.division && (
-          <span className={styles.fact}>
-            <span className={styles.factLabel}>Division</span> {detail.division}
-          </span>
-        )}
-        <span className={styles.fact}>
-          <span className={styles.factLabel}>Last checked:</span>{" "}
-          {detail.last_reviewed_at
-            ? formatDate(detail.last_reviewed_at)
-            : "not yet"}
-        </span>
-        {detail.is_stale && <Chip tone="warning">Not checked recently</Chip>}
-        {canEdit && !editingDetails && (
-          <Button
-            size="xs"
-            variant="ghost"
-            onClick={() => setEditingDetails(true)}
-          >
-            {missingDetails ? "+ Add details" : "Edit details"}
-          </Button>
         )}
       </div>
       {editingDetails && (

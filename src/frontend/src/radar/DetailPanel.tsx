@@ -217,9 +217,9 @@ export function DetailPanel({
     right: 0,
     width: "clamp(320px, 420px, 520px)",
     height: "calc(100vh - 76px)",
-    background: "var(--color-white)",
-    border: "1px solid var(--color-white)",
-    boxShadow: "var(--shadow-lg)",
+    background: "var(--neutral-page)",
+    borderLeft: "1px solid var(--neutral-hairline)",
+    boxShadow: entry ? "var(--shadow-float)" : "none",
     zIndex: 200,
     display: "flex",
     flexDirection: "column",
@@ -231,7 +231,7 @@ export function DetailPanel({
   const overlayStyle: React.CSSProperties = {
     position: "fixed",
     inset: 0,
-    background: "rgba(0,0,0,0.35)",
+    background: "var(--neutral-scrim)",
     zIndex: 199,
     opacity: entry ? 1 : 0,
     pointerEvents: entry ? "auto" : "none",
@@ -265,15 +265,12 @@ export function DetailPanel({
               <span
                 style={{
                   background:
-                    RING_BADGE_COLORS[ring.name] ?? "var(--color-dark-blue)",
+                    RING_BADGE_COLORS[ring.name] ?? "var(--neutral-ink-muted)",
                   color: "white",
                   fontSize: "11px",
                   padding: "3px 10px",
-                  borderRadius: "10px",
-                  fontWeight: "var(--font-weight-bold)",
-                  letterSpacing: "0.02em",
-                  textTransform: "uppercase",
-                  boxShadow: "0 2px 6px rgba(0,0,0,0.35)",
+                  borderRadius: "var(--radius-sm)",
+                  fontWeight: "var(--font-weight-semibold)",
                 }}
               >
                 {ring.name}
@@ -392,23 +389,22 @@ export function DetailPanel({
 
         <div
           style={{
-            background:
-              "linear-gradient(135deg, var(--color-brand-dark-blue) 0%, color-mix(in srgb, var(--color-brand-dark-blue) 65%, var(--color-brand-bright-blue)) 100%)",
-            color: "var(--color-white)",
-            padding: "var(--space-4) var(--space-5)",
+            background: "var(--neutral-page)",
+            color: "var(--neutral-ink)",
+            padding: "var(--space-5) var(--space-5) var(--space-4)",
             flexShrink: 0,
-            borderBottom: "3px solid rgba(255,255,255,0.15)",
+            borderBottom: "1px solid var(--neutral-hairline)",
           }}
         >
           <h2
             style={{
               margin: 0,
               marginBottom: "var(--space-2)",
-              fontSize: "1.4rem",
-              fontWeight: "var(--font-weight-bold)",
+              fontSize: "var(--font-size-xl)",
+              fontWeight: "var(--font-weight-semibold)",
               lineHeight: 1.25,
               letterSpacing: "-0.01em",
-              color: "#ffffff",
+              color: "var(--neutral-ink)",
             }}
           >
             {entry?.canonical_name ?? ""}
@@ -430,10 +426,9 @@ export function DetailPanel({
                     style={{
                       background: theme.chipBg,
                       color: theme.chipText,
-                      fontSize: "11px",
-                      padding: "3px 10px",
-                      borderRadius: "10px",
-                      border: `1px solid ${theme.sliceStroke}`,
+                      fontSize: "var(--font-size-xs)",
+                      padding: "2px 8px",
+                      borderRadius: "var(--radius-sm)",
                       fontWeight: "var(--font-weight-medium)",
                     }}
                   >
@@ -444,11 +439,10 @@ export function DetailPanel({
             {entry?.movement && entry.movement !== "unchanged" && (
               <span
                 style={{
-                  background: "rgba(255,255,255,0.85)",
-                  fontSize: "11px",
-                  padding: "3px 10px",
-                  borderRadius: "10px",
-                  border: "1px solid rgba(255,255,255,0.4)",
+                  background: "var(--neutral-tint)",
+                  fontSize: "var(--font-size-xs)",
+                  padding: "2px 8px",
+                  borderRadius: "var(--radius-sm)",
                   display: "inline-flex",
                   alignItems: "center",
                   gap: 6,
@@ -480,12 +474,11 @@ export function DetailPanel({
                 const shown = visible.slice(0, ALIAS_CAP);
                 const overflow = visible.length - shown.length;
                 const chipStyle = {
-                  fontSize: "12px",
-                  padding: "3px 10px",
-                  borderRadius: "10px",
-                  background: "rgba(255,255,255,0.16)",
-                  color: "rgba(255,255,255,0.92)",
-                  border: "1px solid rgba(255,255,255,0.24)",
+                  fontSize: "var(--font-size-xs)",
+                  padding: "2px 8px",
+                  borderRadius: "var(--radius-sm)",
+                  background: "var(--neutral-tint)",
+                  color: "var(--color-neutral-text)",
                 } as const;
                 return (
                   <>

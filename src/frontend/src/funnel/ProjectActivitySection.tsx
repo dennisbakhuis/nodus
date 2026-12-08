@@ -14,7 +14,7 @@ export function ProjectActivitySection({ activity, decisions }: Props) {
   const rest = events.filter((e) => !isFolded(e, decisions));
   return (
     <SectionCard id="project-activity" title="Activity">
-      <details>
+      <details className={styles.disclosure}>
         <summary>All activity</summary>
         {busy && events.length === 0 && (
           <p className={styles.note}>Loading activity…</p>

@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { Icon } from "../shared/Icon";
 import { useParams, useSearchParams } from "react-router-dom";
 import { fetchCurrentRadar, fetchRelations } from "./api";
 import { fetchHistoricalRadar } from "../api/radar-snapshot";
@@ -83,18 +84,17 @@ function ShowSidebarTab({ onClick }: { onClick: () => void }) {
         flexShrink: 0,
         width: 28,
         border: "none",
-        borderRight: "1px solid var(--color-ring-boundary)",
+        borderRight: "var(--rule)",
         background: "var(--color-white)",
         cursor: "pointer",
-        color: "var(--color-muted-text)",
-        fontSize: "var(--font-size-lg)",
+        color: "var(--neutral-ink-muted)",
         display: "flex",
         alignItems: "flex-start",
         justifyContent: "center",
-        paddingTop: "var(--space-2)",
+        paddingTop: "var(--space-5)",
       }}
     >
-      »
+      <Icon name="chevron-right" size={14} />
     </button>
   );
 }

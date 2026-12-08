@@ -25,6 +25,7 @@ import {
   useContext,
   useState,
 } from "react";
+import { Button } from "./Button";
 import { Modal } from "./Modal";
 
 type ConfirmOptions = {
@@ -73,60 +74,29 @@ export function ConfirmProvider({ children }: Props) {
         <Modal open={true} onClose={() => close(false)} title={pending.title}>
           <div
             style={{
-              fontSize: "var(--font-size-body)",
-              color: "var(--color-dark-text)",
-              lineHeight: 1.5,
+              fontSize: "var(--type-body)",
+              color: "var(--neutral-ink)",
+              lineHeight: "var(--line-height-body)",
             }}
           >
             {pending.body}
           </div>
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "flex-end",
-              gap: "var(--space-3)",
-              marginTop: "var(--space-6)",
-            }}
-          >
-            <button
+          <div className="nd-dialog__actions">
+            <Button
               type="button"
+              variant="secondary"
               onClick={() => close(false)}
-              style={{
-                padding: "var(--space-2) var(--space-4)",
-                borderRadius: "var(--radius-md)",
-                border: "1px solid var(--color-border)",
-                background: "var(--color-white)",
-                color: "var(--color-dark-text)",
-                fontFamily: "var(--font-family)",
-                fontSize: "var(--font-size-body)",
-                cursor: "pointer",
-              }}
             >
               {pending.cancelLabel ?? "Cancel"}
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant={pending.danger ? "danger" : "primary"}
               onClick={() => close(true)}
               autoFocus
-              style={{
-                padding: "var(--space-2) var(--space-4)",
-                borderRadius: "var(--radius-md)",
-                border: "1px solid",
-                borderColor: pending.danger
-                  ? "var(--color-danger)"
-                  : "var(--color-brand-dark-blue)",
-                background: pending.danger
-                  ? "var(--color-danger)"
-                  : "var(--color-brand-dark-blue)",
-                color: "var(--color-white)",
-                fontFamily: "var(--font-family)",
-                fontSize: "var(--font-size-body)",
-                fontWeight: "var(--font-weight-medium)",
-                cursor: "pointer",
-              }}
             >
               {pending.confirmLabel ?? (pending.danger ? "Delete" : "Confirm")}
-            </button>
+            </Button>
           </div>
         </Modal>
       )}

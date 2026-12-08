@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Icon } from "./Icon";
 import { NodusFooterLink } from "./NodusFooterLink";
 import { ResizeHandle, useResizableWidth } from "./useResizableWidth";
 
@@ -38,8 +39,8 @@ export function SidebarShell({
         flexShrink: 0,
         display: "flex",
         flexDirection: "column",
-        background: "var(--color-white)",
-        borderRight: "1px solid var(--color-ring-boundary)",
+        background: "var(--neutral-page)",
+        borderRight: "var(--rule)",
         // visible (not hidden) so the floating collapse bubble can straddle the
         // right border; the inner scroll container handles its own overflow.
         overflow: "visible",
@@ -53,28 +54,20 @@ export function SidebarShell({
           onClick={onCollapse}
           aria-label="Hide sidebar"
           title="Hide sidebar"
+          className="nd-icon-btn"
           style={{
             position: "absolute",
-            top: "var(--space-3)",
+            top: 18,
             right: -12,
             width: 24,
             height: 24,
-            borderRadius: "50%",
-            background: "var(--color-white)",
-            border: "1px solid var(--color-ring-boundary)",
-            color: "var(--color-muted-text)",
-            cursor: "pointer",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            fontSize: "var(--font-size-sm)",
-            lineHeight: 1,
-            padding: 0,
+            borderRadius: "var(--radius-round)",
+            borderColor: "var(--neutral-hairline)",
+            color: "var(--neutral-ink-muted)",
             zIndex: 2,
-            boxShadow: "var(--shadow-sm)",
           }}
         >
-          «
+          <Icon name="chevron-left" size={12} />
         </button>
       )}
       <div
@@ -84,8 +77,8 @@ export function SidebarShell({
           overflowY: "auto",
           display: "flex",
           flexDirection: "column",
-          gap: "var(--space-3)",
-          padding: "var(--space-3) var(--space-3)",
+          gap: "var(--space-1)",
+          padding: "var(--space-4)",
         }}
       >
         {children}
@@ -106,16 +99,15 @@ export function FiltersHeader({ onReset }: { onReset?: () => void }) {
         alignItems: "center",
         justifyContent: "space-between",
         gap: "var(--space-2)",
-        minHeight: 18,
+        minHeight: 22,
+        marginBottom: "var(--space-2)",
       }}
     >
       <span
         style={{
-          fontSize: "13px",
-          fontWeight: "var(--font-weight-bold)",
-          color: "var(--color-dark-text)",
-          textTransform: "uppercase",
-          letterSpacing: "0.06em",
+          fontSize: "var(--font-size-body)",
+          fontWeight: "var(--font-weight-semibold)",
+          color: "var(--neutral-ink)",
         }}
       >
         Filters
@@ -154,16 +146,8 @@ export function SectionHeader({
           <button
             onClick={rightAction.onClick}
             type="button"
-            style={{
-              background: "transparent",
-              border: "1px solid var(--color-ring-boundary)",
-              borderRadius: 4,
-              padding: "1px 6px",
-              fontSize: 10,
-              color: "var(--color-muted-text)",
-              cursor: "pointer",
-              fontFamily: "var(--font-family)",
-            }}
+            className="nd-action"
+            style={{ fontSize: "var(--font-size-xs)" }}
           >
             {rightAction.label}
           </button>
@@ -187,39 +171,23 @@ export function ResetButton({
       onClick={onClick}
       aria-label={ariaLabel}
       title={ariaLabel}
-      style={{
-        background: "var(--color-white)",
-        border: "1px solid var(--color-ring-boundary)",
-        borderRadius: "6px",
-        width: 18,
-        height: 18,
-        padding: 0,
-        display: "inline-flex",
-        alignItems: "center",
-        justifyContent: "center",
-        fontSize: "11px",
-        lineHeight: 1,
-        color: "var(--color-muted-text)",
-        cursor: "pointer",
-        fontFamily: "var(--font-family)",
-        flexShrink: 0,
-      }}
+      className="nd-icon-btn nd-icon-btn--bare"
+      style={{ width: 22, height: 22 }}
     >
-      ↺
+      <Icon name="reset" size={13} />
     </button>
   );
 }
 
-/** Uppercase caption for a sidebar section. */
+/** Caption for a sidebar section. */
 export function SectionLabel({ children }: { children: ReactNode }) {
   return (
     <span
       style={{
-        fontSize: "10px",
-        fontWeight: "var(--font-weight-bold)",
-        color: "var(--color-muted-text)",
-        textTransform: "uppercase",
-        letterSpacing: "0.05em",
+        fontSize: "var(--type-label)",
+        fontWeight: "var(--font-weight-semibold)",
+        color: "var(--neutral-ink)",
+        lineHeight: "20px",
       }}
     >
       {children}
@@ -234,8 +202,9 @@ export function Hr() {
       aria-hidden="true"
       style={{
         height: 1,
-        background: "var(--color-ring-boundary)",
+        background: "var(--color-rule)",
         flexShrink: 0,
+        margin: "14px 0 10px",
       }}
     />
   );

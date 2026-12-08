@@ -27,6 +27,8 @@
   },
   "dependencies": {
     "@dagrejs/dagre": "^3.1.4",
+    "@fontsource-variable/source-sans-3": "^5.3.2",
+    "@fontsource/barlow": "^5.3.1",
     "@xyflow/react": "^13.0.3",
     "d3": "^7.9.0",
     "jspdf": "^4.2.1",

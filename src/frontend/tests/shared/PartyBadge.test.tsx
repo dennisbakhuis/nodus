@@ -2,6 +2,10 @@ import { render, screen } from "@testing-library/react";
 import { describe, it, expect } from "vitest";
 import { PartyBadge } from "../../src/shared/PartyBadge";
 
+function markTint(badge: HTMLElement): string {
+  return (badge.firstElementChild as HTMLElement).style.backgroundColor;
+}
+
 describe("PartyBadge", () => {
   it("renders the party name", () => {
     render(<PartyBadge name="Peer Co" slug="peer-co" />);
@@ -19,25 +23,25 @@ describe("PartyBadge", () => {
 
   it("assigns different tints to different slugs", () => {
     const { rerender } = render(<PartyBadge name="A" slug="aaa" />);
-    const a = screen.getByLabelText("Party: A").style.backgroundColor;
+    const a = markTint(screen.getByLabelText("Party: A"));
     rerender(<PartyBadge name="B" slug="zzz" />);
-    const b = screen.getByLabelText("Party: B").style.backgroundColor;
+    const b = markTint(screen.getByLabelText("Party: B"));
     expect(a).not.toEqual(b);
   });
 
   it("assigns the same tint deterministically for the same slug", () => {
     const { unmount } = render(<PartyBadge name="X" slug="peer-co" />);
-    const first = screen.getByLabelText("Party: X").style.backgroundColor;
+    const first = markTint(screen.getByLabelText("Party: X"));
     unmount();
     render(<PartyBadge name="X" slug="peer-co" />);
-    const second = screen.getByLabelText("Party: X").style.backgroundColor;
+    const second = markTint(screen.getByLabelText("Party: X"));
     expect(second).toEqual(first);
   });
 
-  it("uses smaller padding when size=sm", () => {
+  it("uses smaller text when size=sm", () => {
     render(<PartyBadge name="S" slug="s" size="sm" />);
-    expect(screen.getByLabelText("Party: S").style.padding).toBe(
-      "1px var(--space-2)",
+    expect(screen.getByLabelText("Party: S").style.fontSize).toBe(
+      "var(--font-size-xs)",
     );
   });
 });

@@ -1,4 +1,5 @@
 import { type ReactNode, type CSSProperties } from "react";
+import { Icon } from "./Icon";
 
 export type ChipVariant = "tag" | "filter";
 
@@ -32,24 +33,12 @@ const TAG_STYLE: CSSProperties = {
   alignItems: "center",
   gap: "var(--space-1)",
   padding: "var(--space-1) var(--space-3)",
-  borderRadius: "var(--radius-full)",
+  borderRadius: "var(--radius-md)",
   fontSize: "var(--font-size-sm)",
   fontWeight: "var(--font-weight-medium)",
-  border: "1px solid var(--color-border-strong)",
+  border: "1px solid var(--neutral-control-border)",
   userSelect: "none",
   whiteSpace: "nowrap",
-};
-
-const FILTER_STYLE: CSSProperties = {
-  display: "inline-flex",
-  alignItems: "center",
-  border: "none",
-  borderRadius: "12px",
-  padding: "3px 10px",
-  fontSize: "11px",
-  fontFamily: "var(--font-family)",
-  whiteSpace: "nowrap",
-  cursor: "pointer",
 };
 
 export function Chip({
@@ -65,35 +54,29 @@ export function Chip({
   inactiveText,
 }: Props) {
   const isInteractive = onClick != null || onRemove != null;
-  const transition =
-    "background-color var(--transition-fast), color var(--transition-fast)";
-
   if (variant === "filter") {
     // Filter variant renders as a real <button> for native focus handling.
     return (
       <button
         type="button"
+        className="nd-option"
         onClick={!disabled ? onClick : undefined}
         aria-pressed={onClick != null ? active : undefined}
         aria-label={ariaLabel}
         disabled={disabled}
-        style={{
-          ...FILTER_STYLE,
-          fontWeight: active
-            ? "var(--font-weight-medium)"
-            : "var(--font-weight-regular)",
-          background: active
-            ? "var(--color-active-filter)"
-            : (inactiveBg ?? "var(--color-page-background)"),
-          color: active
-            ? "var(--color-white)"
-            : (inactiveText ?? "var(--color-dark-text)"),
-          transition,
-          opacity: disabled ? 0.5 : 1,
-          cursor: disabled ? "not-allowed" : "pointer",
-          ...style,
-        }}
+        style={style}
       >
+        <span
+          aria-hidden="true"
+          className="nd-option__box"
+          style={
+            !active && inactiveText
+              ? { borderColor: inactiveText, background: inactiveBg }
+              : undefined
+          }
+        >
+          <Icon name="check" size={11} style={{ strokeWidth: 2.25 }} />
+        </span>
         {children}
       </button>
     );
@@ -119,16 +102,15 @@ export function Chip({
       style={{
         ...TAG_STYLE,
         backgroundColor: active
-          ? "var(--color-brand-dark-blue)"
-          : "var(--color-white)",
-        color: active ? "var(--color-white)" : "var(--color-dark-text)",
+          ? "var(--brand-primary)"
+          : "var(--neutral-page)",
+        color: active ? "var(--brand-on-primary)" : "var(--neutral-ink)",
         cursor: disabled
           ? "not-allowed"
           : isInteractive
             ? "pointer"
             : "default",
         opacity: disabled ? 0.5 : 1,
-        transition,
         ...style,
       }}
     >
@@ -151,12 +133,11 @@ export function Chip({
             justifyContent: "center",
             padding: 0,
             marginLeft: "2px",
-            fontSize: "var(--font-size-sm)",
             lineHeight: 1,
             color: "inherit",
           }}
         >
-          ✕
+          <Icon name="close" size={12} />
         </button>
       )}
     </span>

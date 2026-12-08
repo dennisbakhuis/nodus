@@ -12,13 +12,17 @@ export const RELATION_STROKES: Record<
   RelationCategory,
   { color: string; dash?: string; label: string }
 > = {
-  drives: { color: "var(--color-brand-dark-blue)", label: "drives" },
-  relates_to: { color: "var(--color-brand-orange)", label: "relates to" },
-  hinders: { color: "#c0392b", dash: "5,3", label: "hinders" },
+  drives: { color: "var(--data-relation-drives)", label: "drives" },
+  relates_to: { color: "var(--data-relation-relates)", label: "relates to" },
+  hinders: {
+    color: "var(--data-relation-hinders)",
+    dash: "5,3",
+    label: "hinders",
+  },
 };
 
 /** Used when a dot has no value for the active color encoding. */
-export const NO_VALUE_COLOR = "var(--color-ring-boundary, #cbd5e1)";
+export const NO_VALUE_COLOR = "var(--data-radar-line, #cbd5e1)";
 
 /**
  * Ring → dot fill color. Methodology names are the canonical keys; legacy

@@ -1,49 +1,93 @@
 .how {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--color-info-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-info-bg);
   font-family: var(--font-family);
   font-size: var(--font-size-sm);
-  color: var(--color-dark-text);
+  color: var(--neutral-ink);
+  border-bottom: var(--rule);
+}
+
+.howDetails > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-md);
+  cursor: pointer;
+  list-style: none;
+  font-size: var(--font-size-body);
+  color: var(--brand-link);
+}
+
+.howDetails > summary::-webkit-details-marker {
+  display: none;
+}
+
+.howDetails > summary::before {
+  content: "";
+  flex: none;
+  width: 12px;
+  height: 12px;
+  background: var(--neutral-ink-muted);
+  -webkit-mask: var(--icon-chevron-right) center / 12px 12px no-repeat;
+  mask: var(--icon-chevron-right) center / 12px 12px no-repeat;
+  transition: transform var(--transition-fast);
+}
+
+.howDetails[open] > summary::before {
+  transform: rotate(90deg);
+}
+
+.howDetails > summary:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.howDetails > summary:focus-visible {
+  outline: 2px solid var(--brand-link);
+  outline-offset: 2px;
+}
+
+.howBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-1) 0 var(--space-4) 20px;
 }
 
 .howHead {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-5);
 }
 
 .howLink {
-  color: var(--color-brand-dark-blue);
+  color: var(--brand-link);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .howHide {
-  margin-left: auto;
-  padding: var(--space-1) var(--space-2);
+  padding: 0;
   border: none;
-  border-radius: var(--radius-md);
   background: none;
-  color: var(--color-brand-dark-blue);
+  color: var(--neutral-ink-muted);
   font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
   cursor: pointer;
 }
 
 .howHide:hover {
-  background: var(--color-hover-bg);
+  color: var(--brand-link);
 }
 
 .howList {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-  gap: var(--space-2) var(--space-4);
+  gap: var(--space-3) var(--space-6);
   list-style: none;
   margin: 0;
   padding: 0;
+  max-width: 1040px;
 }
 
 .howItem {
@@ -72,26 +116,24 @@
   width: 16px;
   height: 16px;
   box-sizing: border-box;
+  border-radius: var(--radius-sm);
   font-size: 10px;
-  font-weight: var(--font-weight-bold);
+  font-weight: var(--font-weight-semibold);
 }
 
 .iconPhase {
-  border-radius: var(--radius-full);
-  background: var(--color-brand-dark-blue);
-  color: var(--color-white);
+  background: var(--brand-primary);
+  color: var(--brand-on-primary);
 }
 
 .iconStep {
-  border: 1.5px solid var(--color-brand-dark-blue);
-  border-radius: 3px;
-  background: var(--color-white);
-  color: var(--color-brand-dark-blue);
+  border: 1px solid var(--neutral-ink);
+  background: var(--neutral-page);
+  color: var(--neutral-ink);
 }
 
 .iconDecision {
-  border: 1.5px solid var(--color-success);
-  border-radius: var(--radius-full);
-  background: var(--color-success-bg);
+  border: 1px solid var(--color-success);
+  background: var(--neutral-page);
   color: var(--color-success-text);
 }
