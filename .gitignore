@@ -126,3 +126,8 @@ playwright/.cache/
 
 # Dev server PIDs/logs from `make run`
 .run/
+
+# ---------- Exported radar data ----------
+# Backups and technology shares hold real radar data; keep downloads out of git.
+*-technology-share.json
+nodus-backup-*

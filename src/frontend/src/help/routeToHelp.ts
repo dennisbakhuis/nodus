@@ -100,9 +100,14 @@ const routes: Route[] = [
     title: "Backup and restore",
   },
   {
+    match: /^\/manage\/import-technologies/,
+    slug: "manage-import-technologies",
+    title: "Import technologies",
+  },
+  {
     match: /^\/manage\/import/,
     slug: "manage-import",
-    title: "Import references",
+    title: "Import peer references",
   },
   { match: /^\/manage\/api/, slug: "manage-api", title: "API" },
   { match: /^\/manage\/help/, slug: "manage-help", title: "Help pages" },

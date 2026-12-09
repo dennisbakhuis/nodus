@@ -1,4 +1,4 @@
-# Import References
+# Import Peer References
 
 Bring in **peer references**, how other organisations classify the same
 technologies, from a JSON export (the `nodus-peer-reference` format produced by

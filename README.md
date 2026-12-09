@@ -68,6 +68,7 @@ Off by default, and invisible to public readers. See [`docs/funnel.md`](docs/fun
 ### Import & export
 - **Backup / restore** — full DB + media as a single zip (optional AES-256-GCM envelope)
 - **Peer-reference import** — paste another Nodus instance's exported JSON and merge selectively
+- **Technology share** — export selected technologies and content (description, placement, maturity, images, optionally scores) without people, projects or notes, and import them selectively as technologies on another Nodus instance; in the web app and over the API ([docs](docs/technology-share.md))
 - **Deliverables** — radar snapshot JSON per cycle, plus per-row CSV / XLSX with curated columns
 - **PDF / SVG export** — print-ready radar with optional cycle label and watermark
 
@@ -114,7 +115,7 @@ See [`docs/methodology.md`](docs/methodology.md) for the underlying tech-radar m
 ## Setup
 
 ### Prerequisites
-- **Python 3.14** (not 3.15 yet: a dependency has no 3.15 build, so set `UV_PYTHON=3.14`) with [`uv`](https://github.com/astral-sh/uv) — install via `curl -LsSf https://astral.sh/uv/install.sh | sh` (or your package manager). `uv` will fetch a matching Python toolchain automatically if your system doesn't have one.
+- **Python 3.14** (pinned by `src/backend/.python-version`; 3.15 waits until its wheels catch up) with [`uv`](https://github.com/astral-sh/uv) — install via `curl -LsSf https://astral.sh/uv/install.sh | sh` (or your package manager). `uv` will fetch a matching Python toolchain automatically if your system doesn't have one.
 - **Node.js 20+** and **npm 9+** — install via [nvm](https://github.com/nvm-sh/nvm), [fnm](https://github.com/Schniz/fnm), or [nodejs.org](https://nodejs.org/)
 - **GNU Make** — preinstalled on macOS / most Linux distros; on Windows use WSL or `choco install make`
 - **pre-commit** (optional but recommended) — `uv tool install pre-commit`, then `pre-commit install` after cloning

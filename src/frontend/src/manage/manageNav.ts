@@ -54,8 +54,14 @@ export const MANAGE_NAV: ManageNavItem[] = [
   },
   {
     to: "/manage/import",
-    label: "Import references",
+    label: "Import peer references",
     role: "writer",
+    group: "radar",
+  },
+  {
+    to: "/manage/import-technologies",
+    label: "Import technologies",
+    role: "admin",
     group: "radar",
   },
   { to: "/manage/help", label: "Help pages", role: "admin", group: "system" },

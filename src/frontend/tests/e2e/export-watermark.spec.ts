@@ -130,7 +130,9 @@ test.describe("Export watermark", () => {
     // sit inside the same group, otherwise it renders at raw viewBox
     // coords and ends up 15 px below the ring labels on screen.
     const watermarkIdx = svgText.indexOf('<g data-watermark="nodus"');
-    const transformedRootMatch = /<g\s+style="[^"]*transform:\s*translate/.exec(
+    // The export rewrites the live CSS transform into a transform attribute,
+    // so that renderers which ignore CSS transforms draw the same picture.
+    const transformedRootMatch = /<g\s[^>]*\stransform="translate\(/.exec(
       svgText,
     );
     expect(transformedRootMatch).not.toBeNull();

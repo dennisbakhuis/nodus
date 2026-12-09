@@ -77,6 +77,8 @@ changed since the previous cycle. Movement can also drive a dot's colour or shap
 - **Collapse** the sidebar with the **«** handle on its edge; the **»** tab
   reopens it.
 - **Export** (top bar) saves the current radar as **SVG**, **PNG**, or **PDF**.
+  The data export next to it includes **Technology share (JSON)**, a file
+  another Nodus instance can import as technologies; see the List help.
 
 ## Projects (when Projects is on)
 

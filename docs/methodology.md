@@ -313,7 +313,7 @@ One artifact rarely fits all audiences:
 | Partners | Shared export + joint discussion | Common technologies, alignment opportunities | Per cycle or quarterly |
 | External (conferences, publications) | Anonymised or selective version | Organisation's perspective without sensitive detail | As appropriate |
 
-The webapp supports public and internal views through its RBAC layer (`PublicReader` sees only the public-facing radar). Use this to publish a sanitised external version without maintaining two separate datasets.
+The webapp supports public and internal views through its RBAC layer (`PublicReader` sees only the public-facing radar). Use this to publish a sanitised external version without maintaining two separate datasets. To hand technologies to a partner's own Nodus instance, use the technology share ([technology-share.md](technology-share.md)), which exports only the content you select and never people, projects or notes.
 
 ---
 

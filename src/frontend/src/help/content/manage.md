@@ -11,7 +11,9 @@ from the sidebar; the Help button updates with guidance for it.
 - **Data Visibility** _(admin)_: which roles see which fields, and who can
   reach the list and cycle history.
 - **Backup & Restore** _(admin)_: export and re-import the whole database.
-- **Import References**: bring in peer references from another instance.
+- **Import Peer References**: bring in peer references from another instance.
+- **Import Technologies** _(admin)_: add technologies shared by another
+  instance to your own radar.
 - **Settings**: branding, organisation details, and presentation mode.
 - **API**: issue API keys and read the endpoint reference.
 

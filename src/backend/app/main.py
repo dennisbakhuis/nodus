@@ -35,6 +35,7 @@ from app.routers import (
     media_router,
     movements_router,
     parties_router,
+    peer_export_router,
     peer_import_router,
     peer_references_router,
     persons_router,
@@ -43,6 +44,7 @@ from app.routers import (
     relations_router,
     segments_router,
     settings_router,
+    technology_share_router,
     topic_persons_router,
     users_router,
 )
@@ -380,6 +382,8 @@ application.include_router(topic_persons_router, prefix="/api", dependencies=_ga
 application.include_router(parties_router, prefix="/api", dependencies=_gated)
 application.include_router(peer_references_router, prefix="/api", dependencies=_gated)
 application.include_router(peer_import_router, prefix="/api", dependencies=_gated)
+application.include_router(peer_export_router, prefix="/api", dependencies=_gated)
+application.include_router(technology_share_router, prefix="/api", dependencies=_gated)
 application.include_router(segments_router, prefix="/api", dependencies=_gated)
 application.include_router(settings_router, prefix="/api", dependencies=_gated)
 application.include_router(users_router, prefix="/api", dependencies=_gated)

@@ -30,6 +30,7 @@ import { BackupPage } from "./manage/BackupPage";
 import { BrandingPage } from "./manage/BrandingPage";
 import { BrandProvider } from "./shared/BrandProvider";
 import { ImportPage } from "./manage/ImportPage";
+import { TechnologyImportPage } from "./manage/TechnologyImportPage";
 import { HelpPagesPage } from "./manage/HelpPagesPage";
 import { GuidePage } from "./guide/GuidePage";
 import { TreePage } from "./tree/TreePage";
@@ -298,6 +299,14 @@ function RoutedContent() {
             }
           />
           <Route path="import" element={<ImportPage />} />
+          <Route
+            path="import-technologies"
+            element={
+              <ProtectedRoute requireRole="admin" redirectTo="/manage/cycles">
+                <TechnologyImportPage />
+              </ProtectedRoute>
+            }
+          />
           <Route path="api" element={<ApiPage />} />
         </Route>
       </Routes>

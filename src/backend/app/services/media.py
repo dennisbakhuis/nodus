@@ -54,6 +54,32 @@ def upload_media_asset(
     ValueError
         If content_type is not whitelisted, or raw_bytes exceeds 10 MB.
     """
+    asset = build_media_asset(session, raw_bytes, content_type, original_filename, alt_text)
+    session.commit()
+    session.refresh(asset)
+    return asset
+
+
+def decode_image(raw_bytes: bytes, content_type: str) -> Image.Image:
+    """Decode uploaded bytes into an RGB image, enforcing type and size limits.
+
+    Parameters
+    ----------
+    raw_bytes : bytes
+        Raw image bytes.
+    content_type : str
+        Declared MIME type.
+
+    Returns
+    -------
+    Image.Image
+        Fully decoded RGB image.
+
+    Raises
+    ------
+    ValueError
+        If content_type is not whitelisted, or raw_bytes exceeds 10 MB.
+    """
     if content_type not in ALLOWED_CONTENT_TYPES:
         raise ValueError(
             f"content_type {content_type!r} not allowed; "
@@ -61,8 +87,45 @@ def upload_media_asset(
         )
     if len(raw_bytes) > MAX_BYTES:
         raise ValueError(f"Image exceeds maximum size of {MAX_BYTES // (1024 * 1024)} MB")
+    return Image.open(io.BytesIO(raw_bytes)).convert("RGB")
 
-    image = Image.open(io.BytesIO(raw_bytes)).convert("RGB")
+
+def build_media_asset(
+    session: Session,
+    raw_bytes: bytes,
+    content_type: str,
+    original_filename: str | None = None,
+    alt_text: str | None = None,
+) -> MediaAsset:
+    """Process an image and add the MediaAsset to the session without committing.
+
+    Same validation and encoding as ``upload_media_asset``; the row is flushed
+    so its id can be referenced, and the caller owns the transaction.
+
+    Parameters
+    ----------
+    session : Session
+        Active database session.
+    raw_bytes : bytes
+        Raw image bytes.
+    content_type : str
+        Declared MIME type.
+    original_filename : str | None
+        Filename retained for traceability.
+    alt_text : str | None
+        Accessibility text for the image.
+
+    Returns
+    -------
+    MediaAsset
+        The flushed, uncommitted MediaAsset row.
+
+    Raises
+    ------
+    ValueError
+        If content_type is not whitelisted, or raw_bytes exceeds 10 MB.
+    """
+    image = decode_image(raw_bytes, content_type)
     resized = _fit_cover_crop(image, HERO_WIDTH, HERO_HEIGHT)
 
     output = io.BytesIO()
@@ -81,8 +144,7 @@ def upload_media_asset(
         created_at=datetime.now(UTC),
     )
     session.add(asset)
-    session.commit()
-    session.refresh(asset)
+    session.flush()
     return asset
 
 

@@ -121,7 +121,7 @@ Each file is scoped to its build context — Docker reads
 The Dockerfiles pin to current stable bases:
 
 - **Python 3.14** (`python:3.14-slim-bookworm`) — matches the
-  `requires-python = ">=3.14"` in `pyproject.toml`. For local development use 3.14 too (`UV_PYTHON=3.14`): a dependency has no 3.15 build yet.
+  `requires-python = ">=3.14,<3.15"` in `pyproject.toml`. Local development uses 3.14 too, pinned by `src/backend/.python-version`: a dependency has no 3.15 build yet.
 - **Node.js 24** (Azure Linux MCR for the bundled build; alpine for the
   standalone frontend image) — current Node release line.
 - **nginx 1.27 alpine** for the standalone frontend image.

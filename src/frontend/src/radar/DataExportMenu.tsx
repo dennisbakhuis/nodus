@@ -16,6 +16,9 @@ import {
 } from "./dataExport/jsonPeerRef";
 import { PeerRefShareModal } from "./PeerRefShareModal";
 import { getSetting } from "../api/settings";
+import type { TechnologyShareEnvelope } from "../api/technology-share";
+import { TechnologyShareModal } from "./TechnologyShareModal";
+import { useAuth } from "../shared/AuthContext";
 
 type Variant = "sidebar" | "header";
 
@@ -61,8 +64,10 @@ export function DataExportMenu({
     ? `↓ Export (${exportRows.length} selected)`
     : `↓ Export (${exportRows.length})`;
 
+  const { isWriter } = useAuth();
   const [open, setOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  const [technologyShareOpen, setTechnologyShareOpen] = useState(false);
   const [privateDropPreview, setPrivateDropPreview] = useState<number | null>(
     null,
   );
@@ -130,6 +135,15 @@ export function DataExportMenu({
       "application/json;charset=utf-8",
     );
     setOpen(false);
+  }
+
+  function downloadTechnologyShare(share: TechnologyShareEnvelope) {
+    downloadText(
+      JSON.stringify(share, null, 2),
+      `nodus-radar-${data.radar.cycle || "current"}-technology-share.json`,
+      "application/json;charset=utf-8",
+    );
+    setTechnologyShareOpen(false);
   }
 
   function openShareDialog() {
@@ -214,8 +228,25 @@ export function DataExportMenu({
           >
             Peer reference share (JSON)…
           </MenuItem>
+          {isWriter && (
+            <MenuItem
+              onClick={() => {
+                setTechnologyShareOpen(true);
+                setOpen(false);
+              }}
+              hint="Import on another Nodus instance as technologies. You choose what goes in"
+            >
+              Technology share (JSON)…
+            </MenuItem>
+          )}
         </ul>
       )}
+      <TechnologyShareModal
+        open={technologyShareOpen}
+        slugs={exportRows.map((row) => row.slug)}
+        onClose={() => setTechnologyShareOpen(false)}
+        onDownload={downloadTechnologyShare}
+      />
       <PeerRefShareModal
         open={shareOpen}
         droppedPrivateCount={privateDropPreview}

@@ -9,7 +9,7 @@ Your first 30 minutes with Nodus, ordered for a working developer who has just c
 
 ## 1. Local setup (10 minutes)
 
-Prerequisites: `uv` for Python, `node` LTS for the frontend, and `make`. The backend currently needs Python 3.14, because a dependency has no 3.15 build yet. If `uv` picks a newer interpreter, set `UV_PYTHON=3.14` in your environment (fish: `set -x UV_PYTHON 3.14`).
+Prerequisites: `uv` for Python, `node` LTS for the frontend, and `make`. The backend is pinned to Python 3.14 by `src/backend/.python-version`, because a dependency has no 3.15 build yet; `uv` picks that interpreter by itself.
 
 ```bash
 # clone

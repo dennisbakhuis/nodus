@@ -1,7 +1,6 @@
 """Topic Registry endpoints — v2 API."""
 
 import json
-import re
 import uuid
 
 from fastapi import APIRouter, HTTPException, Query
@@ -54,32 +53,12 @@ from app.services.movements import record_event
 from app.services.normalize import normalize_alias
 from app.services.project_radar import initiative_projects
 from app.services.project_views import topic_linked_projects
+from app.services.slugs import ensure_unique_topic_slug as _ensure_unique_slug
+from app.services.slugs import slugify as _slugify
 from app.services.visibility import apply_field_visibility
 from app.time_utils import now_utc
 
 router = APIRouter(tags=["registry"])
-
-_SLUG_RE = re.compile(r"[^a-z0-9]+")
-
-
-def _slugify(name: str) -> str:
-    lowered = name.lower()
-    slug = _SLUG_RE.sub("-", lowered).strip("-")
-    return slug
-
-
-def _ensure_unique_slug(session: SessionDep, base: str, exclude_id: uuid.UUID | None = None) -> str:
-    candidate = base
-    counter = 1
-    while True:
-        stmt = select(Topic).where(Topic.slug == candidate)
-        if exclude_id is not None:
-            stmt = stmt.where(Topic.id != exclude_id)
-        existing = session.exec(stmt).first()
-        if existing is None:
-            return candidate
-        candidate = f"{base}-{counter}"
-        counter += 1
 
 
 def _topic_to_read(topic: Topic, session: SessionDep) -> TopicRead:
