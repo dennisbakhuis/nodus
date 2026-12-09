@@ -933,3 +933,94 @@
   outline: 2px solid var(--brand-link);
   outline-offset: 1px;
 }
+
+/* A part of a form that folds to one line: its name and what is in it. */
+.fold {
+  border-top: 1px solid var(--neutral-hairline);
+  padding: var(--space-2) 0 0;
+  margin: var(--space-2) 0 0;
+  min-width: 0;
+}
+
+.fold > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+  cursor: pointer;
+  list-style: none;
+  border-radius: var(--radius-sm);
+}
+
+.fold > summary::-webkit-details-marker {
+  display: none;
+}
+
+.fold > summary::before {
+  content: "";
+  width: 0;
+  height: 0;
+  border-left: 5px solid var(--neutral-ink-muted);
+  border-top: 4px solid transparent;
+  border-bottom: 4px solid transparent;
+  align-self: center;
+  transition: transform 120ms ease;
+}
+
+.fold[open] > summary::before {
+  transform: rotate(90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fold > summary::before {
+    transition: none;
+  }
+}
+
+.foldTitle {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  color: var(--neutral-ink);
+}
+
+.fold > summary > .markError,
+.fold > summary > .markWarning {
+  align-self: center;
+}
+
+.foldSummary {
+  flex-basis: 100%;
+  font-size: var(--font-size-sm);
+  color: var(--neutral-ink-muted);
+  padding-left: calc(5px + var(--space-2));
+}
+
+.foldBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+}
+
+.foldBody > :global(.nd-btn),
+.foldBody > .addInline {
+  align-self: flex-start;
+}
+
+.pickCreate {
+  margin-top: var(--space-2);
+}
+
+.outcomeMore {
+  margin-top: var(--space-2);
+  font-size: var(--font-size-sm);
+}
+
+.outcomeMore > summary {
+  cursor: pointer;
+  color: var(--neutral-ink-muted);
+}
+
+.outcomeMore[open] > summary {
+  margin-bottom: var(--space-2);
+}

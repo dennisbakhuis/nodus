@@ -129,7 +129,8 @@ def triage(session: Session, method: Method, answers: Mapping[str, bool | None])
     if result is not None and result.kind == "method" and result.method:
         target_key = result.method
         other = session.exec(select(Method).where(Method.key == target_key)).first()
-        target_name = other.name if other is not None and published_of(session, other) else None
+        usable = other is not None and other.archived_at is None and published_of(session, other)
+        target_name = other.name if other is not None and usable else None
     tracks = list(result.tracks) if result is not None and result.kind == "paired" else []
     track = result.track if result is not None and result.kind == "track" else None
     return {

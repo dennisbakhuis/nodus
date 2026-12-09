@@ -150,6 +150,18 @@ describe("diagram workspace", () => {
     expect(spies.latest.current.phases).toHaveLength(fixture.phases.length + 1);
   });
 
+  it("asks for a name after a palette add and lets the key follow it", async () => {
+    const spies = setup();
+    await ready();
+    fireEvent.click(screen.getByRole("button", { name: "Phase" }));
+    const input = await screen.findByLabelText("New name for New phase");
+    fireEvent.change(input, { target: { value: "Scale up" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    const added = spies.latest.current.phases.at(-1);
+    expect(added).toMatchObject({ key: "scale-up", label: "Scale up" });
+    await waitFor(() => expect(node("phase:scale-up")).toBeTruthy());
+  });
+
   it("opens a method list in the side panel and closes it with Escape", async () => {
     setup();
     await ready();

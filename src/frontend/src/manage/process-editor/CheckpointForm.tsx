@@ -14,10 +14,16 @@ import {
   EFFECT_NAMES,
   RULE_EXPLAIN,
   RULE_NAMES,
+  authorityLabel,
+  outcomeSummary,
 } from "./describe";
 import {
   REFS,
+  addAuthority,
+  addEndState,
+  addField,
   addItem,
+  addQuestionnaire,
   moveItem,
   renameItem,
   updateItem,
@@ -26,6 +32,7 @@ import {
 import {
   Check,
   EmptyHint,
+  Fold,
   Hint,
   KeyNote,
   LabelInput,
@@ -82,6 +89,25 @@ export function FilterFields({
       )}
     </div>
   );
+}
+
+function outcomeExtras(
+  outcome: MethodOutcome,
+  paths: { value: string; label: string }[],
+): string {
+  const set = [
+    outcome.description ? "description" : null,
+    outcome.requires_rationale ? "needs a rationale" : null,
+    outcome.allows_conditions ? "allows conditions" : null,
+    outcome.sets_path
+      ? `sets path ${paths.find((p) => p.value === outcome.sets_path)?.label ?? outcome.sets_path}`
+      : null,
+  ].filter((part): part is string => part !== null);
+  return set.length > 0 ? `More: ${set.join(", ")}` : "More options";
+}
+
+function count(n: number, one: string, many = `${one}s`): string {
+  return n === 0 ? `no ${many}` : `${n} ${n === 1 ? one : many}`;
 }
 
 export function OutcomeRow({
@@ -179,48 +205,68 @@ export function OutcomeRow({
           onRemove={() => void remove(ref, outcome.key, outcome.label)}
         />
       </div>
-      <LabelInput
-        label="Outcome description"
-        value={outcome.description ?? ""}
-        onChange={(v) =>
-          update(
-            ref,
-            outcome.key,
-            { description: blankToAbsent(v) },
-            `od:${outcome.key}`,
-          )
-        }
-      />
-      <p className={styles.explain}>{EFFECT_EXPLAIN[outcome.effect]}</p>
-      <div className={styles.outcomeOptions}>
-        <Check
-          label="Needs a rationale"
-          checked={outcome.requires_rationale ?? false}
-          onChange={(v) => update(ref, outcome.key, { requires_rationale: v })}
-        />
-        <Check
-          label="Allows conditions"
-          checked={outcome.allows_conditions ?? false}
-          onChange={(v) => update(ref, outcome.key, { allows_conditions: v })}
-        />
-        {pathOptions.length > 0 && !ends && (
-          <Select
-            label="Sets path"
-            style={{ height: 32 }}
-            value={outcome.sets_path ?? ""}
-            onChange={(e) =>
-              update(ref, outcome.key, { sets_path: e.target.value || null })
+      {ends && !outcome.end_state && (
+        <div className={styles.pickCreate}>
+          <AddInline
+            label={`New ${wantKind} end state`}
+            onAdd={(name) =>
+              apply((d) => {
+                const added = addEndState(d, name, wantKind);
+                return updateItem(added.definition, ref, outcome.key, {
+                  end_state: added.key,
+                });
+              })
             }
-            options={[{ value: "", label: "No path" }, ...pathOptions]}
           />
-        )}
-        <KeyNote value={outcome.key} />
-      </div>
+        </div>
+      )}
+      <p className={styles.explain}>{EFFECT_EXPLAIN[outcome.effect]}</p>
+      <details className={styles.outcomeMore}>
+        <summary>{outcomeExtras(outcome, pathOptions)}</summary>
+        <LabelInput
+          label="Outcome description"
+          value={outcome.description ?? ""}
+          onChange={(v) =>
+            update(
+              ref,
+              outcome.key,
+              { description: blankToAbsent(v) },
+              `od:${outcome.key}`,
+            )
+          }
+        />
+        <div className={styles.outcomeOptions}>
+          <Check
+            label="Needs a rationale"
+            checked={outcome.requires_rationale ?? false}
+            onChange={(v) =>
+              update(ref, outcome.key, { requires_rationale: v })
+            }
+          />
+          <Check
+            label="Allows conditions"
+            checked={outcome.allows_conditions ?? false}
+            onChange={(v) => update(ref, outcome.key, { allows_conditions: v })}
+          />
+          {pathOptions.length > 0 && !ends && (
+            <Select
+              label="Sets path"
+              style={{ height: 32 }}
+              value={outcome.sets_path ?? ""}
+              onChange={(e) =>
+                update(ref, outcome.key, { sets_path: e.target.value || null })
+              }
+              options={[{ value: "", label: "No path" }, ...pathOptions]}
+            />
+          )}
+          <KeyNote value={outcome.key} />
+        </div>
+      </details>
     </li>
   );
 }
 
-/** The one form behind every checkpoint, in five parts. */
+/** The one form behind every checkpoint, in five parts that fold away. */
 export function CheckpointForm({
   phase,
   cp,
@@ -251,6 +297,52 @@ export function CheckpointForm({
     update(ref, cp.key, { form: { ...form, ...patch } });
   }
 
+  function changeRule(rule: CheckpointRule) {
+    update(ref, cp.key, {
+      rule,
+      wait_days: rule === "objection_window" ? (cp.wait_days ?? 5) : undefined,
+    });
+  }
+
+  const deciders = (cp.authorities ?? []).map((k) => authorityLabel(def, k));
+  const ruleSummary = [
+    RULE_NAMES[cp.rule],
+    cp.rule === "objection_window" && cp.wait_days != null
+      ? `${cp.wait_days} working days`
+      : null,
+    deciders.length > 0 ? deciders.join(", ") : "no authority",
+  ]
+    .filter((part): part is string => part !== null)
+    .join(" · ");
+  const formSummary = [
+    count((form.questionnaires ?? []).length, "self-assessment"),
+    count((form.fields ?? []).length, "field"),
+    count((form.deliverables ?? []).length, "deliverable"),
+    count((form.criteria ?? []).length, "criterion", "criteria"),
+  ].join(", ");
+  const after =
+    typeof cp.position === "object"
+      ? (phase.steps ?? []).find(
+          (st) => st.key === (cp.position as { after_step: string }).after_step,
+        )?.label
+      : null;
+  const placeSummary = [
+    after ? `After step ${after}` : "At the end of the phase",
+    cp.required === false ? "may be skipped" : "required",
+    (cp.tracks ?? []).length > 0 ? count(cp.tracks!.length, "track") : null,
+    (cp.paths ?? []).length > 0 ? count(cp.paths!.length, "path") : null,
+  ]
+    .filter((part): part is string => part !== null)
+    .join(" · ");
+  const textSummary =
+    [
+      cp.description ? "description" : null,
+      cp.help ? "help" : null,
+      cp.editor_note ? "note for editors" : null,
+    ]
+      .filter((part): part is string => part !== null)
+      .join(", ") || "Nothing written yet";
+
   return (
     <div className={styles.cpForm}>
       <div className={styles.formGrid}>
@@ -263,62 +355,112 @@ export function CheckpointForm({
         />
         <KeyNote value={cp.key} />
       </div>
-      <LabelInput
-        label="Description"
-        value={cp.description ?? ""}
-        onChange={(v) =>
-          update(ref, cp.key, { description: v }, `cpd:${cp.key}`)
-        }
-      />
-      <HelpField
-        itemKey={cp.key}
-        path={cpPath}
-        value={cp.help}
-        onChange={(help) => update(ref, cp.key, { help }, `help:${cp.key}`)}
-      />
-      <EditorNote
-        value={cp.editor_note}
-        onChange={(editor_note) =>
-          update(ref, cp.key, { editor_note }, `note:${cp.key}`)
-        }
-      />
 
-      <fieldset className={styles.part}>
-        <legend>1. Where it sits</legend>
+      <Fold
+        id="cp-rule"
+        title="1. The rule and who decides"
+        summary={ruleSummary}
+        defaultOpen
+        paths={[
+          `${cpPath}.rule`,
+          `${cpPath}.wait_days`,
+          `${cpPath}.authorities`,
+        ]}
+      >
         <Select
-          label="Position"
+          label="Rule"
           style={{ height: 32 }}
-          value={position}
-          onChange={(e) =>
-            update(ref, cp.key, {
-              position:
-                e.target.value === "phase_end"
-                  ? "phase_end"
-                  : { after_step: e.target.value.slice(5) },
+          value={cp.rule}
+          onChange={(e) => changeRule(e.target.value as CheckpointRule)}
+          options={(Object.keys(RULE_NAMES) as CheckpointRule[]).map((k) => ({
+            value: k,
+            label: RULE_NAMES[k],
+          }))}
+        />
+        <Hint>{RULE_EXPLAIN[cp.rule]}</Hint>
+        {cp.rule === "objection_window" ? (
+          <LabelInput
+            label="Waiting days (working days)"
+            type="number"
+            value={cp.wait_days == null ? "" : String(cp.wait_days)}
+            onChange={(v) =>
+              update(
+                ref,
+                cp.key,
+                { wait_days: v === "" ? null : Number(v) },
+                `wait:${cp.key}`,
+              )
+            }
+          />
+        ) : null}
+        <MultiPick
+          legend="Authorities (when several review, all must pass)"
+          options={(def.authorities ?? []).map((a) => ({
+            value: a.key,
+            label: unbound.has(a.key) ? `${a.label} (no team bound)` : a.label,
+          }))}
+          selected={cp.authorities ?? []}
+          empty="No authorities yet."
+          createLabel="New authority"
+          onCreate={(name) =>
+            apply((d) => {
+              const added = addAuthority(d, name);
+              return updateItem(added.definition, ref, cp.key, {
+                authorities: [...(cp.authorities ?? []), added.key],
+              });
             })
           }
-          options={[
-            { value: "phase_end", label: "At the end of the phase" },
-            ...(phase.steps ?? []).map((s) => ({
-              value: `step:${s.key}`,
-              label: `After step: ${s.label}`,
-            })),
-          ]}
+          onChange={(next) => update(ref, cp.key, { authorities: next })}
         />
-        <Hint>
-          Only a checkpoint at the end of the phase moves the project to another
-          phase.
-        </Hint>
-        <Check
-          label="Required (a project may not skip it)"
-          checked={cp.required !== false}
-          onChange={(v) => update(ref, cp.key, { required: v })}
-        />
-        <FilterFields list={ref} itemKey={cp.key} element={cp} />
-      </fieldset>
+      </Fold>
 
-      <fieldset className={styles.part}>
-        <legend>2. What is filled in</legend>
+      <Fold
+        id="cp-outcomes"
+        title="2. The outcomes"
+        summary={outcomeSummary(def, cp)}
+        defaultOpen
+        paths={[`${cpPath}.outcomes`]}
+      >
+        {outcomes.length === 0 ? (
+          <EmptyHint>
+            No outcomes yet. A checkpoint needs at least one, such as a way
+            forward.
+          </EmptyHint>
+        ) : (
+          <ul className={styles.outcomeList}>
+            {outcomes.map((o, i) => (
+              <OutcomeRow
+                key={o.key}
+                phase={phase}
+                cp={cp}
+                outcome={o}
+                index={i}
+                count={outcomes.length}
+              />
+            ))}
+          </ul>
+        )}
+        <AddInline
+          label="Add outcome"
+          nameLabel="Outcome"
+          defaultName=""
+          onAdd={(name) =>
+            apply(
+              (d) =>
+                addItem(d, REFS.outcomes(phase.key, cp.key), name, {
+                  effect: "advance",
+                }).definition,
+            )
+          }
+        />
+      </Fold>
+
+      <Fold
+        id="cp-form"
+        title="3. What is filled in"
+        summary={formSummary}
+        paths={[`${cpPath}.form`]}
+      >
         <MultiPick
           legend="Self-assessments"
           options={(def.questionnaires ?? []).map((q) => ({
@@ -326,7 +468,19 @@ export function CheckpointForm({
             label: q.label,
           }))}
           selected={form.questionnaires ?? []}
-          empty="No self-assessments yet. Add them on the Self-assessments tab."
+          empty="No self-assessments yet."
+          createLabel="New self-assessment"
+          onCreate={(name) =>
+            apply((d) => {
+              const added = addQuestionnaire(d, name);
+              return updateItem(added.definition, ref, cp.key, {
+                form: {
+                  ...form,
+                  questionnaires: [...(form.questionnaires ?? []), added.key],
+                },
+              });
+            })
+          }
           onChange={(next) => setForm({ questionnaires: next })}
         />
         <MultiPick
@@ -336,7 +490,16 @@ export function CheckpointForm({
             label: f.label,
           }))}
           selected={form.fields ?? []}
-          empty="No fields yet. Add them on the Fields tab."
+          empty="No fields yet."
+          createLabel="New field"
+          onCreate={(name) =>
+            apply((d) => {
+              const added = addField(d, name);
+              return updateItem(added.definition, ref, cp.key, {
+                form: { ...form, fields: [...(form.fields ?? []), added.key] },
+              });
+            })
+          }
           onChange={(next) => setForm({ fields: next })}
         />
         <MultiPick
@@ -403,87 +566,77 @@ export function CheckpointForm({
             }
           />
         </div>
-      </fieldset>
+      </Fold>
 
-      <fieldset className={styles.part}>
-        <legend>3. The rule</legend>
+      <Fold
+        id="cp-place"
+        title="4. Where it sits"
+        summary={placeSummary}
+        paths={[
+          `${cpPath}.position`,
+          `${cpPath}.required`,
+          `${cpPath}.tracks`,
+          `${cpPath}.paths`,
+        ]}
+      >
         <Select
-          label="Rule"
+          label="Position"
           style={{ height: 32 }}
-          value={cp.rule}
-          onChange={(e) => update(ref, cp.key, { rule: e.target.value })}
-          options={(Object.keys(RULE_NAMES) as CheckpointRule[]).map((k) => ({
-            value: k,
-            label: RULE_NAMES[k],
-          }))}
+          value={position}
+          onChange={(e) =>
+            update(ref, cp.key, {
+              position:
+                e.target.value === "phase_end"
+                  ? "phase_end"
+                  : { after_step: e.target.value.slice(5) },
+            })
+          }
+          options={[
+            { value: "phase_end", label: "At the end of the phase" },
+            ...(phase.steps ?? []).map((s) => ({
+              value: `step:${s.key}`,
+              label: `After step: ${s.label}`,
+            })),
+          ]}
         />
-        <Hint>{RULE_EXPLAIN[cp.rule]}</Hint>
-        {cp.rule === "objection_window" ? (
-          <LabelInput
-            label="Waiting days (working days)"
-            type="number"
-            value={cp.wait_days == null ? "" : String(cp.wait_days)}
-            onChange={(v) =>
-              update(
-                ref,
-                cp.key,
-                { wait_days: v === "" ? null : Number(v) },
-                `wait:${cp.key}`,
-              )
-            }
-          />
-        ) : null}
-      </fieldset>
-
-      <fieldset className={styles.part}>
-        <legend>4. Who decides</legend>
-        <MultiPick
-          legend="Authorities (when several review, all must pass)"
-          options={(def.authorities ?? []).map((a) => ({
-            value: a.key,
-            label: unbound.has(a.key) ? `${a.label} (no team bound)` : a.label,
-          }))}
-          selected={cp.authorities ?? []}
-          empty="No authorities yet. Add them on the Authorities tab."
-          onChange={(next) => update(ref, cp.key, { authorities: next })}
+        <Hint>
+          Only a checkpoint at the end of the phase moves the project to another
+          phase.
+        </Hint>
+        <Check
+          label="Required (a project may not skip it)"
+          checked={cp.required !== false}
+          onChange={(v) => update(ref, cp.key, { required: v })}
         />
-      </fieldset>
+        <FilterFields list={ref} itemKey={cp.key} element={cp} />
+      </Fold>
 
-      <fieldset className={styles.part}>
-        <legend>5. The outcomes</legend>
-        {outcomes.length === 0 ? (
-          <EmptyHint>
-            No outcomes yet. A checkpoint needs at least one, such as a way
-            forward.
-          </EmptyHint>
-        ) : (
-          <ul className={styles.outcomeList}>
-            {outcomes.map((o, i) => (
-              <OutcomeRow
-                key={o.key}
-                phase={phase}
-                cp={cp}
-                outcome={o}
-                index={i}
-                count={outcomes.length}
-              />
-            ))}
-          </ul>
-        )}
-        <AddInline
-          label="Add outcome"
-          nameLabel="Outcome"
-          defaultName=""
-          onAdd={(name) =>
-            apply(
-              (d) =>
-                addItem(d, REFS.outcomes(phase.key, cp.key), name, {
-                  effect: "advance",
-                }).definition,
-            )
+      <Fold
+        id="cp-text"
+        title="5. Description and help"
+        summary={textSummary}
+        paths={[`${cpPath}.description`, `${cpPath}.help`]}
+      >
+        <LabelInput
+          label="Description"
+          value={cp.description ?? ""}
+          onChange={(v) =>
+            update(ref, cp.key, { description: v }, `cpd:${cp.key}`)
           }
         />
-      </fieldset>
+        <HelpField
+          itemKey={cp.key}
+          path={cpPath}
+          value={cp.help}
+          onChange={(help) => update(ref, cp.key, { help }, `help:${cp.key}`)}
+        />
+        <EditorNote
+          value={cp.editor_note}
+          onChange={(editor_note) =>
+            update(ref, cp.key, { editor_note }, `note:${cp.key}`)
+          }
+        />
+      </Fold>
     </div>
   );
 }

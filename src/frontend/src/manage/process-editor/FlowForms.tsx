@@ -5,7 +5,14 @@ import { AddInline } from "./AddInline";
 import { FilterFields } from "./CheckpointForm";
 import { useEditor } from "./context";
 import { EditorNote, HelpField, blankToAbsent } from "./HelpInputs";
-import { REFS, addItem, moveItem, renameItem } from "./operations";
+import {
+  REFS,
+  addField,
+  addItem,
+  moveItem,
+  renameItem,
+  updateItem,
+} from "./operations";
 import { EmptyHint, KeyNote, LabelInput, MultiPick, RowActions } from "./ui";
 import styles from "./ProcessEditor.module.css";
 
@@ -119,7 +126,16 @@ export function StepForm({
           label: f.label,
         }))}
         selected={step.fields ?? []}
-        empty="No fields yet. Add them on the Fields tab."
+        empty="No fields yet."
+        createLabel="New field"
+        onCreate={(name) =>
+          apply((d) => {
+            const added = addField(d, name);
+            return updateItem(added.definition, ref, step.key, {
+              fields: [...(step.fields ?? []), added.key],
+            });
+          })
+        }
         onChange={(next) => update(ref, step.key, { fields: next })}
       />
       <FilterFields list={ref} itemKey={step.key} element={step} />

@@ -1,6 +1,7 @@
-import { useRef, type DragEvent, type ReactNode } from "react";
+import { useRef, useState, type DragEvent, type ReactNode } from "react";
 import { Icon } from "../../shared/Icon";
 import { Input } from "../../shared/Input";
+import { AddInline } from "./AddInline";
 import { useEditor } from "./context";
 import styles from "./ProcessEditor.module.css";
 
@@ -15,6 +16,78 @@ export function Mark({ path }: { path: string }) {
       aria-label={severity === "error" ? "Has errors" : "Has warnings"}
       title={severity === "error" ? "Has errors" : "Has warnings"}
     />
+  );
+}
+
+const foldMemory = new Map<string, boolean>();
+
+/** Forget which parts were opened or closed; for tests. */
+export function resetFolds() {
+  foldMemory.clear();
+}
+
+/**
+ * A part of a long form that folds away to one line saying what is in it.
+ *
+ * Whether a part is open is remembered per `id` for the session, so the next
+ * element of the same kind opens the same way. `paths` are the definition
+ * paths edited inside; an issue on any of them is marked on the closed part.
+ */
+export function Fold({
+  id,
+  title,
+  summary,
+  defaultOpen = false,
+  paths = [],
+  children,
+}: {
+  id: string;
+  title: string;
+  summary?: string;
+  defaultOpen?: boolean;
+  paths?: string[];
+  children: ReactNode;
+}) {
+  const { issues } = useEditor();
+  const [open, setOpen] = useState(() => foldMemory.get(id) ?? defaultOpen);
+  const inside = issues.filter((i) =>
+    paths.some((p) => i.path === p || i.path.startsWith(`${p}.`)),
+  );
+  const severity = inside.some((i) => i.severity === "error")
+    ? "error"
+    : inside.length > 0
+      ? "warning"
+      : null;
+  return (
+    <details
+      className={styles.fold}
+      open={open}
+      onToggle={(event) => {
+        const next = event.currentTarget.open;
+        foldMemory.set(id, next);
+        setOpen(next);
+      }}
+    >
+      <summary>
+        <span className={styles.foldTitle}>{title}</span>
+        {severity && (
+          <span
+            className={
+              severity === "error" ? styles.markError : styles.markWarning
+            }
+            role="img"
+            aria-label={severity === "error" ? "Has errors" : "Has warnings"}
+            title={severity === "error" ? "Has errors" : "Has warnings"}
+          />
+        )}
+        {!open && summary && (
+          <span className={styles.foldSummary}>
+            {summary.charAt(0).toUpperCase() + summary.slice(1)}
+          </span>
+        )}
+      </summary>
+      <div className={styles.foldBody}>{children}</div>
+    </details>
   );
 }
 
@@ -284,12 +357,17 @@ export function MultiPick({
   selected,
   onChange,
   empty,
+  createLabel,
+  onCreate,
 }: {
   legend: string;
   options: PickOption[];
   selected: string[];
   onChange: (next: string[]) => void;
   empty?: string;
+  /** With `onCreate`: a button that makes a new option here and ticks it. */
+  createLabel?: string;
+  onCreate?: (name: string) => void;
 }) {
   return (
     <fieldset className={styles.pick}>
@@ -314,6 +392,11 @@ export function MultiPick({
               {o.label}
             </label>
           ))}
+        </div>
+      )}
+      {onCreate && createLabel && (
+        <div className={styles.pickCreate}>
+          <AddInline label={createLabel} onAdd={onCreate} />
         </div>
       )}
     </fieldset>

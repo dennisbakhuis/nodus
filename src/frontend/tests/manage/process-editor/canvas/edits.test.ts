@@ -4,6 +4,7 @@ import {
   canDuplicate,
   duplicateNode,
   insertAt,
+  nameNewNode,
   renameNode,
 } from "../../../../src/manage/process-editor/canvas/edits";
 import bundled from "../../../fixtures/five-phase-funnel.nodus-method.json";
@@ -106,5 +107,46 @@ describe("renameNode", () => {
 describe("renameNode without a change", () => {
   it("keeps the definition when the name is the same", () => {
     expect(renameNode(def, "phase:ideation", "Ideation")).toBe(def);
+  });
+});
+
+describe("nameNewNode", () => {
+  it("lets the key of a new step follow its first name", () => {
+    const added = ok(insertAt(def, "ideation", null, "step"));
+    const named = nameNewNode(
+      added.definition,
+      "step:new-step",
+      "Talk to users",
+    );
+    const step = named.definition.phases[0]?.steps?.at(-1);
+    expect(step).toMatchObject({
+      key: "talk-to-users",
+      label: "Talk to users",
+    });
+    expect(named.id).toBe("step:talk-to-users");
+  });
+
+  it("keeps a key that is already in use unique", () => {
+    const added = ok(insertAt(def, "ideation", null, "step"));
+    const named = nameNewNode(
+      added.definition,
+      "step:new-step",
+      "Define problem",
+    );
+    expect(named.id).toBe("step:define-problem-2");
+  });
+
+  it("leaves the key alone once something refers to the element", () => {
+    const phase = def.phases[1];
+    if (!phase) throw new Error("fixture has no second phase");
+    const mentioned = structuredClone(def);
+    mentioned.phases[0]?.steps?.push({
+      key: "note",
+      label: "Note",
+      description: phase.key,
+    });
+    const named = nameNewNode(mentioned, `phase:${phase.key}`, "Renamed");
+    expect(named.id).toBe(`phase:${phase.key}`);
+    expect(named.definition.phases[1]?.label).toBe("Renamed");
   });
 });

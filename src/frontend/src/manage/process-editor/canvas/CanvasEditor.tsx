@@ -36,6 +36,7 @@ import {
   canDuplicate,
   duplicateNode,
   insertAt,
+  nameNewNode,
   renameNode,
   type InsertBlock,
 } from "./edits";
@@ -130,6 +131,7 @@ function Workspace({
   const canvasRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLElement>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
+  const unnamed = useRef(new Set<string>());
   const items = useMemo(() => paletteItems(), []);
 
   const shownEdges = useMemo(
@@ -227,6 +229,16 @@ function Workspace({
     [apply, def, tell, select],
   );
 
+  const commitAdded = useCallback(
+    (result: GestureResult) => {
+      if (commit(result) && result.ok && result.select) {
+        unnamed.current.add(result.select);
+        setRenaming(result.select);
+      }
+    },
+    [commit],
+  );
+
   const focusNode = useCallback((id: string) => {
     const el = canvasRef.current?.querySelector<HTMLElement>(
       `.react-flow__node[data-id="${id}"]`,
@@ -293,24 +305,30 @@ function Workspace({
       startRename: (id) => setRenaming(id),
       finishRename: (id, label, refocus) => {
         setRenaming(null);
-        if (label !== null) {
+        let shown = id;
+        if (label !== null && unnamed.current.has(id)) {
+          const named = nameNewNode(def, id, label);
+          if (named.definition !== def) {
+            unnamed.current.delete(id);
+            apply(() => named.definition);
+            shown = named.id;
+            if (shown !== id) select({ type: "node", id: shown });
+          }
+        } else if (label !== null) {
           const next = renameNode(def, id, label);
           if (next !== def) apply(() => next);
         }
-        if (refocus) window.setTimeout(() => focusNode(id), 0);
+        if (refocus) window.setTimeout(() => focusNode(shown), 0);
       },
       insert: (
         phaseKey: string,
         afterStep: string | null,
         block: InsertBlock,
       ) => {
-        const result = insertAt(def, phaseKey, afterStep, block);
-        if (commit(result) && result.ok && result.select) {
-          setRenaming(result.select);
-        }
+        commitAdded(insertAt(def, phaseKey, afterStep, block));
       },
     }),
-    [renaming, showExits, def, apply, commit, focusNode],
+    [renaming, showExits, def, apply, commitAdded, focusNode, select],
   );
 
   const onNodesChange = useCallback((changes: NodeChangeset<CanvasNode>) => {
@@ -360,9 +378,19 @@ function Workspace({
         const at = pointer(event);
         if (at) target = hitTest(built.layout, flow.screenToFlowPosition(at));
       }
-      commit(connectCheckpoint(def, from.key, target));
+      const result = connectCheckpoint(def, from.key, target);
+      if (!commit(result) || !result.ok) return;
+      const before = removalFor(def, {
+        type: "node",
+        id: nodeId.checkpoint(from.key),
+      });
+      setShowExits(true);
+      select({ type: "node", id: nodeId.checkpoint(from.key) });
+      tell(
+        `An outcome was added to ${before?.name ?? "the checkpoint"}. It is listed under its outcomes.`,
+      );
     },
-    [built.layout, commit, def, flow],
+    [built.layout, commit, def, flow, select, tell],
   );
 
   function onDrop(event: DragEvent<HTMLDivElement>) {
@@ -374,7 +402,7 @@ function Workspace({
       x: event.clientX,
       y: event.clientY,
     });
-    commit(dropBlock(def, built.layout, block, at));
+    commitAdded(dropBlock(def, built.layout, block, at));
   }
 
   function onDragOver(event: DragEvent<HTMLDivElement>) {
@@ -402,6 +430,7 @@ function Workspace({
         focusNode(next);
       }
     } else if (event.key === "Enter") {
+      if (el.closest("button, a, summary")) return;
       const id = el.closest<HTMLElement>(".react-flow__node")?.dataset["id"];
       if (id && id !== active?.id && order.includes(id)) {
         select({ type: "node", id });
@@ -492,7 +521,7 @@ function Workspace({
           marks={marks}
           onOpenSection={(tab) => openSection(tab)}
           onAdd={(id) =>
-            commit(
+            commitAdded(
               addAtSelection(
                 def,
                 built.layout,
@@ -515,7 +544,7 @@ function Workspace({
                 value={chosen}
                 onChange={(e) => setHighlight(e.target.value)}
               >
-                <option value="">All tracks and routes</option>
+                <option value="">All tracks and paths</option>
                 {filters.map((f) => (
                   <option key={f.value} value={f.value}>
                     {f.label}

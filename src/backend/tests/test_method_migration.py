@@ -488,7 +488,7 @@ def test_methods_side_by_side_move_independently(session: Session, writer: User)
         (c.version, c.count) for c in method_service.projects_by_version(session, _method(session))
     ] == [(2, 1)]
     with pytest.raises(MethodConflictError):
-        method_service.archive_method(session, _method(session, "other"))
+        method_service.delete_method(session, _method(session, "other"))
 
 
 def test_project_versions_and_counts_include_ended_projects(session: Session, writer: User) -> None:

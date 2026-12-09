@@ -38,4 +38,8 @@ Add a **Change summary (optional)** and choose **Publish** or **Publish and migr
 
 **Projects by version** lists the running projects on each earlier version and why they stay. **Move to the current version…** moves them later, with the same mapping.
 
+## To archive or delete a method
+
+**Archive** closes a method for new projects and proposals. Its projects continue, and **Restore** opens it again. **Delete method** appears only when no project or proposal uses the method, and cannot be undone.
+
 See also: [Process editor](help:manage-process-editor).

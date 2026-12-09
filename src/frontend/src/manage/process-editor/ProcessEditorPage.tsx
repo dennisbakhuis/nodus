@@ -256,6 +256,7 @@ function ProcessEditorPage() {
     function onKey(e: KeyboardEvent) {
       const mod = e.ctrlKey || e.metaKey;
       if (!mod) return;
+      if (document.querySelector("dialog[open]")) return;
       const k = e.key.toLowerCase();
       if (k === "z" && !e.shiftKey) {
         e.preventDefault();
@@ -278,6 +279,13 @@ function ProcessEditorPage() {
     const el = root ? findElement(root, jump) : null;
     setJump(null);
     if (!el) return;
+    for (
+      let part = el.closest("details");
+      part;
+      part = part.parentElement?.closest("details") ?? null
+    ) {
+      part.open = true;
+    }
     el.scrollIntoView?.({ block: "center", behavior: "smooth" });
     el.classList.add(styles.flash as string);
     const timer = setTimeout(
@@ -396,7 +404,9 @@ function ProcessEditorPage() {
       let key = methodKey;
       let version: number;
       if (!key) {
-        const existing = (await listMethods()).map((m) => m.key);
+        const existing = (await listMethods({ includeArchived: true })).map(
+          (m) => m.key,
+        );
         key = uniqueKey(def.meta.name || "method", existing, "method");
         const keyed = { ...def, meta: { ...def.meta, key } };
         const created = await importMethod(keyed);

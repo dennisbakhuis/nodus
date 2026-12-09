@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
+  archiveMethod,
+  deleteMethod,
+  restoreMethod,
   deleteDraft,
   exportVersion,
   getMethod,
@@ -74,7 +77,22 @@ function statusTone(status: VersionSummary["status"]): ChipTone {
   return "neutral";
 }
 
+function plural(count: number, word: string): string {
+  return `${count} ${word}${count === 1 ? "" : "s"}`;
+}
+
+function usageText(m: MethodSummary): string | null {
+  const parts = [
+    m.project_count > 0 ? plural(m.project_count, "project") : null,
+    (m.proposal_count ?? 0) > 0
+      ? plural(m.proposal_count ?? 0, "proposal")
+      : null,
+  ].filter((part): part is string => part !== null);
+  return parts.length > 0 ? parts.join(" and ") : null;
+}
+
 function methodStatus(m: MethodSummary): { tone: ChipTone; text: string } {
+  if (m.archived_at) return { tone: "neutral", text: "Archived" };
   if (m.published_version) {
     return {
       tone: "success",
@@ -128,6 +146,7 @@ export function ProcessPage() {
   const [importOpen, setImportOpen] = useState(false);
 
   const [methods, setMethods] = useState<MethodSummary[]>([]);
+  const [showArchived, setShowArchived] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -151,7 +170,7 @@ export function ProcessPage() {
 
   const refreshList = useCallback(async () => {
     try {
-      setMethods(await listMethods());
+      setMethods(await listMethods({ includeArchived: true }));
       setLoadError(null);
     } catch (e) {
       setLoadError(errorText(e, "Failed to load methods"));
@@ -272,6 +291,69 @@ export function ProcessPage() {
     }
   }
 
+  async function handleArchive() {
+    if (!detail) return;
+    const running = (detail.projects_by_version ?? []).reduce(
+      (sum, p) => sum + p.running,
+      0,
+    );
+    const ok = await confirm({
+      title: "Archive method",
+      body: `Archive ${detail.name}? New projects and proposals can no longer start on it. ${
+        running > 0
+          ? `Its ${plural(running, "running project")} continue${running === 1 ? "s" : ""}. `
+          : ""
+      }You can restore it later.`,
+      confirmLabel: "Archive",
+    });
+    if (!ok) return;
+    setError(null);
+    try {
+      await archiveMethod(detail.key);
+      setShowArchived(true);
+      setSuccess(`${detail.name} is archived.`);
+      await refreshList();
+      await loadMethod(detail.key, version?.version);
+    } catch (e) {
+      setError(errorText(e, "Archiving failed"));
+    }
+  }
+
+  async function handleRestore() {
+    if (!detail) return;
+    setError(null);
+    try {
+      await restoreMethod(detail.key);
+      setSuccess(`${detail.name} is restored.`);
+      await refreshList();
+      await loadMethod(detail.key, version?.version);
+    } catch (e) {
+      setError(errorText(e, "Restoring failed"));
+    }
+  }
+
+  async function handleDeleteMethod() {
+    if (!detail) return;
+    const ok = await confirm({
+      title: "Delete method",
+      body: `Delete ${detail.name} with its ${plural(detail.version_count, "version")} and its team bindings? This cannot be undone. Export a version first if you want to keep the file.`,
+      danger: true,
+      confirmLabel: "Delete method",
+    });
+    if (!ok) return;
+    setError(null);
+    try {
+      await deleteMethod(detail.key);
+      setSelectedKey(null);
+      setDetail(null);
+      setVersion(null);
+      setSuccess(`${detail.name} is deleted.`);
+      await refreshList();
+    } catch (e) {
+      setError(errorText(e, "Delete failed"));
+    }
+  }
+
   async function handleSaveBindings() {
     if (!selectedKey) return;
     setBusy(true);
@@ -380,6 +462,12 @@ export function ProcessPage() {
     (p) => p.running > 0 && p.version !== detail?.published_version?.version,
   );
   const teamBindings = bindings.filter((b) => b.kind === "team");
+  const archivedCount = methods.filter((m) => m.archived_at).length;
+  const visibleMethods = showArchived
+    ? methods
+    : methods.filter((m) => !m.archived_at);
+  const archived = Boolean(detail?.archived_at);
+  const usage = detail ? usageText(detail) : null;
 
   return (
     <div className={styles.page}>
@@ -517,7 +605,20 @@ export function ProcessPage() {
           </EmptyState>
         ) : (
           <>
-            <div className="nd-table-wrap">
+            {archivedCount > 0 && (
+              <label className={styles.archivedToggle}>
+                <input
+                  type="checkbox"
+                  checked={showArchived}
+                  onChange={(e) => setShowArchived(e.target.checked)}
+                />
+                Show archived ({archivedCount})
+              </label>
+            )}
+            {visibleMethods.length === 0 && (
+              <p className={styles.meta}>Every method is archived.</p>
+            )}
+            <div className="nd-table-wrap" hidden={visibleMethods.length === 0}>
               <table className="nd-table">
                 <caption className={styles.srOnly}>Methods</caption>
                 <thead>
@@ -533,7 +634,7 @@ export function ProcessPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {methods.map((m) => {
+                  {visibleMethods.map((m) => {
                     const status = methodStatus(m);
                     const selected = m.key === selectedKey;
                     return (
@@ -571,19 +672,21 @@ export function ProcessPage() {
                             >
                               Open
                             </button>
-                            <button
-                              type="button"
-                              className={pageStyles.rowAction}
-                              aria-label={`Edit ${m.name}`}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                navigate(
-                                  `/manage/process/${encodeURIComponent(m.key)}/edit`,
-                                );
-                              }}
-                            >
-                              Edit
-                            </button>
+                            {!m.archived_at && (
+                              <button
+                                type="button"
+                                className={pageStyles.rowAction}
+                                aria-label={`Edit ${m.name}`}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  navigate(
+                                    `/manage/process/${encodeURIComponent(m.key)}/edit`,
+                                  );
+                                }}
+                              >
+                                Edit
+                              </button>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -608,6 +711,13 @@ export function ProcessPage() {
           <h2 className={pageStyles.sectionTitle}>{detail.name}</h2>
           {detail.description && (
             <p className={pageStyles.sectionDesc}>{detail.description}</p>
+          )}
+          {archived && (
+            <p className={styles.archivedNote}>
+              Archived on {formatDate(detail.archived_at ?? "")}. No new
+              projects or proposals can start on this method, and it cannot be
+              changed. Projects already on it continue.
+            </p>
           )}
           <Table
             caption="Versions"
@@ -683,7 +793,7 @@ export function ProcessPage() {
                 <Button variant="secondary" onClick={handleExport}>
                   Export
                 </Button>
-                {version.status === "draft" ? (
+                {archived ? null : version.status === "draft" ? (
                   <Button
                     variant="secondary"
                     onClick={() =>
@@ -699,7 +809,7 @@ export function ProcessPage() {
                     Edit as new draft
                   </Button>
                 )}
-                {version.status === "draft" && (
+                {version.status === "draft" && !archived && (
                   <>
                     <Button
                       variant="secondary"
@@ -808,6 +918,40 @@ export function ProcessPage() {
               )}
             </>
           )}
+        </section>
+      )}
+
+      {selectedKey && detail && (
+        <section
+          className={pageStyles.section}
+          aria-label="Archive or delete this method"
+        >
+          <h2 className={pageStyles.sectionTitle}>Archive or delete</h2>
+          <p className={styles.meta}>
+            {usage
+              ? `${detail.name} has ${usage}, so it cannot be deleted. Archive it to close it for new projects and proposals.`
+              : `Nothing uses ${detail.name}, so it can be deleted. Archive it instead to keep it and close it for new projects and proposals.`}
+          </p>
+          <div className={styles.actions}>
+            {archived ? (
+              <Button variant="secondary" onClick={handleRestore}>
+                Restore
+              </Button>
+            ) : (
+              <Button variant="secondary" onClick={handleArchive}>
+                Archive
+              </Button>
+            )}
+            {!usage && (
+              <Button
+                variant="secondary"
+                className={styles.dangerText}
+                onClick={handleDeleteMethod}
+              >
+                Delete method
+              </Button>
+            )}
+          </div>
         </section>
       )}
 

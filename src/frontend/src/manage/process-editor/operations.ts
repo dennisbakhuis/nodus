@@ -282,6 +282,39 @@ export function renameItem(
   return updateItem(def, ref, key, { [labelProp(listKind(ref))]: label });
 }
 
+/**
+ * Give an item the key its label would get as a new item.
+ *
+ * Only for an item nothing refers to yet: references to the old key are not
+ * followed. Returns the definition and the key the item has afterwards.
+ */
+export function rekeyFromLabel(
+  def: MethodDefinition,
+  ref: ListRef,
+  key: string,
+): Added {
+  const kind = listKind(ref);
+  const list = getList<Keyed & Obj>(def, ref);
+  const item = list.find((i) => i.key === key);
+  if (!item) return { definition: def, key };
+  const taken = new Set(
+    GLOBAL_KINDS.has(kind) ? globalKeys(def) : list.map((i) => i.key),
+  );
+  taken.delete(key);
+  const next = uniqueKey(
+    String(item[labelProp(kind)] ?? ""),
+    taken,
+    singular(kind),
+  );
+  if (next === key) return { definition: def, key };
+  return {
+    definition: edit(def, ref, (items) =>
+      items.map((i) => (i.key === key ? { ...i, key: next } : i)),
+    ),
+    key: next,
+  };
+}
+
 /** Merge a patch into an item. Keys cannot be patched. */
 export function updateItem(
   def: MethodDefinition,
