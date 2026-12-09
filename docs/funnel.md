@@ -82,7 +82,16 @@ A method travels as one JSON file that holds the definition and nothing else: no
 - **CLI.** From `src/backend`: `uv run python -m app.cli method validate <file>`, `method import <file> [--publish]`, `method export <key> [--version N] [--out <file>]` and `method list`. Validate exits with code 1 when the file has errors.
 - **Script.** For loading a method onto a running deployment: `scripts/import-method.py --url <base-url> --file <method.json> [--publish]`. The script reads an administrator API key from the environment variable `NODUS_API_KEY`, and `--publish` publishes in the same call.
 
-The bundled example is installed and published only when no method exists at all, on a fresh setup or after a restore of a backup without methods. Once any method exists it is never installed again, so an administrator's changes are never overwritten.
+The bundled example is installed and published once, on a fresh setup or after a restore of a backup from before Projects. Once any method exists or has existed it is never installed again, so an administrator's changes are never overwritten and a deleted method does not come back. The setting `methods.bundled_seeded` records that this has happened.
+
+## Archiving and deleting a method
+
+An administrator archives or deletes a method on the Process page, or with `POST /api/methods/{key}/archive`, `POST /api/methods/{key}/restore` and `DELETE /api/methods/{key}`.
+
+- **Archive** closes a method for new work. It no longer appears where a project or proposal picks a method, and its draft cannot be saved, imported over or published. Projects already on it keep running and can still be decided. An open proposal for an archived method cannot be accepted into it. Restore undoes all of this.
+- **Delete** removes the method with all its versions and team bindings, and frees its key. It is refused with a 409 while any project (stopped, completed and archived ones included) or any proposal refers to the method. A project needs its method version to explain its own history, so a method in use can only be archived.
+
+`GET /api/methods` leaves archived methods out; an administrator gets them with `?include_archived=true`.
 
 An organisation should keep its own method file outside this repository, under its own version control, and load it with the script. The editor can also export an edited method back to that file. The file format is described in [`method-format.md`](method-format.md).
 

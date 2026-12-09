@@ -1,4 +1,5 @@
-"""Methods: list, read, validate, import, draft, publish, export, bindings and migration.
+"""Methods: list, read, validate, import, draft, publish, export, bindings, migration,
+archive, restore and delete.
 
 Reading needs an internal account that may view the funnel; admins may always
 read, so they can set a method up while the funnel is off. Every change needs
@@ -103,6 +104,8 @@ class MethodSummary(BaseModel):
     draft_version: VersionSummary | None = None
     version_count: int
     project_count: int
+    proposal_count: int = 0
+    archived_at: datetime | None = None
     projects_by_version: list[VersionCountRead] = []
 
 
@@ -330,11 +333,19 @@ def _method_summary(session: SessionDep, method: Method) -> MethodSummary:
         draft_version=_summary(method_service.draft_of(session, method)),
         version_count=method_service.version_count(session, method),
         project_count=method_service.project_count(session, method),
+        proposal_count=method_service.proposal_count(session, method),
+        archived_at=method.archived_at,
         projects_by_version=[
             VersionCountRead(version=c.version, count=c.count, running=c.running)
             for c in method_service.projects_by_version(session, method)
         ],
     )
+
+
+def _method_detail(session: SessionDep, method: Method) -> MethodDetail:
+    summary = _method_summary(session, method)
+    versions = [_summary(v) for v in method_service.versions_of(session, method)]
+    return MethodDetail(**summary.model_dump(), versions=[v for v in versions if v is not None])
 
 
 def _detail(
@@ -509,9 +520,14 @@ def _readable_version_or_404(
 
 
 @router.get("", response_model=list[MethodSummary])
-def list_methods(session: SessionDep, _user: MethodReaderDep) -> list[MethodSummary]:
-    """Return every method that is not archived, ordered by name."""
-    return [_method_summary(session, m) for m in method_service.list_methods(session)]
+def list_methods(
+    session: SessionDep, user: MethodReaderDep, include_archived: bool = False
+) -> list[MethodSummary]:
+    """Return the methods ordered by name; archived ones only for an admin who asks."""
+    rows = method_service.list_methods(
+        session, include_archived=include_archived and _is_admin(user)
+    )
+    return [_method_summary(session, m) for m in rows]
 
 
 @router.post("/validate", response_model=ValidateResult)
@@ -543,12 +559,17 @@ def validate_method(
 def import_method(
     payload: ImportBody, session: SessionDep, admin: AdminDep
 ) -> VersionDetail | Response:
-    """Store a definition as the draft of its method (created when new); optionally publish it."""
+    """Store a definition as the draft of its method (created when new); optionally publish it.
+
+    409 when the method with this key is archived.
+    """
     definition = _parse(payload.definition)
     try:
         version = method_service.import_definition(
             session, definition, publish=payload.publish, actor=admin
         )
+    except MethodConflictError as exc:
+        raise _conflict(exc) from exc
     except MethodPublishBlockedError as exc:
         return _blocked(exc)
     except MigrationRequiredError as exc:
@@ -560,10 +581,40 @@ def import_method(
 @router.get("/{key}", response_model=MethodDetail)
 def get_method(key: str, session: SessionDep, _user: MethodReaderDep) -> MethodDetail:
     """Return a method with every version, newest first."""
+    return _method_detail(session, _method_or_404(session, key))
+
+
+@router.delete("/{key}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_method(key: str, session: SessionDep, _admin: AdminDep) -> Response:
+    """Delete a method with its versions and bindings; 409 when a project or proposal uses it."""
     method = _method_or_404(session, key)
-    summary = _method_summary(session, method)
-    versions = [_summary(v) for v in method_service.versions_of(session, method)]
-    return MethodDetail(**summary.model_dump(), versions=[v for v in versions if v is not None])
+    try:
+        method_service.delete_method(session, method)
+    except MethodConflictError as exc:
+        raise _conflict(exc) from exc
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/{key}/archive", response_model=MethodDetail)
+def archive_method(key: str, session: SessionDep, _admin: AdminDep) -> MethodDetail:
+    """Close a method for new projects and proposals; 409 when it is already archived."""
+    method = _method_or_404(session, key)
+    try:
+        method_service.archive_method(session, method)
+    except MethodConflictError as exc:
+        raise _conflict(exc) from exc
+    return _method_detail(session, method)
+
+
+@router.post("/{key}/restore", response_model=MethodDetail)
+def restore_method(key: str, session: SessionDep, _admin: AdminDep) -> MethodDetail:
+    """Open an archived method again; 409 when it is not archived."""
+    method = _method_or_404(session, key)
+    try:
+        method_service.restore_method(session, method)
+    except MethodConflictError as exc:
+        raise _conflict(exc) from exc
+    return _method_detail(session, method)
 
 
 @router.get("/{key}/published", response_model=VersionDetail)
@@ -608,13 +659,15 @@ def export_version(key: str, version: int, session: SessionDep, user: MethodRead
 def save_draft(
     key: str, payload: DefinitionBody, session: SessionDep, admin: AdminDep
 ) -> VersionDetail:
-    """Create or replace the draft; ``meta.key`` must equal ``key``."""
+    """Create or replace the draft; ``meta.key`` must equal ``key``. 409 when archived."""
     method = _method_or_404(session, key)
     definition = _parse(payload.definition)
     try:
         draft = method_service.save_draft(session, method, definition, actor=admin)
     except MethodInputError as exc:
         raise _schema_error([SchemaProblem(path="meta.key", message=str(exc))]) from exc
+    except MethodConflictError as exc:
+        raise _conflict(exc) from exc
     return _detail(session, method, draft)
 
 

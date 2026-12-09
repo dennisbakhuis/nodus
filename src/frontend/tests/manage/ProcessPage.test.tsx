@@ -41,6 +41,9 @@ const api = vi.hoisted(() => ({
   listBindings: vi.fn(),
   saveBindings: vi.fn(),
   listTeams: vi.fn(),
+  archiveMethod: vi.fn(),
+  restoreMethod: vi.fn(),
+  deleteMethod: vi.fn(),
 }));
 
 vi.mock("../../src/api/methods", () => ({
@@ -60,6 +63,9 @@ vi.mock("../../src/api/methods", () => ({
   migrateProject: api.migrateProject,
   listBindings: api.listBindings,
   saveBindings: api.saveBindings,
+  archiveMethod: api.archiveMethod,
+  restoreMethod: api.restoreMethod,
+  deleteMethod: api.deleteMethod,
 }));
 vi.mock("../../src/api/teams", () => ({ listTeams: api.listTeams }));
 
@@ -406,5 +412,107 @@ describe("ProcessPage", () => {
     });
     expect(await screen.findByText(/larger than 512 KB/)).toBeInTheDocument();
     expect(api.validateMethod).not.toHaveBeenCalled();
+  });
+
+  it("offers only archiving for a method that is in use", async () => {
+    setup();
+    api.archiveMethod.mockResolvedValue(detail);
+    await openMethod();
+    const section = screen.getByRole("region", {
+      name: "Archive or delete this method",
+    });
+    expect(
+      within(section).getByText(/has 3 projects, so it cannot be deleted/),
+    ).toBeInTheDocument();
+    expect(
+      within(section).queryByRole("button", { name: "Delete method" }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(within(section).getByRole("button", { name: "Archive" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(
+      within(dialog).getByText(/can no longer start on it/),
+    ).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Archive" }));
+    await waitFor(() =>
+      expect(api.archiveMethod).toHaveBeenCalledWith("five-phase-funnel"),
+    );
+    expect(
+      await screen.findByText("Five-phase funnel is archived."),
+    ).toBeInTheDocument();
+  });
+
+  it("deletes an unused method after a confirmation", async () => {
+    setup();
+    const unused = { ...detail, project_count: 0, proposal_count: 0 };
+    api.listMethods.mockResolvedValue([unused]);
+    api.getMethod.mockResolvedValue(unused);
+    api.deleteMethod.mockResolvedValue(undefined);
+    await openMethod();
+    fireEvent.click(screen.getByRole("button", { name: "Delete method" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(
+      within(dialog).getByText(/2 versions and its team bindings/),
+    ).toBeInTheDocument();
+    api.listMethods.mockResolvedValue([]);
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Delete method" }),
+    );
+    await waitFor(() =>
+      expect(api.deleteMethod).toHaveBeenCalledWith("five-phase-funnel"),
+    );
+    expect(
+      await screen.findByText("Five-phase funnel is deleted."),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("region", { name: "Selected method" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("keeps a proposal from allowing a delete", async () => {
+    setup();
+    const proposed = { ...detail, project_count: 0, proposal_count: 1 };
+    api.listMethods.mockResolvedValue([proposed]);
+    api.getMethod.mockResolvedValue(proposed);
+    await openMethod();
+    expect(
+      screen.getByText(/has 1 proposal, so it cannot be deleted/),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Delete method" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("hides archived methods until asked and restores one", async () => {
+    setup();
+    const gone = { ...detail, archived_at: "2026-12-01T00:00:00Z" };
+    api.listMethods.mockResolvedValue([gone]);
+    api.getMethod.mockResolvedValue(gone);
+    api.restoreMethod.mockResolvedValue(detail);
+    renderPage();
+    const toggle = await screen.findByLabelText("Show archived (1)");
+    expect(api.listMethods).toHaveBeenCalledWith({ includeArchived: true });
+    expect(screen.queryByText("Five-phase funnel")).not.toBeInTheDocument();
+    fireEvent.click(toggle);
+    const table = screen.getByRole("table", { name: "Methods" });
+    expect(within(table).getByText("Archived")).toBeInTheDocument();
+    expect(
+      within(table).queryByRole("button", { name: "Edit Five-phase funnel" }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(within(table).getByText("Five-phase funnel"));
+    await screen.findByRole("button", { name: "Export" });
+    expect(screen.getByText(/^Archived on /)).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Publish" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Edit" }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Restore" }));
+    await waitFor(() =>
+      expect(api.restoreMethod).toHaveBeenCalledWith("five-phase-funnel"),
+    );
+    expect(
+      await screen.findByText("Five-phase funnel is restored."),
+    ).toBeInTheDocument();
   });
 });

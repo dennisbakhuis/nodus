@@ -516,16 +516,18 @@ def test_every_change_writes_an_event(session: Session, writer: User) -> None:
     ]
 
 
-def test_methods_count_their_projects_and_refuse_archiving(session: Session, writer: User) -> None:
+def test_methods_count_their_projects_and_refuse_deleting(session: Session, writer: User) -> None:
     method = method_service.get_method(session, LOOP_KEY)
     assert method_service.project_count(session, method) == 0
     new_project(session, writer)
     assert method_service.project_count(session, method) == 1
     with pytest.raises(method_service.MethodConflictError):
-        method_service.archive_method(session, method)
+        method_service.delete_method(session, method)
+    assert method_service.archive_method(session, method).archived_at is not None
     publish_loop(session, key="unused", prefix="UNU")
     unused = method_service.get_method(session, "unused")
-    assert method_service.archive_method(session, unused).archived_at is not None
+    method_service.delete_method(session, unused)
+    assert method_service.find_method(session, "unused") is None
 
 
 def test_unknown_relation_target_and_self_relation(session: Session, writer: User) -> None:

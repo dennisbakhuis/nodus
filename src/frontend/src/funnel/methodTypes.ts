@@ -310,6 +310,8 @@ export type MethodSummary = {
   draft_version: VersionSummary | null;
   version_count: number;
   project_count: number;
+  proposal_count?: number;
+  archived_at?: string | null;
   projects_by_version?: ProjectsByVersion[];
 };
 

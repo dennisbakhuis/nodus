@@ -28,8 +28,28 @@ function versionPath(key: string, version: number): string {
   return `${methodPath(key)}/versions/${encodeURIComponent(String(version))}`;
 }
 
-export function listMethods(): Promise<MethodSummary[]> {
-  return request<MethodSummary[]>("/methods");
+export function listMethods(
+  options: { includeArchived?: boolean } = {},
+): Promise<MethodSummary[]> {
+  return request<MethodSummary[]>(
+    options.includeArchived ? "/methods?include_archived=true" : "/methods",
+  );
+}
+
+export function archiveMethod(key: string): Promise<MethodDetail> {
+  return request<MethodDetail>(`${methodPath(key)}/archive`, {
+    method: "POST",
+  });
+}
+
+export function restoreMethod(key: string): Promise<MethodDetail> {
+  return request<MethodDetail>(`${methodPath(key)}/restore`, {
+    method: "POST",
+  });
+}
+
+export function deleteMethod(key: string): Promise<void> {
+  return request<void>(methodPath(key), { method: "DELETE" });
 }
 
 export function getMethod(key: string): Promise<MethodDetail> {

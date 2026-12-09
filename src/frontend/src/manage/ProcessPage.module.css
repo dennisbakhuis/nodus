@@ -118,3 +118,18 @@
   background: var(--neutral-tint);
   border-color: var(--neutral-rule-control);
 }
+
+.archivedToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--type-label);
+  margin: 0 0 var(--space-3);
+}
+
+.archivedNote {
+  font-size: var(--type-label);
+  border-left: 3px solid var(--neutral-ink-muted);
+  padding: var(--space-1) var(--space-3);
+  margin: 0 0 var(--space-3);
+}

@@ -19,9 +19,10 @@ from pydantic import ValidationError
 from sqlalchemy import func
 from sqlmodel import Session, col, select
 
-from app.models.decision import CheckpointReview, ReviewStatus
+from app.models.decision import CheckpointReview, ProjectProposal, ReviewStatus
 from app.models.method import AuthorityBinding, Method, MethodVersion, MethodVersionStatus
 from app.models.project import AttemptStatus, CheckpointAttempt, Project, ProjectStatus
+from app.models.setting import Setting
 from app.models.team import Team
 from app.models.user import User
 from app.schemas.method import (
@@ -49,6 +50,7 @@ BUNDLED_METHOD_FILE = (
     / "five-phase-funnel.nodus-method.json"
 )
 EXPORT_SUFFIX = ".nodus-method.json"
+BUNDLED_SEED_SETTING = "methods.bundled_seeded"
 RUNNING_STATUSES = (
     ProjectStatus.Planned.value,
     ProjectStatus.Active.value,
@@ -153,9 +155,12 @@ def get_method(session: Session, key: str) -> Method:
     return method
 
 
-def list_methods(session: Session) -> list[Method]:
-    """Return every method that is not archived, ordered by name."""
-    rows = session.exec(select(Method).where(col(Method.archived_at).is_(None))).all()
+def list_methods(session: Session, *, include_archived: bool = False) -> list[Method]:
+    """Return the methods ordered by name; archived ones only with ``include_archived``."""
+    query = select(Method)
+    if not include_archived:
+        query = query.where(col(Method.archived_at).is_(None))
+    rows = session.exec(query).all()
     return sorted(rows, key=lambda m: (m.name.lower(), m.key))
 
 
@@ -248,21 +253,33 @@ def projects_by_version(session: Session, method: Method) -> list[VersionCount]:
     ]
 
 
+def proposal_count(session: Session, method: Method) -> int:
+    """Return how many proposals were made for ``method``, whatever their status."""
+    return session.exec(
+        select(func.count())
+        .select_from(ProjectProposal)
+        .where(ProjectProposal.method_id == method.id)
+    ).one()
+
+
+def _require_not_archived(method: Method) -> None:
+    if method.archived_at is not None:
+        raise MethodConflictError(f"Method '{method.key}' is archived; restore it first")
+
+
 def archive_method(session: Session, method: Method) -> Method:
-    """Archive a method that no project uses; its team bindings stay as they are.
+    """Close ``method`` for new projects and proposals; nothing is removed.
+
+    Its projects keep running on it, and its versions, draft and team bindings
+    stay as they are.
 
     Raises
     ------
     MethodConflictError
-        When projects run on the method, or it is already archived.
+        When the method is already archived.
     """
     if method.archived_at is not None:
         raise MethodConflictError(f"Method '{method.key}' is already archived")
-    count = project_count(session, method)
-    if count:
-        raise MethodConflictError(
-            f"Method '{method.key}' has {count} project(s) and cannot be archived"
-        )
     method.archived_at = now_utc()
     method.updated_at = now_utc()
     session.add(method)
@@ -271,12 +288,58 @@ def archive_method(session: Session, method: Method) -> Method:
     return method
 
 
+def restore_method(session: Session, method: Method) -> Method:
+    """Open an archived method again.
+
+    Raises
+    ------
+    MethodConflictError
+        When the method is not archived.
+    """
+    if method.archived_at is None:
+        raise MethodConflictError(f"Method '{method.key}' is not archived")
+    method.archived_at = None
+    method.updated_at = now_utc()
+    session.add(method)
+    session.commit()
+    session.refresh(method)
+    return method
+
+
+def delete_method(session: Session, method: Method) -> None:
+    """Delete a method nothing uses, with its versions and team bindings.
+
+    Raises
+    ------
+    MethodConflictError
+        When a project or a proposal refers to the method.
+    """
+    projects = project_count(session, method)
+    proposals = proposal_count(session, method)
+    if projects or proposals:
+        raise MethodConflictError(
+            f"Method '{method.key}' has {projects} project(s) and {proposals} proposal(s) "
+            "and cannot be deleted; archive it instead"
+        )
+    for binding in session.exec(
+        select(AuthorityBinding).where(AuthorityBinding.method_id == method.id)
+    ).all():
+        session.delete(binding)
+    for version in versions_of(session, method):
+        session.delete(version)
+    session.flush()
+    session.delete(method)
+    _mark_bundled_seed_done(session)
+    session.commit()
+
+
 def published_method_keys(session: Session) -> set[str]:
-    """Return the keys of methods with a published version."""
+    """Return the keys of the methods that are published and not archived."""
     rows = session.exec(
         select(Method.key)
         .join(MethodVersion, col(MethodVersion.method_id) == col(Method.id))
         .where(MethodVersion.status == MethodVersionStatus.Published.value)
+        .where(col(Method.archived_at).is_(None))
     ).all()
     return set(rows)
 
@@ -382,7 +445,10 @@ def save_draft(
     ------
     MethodInputError
         When ``meta.key`` differs from the method's key.
+    MethodConflictError
+        When the method is archived.
     """
+    _require_not_archived(method)
     if definition.meta.key != method.key:
         raise MethodInputError(
             f"meta.key '{definition.meta.key}' does not match method '{method.key}'"
@@ -447,7 +513,7 @@ def publish_with_migration(
     MethodNotFoundError
         When the version does not exist.
     MethodConflictError
-        When the version is not the draft.
+        When the version is not the draft, or the method is archived.
     MethodPublishBlockedError
         When the draft has error issues.
     MigrationRequiredError
@@ -457,6 +523,7 @@ def publish_with_migration(
     """
     from app.services import method_migration
 
+    _require_not_archived(method)
     draft = get_version(session, method, number)
     if draft.status != MethodVersionStatus.Draft.value:
         raise MethodConflictError(
@@ -522,8 +589,12 @@ def import_definition(
     ------
     MethodPublishBlockedError
         When ``publish`` is set and the definition has errors; the draft is kept.
+    MethodConflictError
+        When the method with this key is archived.
     """
     method = find_method(session, definition.meta.key)
+    if method is not None:
+        _require_not_archived(method)
     if method is None:
         method = Method(
             key=definition.meta.key,
@@ -711,18 +782,30 @@ def load_bundled_definition() -> MethodDefinition:
     return parse_definition(BUNDLED_METHOD_FILE.read_bytes())
 
 
-def seed_bundled_method(session: Session) -> MethodVersion | None:
-    """Import and publish the bundled method when no method exists at all.
+def _mark_bundled_seed_done(session: Session) -> None:
+    row = session.exec(select(Setting).where(Setting.key == BUNDLED_SEED_SETTING)).first()
+    if row is None:
+        session.add(Setting(key=BUNDLED_SEED_SETTING, value="1"))
 
-    Never runs once any method exists, archived ones included, so an admin's
-    changes are never overwritten. Team authorities stay unbound.
+
+def seed_bundled_method(session: Session) -> MethodVersion | None:
+    """Import and publish the bundled method once, in a database without methods.
+
+    Never runs once any method exists or has existed, so an admin's changes are
+    never overwritten and a deleted method does not come back. Team authorities
+    stay unbound.
 
     Returns
     -------
     MethodVersion | None
         The published version, or None when nothing was seeded.
     """
+    done = session.exec(select(Setting).where(Setting.key == BUNDLED_SEED_SETTING)).first()
+    if done is not None:
+        return None
+    _mark_bundled_seed_done(session)
     if session.exec(select(Method.id)).first() is not None:
+        session.commit()
         return None
     try:
         version = import_definition(session, load_bundled_definition(), publish=True)
