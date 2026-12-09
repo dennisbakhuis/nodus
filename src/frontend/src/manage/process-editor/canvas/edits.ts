@@ -16,6 +16,7 @@ import {
   globalKeys,
   insertItem,
   moveItemTo,
+  rekeyFromLabel,
   renameItem,
   updateItem,
 } from "../operations";
@@ -156,6 +157,43 @@ export function duplicateNode(
 export function canDuplicate(id: string): boolean {
   const kind = parseNodeId(id)?.kind;
   return kind === "step" || kind === "checkpoint";
+}
+
+function mentions(def: MethodDefinition, key: string): number {
+  return JSON.stringify(def).split(JSON.stringify(key)).length - 1;
+}
+
+/**
+ * Give an element that was just added its first real name.
+ *
+ * The label changes as in {@link renameNode}, and the placeholder key the
+ * element got when it was added follows the name, so a step named "Build the
+ * prototype" is not stored as `new-step` for good. The key only changes while
+ * nothing else in the method mentions it. Returns the definition and the node
+ * id the element has afterwards.
+ */
+export function nameNewNode(
+  def: MethodDefinition,
+  id: string,
+  label: string,
+): { definition: MethodDefinition; id: string } {
+  const renamed = renameNode(def, id, label);
+  const parsed = parseNodeId(id);
+  const removal = removalFor(renamed, { type: "node", id });
+  if (!parsed || !removal || mentions(renamed, removal.key) !== 1) {
+    return { definition: renamed, id };
+  }
+  const rekeyed = rekeyFromLabel(renamed, removal.ref, removal.key);
+  if (rekeyed.key === removal.key) return { definition: renamed, id };
+  const next =
+    parsed.kind === "phase"
+      ? nodeId.phase(rekeyed.key)
+      : parsed.kind === "end"
+        ? nodeId.end(rekeyed.key)
+        : parsed.kind === "step"
+          ? nodeId.step(rekeyed.key)
+          : nodeId.checkpoint(rekeyed.key);
+  return { definition: rekeyed.definition, id: next };
 }
 
 /** Rename the phase, step, checkpoint or end state behind a node id. */

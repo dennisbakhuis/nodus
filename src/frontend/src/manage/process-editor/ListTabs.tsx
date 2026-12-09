@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type {
   FieldType,
   MethodAuthority,
@@ -649,6 +650,13 @@ export function TracksTab() {
   );
 }
 
+function splitAuthors(text: string): string[] {
+  return text
+    .split(",")
+    .map((a) => a.trim())
+    .filter((a) => a !== "");
+}
+
 export function SettingsTab({ keyEditable }: { keyEditable: boolean }) {
   const { def, apply } = useEditor();
   const settings = def.settings ?? {};
@@ -657,6 +665,14 @@ export function SettingsTab({ keyEditable }: { keyEditable: boolean }) {
   }
   function setSettings(patch: Record<string, unknown>, coalesce: string) {
     apply((d) => ({ ...d, settings: { ...d.settings, ...patch } }), coalesce);
+  }
+  const stored = (def.meta.authors ?? []).join(", ");
+  const [typed, setTyped] = useState(stored);
+  const authorsText =
+    splitAuthors(typed).join(", ") === stored ? typed : stored;
+  function setAuthors(text: string) {
+    setTyped(text);
+    setMeta({ authors: splitAuthors(text) }, "meta.authors");
   }
   return (
     <Section title="Settings">
@@ -689,6 +705,23 @@ export function SettingsTab({ keyEditable }: { keyEditable: boolean }) {
             )
           }
         />
+        <LabelInput
+          label="Version label (for example 1.0 or draft)"
+          value={def.meta.version_label ?? ""}
+          onChange={(v) => setMeta({ version_label: v }, "meta.version_label")}
+        />
+        <LabelInput
+          label="Authors (separated by commas)"
+          value={authorsText}
+          onChange={setAuthors}
+        />
+        <LabelInput
+          label="Web address with more about this method"
+          type="url"
+          placeholder="https://"
+          value={def.meta.url ?? ""}
+          onChange={(v) => setMeta({ url: v.trim() || null }, "meta.url")}
+        />
       </div>
       <Textarea
         label="Description"
@@ -697,6 +730,12 @@ export function SettingsTab({ keyEditable }: { keyEditable: boolean }) {
         onChange={(e) =>
           setMeta({ description: e.target.value }, "meta.description")
         }
+      />
+      <Textarea
+        label="Notes (sources, open points; exported with the method)"
+        value={def.meta.notes ?? ""}
+        style={{ minHeight: 64 }}
+        onChange={(e) => setMeta({ notes: e.target.value }, "meta.notes")}
       />
       <Check
         label="Allow an editor of a project to approve (when nobody else can)"
