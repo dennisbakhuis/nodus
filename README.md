@@ -68,6 +68,7 @@ Off by default, and invisible to public readers. See [`docs/funnel.md`](docs/fun
 ### Import & export
 - **Backup / restore** — full DB + media as a single zip (optional AES-256-GCM envelope)
 - **Peer-reference import** — paste another Nodus instance's exported JSON and merge selectively
+- **Technology share** — export selected technologies and content (description, placement, maturity, images, optionally scores) without people, projects or notes, and import them selectively as technologies on another Nodus instance; in the web app and over the API ([docs](docs/technology-share.md))
 - **Deliverables** — radar snapshot JSON per cycle, plus per-row CSV / XLSX with curated columns
 - **PDF / SVG export** — print-ready radar with optional cycle label and watermark
 

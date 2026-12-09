@@ -36,7 +36,8 @@ describe("Manage navigation grouping", () => {
       "Segments",
       "Technology groups",
       "People",
-      "Import references",
+      "Import peer references",
+      "Import technologies",
     ]);
     expect(groupLabels("Access")).toEqual([
       "Users",
@@ -63,7 +64,7 @@ describe("Manage navigation grouping", () => {
       "Cycles",
       "Technology groups",
       "People",
-      "Import references",
+      "Import peer references",
     ]);
     expect(groupLabels("Access")).toEqual(["API"]);
     expect(groupLabels("System")).toEqual(["Settings"]);
@@ -71,7 +72,7 @@ describe("Manage navigation grouping", () => {
   });
 
   it("assigns every item to a group and keeps routes", () => {
-    expect(MANAGE_NAV).toHaveLength(15);
+    expect(MANAGE_NAV).toHaveLength(16);
     expect(MANAGE_NAV.every((i) => i.group)).toBe(true);
     expect(MANAGE_NAV.find((i) => i.to === "/manage/groups")?.label).toBe(
       "Technology groups",

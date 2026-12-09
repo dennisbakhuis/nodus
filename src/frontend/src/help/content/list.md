@@ -41,6 +41,12 @@ Tick rows to build a selection: the header box selects all, and **Shift-click**
 selects a range. The toolbar shows the count and a **Clear**. Use **Export** in
 the top bar to download every row or just the selected ones.
 
+**Technology share (JSON)** in that menu (writers and admins) makes a file
+another Nodus instance can import as technologies. A dialog shows how many of
+your rows will be shared and lets you tick the content to include. People,
+projects, notes and technologies flagged not for external publication are
+never in the file.
+
 ## Adding a technology
 
 Writers get a **+ Add** button in the top bar to create a new technology and

@@ -18,6 +18,10 @@ Nodus is a generic Technology Radar webapp.
 - [`funnel.md`](funnel.md) — operator guide to the optional Projects capability (`/projects`): enabling it, help and the process overview, methods and versions, decision paths, teams, permissions, proposals, reviews, the Radar check, backup.
 - [`method-format.md`](method-format.md) — reference for the method file format (phases, steps, checkpoints, decision paths, roles, self-assessments, intake, compatible and breaking changes).
 
+## Sharing
+
+- [`technology-share.md`](technology-share.md) — exporting the radar's technologies to another Nodus instance without internal data, and importing such a file: content groups, web app flow, API, file format and limits.
+
 ## Operations
 
 - [`auth.md`](auth.md) — authentication modes (disabled, local, Entra SSO) and the four roles.
