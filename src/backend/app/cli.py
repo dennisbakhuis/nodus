@@ -121,23 +121,18 @@ def _cmd_db_reset(args: argparse.Namespace) -> int:
             _db_path(),
         )
         return 2
+    from sqlalchemy import text
     from sqlmodel import SQLModel
 
     import app.models  # noqa: F401 — register every SQLModel table on metadata
-    from app.db import (
-        DB_FILE,
-        IS_SQLITE,
-        _apply_post_create_migrations,
-        _ensure_person_profiles,
-        engine,
-    )
+    from app.db import DB_FILE, IS_SQLITE, _ensure_person_profiles, engine, migrate_schema
 
     SQLModel.metadata.drop_all(engine)
-    SQLModel.metadata.create_all(engine)
-    if IS_SQLITE:
-        _apply_post_create_migrations(engine)
-        if DB_FILE and os.path.exists(DB_FILE):
-            logger.warning("Truncated database at: %s", DB_FILE)
+    with engine.begin() as connection:
+        connection.execute(text("DROP TABLE IF EXISTS alembic_version"))
+    migrate_schema(engine)
+    if IS_SQLITE and DB_FILE and os.path.exists(DB_FILE):
+        logger.warning("Truncated database at: %s", DB_FILE)
     _ensure_person_profiles(engine)
     logger.info("Recreated empty schema.")
     return 0
