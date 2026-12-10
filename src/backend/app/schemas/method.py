@@ -115,6 +115,8 @@ CheckpointRule = Literal["auto_if_safe", "team_records", "authority_decides", "o
 OutcomeEffect = Literal["advance", "hold", "return", "stop", "complete", "stay"]
 EndStateKind = Literal["stopped", "completed"]
 IntakeResultKind = Literal["track", "method", "paired", "stop", "proceed"]
+IntakeMode = Literal["validated", "direct"]
+IntakeStarter = Literal["reader", "writer"]
 WaitDays = Annotated[int, Field(ge=0, le=365)]
 
 
@@ -407,8 +409,16 @@ class IntakeResult(KeyedModel):
 
 
 class Intake(MethodModel):
-    """Triage at the top of a method: questions, ordered rules, results."""
+    """Triage at the top of a method: questions, ordered rules, results.
 
+    ``mode`` says whether a proposal waits for a writer to validate it
+    (``validated``) or starts its project(s) on submission (``direct``);
+    ``who_may_start`` says whether readers may propose or start, or only
+    writers and admins.
+    """
+
+    mode: IntakeMode = "validated"
+    who_may_start: IntakeStarter = "reader"
     questions: list[IntakeQuestion] = Field(default_factory=list, max_length=MAX_INTAKE_QUESTIONS)
     rules: list[IntakeRule] = Field(default_factory=list, max_length=MAX_INTAKE_RULES)
     results: list[IntakeResult] = Field(default_factory=list, max_length=MAX_INTAKE_RESULTS)

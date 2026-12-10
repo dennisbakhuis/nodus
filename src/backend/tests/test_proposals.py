@@ -142,7 +142,7 @@ def test_visibility_matrix(pw: PW) -> None:
     assert pw.call("writer", "GET", "?status=draft").json()["total"] == 0
 
 
-def test_proposer_edits_only_a_draft_and_withdraws(pw: PW) -> None:
+def test_proposer_edits_an_open_proposal_and_withdraws(pw: PW) -> None:
     draft = _draft(pw, intake_answers={"new": True})
     path = f"/{draft['id']}"
     patched = pw.call("reader", "PATCH", path, {"title": "Better sensors", "division": "Grid"})
@@ -154,11 +154,14 @@ def test_proposer_edits_only_a_draft_and_withdraws(pw: PW) -> None:
     bad_question = pw.call("reader", "PATCH", path, {"intake_answers": {"zzz": True}})
     assert bad_question.status_code == 422
     pw.call("reader", "POST", f"{path}/submit")
-    assert pw.call("reader", "PATCH", path, {"title": "Late"}).status_code == 409
+    late = pw.call("reader", "PATCH", path, {"title": "Late"})
+    assert late.status_code == 200
+    assert late.json()["status"] == "submitted"
     assert pw.call("writer", "POST", f"{path}/withdraw").status_code == 403
     withdrawn = pw.call("reader", "POST", f"{path}/withdraw", {"reason": "Not now"})
     assert withdrawn.json()["status"] == "withdrawn"
     assert withdrawn.json()["withdraw_reason"] == "Not now"
+    assert pw.call("reader", "PATCH", path, {"title": "Later"}).status_code == 409
     assert pw.call("reader", "POST", f"{path}/withdraw").status_code == 409
     assert pw.call("reader", "POST", f"{path}/submit").status_code == 409
 

@@ -71,6 +71,7 @@ class ProjectProposal(SQLModel, table=True):
     )
     relevance: str | None = Field(default=None)
     submitted_at: datetime | None = Field(default=None, index=True)
+    edited_at: datetime | None = Field(default=None)
     decided_at: datetime | None = Field(default=None)
     decided_by_id: uuid.UUID | None = Field(
         default=None, foreign_key="user.id", ondelete="SET NULL"
