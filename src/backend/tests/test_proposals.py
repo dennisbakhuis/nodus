@@ -413,3 +413,37 @@ def test_writers_keep_the_direct_create_route(pw: PW) -> None:
         headers=headers(pw.tokens["reader"]),
     )
     assert response.status_code == 403
+
+
+def test_deleting_the_project_removes_the_proposal_that_led_to_it(pw: PW, session: Session) -> None:
+    proposal = _submitted(pw, intake_answers={"new": True, "tech": True})
+    body = pw.call("writer", "POST", f"/{proposal['id']}/accept").json()
+    identifier = body["project_identifier"]
+    forbidden = pw.client.delete(
+        f"/api/funnel/projects/{identifier}", headers=headers(pw.tokens["writer"])
+    )
+    assert forbidden.status_code == 403
+    deleted = pw.client.delete(
+        f"/api/funnel/projects/{identifier}", headers=headers(pw.tokens["admin"])
+    )
+    assert deleted.status_code == 200, deleted.text
+    assert deleted.json() == {"identifier": identifier, "proposals_removed": 1}
+    assert pw.call("reader", "GET", f"/{proposal['id']}").status_code == 404
+    assert pw.call("reader", "GET", "?mine=true").json()["items"] == []
+
+
+def test_a_paired_proposal_stays_until_both_projects_are_deleted(pw: PW, session: Session) -> None:
+    proposal = _submitted(pw, intake_answers={"new": True, "tech": True, "case": True})
+    body = pw.call("writer", "POST", f"/{proposal['id']}/accept").json()
+    admin = headers(pw.tokens["admin"])
+    first = pw.client.delete(f"/api/funnel/projects/{body['project_identifier']}", headers=admin)
+    assert first.json()["proposals_removed"] == 0
+    kept = pw.call("reader", "GET", f"/{proposal['id']}")
+    assert kept.status_code == 200
+    assert kept.json()["project_identifier"] is None
+    assert kept.json()["second_project_identifier"] == body["second_project_identifier"]
+    second = pw.client.delete(
+        f"/api/funnel/projects/{body['second_project_identifier']}", headers=admin
+    )
+    assert second.json()["proposals_removed"] == 1
+    assert pw.call("reader", "GET", f"/{proposal['id']}").status_code == 404

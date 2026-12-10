@@ -397,6 +397,7 @@ ENDPOINTS: list[tuple[str, str, str, Any, dict[str, int], Prepare]] = [
     ("review", "POST", "/api/funnel/projects/{id}/review", None, EDIT, None),
     ("archive", "POST", "/api/funnel/projects/{id}/archive", {"reason": "Duplicate"}, OWNER, None),
     ("unarchive", "POST", "/api/funnel/projects/{id}/unarchive", None, ADMIN, _archive),
+    ("project_delete", "DELETE", "/api/funnel/projects/{id}", None, ADMIN, None),
     ("priorities", "GET", "/api/funnel/strategic-priorities", None, READ, None),
     (
         "priority_create",
@@ -732,3 +733,62 @@ def test_deleting_a_technology_removes_its_project_links(
     ).json()
     assert body["technologies"] == []
     assert json.dumps(body)
+
+
+def test_delete_removes_the_project_and_everything_under_it(
+    anon_client: TestClient, session: Session, world: World
+) -> None:
+    from sqlmodel import select
+
+    from app.models.decision import CheckpointReview
+    from app.models.project import (
+        CheckpointAttempt,
+        ProjectAction,
+        ProjectEvent,
+        ProjectLink,
+        ProjectRelation,
+        ProjectRoleAssignment,
+        ProjectTechnology,
+    )
+    from app.models.record_grant import RecordGrant
+
+    pass_check(session, world.project, world.users["admin"])
+    project_id, other_id = world.project.id, world.other.id
+    admin = world.headers("admin")
+    response = anon_client.delete(f"/api/funnel/projects/{world.ids['id']}", headers=admin)
+    assert response.status_code == 200, response.text
+    assert response.json() == {"identifier": world.ids["id"], "proposals_removed": 0}
+    session.expire_all()
+    for model in (
+        CheckpointAttempt,
+        CheckpointReview,
+        ProjectAction,
+        ProjectEvent,
+        ProjectLink,
+        ProjectRoleAssignment,
+        ProjectTechnology,
+    ):
+        rows = session.exec(select(model).where(model.project_id == project_id)).all()
+        assert rows == [], model.__name__
+    assert session.exec(select(ProjectRelation)).all() == []
+    grants = session.exec(select(RecordGrant).where(RecordGrant.record_id == str(project_id))).all()
+    assert grants == []
+    assert session.get(Project, other_id) is not None
+    assert (
+        anon_client.get(f"/api/funnel/projects/{world.ids['id']}", headers=admin).status_code == 404
+    )
+    listed = anon_client.get("/api/funnel/projects", headers=admin).json()
+    assert [p["identifier"] for p in listed["items"]] == [world.ids["other"]]
+
+
+def test_delete_gives_the_number_out_again(
+    anon_client: TestClient, session: Session, world: World
+) -> None:
+    admin = world.headers("admin")
+    assert (world.project.identifier, world.other.identifier) == ("TST-0001", "TST-0002")
+    assert anon_client.delete("/api/funnel/projects/TST-0001", headers=admin).status_code == 200
+    assert new_project(session, world.users["admin"], title="Third").identifier == "TST-0003"
+    for identifier in ("TST-0002", "TST-0003"):
+        response = anon_client.delete(f"/api/funnel/projects/{identifier}", headers=admin)
+        assert response.status_code == 200, response.text
+    assert new_project(session, world.users["admin"], title="Fresh").identifier == "TST-0001"
