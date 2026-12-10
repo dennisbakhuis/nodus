@@ -9,6 +9,7 @@ import type {
   CheckpointAttemptView,
   CheckpointState,
   DecideAs,
+  Snapshot,
 } from "./decisionTypes";
 import type {
   AuthorityKind,
@@ -173,10 +174,126 @@ export type CheckpointBrief = {
 export type NextStepFacts = {
   phase_position: number;
   phase_count: number;
+  /** Steps of the phase that are done, by contents or by hand (the same state the page shows). */
   steps_done: number;
   steps_total: number;
+  /** Steps not done up to the next checkpoint (all steps for a phase-end checkpoint). */
   steps_open_before_checkpoint: number;
   checkpoint: CheckpointBrief | null;
+  /**
+   * True when the steps before the next checkpoint are done and none of the
+   * items its decision rests on is missing ("Ready to submit"). Without a
+   * next checkpoint: true when every step is done.
+   */
+  ready?: boolean;
+  /** Items of the next checkpoint that are missing ("n of m missing"). */
+  missing_count?: number;
+  /** Items of the next checkpoint that count (questionnaires and criteria do not). */
+  item_count?: number;
+  /** The missing items themselves, each with where it lives on the page. */
+  missing?: ReadinessItem[];
+  /**
+   * The oldest open submission and how the caller relates to it; null when
+   * nothing waits. Only on the project detail, not on list rows.
+   */
+  waiting?: WaitingFacts | null;
+  /**
+   * While something waits: the steps not done and the checkpoints that can
+   * be taken up now, none behind an unpassed required checkpoint, in path
+   * order. Empty when nothing waits. Only on the project detail.
+   */
+  meanwhile?: MeanwhileItem[];
+};
+
+/**
+ * How the caller takes part in an open submission: `decider` decides or
+ * reviews in person, `on_behalf` may record for role holders without an
+ * account, `admin` can only enter an administrative record, `none` neither.
+ */
+export type CallerRole = "decider" | "on_behalf" | "admin" | "none";
+
+/** What a project waits for (see `NextStepFacts.waiting`). */
+export type WaitingFacts = {
+  attempt_id: string;
+  checkpoint_key: string;
+  checkpoint_label: string;
+  rule: CheckpointRule | null;
+  /** `decide`, `window` or `pass` for self-assessment attempts; null for a plain submission. */
+  review_mode: "decide" | "window" | "pass" | null;
+  due_at: string | null;
+  paused: boolean;
+  working_days_left: number | null;
+  /** Display names of who still has to act: bound team, role holders, else the authority label. */
+  decider_names: string[];
+  caller_role: CallerRole;
+  /** Whether the caller can record a result now (in person, on behalf or as admin). */
+  can_record: boolean;
+  /** Prefill for "Recorded on behalf of": the names behind the authority the caller records for. */
+  on_behalf_default: string | null;
+};
+
+/** Something the team can do while a submission waits. */
+export type MeanwhileItem = {
+  kind: "step" | "checkpoint";
+  key: string;
+  label: string;
+  /** `step` finish a step; `assess` fill in the self-assessment; `record` record the result; `submit` submit it. */
+  action: "step" | "assess" | "record" | "submit";
+};
+
+/**
+ * One thing a checkpoint's decision rests on.
+ *
+ * `present` is null for questionnaires (answered in their own form) and
+ * criteria (ticked when the result is recorded); those are never missing and
+ * not counted. `reason` is `form` for the checkpoint's own form and
+ * `expected_from_phase` for a field expected from the phase a phase-end
+ * checkpoint leads into. Where it lives: `step_key` (with `phase_key`) for a
+ * deliverable or a field bound to a step, else `field_key` for a field under
+ * "Other details".
+ */
+export type ReadinessItem = {
+  kind: "field" | "deliverable" | "questionnaire" | "criterion";
+  key: string;
+  label: string;
+  present: boolean | null;
+  reason: "form" | "expected_from_phase";
+  phase_key: string;
+  step_key: string | null;
+  field_key: string | null;
+};
+
+/** What a checkpoint's decision rests on, live. Never blocks a submission. */
+export type CheckpointReadiness = {
+  /** Steps before the checkpoint done and nothing missing. */
+  ready: boolean;
+  /** Steps not done up to the checkpoint. */
+  steps_open: number;
+  item_count: number;
+  missing_count: number;
+  items: ReadinessItem[];
+  missing: ReadinessItem[];
+};
+
+/** Readiness frozen in a submission's snapshot (without the item lists). */
+export type SnapshotReadiness = Pick<
+  CheckpointReadiness,
+  "ready" | "steps_open" | "item_count" | "missing_count"
+>;
+
+/**
+ * Which outcome to preselect from the criteria: `passing` (first outcome that
+ * advances or completes) when all are ticked, `failing` (first one that does
+ * not) otherwise. Recording the passing outcome with criteria unticked needs
+ * a rationale.
+ */
+export type OutcomeHint = { passing: string | null; failing: string | null };
+
+/** A criterion of a checkpoint. */
+export type CheckpointCriterion = {
+  key: string;
+  label: string;
+  description?: string;
 };
 
 export type OpenAttemptRef = {
@@ -224,6 +341,8 @@ export type CheckpointAttempt = {
   admin_override: boolean;
   supersedes_id: string | null;
   superseded_by_id: string | null;
+  /** Criteria ticked and left unticked when the result was recorded; null when not sent. */
+  criteria?: { ticked: string[]; unticked: string[] } | null;
   phase_before: string | null;
   phase_before_label: string | null;
   phase_after: string | null;
@@ -259,8 +378,12 @@ export type CheckpointView = {
   wait_days?: number | null;
   authorities: CheckpointAuthority[];
   outcomes: ProjectOutcome[];
-  criteria: { key: string; label: string }[];
+  criteria: CheckpointCriterion[];
+  /** Outcome to preselect from the criteria; null without criteria. */
+  outcome_hint?: OutcomeHint | null;
   form: { fields: string[]; deliverables: string[]; questionnaires: string[] };
+  /** What the decision rests on and what is missing, as the project stands now. */
+  readiness?: CheckpointReadiness;
   required: boolean;
   editors_record: boolean;
   needs_authority: boolean;
@@ -351,12 +474,26 @@ export type PathLabel = {
   path_label: string;
 };
 
+/**
+ * The stored progress of a step. `done` is the stored tick only; use
+ * `CurrentStepView.done` for the state the page shows.
+ */
 export type StepProgress = {
   done: boolean;
   done_at: string | null;
   done_by_name: string | null;
   deliverables: Record<string, string>;
+  /** Stored override; absent on entries written before 0.10 (a ticked one counts as "done"). */
+  manual?: StepManualState | null;
+  manual_at?: string | null;
+  manual_by_name?: string | null;
 };
+
+/** How a step counts as done: all bound fields and deliverables filled, or marked by hand. */
+export type StepDoneSource = "contents" | "manual";
+
+/** An override of the computed step state: marked done anyway, or un-ticked. */
+export type StepManualState = "done" | "not_done";
 
 export type ProjectEditor = {
   user_id: string;
@@ -399,17 +536,72 @@ export type ProjectRelation = {
   };
 };
 
+/** A deliverable slot of a step. */
+export type StepDeliverable = {
+  key: string;
+  label: string;
+  kind: DeliverableKind;
+  description?: string;
+  /** Link to a template for the document, if the method gives one. */
+  template_url?: string | null;
+  /** Whether a value is given. */
+  filled?: boolean;
+};
+
+/**
+ * A step of the current phase.
+ *
+ * `done` is computed in one place on the server: a step with bound fields or
+ * deliverables is done when all are filled, a step with neither when ticked;
+ * a stored override (`manual`) wins in both directions. Ticking sends
+ * `PUT .../steps/{key}` with `{done: true|false}`: it toggles the shown state
+ * and stores an override only where it differs from the contents.
+ */
 export type CurrentStepView = {
   key: string;
   label: string;
   description: string;
   help?: string | null;
-  deliverables: { key: string; label: string; kind: DeliverableKind }[];
+  deliverables: StepDeliverable[];
+  /** Keys of the method fields bound to the step, in method order of the step. */
   fields: string[];
   done: boolean;
+  /** Set when the step was marked done by hand (override "done"); null otherwise. */
   done_at: string | null;
   done_by_name: string | null;
   deliverable_values: Record<string, string>;
+  /** Why the step is done: `contents`, `manual`; null when not done. */
+  done_source?: StepDoneSource | null;
+  /** The stored override, if any. */
+  manual?: StepManualState | null;
+  /** Who set the override and when (either direction). */
+  manual_at?: string | null;
+  manual_by_name?: string | null;
+  /** Bound fields still empty. */
+  missing_fields?: string[];
+  /** Bound fields and deliverables filled, of all bound ones (0 of 0 for a plain step). */
+  contents?: { filled: number; total: number };
+};
+
+/** State of an item on the phase path: done (step done, checkpoint passed), current, or later. */
+export type PathItemState = "done" | "current" | "later";
+
+/**
+ * One item of the phase path, in method order: steps in order, a checkpoint
+ * right after the step its `position.after_step` names, phase-end checkpoints
+ * last. The first item not done (optional checkpoints aside) is `current`.
+ * `after_checkpoint` names the nearest required checkpoint before the item
+ * that has not passed (null when none, or when the item is done). Greyed is a
+ * cue, not a lock. Details live in `steps` and `checkpoints` by `key`.
+ */
+export type PathItem = {
+  kind: "step" | "checkpoint";
+  key: string;
+  label: string;
+  state: PathItemState;
+  after_checkpoint: CheckpointRef | null;
+  /** A checkpoint with `required: false`. */
+  optional: boolean;
 };
 
 export type CurrentPhaseView = {
@@ -423,6 +615,16 @@ export type CurrentPhaseView = {
   checkpoints: CheckpointView[];
   phase_end_checkpoint_key: string | null;
   can_advance_without_checkpoint: boolean;
+  /** The phase as one ordered list of steps and checkpoints. */
+  path?: PathItem[];
+  /**
+   * Every field that belongs to the phase, in method order: bound to a step,
+   * named by a checkpoint form, expected from this phase on and empty, or
+   * expected from the phase a phase-end checkpoint leads into.
+   */
+  field_keys?: string[];
+  /** The fields of `field_keys` bound to no step ("Other details"). */
+  other_fields?: string[];
 };
 
 export type ProjectFieldView = {
@@ -433,9 +635,138 @@ export type ProjectFieldView = {
   required_from_phase: string | null;
   help: string;
   missing: boolean;
+  /** Placeholder text from the method. */
+  example?: string | null;
+  /** Whether a value is given. */
+  filled?: boolean;
+  /** The value as text: option labels for choice fields, "Yes"/"No", null when empty. */
+  display?: string | null;
 };
 
-export type RoleAvailable = { key: string; label: string; description: string };
+/** Who fills a role on a track, from the method's `roles[].filled_by`. */
+export type RoleFilledBy = {
+  track_key: string;
+  track_label: string;
+  label: string;
+};
+
+export type RoleAvailable = {
+  key: string;
+  label: string;
+  description: string;
+  /** RACI letter of the role in the current phase, also when nobody holds it. */
+  raci?: RaciLetter | null;
+  /** The entry for the project's track, or every entry when it has no track; empty when unset. */
+  filled_by?: RoleFilledBy[];
+};
+
+/** A decision in the record of an ended project. */
+export type CompletedDecision = {
+  id: string;
+  kind: DecisionKind;
+  checkpoint_key: string | null;
+  checkpoint_label: string | null;
+  outcome_key: string | null;
+  outcome_label: string | null;
+  effect: ProjectEffect | null;
+  decision_date: string;
+  decided_by_name: string | null;
+  authority_label: string | null;
+  on_behalf: string | null;
+  admin_override: boolean;
+  phase_before_label: string | null;
+  phase_after_label: string | null;
+};
+
+/** A deliverable given on any step of any phase. */
+export type CompletedDeliverable = {
+  phase_key: string;
+  phase_label: string;
+  step_key: string;
+  step_label: string;
+  key: string;
+  label: string;
+  kind: DeliverableKind;
+  value: string;
+};
+
+/**
+ * The short record of a stopped or completed project: the decisions that
+ * stand (not superseded), oldest first, and every deliverable given.
+ */
+export type CompletedRecord = {
+  status: ProjectStatus;
+  end_state_key: string | null;
+  end_state_label: string | null;
+  decisions: CompletedDecision[];
+  deliverables: CompletedDeliverable[];
+};
+
+/**
+ * Something only an administrator can fix about a team authority:
+ * `team_not_linked` (no team bound for the method) or `team_without_members`.
+ * Sent as `admin_hint` on every `AuthorityState`; show it to admins only.
+ */
+export type AuthorityAdminHint = "team_not_linked" | "team_without_members";
+
+/** Properties 0.10 adds to `AuthorityState` (decisionTypes.ts). */
+export type AuthorityStateExtras = { admin_hint?: AuthorityAdminHint | null };
+
+/** Properties 0.10 adds to a snapshot field (decisionTypes.ts `Snapshot.fields`). */
+export type SnapshotFieldExtras = {
+  /** The value as text with option labels; filled in for older snapshots too. */
+  display?: string | null;
+};
+
+/** Properties 0.10 adds to a snapshot (decisionTypes.ts `Snapshot`). */
+export type SnapshotExtras = {
+  /** Readiness frozen at submission; absent on older snapshots and self-assessments. */
+  readiness?: SnapshotReadiness;
+  /** Items missing at submission; absent on older snapshots and self-assessments. */
+  missing?: ReadinessItem[];
+};
+
+/** A snapshot with the 0.10 additions. */
+export type SnapshotWithExtras = Snapshot &
+  SnapshotExtras & {
+    fields: (Snapshot["fields"][number] & SnapshotFieldExtras)[];
+    steps: (Snapshot["steps"][number] & {
+      done_source?: StepDoneSource | null;
+    })[];
+  };
+
+/**
+ * Properties 0.10 adds to an attempt view (`GET /api/funnel/attempts/{id}`,
+ * `open_attempt` on a checkpoint, up-for-decision lists, sessions): what the
+ * decide form needs beyond `AttemptBase`.
+ */
+export type AttemptDecideExtras = {
+  rule?: CheckpointRule | null;
+  required?: boolean;
+  criteria?: CheckpointCriterion[];
+  outcome_hint?: OutcomeHint | null;
+  /** Required earlier checkpoints not passed (forward outcomes refused); open attempts only. */
+  blocked_by?: CheckpointRef[];
+  /** Live readiness of an open submission's checkpoint; null when decided or out of phase. */
+  readiness?: CheckpointReadiness | null;
+  /** `snapshot.missing`, for convenience; null for snapshots without it. */
+  missing_at_submission?: ReadinessItem[] | null;
+  /** Who still has to act (all deciders once closed), by display name. */
+  decider_names?: string[];
+  caller_role?: CallerRole;
+  /** Prefill for "Recorded on behalf of". */
+  on_behalf_default?: string | null;
+};
+
+/** Properties 0.10 adds to `AttemptEmail` (decisionTypes.ts). */
+export type AttemptEmailExtras = {
+  /** Path of the decision page: `/projects/{identifier}/decide/{checkpoint_key}`. */
+  decide_path?: string;
+};
+
+/** An attempt view as the decision page loads it. */
+export type DecisionAttemptView = AttemptView &
+  AttemptDecideExtras & { snapshot: SnapshotWithExtras | null };
 
 export type ProjectPermissions = {
   can_edit: boolean;
@@ -480,6 +811,8 @@ export type ProjectDetail = Omit<ProjectListItem, "strategic_priorities"> & {
   permissions: ProjectPermissions;
   strategic_priorities: ProjectPriorityLink[];
   pair_options: PairOption[];
+  /** The short record of a stopped or completed project; null while it runs. */
+  record?: CompletedRecord | null;
 };
 
 export type ProjectListQuery = {
@@ -546,6 +879,14 @@ export type AddRoleBody = {
   name?: string | null;
 };
 
+/**
+ * Body of `PUT /projects/{id}/roles/{assignment_id}`: the same as adding;
+ * `role_key` must be the assignment's role. The assignment keeps its place
+ * among the holders, so the header Business Owner follows when the first
+ * holder is replaced, and an open submission waits for the new holder.
+ */
+export type ReplaceRoleBody = AddRoleBody;
+
 export type AddLinkBody = { label: string; url: string; kind?: string };
 export type PatchLinkBody = Partial<AddLinkBody>;
 
@@ -595,6 +936,11 @@ export type RecordDecisionBody = {
   vote_against?: number | null;
   veto?: boolean;
   session_id?: string | null;
+  /**
+   * Keys of the criteria ticked. When sent and incomplete, a passing outcome
+   * needs a rationale (422 otherwise); leave it out to skip the check.
+   */
+  criteria_ticked?: string[] | null;
 };
 
 export type StopProjectBody = {

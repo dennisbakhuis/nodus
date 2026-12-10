@@ -208,7 +208,7 @@ class CloseBody(BaseModel):
 
 
 class StepBody(BaseModel):
-    """Progress on one step."""
+    """Progress on one step: ``done`` toggles the shown state (see ``update_step``)."""
 
     done: bool | None = None
     deliverables: dict[str, str | None] | None = None
@@ -232,6 +232,7 @@ class DecisionBody(BaseModel):
     vote_against: int | None = Field(default=None, ge=0, le=10000)
     veto: bool = False
     session_id: uuid.UUID | None = None
+    criteria_ticked: list[str] | None = Field(default=None, max_length=100)
 
 
 class NoteBody(BaseModel):
@@ -437,6 +438,32 @@ def add_role(identifier: str, payload: RoleBody, session: SessionDep, user: Funn
             project,
             user,
             definitions,
+            role_key=payload.role_key,
+            person_id=payload.person_id,
+            user_id=payload.user_id,
+            name=payload.name,
+        )
+    return views.project_detail(session, project, user, definitions)
+
+
+@router.put("/projects/{identifier}/roles/{assignment_id}")
+def replace_role(
+    identifier: str,
+    assignment_id: uuid.UUID,
+    payload: RoleBody,
+    session: SessionDep,
+    user: FunnelUser,
+) -> Json:
+    """Put someone else in a role assignment, keeping its place among the holders."""
+    project = _project(session, identifier)
+    definitions = Definitions(session)
+    with _errors(session):
+        svc.replace_role(
+            session,
+            project,
+            user,
+            definitions,
+            assignment_id,
             role_key=payload.role_key,
             person_id=payload.person_id,
             user_id=payload.user_id,
@@ -664,6 +691,9 @@ def record_decision(
                 vote_against=payload.vote_against,
                 veto=payload.veto,
                 session_id=payload.session_id,
+                criteria_ticked=(
+                    tuple(payload.criteria_ticked) if payload.criteria_ticked is not None else None
+                ),
             ),
         )
     return views.project_detail(session, project, user, definitions)

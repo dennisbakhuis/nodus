@@ -13,7 +13,10 @@ import type {
   UpForDecisionResponse,
   UpForDecisionScope,
 } from "../funnel/decisionTypes";
-import type { ProjectDetail } from "../funnel/projectTypes";
+import type {
+  DecisionAttemptView,
+  ProjectDetail,
+} from "../funnel/projectTypes";
 
 const FUNNEL = "/funnel";
 
@@ -56,6 +59,19 @@ export function withdrawSubmission(
 
 export function getAttempt(attemptId: string): Promise<AttemptView> {
   return request<AttemptView>(
+    `${FUNNEL}/attempts/${encodeURIComponent(attemptId)}`,
+  );
+}
+
+/**
+ * Load one submission with everything the decide form needs: frozen
+ * snapshot, live readiness, criteria, outcomes, deciders and the caller's
+ * rights. Same endpoint as {@link getAttempt}, typed with the 0.10 additions.
+ */
+export function getDecisionAttempt(
+  attemptId: string,
+): Promise<DecisionAttemptView> {
+  return request<DecisionAttemptView>(
     `${FUNNEL}/attempts/${encodeURIComponent(attemptId)}`,
   );
 }

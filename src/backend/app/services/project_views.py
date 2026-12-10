@@ -37,7 +37,7 @@ from app.models.strategic_priority import ProjectStrategicPriority
 from app.models.technology import Technology
 from app.models.topic import Topic
 from app.models.user import User
-from app.schemas.method import Checkpoint, MethodDefinition
+from app.schemas.method import Checkpoint, MethodDefinition, Role, Step
 from app.services import project_assessments as assessments
 from app.services import proposals as proposal_service
 from app.services import strategic_priorities as priority_service
@@ -48,14 +48,17 @@ from app.services.project_checkpoints import (
     TEAM_RULE,
     applicable_checkpoints,
     can_advance,
+    current_blockers,
     decided_attempts,
     find_checkpoint,
+    outcome_hint,
     passed_since_entry,
     phase_end_blockers,
 )
 from app.services.project_decisions import (
     MODE_ADMIN,
     MODE_MEMBER,
+    MODE_ON_BEHALF,
     MODE_ROLE_HOLDER,
     TEAM_KIND,
     AuthorityInfo,
@@ -69,17 +72,25 @@ from app.services.project_decisions import (
     role_holders,
 )
 from app.services.project_next_step import (
+    KIND_CHECKPOINT,
+    KIND_STEP,
+    STATE_DONE,
     DeciderNames,
     checkpoint_brief,
+    checkpoint_readiness,
     decider_names,
+    expected_field_keys,
     next_steps,
+    phase_path,
 )
 from app.services.project_pairing import pair_options
 from app.services.projects import (
     BUSINESS_OWNER_ROLE_KEYS,
     END_STATUSES,
+    SOURCE_MANUAL,
     STATUS_ORDER,
     Definitions,
+    StepState,
     authority_role_keys,
     aware,
     aware_or_none,
@@ -87,8 +98,10 @@ from app.services.projects import (
     can_edit,
     can_transfer_owner,
     display_name,
+    display_value,
     funnel_viewer,
     is_admin,
+    is_filled,
     is_owner,
     is_stale,
     is_writer,
@@ -96,6 +109,7 @@ from app.services.projects import (
     phase_index,
     phase_label,
     phase_of,
+    step_states,
 )
 from app.time_utils import now_utc
 
@@ -613,9 +627,29 @@ def authority_state(
             for name, user_id in (info.holders if info else [])
         ],
         "note": info.note if info else None,
+        "admin_hint": _admin_hint(info),
     }
     base.update(review_state(review))
     return base
+
+
+ADMIN_HINT_TEAM_NOT_LINKED = "team_not_linked"
+ADMIN_HINT_TEAM_EMPTY = "team_without_members"
+
+
+def _admin_hint(info: AuthorityInfo | None) -> str | None:
+    """Return what only an administrator can fix about a team authority, if anything.
+
+    ``team_not_linked`` when no team is bound to it for the method,
+    ``team_without_members`` when the bound team has no active members.
+    """
+    if info is None or info.kind != TEAM_KIND:
+        return None
+    if info.team is None:
+        return ADMIN_HINT_TEAM_NOT_LINKED
+    if not info.member_ids:
+        return ADMIN_HINT_TEAM_EMPTY
+    return None
 
 
 def _decision(
@@ -658,11 +692,20 @@ def _decision(
         "submitted_at": aware_or_none(attempt.submitted_at),
         "submitted_by_name": attempt.submitted_by_name,
         "recommendation": attempt.recommendation,
+        "criteria": _criteria_of(attempt),
         "reviews": [
             authority_state(None, r, key=r.authority_key, label=r.authority_label)
             for r in (reviews or {}).get(attempt.id, [])
         ],
     }
+
+
+def _criteria_of(attempt: CheckpointAttempt) -> dict[str, list[str]] | None:
+    """Return the criteria ticked and left unticked when the decision was recorded, if sent."""
+    if not attempt.evidence or '"criteria"' not in attempt.evidence:
+        return None
+    stored = loads(attempt.evidence).get("criteria")
+    return stored if isinstance(stored, dict) else None
 
 
 def action_dict(action: ProjectAction, project: Project, today: date) -> dict[str, Any]:
@@ -730,7 +773,11 @@ def _checkpoint_view(
             for key in checkpoint.authorities
         ],
         "outcomes": [o.model_dump(include=_OUTCOME_FIELDS) for o in checkpoint.outcomes],
-        "criteria": [{"key": c.key, "label": c.label} for c in checkpoint.form.criteria],
+        "criteria": [
+            {"key": c.key, "label": c.label, "description": c.description}
+            for c in checkpoint.form.criteria
+        ],
+        "outcome_hint": outcome_hint(checkpoint),
         "form": {
             "fields": list(checkpoint.form.fields),
             "deliverables": list(checkpoint.form.deliverables),
@@ -758,6 +805,72 @@ _OUTCOME_FIELDS = {
 }
 
 
+def _step_view(step: Step, entry: Mapping[str, Any], state: StepState) -> dict[str, Any]:
+    """Return a step of the current phase with its fields, deliverables and done state."""
+    given = dict(entry.get("deliverables") or {})
+    by_hand = state.source == SOURCE_MANUAL
+    return {
+        "key": step.key,
+        "label": step.label,
+        "description": step.description,
+        "help": step.help,
+        "deliverables": [
+            {
+                "key": d.key,
+                "label": d.label,
+                "kind": d.kind,
+                "description": d.description,
+                "template_url": d.template_url,
+                "filled": is_filled(given.get(d.key)),
+            }
+            for d in step.deliverables
+        ],
+        "fields": list(step.fields),
+        "missing_fields": list(state.missing_fields),
+        "contents": {"filled": state.filled, "total": state.total},
+        "done": state.done,
+        "done_source": state.source,
+        "manual": state.manual,
+        "manual_at": state.manual_at,
+        "manual_by_name": state.manual_by_name,
+        "done_at": state.manual_at if by_hand else None,
+        "done_by_name": state.manual_by_name if by_hand else None,
+        "deliverable_values": given,
+    }
+
+
+def _phase_fields(
+    project: Project,
+    definition: MethodDefinition,
+    steps: Sequence[Step],
+    views: Sequence[dict[str, Any]],
+) -> dict[str, list[str]]:
+    """Return the fields that belong to the current phase, and those bound to no step.
+
+    A field belongs to the phase when a step or checkpoint of the phase names
+    it, when it is expected from this phase on and still empty (``missing``),
+    or when it is expected from the phase a phase-end checkpoint leads into.
+    Both lists follow the method's field order.
+    """
+    values = loads(project.field_values)
+    current = phase_index(definition, project.phase_key)
+    on_steps = {key for step in steps for key in step.fields}
+    wanted = (
+        on_steps
+        | {key for view in views for key in view["form"]["fields"]}
+        | set(expected_field_keys(definition, project))
+        | {
+            f.key
+            for f in definition.fields
+            if f.required_from_phase
+            and phase_index(definition, f.required_from_phase) <= current
+            and not is_filled(values.get(f.key))
+        }
+    )
+    keys = [f.key for f in definition.fields if f.key in wanted]
+    return {"field_keys": keys, "other_fields": [k for k in keys if k not in on_steps]}
+
+
 def _current_phase(
     project: Project,
     definition: MethodDefinition,
@@ -782,30 +895,16 @@ def _current_phase(
                 "checkpoints": [],
                 "phase_end_checkpoint_key": None,
                 "can_advance_without_checkpoint": False,
+                "path": [],
+                "field_keys": [],
+                "other_fields": [],
             },
             None,
             ["The project's phase is not part of its method version"],
         )
-    steps = []
-    for step in steps_for(definition, phase.key, project.track_key, paths):
-        entry = progress.get(step.key) or {}
-        done = bool(entry.get("done"))
-        steps.append(
-            {
-                "key": step.key,
-                "label": step.label,
-                "description": step.description,
-                "help": step.help,
-                "deliverables": [
-                    {"key": d.key, "label": d.label, "kind": d.kind} for d in step.deliverables
-                ],
-                "fields": list(step.fields),
-                "done": done,
-                "done_at": entry.get("done_at"),
-                "done_by_name": entry.get("done_by_name"),
-                "deliverable_values": dict(entry.get("deliverables") or {}),
-            }
-        )
+    phase_steps = steps_for(definition, phase.key, project.track_key, paths)
+    states = step_states(project, phase_steps)
+    steps = [_step_view(s, progress.get(s.key) or {}, states[s.key]) for s in phase_steps]
     live = [a for a in attempts if a.id not in replaced_by]
     passed = passed_since_entry(project, attempts)
     views: list[dict[str, Any]] = []
@@ -818,6 +917,7 @@ def _current_phase(
             {"key": b.key, "label": b.label}
             for b in phase_end_blockers(definition, project, checkpoint, passed)
         ]
+        view["readiness"] = checkpoint_readiness(definition, project, checkpoint, states)
         views.append(view)
     closing = next((v["key"] for v in views if v["position"] == "phase_end"), None)
     following = next_phase(definition, phase.key)
@@ -832,6 +932,8 @@ def _current_phase(
         "checkpoints": views,
         "phase_end_checkpoint_key": closing,
         "can_advance_without_checkpoint": closing is None and following is not None,
+        "path": phase_path(definition, project, passed, states),
+        **_phase_fields(project, definition, phase_steps, views),
     }
     upcoming = next((v for v in views if not v["passed"] and v["required"]), None) or next(
         (v for v in views if not v["passed"]), None
@@ -965,6 +1067,11 @@ def attempt_view(
         else f"Decide on {attempt.checkpoint_label}"
     )
     rights = assessments.editor_rights(session, project, user, checkpoint, attempt, reviews)
+    open_keys = {r.authority_key for r in reviews if r.status in assessments.OPEN_REVIEW}
+    parties = [i for i in infos if i.key in open_keys] if is_open and reviews else list(infos)
+    first = next((i for i in infos if options and i.key == options[0].authority_key), None)
+    first = first or (parties[0] if parties else None)
+    snapshot = _with_display(evidence.get("snapshot"), definition)
     view: dict[str, Any] = {
         "id": attempt.id,
         "status": attempt.status,
@@ -978,8 +1085,32 @@ def attempt_view(
         "target_date": attempt.target_date,
         "submitted_at": aware_or_none(attempt.submitted_at),
         "submitted_by_name": attempt.submitted_by_name,
-        "snapshot": evidence.get("snapshot"),
+        "snapshot": snapshot,
         "authorities": [authority_state(info, by_key.get(info.key)) for info in infos],
+        "rule": checkpoint.rule if checkpoint else None,
+        "required": checkpoint.required if checkpoint else True,
+        "criteria": (
+            [
+                {"key": c.key, "label": c.label, "description": c.description}
+                for c in checkpoint.form.criteria
+            ]
+            if checkpoint
+            else []
+        ),
+        "outcome_hint": outcome_hint(checkpoint) if checkpoint else None,
+        "blocked_by": (
+            [
+                {"key": b.key, "label": b.label}
+                for b in current_blockers(session, project, definition, checkpoint)
+            ]
+            if checkpoint is not None and is_open
+            else []
+        ),
+        "readiness": _live_readiness(project, attempt, definitions) if is_open else None,
+        "missing_at_submission": snapshot.get("missing") if isinstance(snapshot, dict) else None,
+        "decider_names": [name for info in parties for name in _party_names(info)],
+        "caller_role": _caller_role(options),
+        "on_behalf_default": ", ".join(_party_names(first)) if first is not None else None,
         "outcomes": (
             [o.model_dump(include=_OUTCOME_FIELDS) for o in checkpoint.outcomes]
             if checkpoint
@@ -1011,6 +1142,62 @@ def attempt_view(
         }
     )
     return view
+
+
+CALLER_DECIDER = "decider"
+CALLER_ON_BEHALF = "on_behalf"
+CALLER_ADMIN = "admin"
+CALLER_NONE = "none"
+
+
+def _caller_role(options: Sequence[DecideAs]) -> str:
+    """Say how the caller takes part in an open submission.
+
+    ``decider`` when they decide or review in person (team member or role
+    holder), ``on_behalf`` when they may record for holders without an
+    account, ``admin`` when they can only enter an administrative record,
+    ``none`` otherwise.
+    """
+    modes = {o.mode for o in options}
+    if modes & {MODE_MEMBER, MODE_ROLE_HOLDER}:
+        return CALLER_DECIDER
+    if MODE_ON_BEHALF in modes:
+        return CALLER_ON_BEHALF
+    if MODE_ADMIN in modes:
+        return CALLER_ADMIN
+    return CALLER_NONE
+
+
+def _party_names(info: AuthorityInfo) -> list[str]:
+    """Return who stands behind an authority by name: the bound team, else the role holders."""
+    if info.kind == TEAM_KIND:
+        return [info.team.name if info.team is not None else info.label]
+    return [name for name, _ in info.holders] or [info.label]
+
+
+def _with_display(snapshot: Any, definition: MethodDefinition) -> Any:
+    """Give each frozen field value a ``display`` text, for snapshots stored without one."""
+    if not isinstance(snapshot, dict) or not isinstance(snapshot.get("fields"), list):
+        return snapshot
+    fields = {f.key: f for f in definition.fields}
+    for row in snapshot["fields"]:
+        if isinstance(row, dict) and "display" not in row:
+            row["display"] = display_value(fields.get(str(row.get("key"))), row.get("value"))
+    return snapshot
+
+
+def _live_readiness(
+    project: Project, attempt: CheckpointAttempt, definitions: Definitions
+) -> dict[str, Any] | None:
+    """Return the readiness of an open submission's checkpoint as the project stands now."""
+    definition = definitions.of(project)
+    checkpoint = next(
+        (c for c in applicable_checkpoints(definition, project) if c.key == attempt.checkpoint_key),
+        None,
+    )
+    if checkpoint is None:
+        return None
+    return checkpoint_readiness(definition, project, checkpoint)
 
 
 def _checkpoint_state(
@@ -1165,10 +1352,26 @@ def _fields(
                 "options": [{"key": o.key, "label": o.label} for o in item.options],
                 "required_from_phase": item.required_from_phase,
                 "help": item.help,
+                "example": item.example,
                 "missing": missing,
+                "filled": is_filled(values.get(item.key)),
+                "display": display_value(item, values.get(item.key)),
             }
         )
     return rows, warnings
+
+
+def _filled_by(
+    role: Role, definition: MethodDefinition, track_key: str | None
+) -> list[dict[str, str]]:
+    """Return who fills a role, per track: the project's track only, every track without one."""
+    entries = role.filled_by or {}
+    labels = {t.key: t.label for t in definition.tracks}
+    return [
+        {"track_key": key, "track_label": labels.get(key, key), "label": label}
+        for key, label in entries.items()
+        if track_key is None or key == track_key
+    ]
 
 
 def _relations(
@@ -1370,14 +1573,171 @@ def project_detail(
             "next_checkpoint": upcoming,
             "fields": fields,
             "roles_available": [
-                {"key": r.key, "label": r.label, "description": r.description}
+                {
+                    "key": r.key,
+                    "label": r.label,
+                    "description": r.description,
+                    "raci": raci.get(r.key),
+                    "filled_by": _filled_by(r, definition, project.track_key),
+                }
                 for r in definition.roles
             ],
             "warnings": [*extra_warnings, *phase_warnings, *field_warnings],
             "permissions": _permissions(session, project, user, definition),
+            "record": _completed_record(project, definition, attempts, replaced_by),
         }
     )
+    item["next_step"] = {
+        **item["next_step"],
+        **_waiting_and_meanwhile(session, project, user, definitions, item, current),
+    }
     return item
+
+
+def _waiting_and_meanwhile(
+    session: Session,
+    project: Project,
+    user: User | None,
+    definitions: Definitions,
+    item: Mapping[str, Any],
+    current: Mapping[str, Any],
+) -> dict[str, Any]:
+    """Return what the project waits for and what the team can do in the meantime.
+
+    ``waiting`` describes the oldest open submission (None without one);
+    ``meanwhile`` lists, while something waits, the steps not done and the
+    checkpoints that can be taken up now, none of them behind a required
+    checkpoint that has not passed.
+    """
+    brief = item.get("open_attempt")
+    if brief is None:
+        return {"waiting": None, "meanwhile": []}
+    view = next((v for v in current["checkpoints"] if v["key"] == brief["checkpoint_key"]), None)
+    opened = view.get("open_attempt") if view is not None else None
+    if opened is None or opened.get("id") != brief["id"]:
+        attempt = session.get(CheckpointAttempt, brief["id"])
+        opened = (
+            attempt_view(session, attempt, user, definitions, project=project)
+            if attempt is not None
+            else None
+        )
+    waiting = {
+        "attempt_id": brief["id"],
+        "checkpoint_key": brief["checkpoint_key"],
+        "checkpoint_label": brief["checkpoint_label"],
+        "rule": brief["rule"],
+        "review_mode": opened.get("review_mode") if opened else None,
+        "due_at": brief["due_at"],
+        "paused": brief["paused"],
+        "working_days_left": brief["working_days_left"],
+        "decider_names": opened["decider_names"] if opened else [],
+        "caller_role": opened["caller_role"] if opened else CALLER_NONE,
+        "can_record": bool(opened and opened["can_decide"]),
+        "on_behalf_default": opened["on_behalf_default"] if opened else None,
+    }
+    return {"waiting": waiting, "meanwhile": _meanwhile(project, current)}
+
+
+def _meanwhile(project: Project, current: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """Return the steps and checkpoints the team can take up now, in path order."""
+    if project.archived_at is not None or project.status in END_STATUSES:
+        return []
+    views = {v["key"]: v for v in current["checkpoints"]}
+    result: list[dict[str, Any]] = []
+    for entry in current["path"]:
+        if entry["state"] == STATE_DONE or entry["after_checkpoint"] is not None:
+            continue
+        if entry["kind"] == KIND_STEP:
+            result.append(
+                {"kind": KIND_STEP, "key": entry["key"], "label": entry["label"], "action": "step"}
+            )
+            continue
+        view = views.get(entry["key"])
+        if view is None or view.get("state") == "open" or view.get("blocked_by"):
+            continue
+        action = _checkpoint_action(view)
+        if action is not None:
+            result.append(
+                {
+                    "kind": KIND_CHECKPOINT,
+                    "key": entry["key"],
+                    "label": entry["label"],
+                    "action": action,
+                }
+            )
+    return result
+
+
+def _checkpoint_action(view: Mapping[str, Any]) -> str | None:
+    """Return how a checkpoint is taken up: ``assess``, ``record`` or ``submit``; None otherwise."""
+    if view["form"]["questionnaires"]:
+        return "assess"
+    if view["rule"] == TEAM_RULE:
+        return "record"
+    if view["rule"] in (AUTHORITY_RULE, assessments.WINDOW_RULE):
+        return "submit"
+    return None
+
+
+def _completed_record(
+    project: Project,
+    definition: MethodDefinition,
+    attempts: Sequence[CheckpointAttempt],
+    replaced_by: Mapping[uuid.UUID, uuid.UUID],
+) -> dict[str, Any] | None:
+    """Return the short record of a stopped or completed project; None while it runs.
+
+    ``decisions`` are the decisions that stand (not superseded), oldest first;
+    ``deliverables`` every deliverable given on any step, in method order.
+    """
+    if project.status not in END_STATUSES:
+        return None
+    end_state = next((s for s in definition.end_states if s.key == project.end_state_key), None)
+    progress = loads(project.progress)
+    deliverables = []
+    for phase in definition.phases:
+        for step in phase.steps:
+            given = (progress.get(step.key) or {}).get("deliverables") or {}
+            for d in step.deliverables:
+                if is_filled(given.get(d.key)):
+                    deliverables.append(
+                        {
+                            "phase_key": phase.key,
+                            "phase_label": phase.label,
+                            "step_key": step.key,
+                            "step_label": step.label,
+                            "key": d.key,
+                            "label": d.label,
+                            "kind": d.kind,
+                            "value": given[d.key],
+                        }
+                    )
+    return {
+        "status": project.status,
+        "end_state_key": project.end_state_key,
+        "end_state_label": end_state.label if end_state is not None else project.end_state_key,
+        "decisions": [
+            {
+                "id": a.id,
+                "kind": a.kind,
+                "checkpoint_key": a.checkpoint_key,
+                "checkpoint_label": a.checkpoint_label,
+                "outcome_key": a.outcome_key,
+                "outcome_label": a.outcome_label,
+                "effect": a.effect,
+                "decision_date": a.decision_date,
+                "decided_by_name": a.decided_by_name,
+                "authority_label": a.authority_label,
+                "on_behalf": a.on_behalf,
+                "admin_override": a.admin_override,
+                "phase_before_label": a.phase_before_label,
+                "phase_after_label": a.phase_after_label,
+            }
+            for a in reversed(attempts)
+            if a.id not in replaced_by
+        ],
+        "deliverables": deliverables,
+    }
 
 
 def _genuine(option: DecideAs, infos: Sequence[AuthorityInfo]) -> bool:

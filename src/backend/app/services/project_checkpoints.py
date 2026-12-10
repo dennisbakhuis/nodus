@@ -90,6 +90,7 @@ class DecisionInput:
     vote_against: int | None = None
     veto: bool = False
     session_id: uuid.UUID | None = None
+    criteria_ticked: tuple[str, ...] | None = None
 
 
 def find_checkpoint(
@@ -288,8 +289,35 @@ def _check_supersede(
     return target
 
 
+def outcome_hint(checkpoint: Checkpoint) -> dict[str, str | None] | None:
+    """Return the outcome to preselect when every criterion is ticked, and when one is not.
+
+    ``passing`` is the first outcome that moves the project on (advance or
+    complete), ``failing`` the first one that does not. None for a checkpoint
+    without criteria.
+    """
+    if not checkpoint.form.criteria:
+        return None
+    passing = next((o.key for o in checkpoint.outcomes if o.effect in PASS_EFFECTS), None)
+    failing = next((o.key for o in checkpoint.outcomes if o.effect not in PASS_EFFECTS), None)
+    return {"passing": passing, "failing": failing}
+
+
+def unticked_criteria(checkpoint: Checkpoint, data: DecisionInput) -> list[str]:
+    """Return the labels of the criteria not ticked; empty when the caller sent no ticks."""
+    if data.criteria_ticked is None:
+        return []
+    ticked = set(data.criteria_ticked)
+    return [c.label for c in checkpoint.form.criteria if c.key not in ticked]
+
+
 def validate_outcome(checkpoint: Checkpoint, data: DecisionInput) -> Outcome:
-    """Return the chosen outcome; raise ProjectInputError for invalid input."""
+    """Return the chosen outcome; raise ProjectInputError for invalid input.
+
+    A passing outcome recorded with criteria left unticked (``criteria_ticked``
+    sent and incomplete) needs a rationale, as an outcome with
+    ``requires_rationale`` does. Callers that send no ticks are not checked.
+    """
     outcome = next((o for o in checkpoint.outcomes if o.key == data.outcome_key), None)
     if outcome is None:
         raise ProjectInputError(
@@ -297,6 +325,14 @@ def validate_outcome(checkpoint: Checkpoint, data: DecisionInput) -> Outcome:
         )
     if outcome.requires_rationale and not (data.rationale or "").strip():
         raise ProjectInputError(f"Outcome '{outcome.label}' requires a rationale")
+    unticked = unticked_criteria(checkpoint, data)
+    if outcome.effect in PASS_EFFECTS and unticked and not (data.rationale or "").strip():
+        count = len(unticked)
+        noun = "criterion is" if count == 1 else "criteria are"
+        raise ProjectInputError(
+            f"Outcome '{outcome.label}' while {count} {noun} not ticked "
+            f"({', '.join(unticked)}) needs a rationale"
+        )
     if data.conditions and not outcome.allows_conditions:
         raise ProjectInputError(f"Outcome '{outcome.label}' does not take conditions")
     if outcome.effect == "stop" and not (
@@ -355,6 +391,16 @@ def apply_effect(
     if target_phase != project.phase_key:
         project.phase_key = target_phase
         project.phase_entered_at = now_utc()
+
+
+def criteria_record(checkpoint: Checkpoint, data: DecisionInput) -> dict[str, list[str]]:
+    """Return the ticked and unticked criterion keys to store with a decision."""
+    ticked = set(data.criteria_ticked or ())
+    keys = [c.key for c in checkpoint.form.criteria]
+    return {
+        "ticked": [k for k in keys if k in ticked],
+        "unticked": [k for k in keys if k not in ticked],
+    }
 
 
 def next_attempt_no(session: Session, project: Project, checkpoint_key: str | None) -> int:
@@ -503,6 +549,8 @@ def record_decision(
         paths_after=project.paths,
         created_at=now,
     )
+    if data.criteria_ticked is not None:
+        attempt.evidence = dumps({"criteria": criteria_record(checkpoint, data)})
     session.add(attempt)
     session.flush()
     add_decision_actions(session, project, actor, data, attempt.id)
@@ -533,7 +581,12 @@ def record_decision(
             "supersedes_id": str(supersedes.id) if supersedes is not None else None,
             "conditions": len(data.conditions),
             "follow_ups": len(data.follow_ups),
-        },
+        }
+        | (
+            {"criteria": criteria_record(checkpoint, data)}
+            if data.criteria_ticked is not None
+            else {}
+        ),
     )
     session.add(project)
     session.flush()

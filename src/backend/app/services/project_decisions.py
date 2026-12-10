@@ -64,9 +64,11 @@ from app.services.project_checkpoints import (
     require_not_blocked,
     validate_outcome,
 )
+from app.services.project_next_step import checkpoint_readiness
 from app.services.projects import (
     BUSINESS_OWNER_ROLE_KEYS,
     END_STATUSES,
+    SOURCE_MANUAL,
     Definitions,
     ProjectConflictError,
     ProjectForbiddenError,
@@ -75,6 +77,7 @@ from app.services.projects import (
     add_event,
     aware,
     check_url,
+    display_value,
     dumps,
     is_admin,
     is_writer,
@@ -82,6 +85,7 @@ from app.services.projects import (
     phase_label,
     phase_of,
     require_editor,
+    step_states,
     void_open_attempts,
 )
 from app.services.teams import MemberDisplay, team_members
@@ -615,24 +619,39 @@ def evidence_of(attempt: CheckpointAttempt) -> dict[str, Any]:
 
 
 def evidence_snapshot(
-    session: Session, project: Project, definition: MethodDefinition
+    session: Session,
+    project: Project,
+    definition: MethodDefinition,
+    checkpoint: Checkpoint | None = None,
 ) -> dict[str, Any]:
-    """Freeze the phase's step progress, deliverables, field values and open actions."""
+    """Freeze the phase's step progress, deliverables, field values and open actions.
+
+    Steps carry their state from :func:`app.services.projects.step_state`;
+    fields carry ``display``, the value as text with option labels. With a
+    ``checkpoint`` the snapshot also freezes what its decision rests on and
+    what of it was missing (``readiness``).
+    """
     phase = phase_of(definition, project.phase_key)
     progress = loads(project.progress)
     values = loads(project.field_values)
     steps: list[dict[str, Any]] = []
     if phase is not None:
-        for step in steps_for(definition, phase.key, project.track_key, loads(project.paths)):
+        phase_steps = steps_for(definition, phase.key, project.track_key, loads(project.paths))
+        states = step_states(project, phase_steps)
+        for step in phase_steps:
             entry = progress.get(step.key) or {}
             filled = dict(entry.get("deliverables") or {})
+            state = states[step.key]
             steps.append(
                 {
                     "key": step.key,
                     "label": step.label,
-                    "done": bool(entry.get("done")),
-                    "done_at": entry.get("done_at"),
-                    "done_by_name": entry.get("done_by_name"),
+                    "done": state.done,
+                    "done_source": state.source,
+                    "done_at": state.manual_at if state.source == SOURCE_MANUAL else None,
+                    "done_by_name": (
+                        state.manual_by_name if state.source == SOURCE_MANUAL else None
+                    ),
                     "deliverables": [
                         {
                             "key": d.key,
@@ -645,7 +664,12 @@ def evidence_snapshot(
                 }
             )
     fields = [
-        {"key": f.key, "label": f.label, "value": values[f.key]}
+        {
+            "key": f.key,
+            "label": f.label,
+            "value": values[f.key],
+            "display": display_value(f, values[f.key]),
+        }
         for f in definition.fields
         if values.get(f.key) not in (None, "", [])
     ]
@@ -654,7 +678,7 @@ def evidence_snapshot(
         .where(ProjectAction.project_id == project.id)
         .where(ProjectAction.status == ActionStatus.Open.value)
     ).all()
-    return {
+    snapshot: dict[str, Any] = {
         "taken_at": now_utc().isoformat(),
         "phase_key": project.phase_key,
         "phase_label": phase_label(definition, project.phase_key),
@@ -670,6 +694,13 @@ def evidence_snapshot(
             for a in sorted(actions, key=lambda a: aware(a.created_at))
         ],
     }
+    if checkpoint is not None:
+        readiness = checkpoint_readiness(definition, project, checkpoint)
+        snapshot["readiness"] = {
+            key: readiness[key] for key in ("ready", "steps_open", "item_count", "missing_count")
+        }
+        snapshot["missing"] = readiness["missing"]
+    return snapshot
 
 
 def _authority_checkpoint(
@@ -754,7 +785,10 @@ def submit(
         checkpoint_label=checkpoint.label,
         recommendation=text[:4000],
         evidence=dumps(
-            {"links": links, "snapshot": evidence_snapshot(session, project, definition)}
+            {
+                "links": links,
+                "snapshot": evidence_snapshot(session, project, definition, checkpoint),
+            }
         ),
         target_date=target_date,
         submitted_at=now,
@@ -998,6 +1032,7 @@ def _decide_attempt(
         stop_reason=data.stop_reason,
         lesson_learned=data.lesson_learned,
         authority_key=key or None,
+        criteria_ticked=data.criteria_ticked,
     )
     outcome = validate_outcome(checkpoint, checked)
     require_not_blocked(session, project, definition, checkpoint, outcome)

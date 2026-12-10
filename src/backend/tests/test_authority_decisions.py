@@ -458,7 +458,9 @@ def test_evidence_is_frozen_at_submission(dw: DW) -> None:
     step = view["snapshot"]["steps"][0]
     assert step["done"] is True
     assert step["deliverables"][0]["value"] == "https://example.org/plan-v1"
-    assert view["snapshot"]["fields"] == [{"key": "budget", "label": "Budget", "value": 10}]
+    assert view["snapshot"]["fields"] == [
+        {"key": "budget", "label": "Budget", "value": 10, "display": "10"}
+    ]
     assert view["evidence"] == [{"label": "Plan", "url": "https://example.org/plan"}]
     assert view["target_date"] == "2027-01-31"
     assert view["can_decide"] is True
