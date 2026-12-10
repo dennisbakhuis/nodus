@@ -57,6 +57,25 @@ vi.mock("../../src/funnel/ConvertInitiativeDialog", () => ({
 import { TopicView } from "../../src/topic-detail/TopicView";
 import type { TopicDetailNested } from "../../src/topic-detail/types";
 
+const extra = vi.hoisted(() => ({
+  linked: [] as Array<Record<string, unknown>>,
+}));
+
+const linkedGrid = {
+  identifier: "INN-0042",
+  title: "Grid twin",
+  phase_label: "Pilot phase",
+  status: "active",
+  relevance: "",
+};
+const linkedOther = {
+  identifier: "INN-0001",
+  title: "Other project",
+  phase_label: "Scouting",
+  status: "active",
+  relevance: "",
+};
+
 function detail(): TopicDetailNested {
   return {
     topic: { id: "tp1", canonical_name: "Digital twin", slug: "digital-twin" },
@@ -69,6 +88,7 @@ function detail(): TopicDetailNested {
     peer_reference_count: 0,
     persons: [],
     hero_image_url: null,
+    linked_projects: extra.linked,
     initiatives: [
       { id: "i1", project: { identifier: "INN-0042", title: "Grid twin" } },
       { id: "i2", project: null },
@@ -91,6 +111,37 @@ describe("TopicView initiatives and projects", () => {
   beforeEach(() => {
     access.canView = true;
     access.isWriter = true;
+    extra.linked = [];
+  });
+
+  it("lists projects first, then standalone initiatives, in one list", async () => {
+    extra.linked = [linkedOther, linkedGrid];
+    renderView();
+    await screen.findByText("Twin rollout");
+    expect(
+      screen.getByRole("heading", { name: "Projects and initiatives" }),
+    ).toBeInTheDocument();
+    const items = screen.getAllByRole("listitem").map((li) => li.textContent);
+    expect(items[0]).toMatch(/INN-0001 Other project/);
+    expect(items[1]).toMatch(/INN-0042 Grid twin/);
+    expect(items[2]).toMatch(/Twin rollout/);
+  });
+
+  it("shows an initiative that has a project only once, as the project", async () => {
+    extra.linked = [linkedGrid];
+    renderView();
+    await screen.findByText("Twin rollout");
+    expect(screen.getAllByRole("link", { name: /INN-0042/ })).toHaveLength(1);
+    expect(screen.queryByText("Twin pilot")).toBeNull();
+    expect(screen.getByText("Pilot phase")).toBeInTheDocument();
+  });
+
+  it("still shows a project of an initiative that is not in linked_projects", async () => {
+    renderView();
+    expect(
+      await screen.findByRole("link", { name: /INN-0042 Grid twin/ }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Twin pilot")).toBeNull();
   });
 
   it("links an initiative to its project and offers conversion for the other", async () => {
@@ -134,6 +185,10 @@ describe("TopicView initiatives and projects", () => {
     access.canView = false;
     renderView();
     expect(await screen.findByText("Twin pilot")).toBeInTheDocument();
+    expect(screen.getByText("Twin rollout")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Initiatives" }),
+    ).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /INN-0042/ })).toBeNull();
     expect(screen.queryByText(/Convert to project/)).toBeNull();
   });

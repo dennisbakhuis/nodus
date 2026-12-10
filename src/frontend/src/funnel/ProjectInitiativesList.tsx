@@ -82,6 +82,7 @@ export function ProjectInitiativesList({
   }, []);
 
   if (items === null) return null;
+  if (items.length === 0 && !canEdit) return null;
 
   const linkedIds = new Set(items.map((i) => i.initiative_id));
   const available = candidates.filter((c) => !linkedIds.has(c.id));
@@ -100,7 +101,8 @@ export function ProjectInitiativesList({
     <div className={lower.group}>
       <h3 className={lower.subhead}>Linked initiatives</h3>
       <p className={lower.help}>
-        Initiatives on the linked technologies that this project contributes to.
+        An initiative is a note on a technology about activity that already
+        exists. Linking one shows this project as its continuation.
       </p>
       {items.length === 0 ? (
         <p className={lower.help}>No initiatives linked.</p>

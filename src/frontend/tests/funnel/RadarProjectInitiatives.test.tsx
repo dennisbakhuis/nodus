@@ -51,6 +51,39 @@ describe("ProjectInitiativesList", () => {
     expect(initiatives.listInitiatives).not.toHaveBeenCalled();
   });
 
+  it("hides the block for non-editors when nothing is linked", async () => {
+    radar.listProjectInitiatives.mockResolvedValue([]);
+    render(
+      <ProjectInitiativesList
+        identifier="INN-0001"
+        technologies={technologies}
+        canEdit={false}
+      />,
+    );
+    await waitFor(() =>
+      expect(radar.listProjectInitiatives).toHaveBeenCalled(),
+    );
+    await waitFor(() =>
+      expect(screen.queryByText("Linked initiatives")).toBeNull(),
+    );
+  });
+
+  it("keeps the block for editors when nothing is linked", async () => {
+    radar.listProjectInitiatives.mockResolvedValue([]);
+    render(
+      <ProjectInitiativesList
+        identifier="INN-0001"
+        technologies={technologies}
+        canEdit
+      />,
+    );
+    expect(await screen.findByText("Linked initiatives")).toBeInTheDocument();
+    expect(screen.getByText("No initiatives linked.")).toBeInTheDocument();
+    expect(
+      await screen.findByRole("button", { name: "+ Link initiative" }),
+    ).toBeInTheDocument();
+  });
+
   it("lets editors link an unlinked initiative of the project's technologies", async () => {
     radar.linkProjectInitiative.mockResolvedValue([
       linkedRow,

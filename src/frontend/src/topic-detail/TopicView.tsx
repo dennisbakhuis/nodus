@@ -33,7 +33,10 @@ import {
 } from "../manage/types";
 import type { TopicDetailNested } from "./types";
 import { Link, Navigate } from "react-router-dom";
-import { LinkedProjectsList } from "../funnel/LinkedProjectsList";
+import {
+  LinkedProjectRow,
+  type LinkedProjectRowData,
+} from "../funnel/LinkedProjectsList";
 import {
   ConvertInitiativeDialog,
   type ConvertibleInitiative,
@@ -175,11 +178,6 @@ export function TopicView({
   const [convertedTo, setConvertedTo] = useState<string | null>(null);
   const [convertTarget, setConvertTarget] =
     useState<ConvertibleInitiative | null>(null);
-  const linkedProjects = detail.linked_projects ?? [];
-  const projectsNode =
-    funnelAccess.canView && linkedProjects.length > 0 ? (
-      <LinkedProjectsList projects={linkedProjects} />
-    ) : null;
   const events = movements ?? detail.recent_events;
   const heroImageId =
     (detail.technology?.["hero_image_id"] as string | null | undefined) ?? null;
@@ -219,30 +217,46 @@ export function TopicView({
   for (const row of rawInitiatives ?? []) {
     if (row.project) initiativeProjects.set(row.id, row.project);
   }
+  const combinedProjects: LinkedProjectRowData[] = [];
+  const hiddenInitiativeIds = new Set<string>();
+  if (funnelAccess.canView) {
+    const seen = new Set<string>();
+    for (const p of detail.linked_projects ?? []) {
+      if (seen.has(p.identifier)) continue;
+      seen.add(p.identifier);
+      combinedProjects.push(p);
+    }
+    for (const [id, project] of initiativeProjects) {
+      hiddenInitiativeIds.add(id);
+      if (seen.has(project.identifier)) continue;
+      seen.add(project.identifier);
+      combinedProjects.push(project);
+    }
+  }
   const initiativesNode = technologyId ? (
     <>
       <InitiativeEditor
         technologyId={technologyId}
         editable={Boolean(inlineEdit)}
+        heading={funnelAccess.canView ? "Projects and initiatives" : undefined}
+        emptyText={
+          funnelAccess.canView ? "No projects or initiatives yet." : undefined
+        }
+        hiddenItemIds={funnelAccess.canView ? hiddenInitiativeIds : undefined}
+        leadingRows={
+          combinedProjects.length > 0
+            ? combinedProjects.map((p) => (
+                <LinkedProjectRow
+                  key={p.identifier}
+                  project={p}
+                  className={css.row}
+                />
+              ))
+            : null
+        }
         renderItemExtra={
           funnelAccess.canView
             ? (item) => {
-                const project = initiativeProjects.get(item.id);
-                if (project) {
-                  return (
-                    <p
-                      style={{
-                        margin: "var(--space-2) 0 0 0",
-                        fontSize: "var(--font-size-sm)",
-                      }}
-                    >
-                      Project:{" "}
-                      <Link to={projectPath(project.identifier)}>
-                        {project.identifier} {project.title}
-                      </Link>
-                    </p>
-                  );
-                }
                 if (!isWriter) return null;
                 return (
                   <p style={{ margin: "var(--space-2) 0 0 0" }}>
@@ -296,7 +310,6 @@ export function TopicView({
   const main = (
     <>
       {factsheetNode}
-      {projectsNode}
       {proposeNode}
       {initiativesNode}
       {peerRefsNode}
@@ -413,7 +426,6 @@ export function TopicView({
                 />
               )}
           <MovementTimeline events={events} />
-          {projectsNode}
           {proposeNode}
           {initiativesNode}
           {peerRefsNode}
