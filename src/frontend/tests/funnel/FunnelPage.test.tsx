@@ -9,6 +9,7 @@ import { MemoryRouter, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FunnelPage } from "../../src/funnel/FunnelPage";
 import { action, myWork, project } from "./FunnelPageFixtures";
+import { proposal } from "./ProposalFixtures";
 
 const listProjects = vi.fn();
 const getMyWork = vi.fn();
@@ -378,6 +379,22 @@ describe("FunnelPage", () => {
         (b) => b.querySelector("span")?.textContent,
       ),
     ).not.toContain("Proposals");
+  });
+
+  it("opens My work on a saved draft and keeps Proposals out of the views", async () => {
+    getIntake.mockResolvedValue({ methods: [intakeMethod("direct")] });
+    getMyWork.mockResolvedValue(
+      myWork({
+        my_proposals: [proposal({ status: "draft", title: "Cable robot" })],
+        counts: { ...myWork().counts, my_open_proposals: 1 },
+      }),
+    );
+    renderPage();
+    expect(
+      await screen.findByRole("region", { name: "Drafts" }),
+    ).toHaveTextContent("Cable robot");
+    await waitFor(() => expect(getIntake).toHaveBeenCalled());
+    expect(screen.queryByRole("button", { name: "Proposals" })).toBeNull();
   });
 
   it("opens the decisions and proposals views without the filter block", async () => {

@@ -303,22 +303,24 @@ export function startLabel(methods: IntakeMethod[] | null): StartLabel | null {
  * failed
  *     Whether the methods could not be loaded.
  * counts
- *     The caller's open proposals and those waiting for their validation.
+ *     The caller's proposals that are sent and still open (drafts are not
+ *     counted, they are listed under My work), and those waiting for the
+ *     caller's validation.
  *
  * Returns
  * -------
  * True when a published method validates proposals, when the caller has a
- * draft or open proposal, when one waits for them, or when the methods
- * could not be loaded. False when every method starts projects directly
- * and nothing is open.
+ * sent proposal that is still open, when one waits for them, or when the
+ * methods could not be loaded. False when every method starts projects
+ * directly and nothing is open.
  */
 export function proposalsViewNeeded(
   methods: IntakeMethod[] | null,
   failed: boolean,
-  counts: { my_open_proposals?: number; proposals_to_validate?: number },
+  counts: { sent?: number; proposals_to_validate?: number },
 ): boolean {
   if (failed) return true;
-  if ((counts.my_open_proposals ?? 0) > 0) return true;
+  if ((counts.sent ?? 0) > 0) return true;
   if ((counts.proposals_to_validate ?? 0) > 0) return true;
   return (methods ?? []).some((m) => m.mode === "validated");
 }

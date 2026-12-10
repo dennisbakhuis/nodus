@@ -87,7 +87,8 @@ const DIRECT_NEXT_STEPS = [
 ];
 
 /**
- * Ask for confirmation, delete the proposal and go to the list of proposals.
+ * Ask for confirmation, delete the proposal and go back to its list (My work
+ * for a draft, Proposals otherwise).
  *
  * Returns
  * -------
@@ -99,15 +100,18 @@ function useDeleteProposal(): (proposal: Proposal) => Promise<boolean> {
   const navigate = useNavigate();
   return async (proposal) => {
     const ok = await confirm({
-      title: "Delete proposal?",
+      title: proposal.status === "draft" ? "Delete draft?" : "Delete proposal?",
       body: `"${proposal.title}" is removed for good. This cannot be undone.`,
       danger: true,
     });
     if (!ok) return false;
     await deleteProposal(proposal.id);
-    navigate(funnelViewPath("proposals"), {
-      state: { notice: `Deleted "${proposal.title}".` },
-    });
+    navigate(
+      funnelViewPath(proposal.status === "draft" ? "my-work" : "proposals"),
+      {
+        state: { notice: `Deleted "${proposal.title}".` },
+      },
+    );
     return true;
   };
 }
@@ -1023,13 +1027,19 @@ export function ProposePage() {
         <span aria-hidden="true">›</span>
         {id && (
           <>
-            <Link to={funnelViewPath("proposals")}>Proposals</Link>
+            {isDraftForm ? (
+              <Link to={funnelViewPath("my-work")}>My work</Link>
+            ) : (
+              <Link to={funnelViewPath("proposals")}>Proposals</Link>
+            )}
             <span aria-hidden="true">›</span>
           </>
         )}
         <span>
           {id
-            ? "Proposal"
+            ? isDraftForm
+              ? "Draft"
+              : "Proposal"
             : label === "Start a project"
               ? "New project"
               : "New proposal"}

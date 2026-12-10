@@ -20,6 +20,7 @@ import type {
   ProjectSortField,
   ProjectStatus,
 } from "./projectTypes";
+import type { Proposal } from "./proposalTypes";
 
 export type FunnelView =
   | "my-work"
@@ -238,8 +239,19 @@ export function hasMyWorkContent(data: MyWork | null): boolean {
     data.editing.length > 0 ||
     data.maintaining.length > 0 ||
     data.actions.length > 0 ||
-    data.attention.length > 0
+    data.attention.length > 0 ||
+    myDrafts(data).length > 0
   );
+}
+
+/** The caller's saved drafts of a project or proposal not yet sent. */
+export function myDrafts(data: MyWork | null): Proposal[] {
+  return (data?.my_proposals ?? []).filter((p) => p.status === "draft");
+}
+
+/** How many of the caller's proposals are open and already sent. */
+export function mySentProposals(data: MyWork | null): number {
+  return (data?.my_proposals ?? []).filter((p) => p.status !== "draft").length;
 }
 
 /**

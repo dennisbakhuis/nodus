@@ -845,6 +845,23 @@ describe("ProposePage deleting", () => {
     );
   });
 
+  it("deletes a draft and returns to My work", async () => {
+    getProposal.mockResolvedValue(draft());
+    renderAt("/projects/proposals/pr1");
+    expect(
+      await screen.findByRole("navigation", { name: "Breadcrumb" }),
+    ).toHaveTextContent("Projects›My work›Draft");
+    fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog).toHaveTextContent("Delete draft?");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+    await waitFor(() =>
+      expect(screen.getByTestId("where")).toHaveTextContent(
+        "/projects?view=my-work",
+      ),
+    );
+  });
+
   it("keeps the proposal when the confirmation is cancelled", async () => {
     getProposal.mockResolvedValue(submittedOwn());
     renderAt("/projects/proposals/pr1");

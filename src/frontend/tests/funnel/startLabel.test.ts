@@ -54,11 +54,9 @@ describe("proposalsViewNeeded", () => {
     expect(proposalsViewNeeded([], false, {})).toBe(false);
   });
 
-  it("stays while the caller has a draft or one waits for validation", () => {
+  it("stays while a sent proposal is open or one waits for validation", () => {
     const direct = [method({ mode: "direct" })];
-    expect(proposalsViewNeeded(direct, false, { my_open_proposals: 1 })).toBe(
-      true,
-    );
+    expect(proposalsViewNeeded(direct, false, { sent: 1 })).toBe(true);
     expect(
       proposalsViewNeeded(direct, false, { proposals_to_validate: 2 }),
     ).toBe(true);

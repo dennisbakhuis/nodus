@@ -17,7 +17,9 @@ import {
   type ProjectListItem,
 } from "./projectTypes";
 import styles from "./Landing.module.css";
-import { projectPath, proposePath } from "./paths";
+import { formatDate } from "./ProjectCommonSection";
+import { myDrafts } from "./funnelFilters";
+import { projectPath, proposalPath, proposePath } from "./paths";
 
 type Props = {
   data: MyWorkData | null;
@@ -181,6 +183,7 @@ export function MyWork({
   const questions = data.more_info_asked ?? [];
   const submissions = data.my_submissions ?? [];
   const awaitingReview = data.awaiting_review ?? [];
+  const drafts = myDrafts(data);
   const mine = [
     ...data.owned.map((project) => ({ project, tag: "You are the owner" })),
     ...data.editing.map((project) => ({ project, tag: "You can edit" })),
@@ -191,6 +194,7 @@ export function MyWork({
     waitingCount === 0 &&
     othersCount === 0 &&
     mine.length === 0 &&
+    drafts.length === 0 &&
     data.maintaining.length === 0 &&
     data.actions.length === 0;
   const showLists = !isEmpty || data.attention.length > 0;
@@ -236,6 +240,29 @@ export function MyWork({
                 reason={{ label: "Question", tone: "warning" }}
                 verb="Answer"
               />
+            </Section>
+          )}
+
+          {drafts.length > 0 && (
+            <Section title="Drafts" count={drafts.length}>
+              {drafts.map((draft) => (
+                <li key={draft.id} className={styles.row}>
+                  <span className={styles.rowMain}>
+                    {draft.title || "Untitled"}
+                  </span>
+                  <span className={styles.rowDetail}>
+                    <span>{draft.method_name}</span>
+                    <span>Saved {formatDate(draft.updated_at)}</span>
+                  </span>
+                  <Link
+                    to={proposalPath(draft.id)}
+                    className={styles.verb}
+                    aria-label={`Continue draft ${draft.title || "Untitled"}`}
+                  >
+                    Continue
+                  </Link>
+                </li>
+              ))}
             </Section>
           )}
 

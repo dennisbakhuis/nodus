@@ -23,6 +23,7 @@ import {
   pickDefaultMethod,
   resetFilters,
   resolveView,
+  mySentProposals,
   viewBadges,
   type FunnelFilters,
   type FunnelView,
@@ -212,11 +213,10 @@ export function FunnelPage() {
         badges={viewBadges(myWork)}
         showProposals={
           view === "proposals" ||
-          proposalsViewNeeded(
-            intake.methods,
-            intake.failed,
-            myWork?.counts ?? {},
-          )
+          proposalsViewNeeded(intake.methods, intake.failed, {
+            sent: mySentProposals(myWork),
+            proposals_to_validate: myWork?.counts.proposals_to_validate,
+          })
         }
         onViewChange={(next) => update({ view: next })}
         onChange={update}

@@ -2,7 +2,7 @@
 
 ![How a proposal becomes a project](figure:proposal-flow)
 
-Proposals shows the ideas that wait to become projects. Everyone sees **My proposals**. Writers and administrators also see **To validate**: the submitted proposals of others. The number next to **Proposals** in the sidebar counts them. When every published process starts projects directly, **Proposals** only appears in the sidebar while you have a saved draft or an open proposal.
+Proposals shows the ideas that wait to become projects. Everyone sees **My proposals**. Writers and administrators also see **To validate**: the submitted proposals of others. The number next to **Proposals** in the sidebar counts them. When every published process starts projects directly, **Proposals** is left out of the sidebar unless a proposal you sent is still open. A saved draft is listed under **Drafts** in My work, where you continue or delete it.
 
 ## Your own proposals
 

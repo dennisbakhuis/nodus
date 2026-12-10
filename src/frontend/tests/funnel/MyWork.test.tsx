@@ -5,6 +5,7 @@ import { MyWork } from "../../src/funnel/MyWork";
 import { reviewAttempt } from "./AssessmentFixtures";
 import { attemptView, authority } from "./DecisionFixtures";
 import { action, myWork, project } from "./FunnelPageFixtures";
+import { proposal } from "./ProposalFixtures";
 
 function renderMyWork(
   data: ReturnType<typeof myWork> | null,
@@ -210,6 +211,24 @@ describe("MyWork", () => {
     expect(
       within(section).getAllByRole("link", { name: /Open INN-0001/ })[0],
     ).toHaveAttribute("href", "/projects/INN-0001");
+  });
+
+  it("lists saved drafts with a link to continue, and leaves sent proposals out", () => {
+    renderMyWork(
+      myWork({
+        my_proposals: [
+          proposal({ id: "d1", status: "draft", title: "Cable robot" }),
+          proposal({ id: "s1", status: "submitted", title: "Sent idea" }),
+        ],
+      }),
+    );
+    const section = screen.getByRole("region", { name: "Drafts" });
+    expect(within(section).getByText("Cable robot")).toBeInTheDocument();
+    expect(within(section).queryByText("Sent idea")).toBeNull();
+    expect(
+      within(section).getByRole("link", { name: "Continue draft Cable robot" }),
+    ).toHaveAttribute("href", "/projects/proposals/d1");
+    expect(screen.queryByText(/Nothing waits for you/)).toBeNull();
   });
 
   it("shows an error banner", () => {
