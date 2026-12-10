@@ -13,16 +13,15 @@ The words you meet in Projects.
 - **Decision-maker**: the team or person that decides a checkpoint, such as the decision board.
 - **Decision session**: a meeting where one team decides several submissions in a row.
 - **Deliverable**: a document or link a step asks for.
-- **Editor**: someone who may change one project, besides its owner.
+- **Editor**: someone who may change one project, besides its project lead.
 - **Field**: a piece of information a phase asks for.
 - **Flagged answer**: a self-assessment answer that needs a review. Its opposite is "No review needed".
 - **Follow-up**: an action from a decision that does not hold the project back.
-- **Late objection**: an objection after a checkpoint passed. It adds an action only.
 - **Objection window**: working days in which reviewers can object. Without an objection the checkpoint passes.
 - **Outcome**: a possible result of a checkpoint: go on, stay, hold, go back, stop or complete.
-- **Owner**: the person responsible for a project.
 - **Phase**: a stage of the project. A project is in one phase at a time.
 - **Process**: the phases, steps and checkpoints your organisation has set up. See [How the process works](/projects/method).
+- **Project lead**: the person who runs a project and manages who can edit it. Not the same as the business owner.
 - **Proposal**: an idea waiting to become a project.
 - **Radar check**: a list of places where the radar and the projects disagree.
 - **Review**: a team's verdict on flagged answers.

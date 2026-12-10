@@ -12,6 +12,8 @@ A self-assessment is a short list of questions your team answers at a checkpoint
 4. **Still to answer**, at the bottom, links to each open question.
 5. Choose **Submit self-assessment**. Read what will happen, add a message for the reviewers if you like, then choose **Confirm and submit**.
 
+If you answered the same questions before on this project, the new form starts from those answers and marks what changed. Only required questions count in **x of y answered**.
+
 You can stop at any time and pick up again with **Continue self-assessment**.
 
 ## What happens next
@@ -22,7 +24,7 @@ You can stop at any time and pick up again with **Continue self-assessment**.
 | Some flagged                           | Each named team reviews and decides           |
 | Some flagged, with an objection window | It passes on a date unless a reviewer objects |
 
-The banner on the project page shows where it stands. If a reviewer asks a question, answer it under **Your reply**; the objection window waits until you do.
+The **Next step** card on the project page shows where it stands. If a reviewer asks a question, answer it under **Your reply**; the objection window waits until you do.
 
 If it does not pass, choose **Revise and resubmit**. The second submission starts from your answers, and the ones you change are marked **Changed since last time**.
 

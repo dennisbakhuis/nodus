@@ -174,7 +174,7 @@ describe("projects help vocabulary", () => {
   it("says in the admin help that help changes need a new version", () => {
     expect(loadHelpContent("manage-process")).toMatch(/new version/);
     expect(loadHelpContent("manage-process-editor")).toContain(
-      "Help for project leads",
+      "Explanation (shown on demand)",
     );
     expect(loadHelpContent("manage-process-editor")).toContain(
       "Note for editors",

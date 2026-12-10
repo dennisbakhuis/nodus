@@ -287,7 +287,7 @@ def decide_options(
         if info.kind == TEAM_KIND:
             if user.id in info.member_ids:
                 if level is not None and not allow:
-                    word = "the owner" if level == "owner" else "an editor"
+                    word = "the project lead" if level == "owner" else "an editor"
                     excluded = (
                         f"You are {word} of this project, so you may not decide for '{info.label}'"
                     )

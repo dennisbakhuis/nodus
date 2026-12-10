@@ -24,7 +24,7 @@ offered to **link** that profile or **create a new** one.
 
 - **Change role**: the dropdown in each row.
 - **Edit**: username and name.
-- **Reset password**: type a new one; the user must change it next sign-in.
+- **Reset password**: type a new one; the user must change it next sign-in. An account marked to change its password gets a popup at sign-in and has to choose a new password before going on.
 - **Deactivate / Reactivate**: block sign-in without deleting history.
 - **Delete**: permanently removes the account, its sessions, and API keys. You
   choose whether to keep or also delete the linked person, and must unlink them

@@ -270,7 +270,7 @@ def require_editor(session: Session, project: Project, user: User | None) -> Non
 def require_owner(session: Session, project: Project, user: User | None) -> None:
     """Raise unless ``user`` is owner or admin and the project is not archived."""
     if not is_owner(session, project, user):
-        raise ProjectForbiddenError("Only the owner or an admin can do this")
+        raise ProjectForbiddenError("Only the project lead or an admin can do this")
     _not_archived(project)
 
 
@@ -895,7 +895,7 @@ def add_editor(session: Session, project: Project, actor: User, user_id: uuid.UU
     target = _internal_user(session, user_id)
     level = grants.user_level(session, PROJECT_RECORD_TYPE, project.id, target)
     if level == GrantLevel.Owner.value:
-        raise ProjectConflictError("This account is the owner")
+        raise ProjectConflictError("This account is the project lead")
     if level == GrantLevel.Editor.value:
         raise ProjectConflictError("This account is already an editor")
     grants.grant(
@@ -933,7 +933,7 @@ def remove_editor(session: Session, project: Project, actor: User, user_id: uuid
     if row is None:
         raise ProjectNotFoundError("This account is not an editor")
     if row.level == GrantLevel.Owner.value:
-        raise ProjectConflictError("Transfer ownership before removing the owner")
+        raise ProjectConflictError("Hand the project over before removing the project lead")
     session.delete(row)
     add_event(
         session,
@@ -956,12 +956,12 @@ def can_transfer_owner(session: Session, project: Project, user: User | None) ->
 def transfer_owner(session: Session, project: Project, actor: User, user_id: uuid.UUID) -> None:
     """Make an internal account the owner; the previous owner stays as editor."""
     if not can_transfer_owner(session, project, actor):
-        raise ProjectForbiddenError("Only the owner or an admin can transfer ownership")
+        raise ProjectForbiddenError("Only the project lead or an admin can hand the project over")
     _not_archived(project)
     target = _internal_user(session, user_id)
     previous = owner_grant(session, project)
     if previous is not None and previous.user_id == target.id:
-        raise ProjectConflictError("This account is already the owner")
+        raise ProjectConflictError("This account is already the project lead")
     if previous is not None:
         previous.level = GrantLevel.Editor.value
         session.add(previous)
@@ -980,7 +980,7 @@ def transfer_owner(session: Session, project: Project, actor: User, user_id: uui
         project,
         actor,
         "owner_transferred",
-        f"Made {display_name(target)} owner",
+        f"Made {display_name(target)} project lead",
         {
             "user_id": str(target.id),
             "previous_user_id": str(previous.user_id) if previous else None,

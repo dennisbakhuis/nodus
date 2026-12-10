@@ -2,15 +2,15 @@
 
 ![How a proposal becomes a project](figure:proposal-flow)
 
-You describe the idea. A writer checks it first, or it starts as a project at once, depending on the process. Either way you become its owner. The process also decides who may start: all readers, or only writers and administrators.
+You describe the idea. A writer checks it first, or it starts as a project at once, depending on the process. Either way you become its project lead.
 
 ## To propose a project
 
-Choose **Propose a project**, or **Start a project** with direct start.
+Choose **Start a project**, or **Propose a project** when a writer checks it first. Administrators can also use **Add without the questions** under **Actions** in the project list.
 
 1. Under **Choose a process**, pick one if there are several.
 2. Answer the questions under **Is this an innovation?** with yes or no. The advice shows as you answer.
-3. Under **About the project**, give a **Title** and a **One-line summary**. Add a **Track**, **Division** and **Business owner** if known. **This looks similar to** may list projects and proposals like yours. Join one if it fits.
+3. Under **About the project**, give a **Title** and a **One-line summary**. Add a **Track**, **Division** and **Business owner** if known. Division is asked only here. **This looks similar to** may list projects and proposals like yours. Join one if it fits.
 4. Choose **Submit proposal**, or **Save draft** to finish later. With direct start the button reads **Start project** and takes you to the new project.
 
 ## What the advice means
@@ -27,7 +27,5 @@ With direct start, **Start project** needs every answer, and advice that it does
 ## After you submit
 
 You can still **Edit** a submitted proposal; the advice is redone and the card shows **Edited after submission**. **Withdraw** it while it waits, or **Delete** a draft, submitted or withdrawn one. If it is declined you see the reason, and **Revise and resubmit** starts a new draft from your answers.
-
-From a radar technology, the form asks why it matters.
 
 See also: [Proposals](help:projects-proposals), [How the process works](/projects/method).

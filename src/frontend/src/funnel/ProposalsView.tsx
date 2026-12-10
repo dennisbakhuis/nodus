@@ -82,7 +82,7 @@ export function ProposalsView() {
     setValidation(null);
     setNotice(
       done.status === "accepted"
-        ? `Accepted "${done.title}". ${done.proposer.name} is the owner of the new project.`
+        ? `Accepted "${done.title}". ${done.proposer.name} is the project lead of the new project.`
         : `Declined "${done.title}".`,
     );
     void load();

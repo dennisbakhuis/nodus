@@ -152,7 +152,7 @@ function AcceptForm({
       <StatusBanner variant="error" message={error} />
       <p className={styles.help}>
         Accepting creates the project. {proposal.proposer.name} becomes its
-        owner.
+        project lead.
       </p>
       {stopped && (
         <StatusBanner

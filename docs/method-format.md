@@ -113,7 +113,7 @@ Evaluation: an answer outside `safe` flags its question, and the authority of ea
 
 | Field | Values | Default | Meaning |
 | --- | --- | --- | --- |
-| `mode` | `validated`, `direct` | `validated` | `validated`: a proposal waits until a writer or admin accepts or declines it. `direct`: submitting the intake starts the project (or both projects of a paired result) in the first phase, with the submitter as owner |
+| `mode` | `validated`, `direct` | `validated` | `validated`: a proposal waits until a writer or admin accepts or declines it. `direct`: submitting the intake starts the project (or both projects of a paired result) in the first phase, with the submitter as project lead |
 | `who_may_start` | `reader`, `writer` | `reader` | `reader`: any signed-in reader may propose or start. `writer`: only writers and admins |
 
 Both fields are optional and additive, so `schema_version` stays 1. A method without `intake`, or with an `intake` that leaves them out, behaves as `validated` and `reader`. An older Nodus that does not know the fields refuses a file that uses them, as with the help fields below.

@@ -8,30 +8,32 @@ The editor changes a method in a full-screen workspace. It always works on a dra
 
 The editor opens on **Diagram**, with phases as columns.
 
-- **Add** on the left: drag a block onto the diagram, or select a phase or step and click a block. Type its name straight away; the first name also sets its key.
-- Select anything to edit it in the panel on the right. Double-click a name to rename it in place, or press F2.
+- **Add** on the left: drag a block onto the diagram, or select a phase or step and click a block. Type its name straight away.
+- Select anything to edit it in the panel on the right. Double-click a name to rename it, or press F2.
 - The **+** under a step or at the bottom of a phase adds a step or checkpoint there.
 - Delete removes the selected element after you confirm. **Duplicate** copies a step or checkpoint.
 - Drag steps and phases to move them, or from a checkpoint's dot onto a phase or end state to connect it.
 
-A checkpoint shows its rule, who decides, any self-assessment, and chips for its stops, holds and returns; **Show stops, holds and returns** draws those as arrows. Its form has five parts that fold to a summary, and you can create an authority, self-assessment, field or end state where you pick one. A number counts errors or warnings. **Highlight** dims what is not on one track or route, and **New** and **Changed** mark differences from the published version.
+A checkpoint shows its rule, who decides and any self-assessment. **Show stops, holds and returns** draws those as arrows. A number counts errors or warnings. **Highlight** dims what is not on one track or route, and **New** and **Changed** mark differences from the published version.
 
-**Method settings** opens the lists that are not part of the flow: overview, self-assessments, fields, roles and RACI, authorities, tracks and paths, intake and settings. A checkpoint's form links to its self-assessment and decision-maker; **Back** returns. Escape goes back or closes the panel.
+**Method settings** opens the lists outside the flow: overview, self-assessments, fields, roles and RACI, authorities, tracks and paths, intake and settings.
 
 ## How a project starts
 
-The **Intake** tab starts with two choices, which work with or without triage questions. **How a project starts**: **Directly**, where submitting starts the project in the first phase, or **After validation**, where a writer or admin accepts or declines first. **Who may start a project**: **Any signed-in reader** or **Writers and admins only**. A declining result starts nothing and shows its advice.
+The **Intake** tab has two choices. **How a project starts**: **Directly**, or **After validation**, where a writer or admin accepts or declines first. **Who may start a project**: **Any signed-in reader** or **Writers and admins only**.
 
 ## The outline
 
 **Outline** shows the same draft as tabs and forms. It is the fully accessible way to make every change.
 
-## Help and notes
+## Short line and explanation
 
-Most elements have **Help for project leads**, shown on project pages after you publish. **Note for editors** is plain text that project pages never show.
+Phases, steps, checkpoints and roles have a **Short line (always shown)** and an **Explanation (shown on demand)**. A counter shows the distance to the target; going over only warns. **Move to explanation** moves the rest of a long line. Project pages show the explanation behind an **i** button. **Note for editors** is plain text that project pages never show. The **Overview** tab counts the always-visible words per phase.
+
+Fields can have an **Example**, deliverables a **Template link**, and a role can say who **fills it on each track**.
 
 ## Check, try and publish
 
-**Checks** along the bottom lists errors and warnings; select one to go to it. Errors block publishing.
+**Checks** along the bottom lists errors and warnings. Errors block publishing.
 
-**Try as project lead** runs a pretend project without saving. **Save draft** stores your work, **Undo** and **Redo** step through edits, and **Publish** asks for a change summary. See [Process](help:manage-process).
+**Try as project lead** runs a pretend project without saving. Its **Preview** tab shows a phase as a project page would, for a track. **Save draft** stores your work, and **Publish** asks for a change summary. See [Process](help:manage-process).

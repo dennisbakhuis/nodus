@@ -18,6 +18,8 @@ The Funnel board shows every project in a column per phase, in the order of the 
 
 Use the filters in the sidebar: **Search**, **Phase**, **Status**, **Track**, **Division**, and under **Show**: **Only mine**, **Not checked recently** and **Show archived**. The reset button next to the filters clears them all. With more than one process, pick the **Process** first.
 
+An empty board offers **Start a project** or **Propose a project**.
+
 The board shows up to 500 projects. When there are more, a note asks you to narrow the filters.
 
 ## To export
