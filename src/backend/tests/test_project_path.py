@@ -540,7 +540,6 @@ def test_decider_wording_for_a_decider_and_for_an_admin(pw: PW) -> None:
         ("intake", "step"),
         ("plain", "step"),
         ("proposal", "step"),
-        ("hub-look", "submit"),
         ("run", "step"),
     ]
 

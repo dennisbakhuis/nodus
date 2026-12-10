@@ -29,8 +29,8 @@ function focusTarget(element: HTMLElement) {
 /**
  * Which items of the phase path are open.
  *
- * The current item starts open, and so does an item that becomes current
- * later; the reader opens and closes any other. The URL hash, a
+ * The current item starts open. When another item becomes current it opens
+ * and the one that was current closes; the reader opens and closes any other. The URL hash, a
  * `revealPathItem` call and the section's own links open the item that holds
  * their target and scroll to it; a field or document target also gets focus.
  *
@@ -57,9 +57,10 @@ export function usePathOpen(
 
   if (seenCurrent !== currentKey) {
     setSeenCurrent(currentKey);
-    if (currentKey && !open.has(currentKey)) {
-      setOpen(new Set([...open, currentKey]));
-    }
+    const next = new Set(open);
+    if (seenCurrent) next.delete(seenCurrent);
+    if (currentKey) next.add(currentKey);
+    setOpen(next);
   }
 
   useEffect(() => {

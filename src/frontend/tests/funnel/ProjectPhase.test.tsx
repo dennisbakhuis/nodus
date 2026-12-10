@@ -890,7 +890,7 @@ describe("opening an item from elsewhere", () => {
     expect(body("checkpoint-way-forward")).toBeVisible();
   });
 
-  it("opens the step that becomes current after a change", () => {
+  it("opens the item that becomes current and closes the one that was", () => {
     const { rerender } = renderPhase();
     const next = phaseDetail();
     next.current_phase.path = path.map((i) =>
@@ -906,6 +906,6 @@ describe("opening an item from elsewhere", () => {
       </MemoryRouter>,
     );
     expect(body("checkpoint-poc-self-check")).toBeVisible();
-    expect(body("step-poc-proposal")).toBeVisible();
+    expect(body("step-poc-proposal")).not.toBeVisible();
   });
 });

@@ -1645,7 +1645,10 @@ def _meanwhile(project: Project, current: Mapping[str, Any]) -> list[dict[str, A
     views = {v["key"]: v for v in current["checkpoints"]}
     result: list[dict[str, Any]] = []
     for entry in current["path"]:
-        if entry["state"] == STATE_DONE or entry["after_checkpoint"] is not None:
+        if entry["state"] == STATE_DONE or entry["optional"]:
+            continue
+        gate = entry["after_checkpoint"]
+        if gate is not None and not _continuing_at_risk(views.get(gate["key"])):
             continue
         if entry["kind"] == KIND_STEP:
             result.append(
@@ -1666,6 +1669,12 @@ def _meanwhile(project: Project, current: Mapping[str, Any]) -> list[dict[str, A
                 }
             )
     return result
+
+
+def _continuing_at_risk(view: Mapping[str, Any] | None) -> bool:
+    """Return whether the team carries on at its own risk while this checkpoint is under review."""
+    attempt = (view or {}).get("open_attempt") or {}
+    return bool(attempt.get("continuing_at_risk"))
 
 
 def _checkpoint_action(view: Mapping[str, Any]) -> str | None:

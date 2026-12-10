@@ -515,7 +515,7 @@ describe("NextStepCard 0.10", () => {
   it("names the missing items with links and keeps Prepare as a secondary action", () => {
     const scroll = vi.fn();
     const target = document.createElement("div");
-    target.id = "step-build-demo";
+    target.id = "deliverable-build-demo-lbc";
     target.scrollIntoView = scroll;
     document.body.appendChild(target);
     renderCard(
@@ -540,7 +540,7 @@ describe("NextStepCard 0.10", () => {
     ).toBeVisible();
     expect(screen.queryByText(/Ready to submit/)).toBeNull();
     const link = screen.getByRole("link", { name: "Lean Business Case" });
-    expect(link).toHaveAttribute("href", "#step-build-demo");
+    expect(link).toHaveAttribute("href", "#deliverable-build-demo-lbc");
     expect(screen.getByRole("link", { name: "Division" })).toHaveAttribute(
       "href",
       "#field-division",

@@ -363,6 +363,12 @@ export function checkpointElementId(checkpointKey: string): string {
  * @param item - The readiness item.
  */
 export function readinessTarget(item: ReadinessItem): string {
+  if (item.kind === "field" && item.field_key) {
+    return fieldElementId(item.field_key);
+  }
+  if (item.kind === "deliverable" && item.step_key) {
+    return `deliverable-${item.step_key}-${item.key}`;
+  }
   if (item.step_key) return stepElementId(item.step_key);
   if (item.field_key) return fieldElementId(item.field_key);
   return "project-phase";
