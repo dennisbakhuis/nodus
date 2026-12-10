@@ -182,7 +182,11 @@ export function FunnelPage() {
       isWriter
         ? { onClick: () => setCreateOpen(true), label: "Add a project" }
         : entryLabel
-          ? { onClick: () => navigate(proposePath()), label: entryLabel }
+          ? {
+              onClick: () => navigate(proposePath()),
+              label: entryLabel,
+              text: entryLabel,
+            }
           : null,
     );
     return () => setAddTarget(null);

@@ -11,6 +11,8 @@ export type AddActionTarget = {
   onClick: () => void;
   /** Tooltip text for the header Add button; defaults to "Add a new technology". */
   label?: string;
+  /** Show the button to every signed-in user, with this text, instead of to writers only. */
+  text?: string;
 };
 
 type AddActionContextValue = {

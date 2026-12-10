@@ -292,7 +292,7 @@ export function Layout({ children }: Props) {
                 )}
               </div>
             )}
-            {addTarget && isWriter && (
+            {addTarget && (isWriter || Boolean(addTarget.text)) && (
               <Button
                 type="button"
                 variant="header"
@@ -300,7 +300,7 @@ export function Layout({ children }: Props) {
                 onClick={addTarget.onClick}
                 title={addTarget.label ?? "Add a new technology"}
               >
-                Add
+                {addTarget.text ?? "Add"}
               </Button>
             )}
             {isAuthenticated && exportTarget?.mode === "radar" && (
