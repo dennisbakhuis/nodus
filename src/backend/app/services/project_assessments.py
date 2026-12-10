@@ -856,7 +856,12 @@ def submit_assessment(
     require_not_blocked(session, project, definition, checkpoint)
     draft = find_draft(session, project, checkpoint.key)
     if draft is None:
-        raise ProjectConflictError("Fill in the self-assessment first")
+        source = _prefill_source(
+            session, project, checkpoint.key, checkpoint_questionnaires(definition, checkpoint)
+        )
+        if source is None:
+            raise ProjectConflictError("Fill in the self-assessment first")
+        draft = ensure_draft(session, project, actor, definitions, checkpoint.key)
     questionnaires = snapshot_of(draft)
     doc = doc_of(draft)
     plan = plan_submission(checkpoint, questionnaires, _answers(doc))

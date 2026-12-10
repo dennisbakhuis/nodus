@@ -84,3 +84,17 @@ def test_optional_questions_do_not_count_as_answered_or_total(w: SW) -> None:
 
     summary = w.checkpoint("sa-check")["assessment"]
     assert (summary["answered"], summary["total"]) == (3, 3)
+
+
+def test_prefilled_assessment_can_be_submitted_unchanged(w: SW) -> None:
+    w.save(SAFE | {"setup": "Lab set-up"})
+    assert w.submit().status_code == 201
+
+    response = w.submit("sa-pilot")
+    assert response.status_code == 201, response.text
+
+
+def test_submitting_without_answers_or_prefill_is_refused(w: SW) -> None:
+    response = w.submit()
+    assert response.status_code == 409
+    assert "Fill in the self-assessment first" in response.text
