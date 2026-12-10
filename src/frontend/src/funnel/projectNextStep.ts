@@ -92,6 +92,9 @@ function thenText(next: CheckpointBrief): string {
   if (next.rule === "authority_decides") {
     return `submit ${next.label} to ${deciderText(next.deciders)}`;
   }
+  if (next.rule === "objection_window") {
+    return `submit ${next.label} for review by ${deciderText(next.deciders)}`;
+  }
   return `go to ${next.label}`;
 }
 
@@ -157,6 +160,14 @@ export function readyText(
     return notPassed
       ? `${label} did not pass. Deal with the points raised and submit it to ${who} again.`
       : `Ready to submit ${label} to ${who}.`;
+  }
+  if (next.rule === "objection_window") {
+    if (audience === "other") {
+      return `The project team submits ${label} for review by ${who} next.`;
+    }
+    return notPassed
+      ? `${label} did not pass. Deal with the points raised and submit it for review by ${who} again.`
+      : `Ready to submit ${label} for review by ${who}, who can object within the waiting period.`;
   }
   return audience === "team"
     ? `Next: ${label}.`

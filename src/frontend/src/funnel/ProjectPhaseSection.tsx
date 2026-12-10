@@ -286,7 +286,8 @@ function CheckpointBlock({
   const openAttempt = checkpoint.open_attempt;
   const canSubmit =
     !hasAssessment &&
-    checkpoint.rule === "authority_decides" &&
+    (checkpoint.rule === "authority_decides" ||
+      checkpoint.rule === "objection_window") &&
     checkpoint.can_submit &&
     !openAttempt &&
     !archived;
@@ -413,7 +414,9 @@ function CheckpointBlock({
             variant="secondary"
             onClick={() => setMode("submit")}
           >
-            Submit for decision
+            {checkpoint.rule === "objection_window"
+              ? "Submit for review"
+              : "Submit for decision"}
           </Button>
         )}
         {canReview && openAttempt && (
@@ -421,7 +424,9 @@ function CheckpointBlock({
             to={reviewPath(detail.identifier, openAttempt.id)}
             className={`nd-btn nd-btn--secondary ${phaseStyles.linkBtn}`}
           >
-            Review this self-assessment
+            {hasAssessment
+              ? "Review this self-assessment"
+              : "Review this submission"}
           </Link>
         )}
         {canDecide && (

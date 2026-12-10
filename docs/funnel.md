@@ -33,15 +33,15 @@ A self-assessment is a questionnaire that the project team fills in; each questi
 How a project starts is a setting of the method, in its `intake` (see [`method-format.md`](method-format.md#intake)). Two choices apply:
 
 - **How a project starts** (`intake.mode`). With `validated` intake, the default, a submitted proposal waits until a writer or admin accepts or declines it. With `direct` intake, submitting the intake starts the project in the first phase at once, or both projects of a paired result, and the submitter becomes their owner. No one validates it. The proposal row stays as the audit trail and is marked accepted without a decider, and the project's first event says it was started directly. A direct start is refused when the triage result is a stop, and the form shows the method's advice for that result instead. A hand-over to a method that is not published is refused too.
-- **Who may start a project** (`intake.who_may_start`). With `reader`, the default, any signed-in reader who can see Projects may propose or start. With `writer`, only writers and admins may. The server enforces it when a proposal is created, moved to another method and submitted. The wording of the form follows the method: "Start" for direct intake and "Propose" for validated intake. Someone who may not start sees no entry point for that method. A reader who starts a project is its owner and nothing more.
+- **Who may start a project** (`intake.who_may_start`). With `reader`, the default, any signed-in reader who can see Projects may propose or start. With `writer`, only writers and admins may. The server enforces it when a proposal is created, moved to another method and submitted. The wording follows the method: "Start a project" and the button "Start project" for direct intake, "Propose a project" and "Submit proposal" for validated intake. Someone who may not start sees no entry point for that method. A reader who starts a project is its owner and nothing more.
 
 A method may ask yes/no intake questions; the answers give a triage result: proceed, enter on a track, two paired projects, hand over to another method, or decline with advice. A method can also carry only the two settings, with no questions: the form then has no triage and a project starts without a track. A proposal is a draft, submitted, accepted, declined or withdrawn; with direct intake a submitted proposal is accepted at once.
 
 With validated intake a writer or admin validates a submitted proposal: accepting creates the project (the proposer becomes the owner), declining needs a reason. A writer cannot accept their own proposal, and accepting something other than the triage result needs a reason. A declined proposal can be resubmitted as a new one.
 
-The proposer may edit a draft or a submitted proposal. A submitted proposal stays submitted, its triage result is computed again, and the card shows "Edited after submission" (`edited_at`). A stop result still needs a justification. The proposer may delete a draft, a submitted or a withdrawn proposal with `DELETE /api/funnel/proposals/{id}`; an accepted or declined one stays as the record. The writer-only "Add a project" dialog starts a project without a proposal, whatever the intake mode.
+The proposer may edit a draft or a submitted proposal. A submitted proposal stays submitted, its triage result is computed again, and the card shows "Edited after submission" with the date (`edited_at`). A stop result still needs a justification. The proposer may delete a draft, a submitted or a withdrawn proposal with `DELETE /api/funnel/proposals/{id}`; an accepted or declined one stays as the record. The writer-only "Add a project" dialog starts a project without a proposal, whatever the intake mode.
 
-When no method is published there is nothing to propose in or start. The propose page, the "Add a project" dialog and the dialog that converts an initiative then say that no process is published and, for an administrator, link to the Process page. They show no form, because a form would have nowhere to send its answers. Publish a method first.
+When no method is published there is nothing to propose in or start. The propose page, the "Add a project" dialog and the dialog that converts an initiative then say "No process is published yet" and, for an administrator, link "Open the Process page". They show no form, because a form would have nowhere to send its answers. Publish a method first.
 
 ### Decision sessions
 
@@ -67,11 +67,11 @@ Project leads get help in three places, all with built-in diagrams:
 
 Each method has versions with one of three statuses:
 
-| Status | Meaning |
-|---|---|
-| Draft | Editable. Never used by projects |
-| Published | Immutable. Projects can be created on it |
-| Retired | Kept for the projects pinned to it. Accepts no new projects |
+| Status    | Meaning                                                     |
+| --------- | ----------------------------------------------------------- |
+| Draft     | Editable. Never used by projects                            |
+| Published | Immutable. Projects can be created on it                    |
+| Retired   | Kept for the projects pinned to it. Accepts no new projects |
 
 A project is pinned to the method version it started on. When a new version is published, Nodus compares it with the version before it (the rules are in [`method-format.md`](method-format.md#compatible-and-breaking-changes)):
 
@@ -124,29 +124,29 @@ The same people decide or review for an authority, with the exclusion described 
 
 The four roles are unchanged. Owner and editor apply to one project only, whatever the person's role. "Projects viewer" means an internal account whose role holds `funnel_view`; administrators always count. The table follows the routers in `app/routers/funnel*.py`, `methods.py` and `teams.py`.
 
-| Action | Reader | Writer | Admin | Owner | Editor | Team member |
-|---|---|---|---|---|---|---|
-| See projects, methods and teams | Yes | Yes | Yes | Yes | Yes | Yes |
-| Propose or start a project (readers only when the method's `who_may_start` is `reader`; writers and admins always) | Per method | Yes | Yes | n/a | n/a | n/a |
-| Edit, withdraw, resubmit or delete one's own proposal | Yes | Yes | Yes | n/a | n/a | n/a |
-| Validate a proposal (accept or decline) | No | Yes | Yes | n/a | n/a | No |
-| Add a project without a proposal, convert an initiative | No | Yes | Yes | n/a | n/a | n/a |
-| Edit a project, link technologies, nominate a technology, link an initiative | No | No | Yes | Yes | Yes | No |
-| Hold, resume, stop, advance a phase without a checkpoint, submit or withdraw a submission | No | No | Yes | Yes | Yes | No |
-| Fill in and submit a self-assessment | No | No | Yes | Yes | Yes | No |
-| Record a checkpoint the team records itself | No | No | Yes | Yes | Yes | No |
-| Decide a checkpoint or review a self-assessment for an authority | No | No | Yes (override) | No | No | Yes, for the team it belongs to |
-| Record a decision on behalf of a role holder without an account, once the checkpoint is submitted | No | Yes | Yes | No | No | No |
-| Create or change a decision session | No | No | Yes | No | No | Yes, for its own team |
-| Add editors, remove editors | No | No | Yes | Yes | No | No |
-| Transfer ownership | No | Only when the project has no owner | Yes | Yes | No | No |
-| Reopen a stopped or completed project | No | Yes | Yes | No | No | No |
-| Correct a phase, unarchive a project | No | No | Yes | No | No | No |
-| Archive a project | No | No | Yes | Yes | No | No |
-| See the Radar check | No | Yes | Yes | n/a | n/a | n/a |
-| Create, edit, delete a draft, import, publish, migrate a method, bind authorities | No | No | Yes | n/a | n/a | n/a |
-| Export a method, read its versions | Yes | Yes | Yes | n/a | n/a | n/a |
-| Create, change, delete teams and set their members | No | No | Yes | n/a | n/a | n/a |
+| Action                                                                                                             | Reader     | Writer                             | Admin          | Owner | Editor | Team member                     |
+| ------------------------------------------------------------------------------------------------------------------ | ---------- | ---------------------------------- | -------------- | ----- | ------ | ------------------------------- |
+| See projects, methods and teams                                                                                    | Yes        | Yes                                | Yes            | Yes   | Yes    | Yes                             |
+| Propose or start a project (readers only when the method's `who_may_start` is `reader`; writers and admins always) | Per method | Yes                                | Yes            | n/a   | n/a    | n/a                             |
+| Edit, withdraw, resubmit or delete one's own proposal                                                              | Yes        | Yes                                | Yes            | n/a   | n/a    | n/a                             |
+| Validate a proposal (accept or decline)                                                                            | No         | Yes                                | Yes            | n/a   | n/a    | No                              |
+| Add a project without a proposal, convert an initiative                                                            | No         | Yes                                | Yes            | n/a   | n/a    | n/a                             |
+| Edit a project, link technologies, nominate a technology, link an initiative                                       | No         | No                                 | Yes            | Yes   | Yes    | No                              |
+| Hold, resume, stop, advance a phase without a checkpoint, submit or withdraw a submission                          | No         | No                                 | Yes            | Yes   | Yes    | No                              |
+| Fill in and submit a self-assessment                                                                               | No         | No                                 | Yes            | Yes   | Yes    | No                              |
+| Record a checkpoint the team records itself                                                                        | No         | No                                 | Yes            | Yes   | Yes    | No                              |
+| Decide a checkpoint or review a self-assessment for an authority                                                   | No         | No                                 | Yes (override) | No    | No     | Yes, for the team it belongs to |
+| Record a decision on behalf of a role holder without an account, once the checkpoint is submitted                  | No         | Yes                                | Yes            | No    | No     | No                              |
+| Create or change a decision session                                                                                | No         | No                                 | Yes            | No    | No     | Yes, for its own team           |
+| Add editors, remove editors                                                                                        | No         | No                                 | Yes            | Yes   | No     | No                              |
+| Transfer ownership                                                                                                 | No         | Only when the project has no owner | Yes            | Yes   | No     | No                              |
+| Reopen a stopped or completed project                                                                              | No         | Yes                                | Yes            | No    | No     | No                              |
+| Correct a phase, unarchive a project                                                                               | No         | No                                 | Yes            | No    | No     | No                              |
+| Archive a project                                                                                                  | No         | No                                 | Yes            | Yes   | No     | No                              |
+| See the Radar check                                                                                                | No         | Yes                                | Yes            | n/a   | n/a    | n/a                             |
+| Create, edit, delete a draft, import, publish, migrate a method, bind authorities                                  | No         | No                                 | Yes            | n/a   | n/a    | n/a                             |
+| Export a method, read its versions                                                                                 | Yes        | Yes                                | Yes            | n/a   | n/a    | n/a                             |
+| Create, change, delete teams and set their members                                                                 | No         | No                                 | Yes            | n/a   | n/a    | n/a                             |
 
 A team member who is also an editor of the project may not decide on it, unless the method allows it; the exclusion does not apply to role authorities. A reader who is made an editor gains edit rights on that project and nothing else. Public readers hold no access to Projects. See [`auth.md`](auth.md) for the roles and the per-record grant mechanism.
 

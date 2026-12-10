@@ -116,6 +116,10 @@ function hasAssessment(checkpoint: CheckpointView): boolean {
   return checkpoint.form.questionnaires.length > 0;
 }
 
+function isBareWindow(checkpoint: CheckpointView): boolean {
+  return checkpoint.rule === "objection_window" && !hasAssessment(checkpoint);
+}
+
 function step(
   tone: NextStepTone,
   text: string,
@@ -164,7 +168,9 @@ function openStep(checkpoint: CheckpointView, now: Date): NextStep {
       [submitted],
       {
         kind: "review",
-        label: "Review the self-assessment",
+        label: hasAssessment(checkpoint)
+          ? "Review the self-assessment"
+          : "Review the submission",
         attemptId: attempt.id,
       },
     );
@@ -252,6 +258,14 @@ function readyStep(
           { kind: "submit", label: "Prepare the submission", checkpoint },
         )
       : step("waiting", readyText(brief, "other"));
+  }
+  if (isBareWindow(checkpoint) && checkpoint.can_submit) {
+    return step(
+      notPassed ? "warning" : "action",
+      readyText(brief, "team", notPassed),
+      [],
+      { kind: "submit", label: "Submit for review", checkpoint },
+    );
   }
   return p.can_edit
     ? step("action", readyText(brief, "team"), [], {

@@ -59,8 +59,22 @@ export function SubmitFirstNote({
   checkpoint: CheckpointView;
   className?: string;
 }) {
-  if (checkpoint.rule !== "authority_decides" || checkpoint.open_attempt) {
+  const window =
+    checkpoint.rule === "objection_window" &&
+    checkpoint.form.questionnaires.length === 0;
+  if (
+    (checkpoint.rule !== "authority_decides" && !window) ||
+    checkpoint.open_attempt
+  ) {
     return null;
+  }
+  if (checkpoint.can_submit && window) {
+    return (
+      <p className={className}>
+        After you submit, {deciderNames(checkpoint)} can object within the
+        waiting period.
+      </p>
+    );
   }
   if (checkpoint.can_submit) {
     return (
@@ -69,6 +83,7 @@ export function SubmitFirstNote({
       </p>
     );
   }
+  if (window) return null;
   if (checkpoint.decider_after_submit && !checkpoint.can_decide) {
     return (
       <p className={className}>
