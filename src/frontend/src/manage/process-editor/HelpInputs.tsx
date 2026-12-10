@@ -9,6 +9,7 @@ import styles from "./ProcessEditor.module.css";
 export const HELP_MAX_LENGTH = 8000;
 export const NOTE_MAX_LENGTH = 4000;
 export const OVERVIEW_MAX_LENGTH = 40000;
+export const HELP_LABEL = "Explanation (shown on demand)";
 
 /** Number of words in a markdown text. */
 export function wordCount(text: string | null | undefined): number {
@@ -35,7 +36,7 @@ type HelpFieldProps = {
   onChange: (value: string | undefined) => void;
 };
 
-/** Collapsed "Help for project leads" markdown input of one element. */
+/** Collapsed "Explanation" markdown input of one element, shown on demand. */
 export function HelpField({ itemKey, path, value, onChange }: HelpFieldProps) {
   const { isOpen, toggle } = useEditor();
   const id = helpId(itemKey);
@@ -53,17 +54,17 @@ export function HelpField({ itemKey, path, value, onChange }: HelpFieldProps) {
           size={14}
           className={`nd-chevron ${styles.chevron}`}
         />
-        Help for project leads
+        {HELP_LABEL}
         <span className={styles.helpStatus}>{helpStatus(value)}</span>
         <Mark path={`${path}.help`} />
       </button>
       {open && (
         <MarkdownEditor
-          label="Help for project leads"
+          label={HELP_LABEL}
           value={value ?? ""}
           maxLength={HELP_MAX_LENGTH}
           rows={6}
-          hint="Shown to project leads on project pages. Written in markdown; add a built-in figure with the figure menu."
+          hint="Shown on project pages when a reader asks for it. Written in markdown; add a built-in figure with the figure menu."
           onChange={(next) => onChange(blankToAbsent(next))}
         />
       )}

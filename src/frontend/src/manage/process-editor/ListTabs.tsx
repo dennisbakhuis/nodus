@@ -3,6 +3,7 @@ import type {
   FieldType,
   MethodAuthority,
   MethodField,
+  MethodRole,
   RaciLetter,
 } from "../../funnel/methodTypes";
 import { Select } from "../../shared/Select";
@@ -10,6 +11,8 @@ import { Textarea } from "../../shared/Textarea";
 import { AddInline } from "./AddInline";
 import { useEditor } from "./context";
 import { HelpField, blankToAbsent } from "./HelpInputs";
+import { ShortLine } from "./ShortLine";
+import { TEXT_TARGETS } from "./textLimits";
 import { pathUses } from "./describe";
 import { openId } from "./issues";
 import {
@@ -117,14 +120,25 @@ function FieldCard({ f, index }: { f: MethodField; index: number }) {
           what="this field"
         />
       )}
-      <Textarea
+      <ShortLine
         label="Help text"
         value={f.help ?? ""}
-        style={{ minHeight: 48 }}
-        onChange={(e) =>
-          update(ref, f.key, { help: e.target.value }, `h:${f.key}`)
-        }
+        target={TEXT_TARGETS.fieldHelp}
+        path={`fields.${index}`}
+        field="help"
+        multiline
+        onChange={(help) => update(ref, f.key, { help }, `h:${f.key}`)}
       />
+      <div data-path={`fields.${index}.example`}>
+        <LabelInput
+          label="Example (shown as placeholder)"
+          value={f.example ?? ""}
+          onChange={(v) =>
+            update(ref, f.key, { example: blankToAbsent(v) }, `ex:${f.key}`)
+          }
+        />
+        <Mark path={`fields.${index}.example`} />
+      </div>
       <p className={styles.usedLine}>
         {usedBy.length > 0
           ? `Used in: ${usedBy.join(", ")}.`
@@ -170,6 +184,46 @@ export function FieldsTab() {
 
 const RACI_LETTERS: RaciLetter[] = ["R", "A", "C", "I"];
 
+/** One text input per track saying who fills the role there; hidden without tracks. */
+function FilledByGrid({ role, index }: { role: MethodRole; index: number }) {
+  const { def, update } = useEditor();
+  const tracks = def.tracks ?? [];
+  if (tracks.length === 0) return null;
+  const current = role.filled_by ?? {};
+  const set = (trackKey: string, value: string) => {
+    const next: Record<string, string> = { ...current };
+    if (value.trim() === "") delete next[trackKey];
+    else next[trackKey] = value;
+    update(
+      REFS.roles,
+      role.key,
+      { filled_by: Object.keys(next).length > 0 ? next : undefined },
+      `fb:${role.key}:${trackKey}`,
+    );
+  };
+  return (
+    <fieldset
+      className={styles.filledBy}
+      data-path={`roles.${index}.filled_by`}
+    >
+      <legend className={styles.subLabel}>
+        Filled by, per track (optional){" "}
+        <Mark path={`roles.${index}.filled_by`} />
+      </legend>
+      {tracks.map((t) => (
+        <div key={t.key} data-path={`roles.${index}.filled_by.${t.key}`}>
+          <LabelInput
+            label={`Filled by on ${t.label}`}
+            value={current[t.key] ?? ""}
+            onChange={(v) => set(t.key, v)}
+          />
+          <Mark path={`roles.${index}.filled_by.${t.key}`} />
+        </div>
+      ))}
+    </fieldset>
+  );
+}
+
 export function RolesTab() {
   const { def, apply, update, remove } = useEditor();
   const roles = def.roles ?? [];
@@ -198,9 +252,11 @@ export function RolesTab() {
                 apply((d) => renameItem(d, ref, r.key, v), `l:${r.key}`)
               }
             />
-            <LabelInput
+            <ShortLine
               label="Description"
               value={r.description ?? ""}
+              target={TEXT_TARGETS.role}
+              path={`roles.${i}`}
               onChange={(v) =>
                 update(
                   ref,
@@ -210,6 +266,7 @@ export function RolesTab() {
                 )
               }
             />
+            <FilledByGrid role={r} index={i} />
             <RowActions
               what={`role ${r.label}`}
               onUp={() => apply((d) => moveItem(d, ref, r.key, -1))}

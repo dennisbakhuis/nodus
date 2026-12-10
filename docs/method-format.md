@@ -33,9 +33,9 @@ A method file is input from outside and is treated that way.
 | `settings` | `item_word` (default `"project"`), `identifier_prefix` (default `"INN"`, capitals and digits), `review_period_days` (default 90), `allow_editor_approval` (default `false`) |
 | `tracks` | `key`, `label`, `description`, `help`. A track is a variant with the same phases; leave empty for a single flow |
 | `path_groups` | Decisions along the way that put a project on a path; see below. Leave empty when there are none |
-| `roles` | `key`, `label`, `description` |
+| `roles` | `key`, `label`, `description`, `filled_by` (track key to a short label saying who fills the role on that track) |
 | `authorities` | `key`, `label`, `description`, `help`, `kind` (`team` or `role`), `role_key` when the kind is `role`. Team authorities are bound to Nodus teams per deployment |
-| `fields` | `key`, `label`, `type` (`text`, `long_text`, `number`, `date`, `select`, `multi_select`, `url`, `boolean`), `options` (for the select types), `required_from_phase`, `help` |
+| `fields` | `key`, `label`, `type` (`text`, `long_text`, `number`, `date`, `select`, `multi_select`, `url`, `boolean`), `options` (for the select types), `required_from_phase`, `help`, `example` (placeholder text, at most 200 characters) |
 | `questionnaires` | Self-assessments; see below |
 | `phases` | In funnel order; see below |
 | `end_states` | `key`, `label`, `description`, `kind` (`stopped` or `completed`) |
@@ -45,7 +45,7 @@ A method file is input from outside and is treated that way.
 
 The first phase is where projects start; the order of the list is the order of the funnel. A phase has `key`, `label`, `description`, `help`, `editor_note`, `group` (a label shown over consecutive phases), `raci` (role key to `R`, `A`, `C` or `I`), `steps` and `checkpoints`.
 
-A step has `key`, `label`, `description`, `help`, `editor_note`, `deliverables` (`key`, `label`, `kind` `link` or `text`), `fields` (field keys asked in this step), `tracks` (omit for all tracks) and `paths` (omit for all paths; see [Decision paths](#decision-paths)).
+A step has `key`, `label`, `description`, `help`, `editor_note`, `deliverables` (`key`, `label`, `kind` `link` or `text`, `description`, `template_url`), `fields` (field keys asked in this step), `tracks` (omit for all tracks) and `paths` (omit for all paths; see [Decision paths](#decision-paths)).
 
 A checkpoint has `key`, `label`, `description`, `help`, `editor_note` and:
 
@@ -148,6 +148,30 @@ Notes for editors are for admins only. The methods API leaves `editor_note` out 
 
 Help belongs to its version. Changing it means saving a draft and publishing it; a change limited to help, the overview or notes for editors is compatible, so running projects are upgraded automatically.
 
+## Per-track roles, examples and templates
+
+Three more fields are optional and additive, so `schema_version` stays 1. Leave them out when empty: an empty value is stored as absent, and a method that does not use them exports exactly as before.
+
+| Field | Where | Content |
+| --- | --- | --- |
+| `filled_by` | `roles[]` | Map of track key to a short label, for example `{"fast": "Team lead"}`. Every key must be a track of the method; an unknown key is an `unknown_reference` error. A method without tracks shows the role as it is |
+| `example` | `fields[]` | Plain text of at most 200 characters, shown as the placeholder of the input |
+| `template_url` | `steps[].deliverables[]` | Absolute `http` or `https` link to a template for the deliverable |
+
+An older Nodus that does not know these fields refuses a file that uses them, as with `intake.mode` and the help fields above. Changing them is a compatible change: running projects are upgraded automatically.
+
+## Short texts
+
+The texts that are always visible on a project page should stay short, with the detail in `help`, which is shown on demand. Validation gives the warning `text_long` (never an error, never blocking publishing) when a text is over its soft target.
+
+| Text | Target |
+| --- | --- |
+| `description` of a step, a checkpoint or a role | 140 characters |
+| `description` of a phase | 240 characters |
+| `help` of a field | 90 characters |
+
+The warning points at the text that is too long. The process editor shows a live counter against the target and a "Move to explanation" button that keeps the first sentence in the short line and appends the rest to `help`.
+
 ## Example
 
 ```json
@@ -221,7 +245,7 @@ Errors:
 | `intake_invalid_rule` | `min_yes.count` is above the number of questions it counts |
 | `intake_result_mismatch` | A result misses what its kind needs, or `proceed` in a method with tracks |
 
-Warnings: `phase_without_steps`, `phase_without_checkpoint` (also when only some path choices reach the phase without a phase-end checkpoint), `role_without_raci`, `unused_field`, `unused_questionnaire`, `unused_authority`, `single_outcome`, `options_ignored`, `outcome_target_ignored`, `intake_rule_unreachable`, `help_unsupported_content` (markdown help with raw HTML or an image that is not a built-in figure), and for paths:
+Warnings: `phase_without_steps`, `phase_without_checkpoint` (also when only some path choices reach the phase without a phase-end checkpoint), `role_without_raci`, `unused_field`, `unused_questionnaire`, `unused_authority`, `single_outcome`, `options_ignored`, `outcome_target_ignored`, `intake_rule_unreachable`, `help_unsupported_content` (markdown help with raw HTML or an image that is not a built-in figure), `text_long` (an always-visible text over its soft target; see [Short texts](#short-texts)), and for paths:
 
 | Code | When |
 | --- | --- |
@@ -240,7 +264,7 @@ A team authority that is not yet bound to a team gives a warning when the versio
 
 | Compatible | Breaking |
 | --- | --- |
-| Labels, descriptions, help, the overview, notes for editors and question texts | A phase removed or re-keyed |
+| Labels, descriptions, help, the overview, notes for editors and question texts; `example`, `filled_by` and `template_url` | A phase removed or re-keyed |
 | Steps, deliverables and fields added or removed | A phase inserted before an existing phase, or phases reordered |
 | A phase added after the last existing phase | A checkpoint removed |
 | A checkpoint, outcome, question, role, authority, track, path group, path or end state added | A checkpoint's rule, position (including its phase) or `paths` filter added, changed or removed |

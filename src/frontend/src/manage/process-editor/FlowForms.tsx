@@ -1,6 +1,5 @@
 import type { MethodPhase, MethodStep } from "../../funnel/methodTypes";
 import { Select } from "../../shared/Select";
-import { Textarea } from "../../shared/Textarea";
 import { AddInline } from "./AddInline";
 import { FilterFields } from "./CheckpointForm";
 import { useEditor } from "./context";
@@ -13,7 +12,16 @@ import {
   renameItem,
   updateItem,
 } from "./operations";
-import { EmptyHint, KeyNote, LabelInput, MultiPick, RowActions } from "./ui";
+import { SHORT_LINE_LABEL, ShortLine } from "./ShortLine";
+import { TEXT_TARGETS } from "./textLimits";
+import {
+  EmptyHint,
+  KeyNote,
+  LabelInput,
+  Mark,
+  MultiPick,
+  RowActions,
+} from "./ui";
 import styles from "./ProcessEditor.module.css";
 
 /** The fields of one step: label, description, deliverables, fields, filters. */
@@ -40,17 +48,18 @@ export function StepForm({
         />
         <KeyNote value={step.key} />
       </div>
-      <Textarea
-        label="Description"
+      <ShortLine
+        label={SHORT_LINE_LABEL}
         value={step.description ?? ""}
-        style={{ minHeight: 56 }}
-        onChange={(e) =>
-          update(
-            ref,
-            step.key,
-            { description: e.target.value },
-            `d:${step.key}`,
-          )
+        target={TEXT_TARGETS.step}
+        path={stepPath}
+        multiline
+        help={step.help}
+        onChange={(description) =>
+          update(ref, step.key, { description }, `d:${step.key}`)
+        }
+        onMove={(description, help) =>
+          update(ref, step.key, { description, help }, `mv:${step.key}`)
         }
       />
       <HelpField
@@ -73,7 +82,11 @@ export function StepForm({
           </EmptyHint>
         )}
         {(step.deliverables ?? []).map((dl, i, all) => (
-          <div key={dl.key} className={styles.inlineRow}>
+          <div
+            key={dl.key}
+            className={styles.inlineRow}
+            data-path={`${stepPath}.deliverables.${i}`}
+          >
             <LabelInput
               label={`Deliverable ${i + 1}`}
               value={dl.label}
@@ -93,6 +106,22 @@ export function StepForm({
                 )
               }
             />
+            <div data-path={`${stepPath}.deliverables.${i}.template_url`}>
+              <LabelInput
+                label="Template link (optional)"
+                value={dl.template_url ?? ""}
+                placeholder="https://"
+                onChange={(v) =>
+                  update(
+                    delRef,
+                    dl.key,
+                    { template_url: blankToAbsent(v.trim()) },
+                    `dt:${dl.key}`,
+                  )
+                }
+              />
+              <Mark path={`${stepPath}.deliverables.${i}.template_url`} />
+            </div>
             <Select
               label="Kind"
               style={{ height: 32 }}
@@ -182,17 +211,18 @@ export function PhaseForm({ phase }: { phase: MethodPhase }) {
         </datalist>
         <KeyNote value={phase.key} />
       </div>
-      <Textarea
-        label="Description"
+      <ShortLine
+        label={SHORT_LINE_LABEL}
         value={phase.description ?? ""}
-        style={{ minHeight: 56 }}
-        onChange={(e) =>
-          update(
-            ref,
-            phase.key,
-            { description: e.target.value },
-            `d:${phase.key}`,
-          )
+        target={TEXT_TARGETS.phase}
+        path={phasePath}
+        multiline
+        help={phase.help}
+        onChange={(description) =>
+          update(ref, phase.key, { description }, `d:${phase.key}`)
+        }
+        onMove={(description, help) =>
+          update(ref, phase.key, { description, help }, `mv:${phase.key}`)
         }
       />
       <HelpField

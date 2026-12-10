@@ -46,12 +46,18 @@ TEXT_ATTRIBUTES = frozenset(
         "url",
         "overview",
         "editor_note",
+        "example",
+        "filled_by",
+        "template_url",
     }
 )
 TEXT_CHANGE_MESSAGES = {
     "help": "Help text of {owner} changed.",
     "overview": "The overview of the method changed.",
     "editor_note": "Note for editors on {owner} changed.",
+    "example": "Example of {owner} changed.",
+    "filled_by": "Who fills {owner} per track changed.",
+    "template_url": "Template link of {owner} changed.",
 }
 
 

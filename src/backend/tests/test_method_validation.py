@@ -526,6 +526,7 @@ WARNING_CASES: list[tuple[str, str, Callable[[dict], object]]] = [
         "path_groups.0.paths.1.help",
         lambda d: d["path_groups"][0]["paths"][1].update(help="<!-- hidden -->"),
     ),
+    ("text_long", "roles.0.description", lambda d: d["roles"][0].update(description="x" * 141)),
 ]
 
 
@@ -838,3 +839,46 @@ def test_unknown_path_filter_never_applies_in_flow():
     assert ("phase_without_checkpoint", "phases.3.checkpoints") in {
         (i.code, i.path) for i in issues
     }
+
+
+def test_filled_by_with_unknown_track_is_an_unknown_reference():
+    def mutate(d):
+        d["tracks"] = [{"key": "fast", "label": "Fast"}]
+        d["roles"][0]["filled_by"] = {"fast": "Lead", "slow": "Other"}
+
+    issues = [i for i in issues_for(mutate) if i.code == "unknown_reference"]
+    assert [(i.code, i.path) for i in issues] == [("unknown_reference", "roles.0.filled_by.slow")]
+
+
+def _long(n):
+    return "x" * n
+
+
+@pytest.mark.parametrize(
+    ("setter", "path", "target"),
+    [
+        (
+            lambda d, n: phase(d, "ideation").update(description=_long(n)),
+            "phases.0.description",
+            240,
+        ),
+        (
+            lambda d, n: phase(d, "ideation")["steps"][0].update(description=_long(n)),
+            "phases.0.steps.0.description",
+            140,
+        ),
+        (
+            lambda d, n: checkpoint(d, "ideation-decision").update(description=_long(n)),
+            "phases.0.checkpoints.0.description",
+            140,
+        ),
+        (lambda d, n: d["roles"][0].update(description=_long(n)), "roles.0.description", 140),
+        (lambda d, n: d["fields"][0].update(help=_long(n)), "fields.0.help", 90),
+    ],
+)
+def test_text_long_thresholds(setter, path, target):
+    at_target = issues_for(lambda d: setter(d, target))
+    assert [i for i in at_target if i.code == "text_long"] == []
+    over = issues_for(lambda d: setter(d, target + 1))
+    assert [(i.severity, i.code, i.path) for i in over] == [("warning", "text_long", path)]
+    assert not has_errors(over)
