@@ -19,6 +19,7 @@ type Props = {
   onJustification: (value: string) => void;
   justificationError?: string;
   disabled?: boolean;
+  stopBlocks?: boolean;
 };
 
 /** The result of a triage in plain words, shown inline under the questions. */
@@ -57,8 +58,9 @@ export function TriageResultNote({ result }: { result: TriageResult }) {
 /**
  * Yes/no intake questions with the computed triage result.
  *
- * The result is advice: it never blocks. After a "stop" result a
- * justification is required to submit.
+ * With validated intake the result is advice: after a "stop" result a
+ * justification is required to submit. With ``stopBlocks`` (direct intake)
+ * a "stop" result does not start a project, so no justification is asked.
  */
 export function TriageForm({
   questions,
@@ -70,6 +72,7 @@ export function TriageForm({
   onJustification,
   justificationError,
   disabled = false,
+  stopBlocks = false,
 }: Props) {
   return (
     <div className={styles.stack}>
@@ -111,7 +114,13 @@ export function TriageForm({
       ) : checking ? (
         <p className={styles.help}>Checking…</p>
       ) : null}
-      {result?.kind === "stop" && (
+      {result?.kind === "stop" && stopBlocks && (
+        <p className={styles.stopNote}>
+          With this result no project starts. Change the answers if they do not
+          fit the idea, or save it as a draft.
+        </p>
+      )}
+      {result?.kind === "stop" && !stopBlocks && (
         <Textarea
           label="Why do you want to propose it anyway?"
           value={justification}

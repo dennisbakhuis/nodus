@@ -404,3 +404,8 @@
     padding-bottom: var(--space-1);
   }
 }
+
+.stopNote {
+  margin: 0;
+  font-weight: var(--font-weight-medium);
+}

@@ -10,6 +10,7 @@ const listMethods = vi.fn();
 const getPublishedVersion = vi.fn();
 const getFunnelSummary = vi.fn();
 const setAddTarget = vi.fn();
+const getIntake = vi.fn();
 let isWriter = true;
 
 vi.mock("../../src/api/funnel", () => ({
@@ -22,7 +23,7 @@ vi.mock("../../src/api/funnel", () => ({
 }));
 vi.mock("../../src/api/proposals", () => ({
   listProposals: vi.fn().mockResolvedValue({ items: [], total: 0 }),
-  getIntake: vi.fn().mockResolvedValue({ methods: [] }),
+  getIntake: () => getIntake(),
 }));
 vi.mock("../../src/funnel/DecisionsView", () => ({
   DecisionsView: () => <div>Decisions view</div>,
@@ -59,10 +60,24 @@ function renderPage(url = "/projects") {
 
 const search = () => screen.getByTestId("search").textContent;
 
+function intakeMethod(mode: "direct" | "validated") {
+  return {
+    key: `m-${mode}`,
+    name: `Method ${mode}`,
+    item_word: "project",
+    mode,
+    who_may_start: "reader",
+    can_start: true,
+    tracks: [],
+    intake: null,
+  };
+}
+
 describe("FunnelPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     isWriter = true;
+    getIntake.mockResolvedValue({ methods: [] });
     listProjects.mockResolvedValue({ items: [project()], total: 1 });
     getMyWork.mockResolvedValue(myWork());
     getFunnelSummary.mockResolvedValue({ methods: [] });
@@ -242,10 +257,47 @@ describe("FunnelPage", () => {
 
   it("offers readers to propose a project", async () => {
     isWriter = false;
+    getIntake.mockResolvedValue({ methods: [intakeMethod("validated")] });
     renderPage();
     await screen.findByRole("heading", { name: "All projects" });
-    expect(setAddTarget).toHaveBeenCalledWith(
+    await waitFor(() => expect(getIntake).toHaveBeenCalled());
+    expect(setAddTarget).toHaveBeenLastCalledWith(
       expect.objectContaining({ label: "Propose a project" }),
+    );
+  });
+
+  it("offers readers to start a project when every method they may start is direct", async () => {
+    isWriter = false;
+    getIntake.mockResolvedValue({
+      methods: [
+        intakeMethod("direct"),
+        { ...intakeMethod("validated"), key: "w", can_start: false },
+      ],
+    });
+    renderPage();
+    await waitFor(() =>
+      expect(setAddTarget).toHaveBeenLastCalledWith(
+        expect.objectContaining({ label: "Start a project" }),
+      ),
+    );
+  });
+
+  it("offers readers nothing to add when they may start no project", async () => {
+    isWriter = false;
+    getIntake.mockResolvedValue({
+      methods: [{ ...intakeMethod("direct"), can_start: false }],
+    });
+    renderPage();
+    await waitFor(() => expect(setAddTarget).toHaveBeenLastCalledWith(null));
+  });
+
+  it("keeps Add a project for writers whatever the intake", async () => {
+    getIntake.mockResolvedValue({ methods: [intakeMethod("direct")] });
+    renderPage();
+    await screen.findByRole("heading", { name: "All projects" });
+    await waitFor(() => expect(getIntake).toHaveBeenCalled());
+    expect(setAddTarget).toHaveBeenLastCalledWith(
+      expect.objectContaining({ label: "Add a project" }),
     );
   });
 

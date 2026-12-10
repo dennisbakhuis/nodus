@@ -24,6 +24,7 @@ type Props = {
   loading: boolean;
   error: string | null;
   onAdd?: () => void;
+  startLabel?: string | null;
 };
 
 const REASONS: Record<
@@ -137,15 +138,23 @@ function HousekeepingRow({
 }
 
 /** The inbox: what waits for me, my projects, and housekeeping. */
-export function MyWork({ data, loading, error, onAdd }: Props) {
-  const propose = (
+export function MyWork({
+  data,
+  loading,
+  error,
+  onAdd,
+  startLabel = "Propose a project",
+}: Props) {
+  const propose = startLabel && (
     <Link to={proposePath()} className={styles.primary}>
-      Propose a project
+      {startLabel}
     </Link>
   );
   const add = onAdd && (
     <button type="button" className={styles.secondary} onClick={onAdd}>
-      Add a project (skip the proposal)
+      {startLabel === "Start a project"
+        ? "Add a project (skip the questions)"
+        : "Add a project (skip the proposal)"}
     </button>
   );
   const header = (

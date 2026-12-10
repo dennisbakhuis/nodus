@@ -6,6 +6,7 @@ import { Modal } from "../shared/Modal";
 import { Select } from "../shared/Select";
 import { StatusBanner } from "../shared/StatusBanner";
 import type { MethodTrack } from "./methodTypes";
+import { NoProcessNotice } from "./NoProcessNotice";
 import styles from "./RadarLinks.module.css";
 
 const RELEVANCE_MAX = 500;
@@ -40,7 +41,8 @@ function ConvertForm({
 }: Omit<Props, "open" | "initiative"> & {
   initiative: ConvertibleInitiative;
 }) {
-  const [methods, setMethods] = useState<MethodChoice[]>([]);
+  const [methods, setMethods] = useState<MethodChoice[] | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [methodKey, setMethodKey] = useState("");
   const [tracks, setTracks] = useState<MethodTrack[]>([]);
   const [trackKey, setTrackKey] = useState("");
@@ -65,7 +67,9 @@ function ConvertForm({
         if (published.length === 1) setMethodKey(published[0]!.key);
       })
       .catch(() => {
-        if (!cancelled) setMethods([]);
+        if (cancelled) return;
+        setMethods([]);
+        setLoadFailed(true);
       });
     return () => {
       cancelled = true;
@@ -109,9 +113,27 @@ function ConvertForm({
     }
   }
 
+  if (methods !== null && methods.length === 0 && !loadFailed) {
+    return (
+      <>
+        <NoProcessNotice />
+        <div className="nd-dialog__actions">
+          <Button type="button" variant="secondary" onClick={onClose}>
+            Close
+          </Button>
+        </div>
+      </>
+    );
+  }
+
   return (
     <form className={styles.stack} onSubmit={submit} noValidate>
-      <StatusBanner variant="error" message={error} />
+      <StatusBanner
+        variant="error"
+        message={
+          error ?? (loadFailed ? "The processes could not be loaded" : null)
+        }
+      />
       <p className={styles.note}>
         A project is created from <strong>{initiative.title}</strong> and linked
         to its technology. The initiative itself stays as it is.
@@ -122,7 +144,7 @@ function ConvertForm({
         onChange={(e) => setMethodKey(e.target.value)}
         options={[
           { value: "", label: "Choose a process" },
-          ...methods.map((m) => ({ value: m.key, label: m.name })),
+          ...(methods ?? []).map((m) => ({ value: m.key, label: m.name })),
         ]}
       />
       {tracks.length > 0 && (

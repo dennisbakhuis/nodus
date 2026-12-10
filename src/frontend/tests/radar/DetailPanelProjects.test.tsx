@@ -45,6 +45,10 @@ vi.mock("../../src/api/client", () => ({
   }),
 }));
 
+vi.mock("../../src/api/proposals", () => ({
+  getIntake: vi.fn().mockResolvedValue({ methods: [] }),
+}));
+
 vi.mock("../../src/manage/api", () => ({
   listMovements: vi.fn().mockResolvedValue([]),
 }));

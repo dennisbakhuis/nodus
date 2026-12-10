@@ -6,6 +6,7 @@ import { CreateProjectDialog } from "../../src/funnel/CreateProjectDialog";
 const createProject = vi.fn();
 const searchPersonOptions = vi.fn();
 const getPublishedVersion = vi.fn();
+const auth = vi.hoisted(() => ({ isAdmin: false }));
 
 vi.mock("../../src/api/funnel", () => ({
   createProject: (b: unknown) => createProject(b),
@@ -13,6 +14,9 @@ vi.mock("../../src/api/funnel", () => ({
 }));
 vi.mock("../../src/api/methods", () => ({
   getPublishedVersion: (k: string) => getPublishedVersion(k),
+}));
+vi.mock("../../src/shared/AuthContext", () => ({
+  useAuth: () => ({ isWriter: true, isAdmin: auth.isAdmin }),
 }));
 
 const METHODS = [{ key: "five-phase", name: "Five-phase funnel" }];
@@ -150,5 +154,39 @@ describe("CreateProjectDialog", () => {
     fireEvent.click(screen.getByRole("button", { name: "Create project" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("API error 422");
     expect(onCreated).not.toHaveBeenCalled();
+  });
+
+  it("says no process is published instead of showing the form", () => {
+    auth.isAdmin = false;
+    renderDialog([]);
+    expect(screen.getByText("No process is published yet")).toBeVisible();
+    expect(screen.queryByLabelText(/^Title/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Create project" })).toBeNull();
+    expect(
+      screen.queryByRole("link", { name: "Open the Process page" }),
+    ).toBeNull();
+  });
+
+  it("links admins to the Process page when no process is published", () => {
+    auth.isAdmin = true;
+    renderDialog([]);
+    expect(
+      screen.getByRole("link", { name: "Open the Process page" }),
+    ).toHaveAttribute("href", "/manage/process");
+  });
+
+  it("shows an error for a field that is not on the form in the banner", async () => {
+    renderDialog([{ key: "", name: "Unnamed" }]);
+    fireEvent.change(screen.getByLabelText(/^Title/), {
+      target: { value: "T" },
+    });
+    fireEvent.change(screen.getByLabelText(/^One-line summary/), {
+      target: { value: "S" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Create project" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Choose a process",
+    );
+    expect(createProject).not.toHaveBeenCalled();
   });
 });

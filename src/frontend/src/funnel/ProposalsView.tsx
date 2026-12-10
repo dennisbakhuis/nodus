@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { getIntake, listProposals } from "../api/proposals";
 import { useAuth } from "../shared/AuthContext";
 import { LoadingState } from "../shared/LoadingState";
@@ -7,7 +7,7 @@ import { StatusBanner } from "../shared/StatusBanner";
 import { FunnelView, ViewEmpty } from "./FunnelView";
 import { ProposalCard } from "./ProposalCard";
 import { ProposalValidateDialog } from "./ProposalValidateDialog";
-import type { IntakeMethod, Proposal } from "./proposalTypes";
+import { startLabel, type IntakeMethod, type Proposal } from "./proposalTypes";
 import styles from "./Proposals.module.css";
 import { proposePath } from "./paths";
 
@@ -16,14 +16,17 @@ type Validation = { proposal: Proposal; mode: "accept" | "decline" } | null;
 /** Funnel view "Proposals": my proposals, and for writers those to validate. */
 export function ProposalsView() {
   const { isWriter, isAdmin } = useAuth();
+  const location = useLocation();
   const canValidate = isWriter || isAdmin;
   const [mine, setMine] = useState<Proposal[]>([]);
   const [toValidate, setToValidate] = useState<Proposal[]>([]);
-  const [methods, setMethods] = useState<IntakeMethod[]>([]);
+  const [methods, setMethods] = useState<IntakeMethod[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [validation, setValidation] = useState<Validation>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(
+    (location.state as { notice?: string } | null)?.notice ?? null,
+  );
 
   const load = useCallback(async () => {
     try {
@@ -61,7 +64,7 @@ export function ProposalsView() {
 
   const questionTexts = useMemo(() => {
     const texts: Record<string, string> = {};
-    for (const method of methods) {
+    for (const method of methods ?? []) {
       for (const q of method.intake?.questions ?? []) texts[q.key] = q.text;
     }
     return texts;
@@ -69,7 +72,7 @@ export function ProposalsView() {
 
   const trackLabels = useMemo(() => {
     const labels: Record<string, string> = {};
-    for (const method of methods) {
+    for (const method of methods ?? []) {
       for (const t of method.tracks) labels[t.key] = t.label;
     }
     return labels;
@@ -84,6 +87,8 @@ export function ProposalsView() {
     );
     void load();
   }
+
+  const entryLabel = startLabel(methods);
 
   if (loading) return <LoadingState block />;
 
@@ -139,9 +144,11 @@ export function ProposalsView() {
           <ViewEmpty
             title="You have not proposed anything yet."
             action={
-              <Link to={proposePath()} className="nd-action">
-                Propose a project
-              </Link>
+              entryLabel && (
+                <Link to={proposePath()} className="nd-action">
+                  {entryLabel}
+                </Link>
+              )
             }
           >
             Ideas you propose appear here with their status.
@@ -161,7 +168,7 @@ export function ProposalsView() {
       <ProposalValidateDialog
         proposal={validation?.proposal ?? null}
         mode={validation?.mode ?? "accept"}
-        methods={methods}
+        methods={methods ?? []}
         onClose={() => setValidation(null)}
         onDone={handleDone}
       />

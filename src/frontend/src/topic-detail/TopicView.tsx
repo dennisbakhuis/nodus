@@ -45,6 +45,7 @@ import type { InitiativeProjectRef } from "../funnel/radarTypes";
 import { useAuth } from "../shared/AuthContext";
 import { useFunnelAccess } from "../shared/CapabilityRoute";
 import { projectPath, proposePath } from "../funnel/paths";
+import { useStartLabel } from "../funnel/useStartLabel";
 import { Button } from "../shared/Button";
 import { Icon } from "../shared/Icon";
 import { RingBadge } from "../shared/RingBadge";
@@ -205,6 +206,9 @@ export function TopicView({
 
   const technologyId =
     (detail.technology?.["id"] as string | undefined) ?? null;
+  const entryLabel = useStartLabel(
+    funnelAccess.canView && technologyId !== null,
+  );
   const initiativeProjects = new Map<string, InitiativeProjectRef>();
   const rawInitiatives = (
     detail as {
@@ -290,7 +294,7 @@ export function TopicView({
   ) : null;
 
   const proposeNode =
-    funnelAccess.canView && technologyId ? (
+    funnelAccess.canView && technologyId && entryLabel ? (
       <div style={{ marginBottom: "var(--space-6)" }}>
         <Link
           to={`${proposePath()}?technology=${encodeURIComponent(technologyId)}&name=${encodeURIComponent(String(detail.topic["canonical_name"] ?? ""))}`}
@@ -302,7 +306,7 @@ export function TopicView({
             textDecoration: "none",
           }}
         >
-          Propose a project from this technology
+          {entryLabel} from this technology
         </Link>
       </div>
     ) : null;

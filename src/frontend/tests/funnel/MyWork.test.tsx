@@ -10,10 +10,17 @@ function renderMyWork(
   data: ReturnType<typeof myWork> | null,
   error = null,
   onAdd?: () => void,
+  startLabel?: string | null,
 ) {
   return render(
     <MemoryRouter>
-      <MyWork data={data} loading={false} error={error} onAdd={onAdd} />
+      <MyWork
+        data={data}
+        loading={false}
+        error={error}
+        onAdd={onAdd}
+        startLabel={startLabel}
+      />
     </MemoryRouter>,
   );
 }
@@ -21,7 +28,9 @@ function renderMyWork(
 describe("MyWork", () => {
   it("shows a first-visit empty state with a primary button", () => {
     renderMyWork(myWork());
-    expect(screen.getByRole("heading", { name: "Waiting for you" })).toBeVisible();
+    expect(
+      screen.getByRole("heading", { name: "Waiting for you" }),
+    ).toBeVisible();
     expect(
       screen.getByText(
         "Nothing waits for you, and you do not own or edit a project yet.",
@@ -55,6 +64,34 @@ describe("MyWork", () => {
     expect(onAdd).toHaveBeenCalled();
   });
 
+  it("says Start a project when every startable method is direct", () => {
+    renderMyWork(
+      myWork({ owned: [project()] }),
+      null,
+      vi.fn(),
+      "Start a project",
+    );
+    expect(
+      screen.getByRole("link", { name: "Start a project" }),
+    ).toHaveAttribute("href", "/projects/propose");
+    expect(
+      screen.queryByRole("link", { name: "Propose a project" }),
+    ).toBeNull();
+    expect(
+      screen.getByRole("button", {
+        name: "Add a project (skip the questions)",
+      }),
+    ).toBeVisible();
+  });
+
+  it("hides the entry when the caller may start no project", () => {
+    renderMyWork(myWork(), null, undefined, null);
+    expect(
+      screen.queryByRole("link", { name: "Propose a project" }),
+    ).toBeNull();
+    expect(screen.queryByRole("link", { name: "Start a project" })).toBeNull();
+  });
+
   it("shows owned and edited projects as cards with a stepper and the next step", () => {
     renderMyWork(
       myWork({
@@ -63,7 +100,9 @@ describe("MyWork", () => {
       }),
     );
     const section = screen.getByRole("region", { name: "Your projects" });
-    expect(within(section).getByText("2", { selector: "span" })).toBeInTheDocument();
+    expect(
+      within(section).getByText("2", { selector: "span" }),
+    ).toBeInTheDocument();
     expect(
       within(section).getByRole("link", { name: "Alpha" }),
     ).toHaveAttribute("href", "/projects/INN-0001");

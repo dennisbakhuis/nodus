@@ -10,6 +10,7 @@ import { ApiError } from "../api/client";
 import { searchPersonOptions } from "../api/funnel";
 import {
   createProposal,
+  deleteProposal,
   getIntake,
   getProposal,
   patchProposal,
@@ -19,26 +20,35 @@ import {
   withdrawProposal,
 } from "../api/proposals";
 import { Button } from "../shared/Button";
+import { useConfirm } from "../shared/ConfirmDialog";
 import { EmptyState } from "../shared/EmptyState";
 import { Input } from "../shared/Input";
 import { LoadingState } from "../shared/LoadingState";
 import { getPublishedVersion } from "../api/methods";
 import { Select } from "../shared/Select";
 import { StatusBanner } from "../shared/StatusBanner";
+import { NoProcessNotice } from "./NoProcessNotice";
 import { ProposalCard } from "./ProposalCard";
 import { SimilarItems } from "./SimilarItems";
-import type {
-  IntakeAnswers,
-  IntakeMethod,
-  ProcessInfo,
-  Proposal,
-  ProposalBody,
-  TriageResult,
+import {
+  startLabel,
+  type IntakeAnswers,
+  type IntakeMethod,
+  type ProcessInfo,
+  type Proposal,
+  type ProposalBody,
+  type ProposalEditBody,
+  type TriageResult,
 } from "./proposalTypes";
 import type { PersonOption } from "./projectTypes";
 import { TriageForm } from "./TriageForm";
 import styles from "./Proposals.module.css";
-import { funnelViewPath, projectsPath, proposalPath } from "./paths";
+import {
+  funnelViewPath,
+  projectPath,
+  projectsPath,
+  proposalPath,
+} from "./paths";
 
 const TRIAGE_DELAY_MS = 300;
 const SEARCH_DELAY_MS = 200;
@@ -61,6 +71,8 @@ type FormProps = {
   proposal: Proposal | null;
   technology: TechnologyRef | null;
   notice: string | null;
+  onSaved?: (proposal: Proposal) => void;
+  onCancel?: () => void;
 };
 
 const NEXT_STEPS = [
@@ -68,6 +80,37 @@ const NEXT_STEPS = [
   "A curator checks that it fits.",
   "If it fits, it becomes a project in the first phase and you become its owner.",
 ];
+
+const DIRECT_NEXT_STEPS = [
+  "You answer the questions and describe the idea.",
+  "The project starts at once in the first phase, and you become its owner.",
+];
+
+/**
+ * Ask for confirmation, delete the proposal and go to the list of proposals.
+ *
+ * Returns
+ * -------
+ * A function that resolves to false when the person cancels; errors of the
+ * delete call are thrown to the caller.
+ */
+function useDeleteProposal(): (proposal: Proposal) => Promise<boolean> {
+  const confirm = useConfirm();
+  const navigate = useNavigate();
+  return async (proposal) => {
+    const ok = await confirm({
+      title: "Delete proposal?",
+      body: `"${proposal.title}" is removed for good. This cannot be undone.`,
+      danger: true,
+    });
+    if (!ok) return false;
+    await deleteProposal(proposal.id);
+    navigate(funnelViewPath("proposals"), {
+      state: { notice: `Deleted "${proposal.title}".` },
+    });
+    return true;
+  };
+}
 
 function phaseCountText(count: number): string {
   return count === 1 ? "1 phase" : `${count} phases`;
@@ -129,7 +172,13 @@ function ProcessPicker({
   );
 }
 
-function WhatHappensNext({ info }: { info: ProcessInfo | undefined }) {
+function WhatHappensNext({
+  info,
+  direct,
+}: {
+  info: ProcessInfo | undefined;
+  direct: boolean;
+}) {
   return (
     <section className={styles.card} aria-label="What happens next">
       <h2 className={styles.cardTitle}>What happens next</h2>
@@ -153,7 +202,7 @@ function WhatHappensNext({ info }: { info: ProcessInfo | undefined }) {
         </ol>
       )}
       <ol className={styles.nextList}>
-        {NEXT_STEPS.map((text) => (
+        {(direct ? DIRECT_NEXT_STEPS : NEXT_STEPS).map((text) => (
           <li key={text}>{text}</li>
         ))}
       </ol>
@@ -167,11 +216,17 @@ function ProposeForm({
   proposal,
   technology,
   notice,
+  onSaved,
+  onCancel,
 }: FormProps) {
   const navigate = useNavigate();
-  const [methodKey, setMethodKey] = useState(
-    proposal?.method_key ?? (methods.length === 1 ? methods[0]!.key : ""),
-  );
+  const deleteWithConfirm = useDeleteProposal();
+  const editingSubmitted = proposal?.status === "submitted";
+  const [methodKey, setMethodKey] = useState(() => {
+    const own = proposal?.method_key;
+    if (own && methods.some((m) => m.key === own)) return own;
+    return methods.length === 1 ? methods[0]!.key : "";
+  });
   const [answers, setAnswers] = useState<IntakeAnswers>(
     proposal?.intake_answers ?? {},
   );
@@ -204,11 +259,17 @@ function ProposeForm({
   const [info, setInfo] = useState<string | null>(notice);
   const [busy, setBusy] = useState(false);
   const [submitted, setSubmitted] = useState<Proposal | null>(null);
+  const [started, setStarted] = useState<string[] | null>(null);
+  const [savedId, setSavedId] = useState<string | null>(proposal?.id ?? null);
   const searchSeq = useRef(0);
   const triageSeq = useRef(0);
 
   const method = methods.find((m) => m.key === methodKey) ?? null;
+  const direct = !editingSubmitted && method?.mode === "direct";
+  const blockedByStop = direct && result?.kind === "stop";
+  const mayStart = method?.can_start ?? true;
   const questions = method?.intake?.questions ?? [];
+  const showPicker = methods.length > 1;
   const tech: TechnologyRef | null = proposal?.technology
     ? { id: proposal.technology.technology_id, name: proposal.technology.name }
     : technology;
@@ -294,15 +355,32 @@ function ProposeForm({
 
   async function persist(): Promise<Proposal> {
     const body = buildBody();
-    return proposal ? patchProposal(proposal.id, body) : createProposal(body);
+    const saved = savedId
+      ? await patchProposal(savedId, body)
+      : await createProposal(body);
+    setSavedId(saved.id);
+    return saved;
   }
 
-  async function saveDraft() {
+  function check(complete: boolean): boolean {
     const next: Errors = {};
     if (!methodKey) next.method = "Choose a process";
     if (!title.trim()) next.title = "Title is required";
+    if (complete) {
+      if (!summary.trim()) next.summary = "Summary is required";
+      if (tech && !relevance.trim()) {
+        next.relevance = "Say how the technology is relevant";
+      }
+      if (!direct && result?.kind === "stop" && !justification.trim()) {
+        next.justification = "A justification is required";
+      }
+    }
     setErrors(next);
-    if (Object.keys(next).length > 0) return;
+    return Object.keys(next).length === 0;
+  }
+
+  async function saveDraft() {
+    if (!check(false)) return;
     setBusy(true);
     setError(null);
     try {
@@ -323,30 +401,56 @@ function ProposeForm({
   }
 
   async function submit() {
-    const next: Errors = {};
-    if (!methodKey) next.method = "Choose a process";
-    if (!title.trim()) next.title = "Title is required";
-    if (!summary.trim()) next.summary = "Summary is required";
-    if (tech && !relevance.trim()) {
-      next.relevance = "Say how the technology is relevant";
-    }
-    if (result?.kind === "stop" && !justification.trim()) {
-      next.justification = "A justification is required";
-    }
-    setErrors(next);
-    if (Object.keys(next).length > 0) return;
+    if (!check(true) || blockedByStop) return;
     setBusy(true);
     setError(null);
     try {
       const saved = await persist();
       const sent = await submitProposal(
         saved.id,
-        result?.kind === "stop" ? justification.trim() : undefined,
+        !direct && result?.kind === "stop" ? justification.trim() : undefined,
       );
-      setSubmitted(sent);
+      if (sent.status !== "accepted") {
+        setSubmitted(sent);
+        return;
+      }
+      const projects = [
+        sent.project_identifier,
+        sent.second_project_identifier,
+      ].filter((id): id is string => Boolean(id));
+      if (projects.length === 1) {
+        navigate(projectPath(projects[0]!));
+      } else {
+        setStarted(projects);
+      }
     } catch (e) {
       setError(detailOf(e));
       setBusy(false);
+    }
+  }
+
+  async function saveChanges() {
+    if (!proposal || !check(true)) return;
+    setBusy(true);
+    setError(null);
+    const body: ProposalEditBody = buildBody();
+    if (result?.kind === "stop") body.justification = justification.trim();
+    try {
+      const saved = await patchProposal(proposal.id, body);
+      onSaved?.(saved);
+    } catch (e) {
+      setError(detailOf(e));
+      setBusy(false);
+    }
+  }
+
+  async function remove() {
+    if (!proposal) return;
+    setError(null);
+    try {
+      await deleteWithConfirm(proposal);
+    } catch (e) {
+      setError(detailOf(e));
     }
   }
 
@@ -357,7 +461,7 @@ function ProposeForm({
         <p>
           A curator checks your proposal. When it is accepted, the project is
           created and you become its owner. You can follow the status, and
-          withdraw the proposal while it waits, under My proposals.
+          change or withdraw the proposal while it waits, under My proposals.
         </p>
         <div>
           <Link to={funnelViewPath("proposals")}>My proposals</Link>
@@ -366,11 +470,38 @@ function ProposeForm({
     );
   }
 
+  if (started) {
+    return (
+      <div className={styles.card}>
+        <StatusBanner variant="success" message="Projects started" />
+        <p>
+          Your idea runs as two linked projects, and you are the owner of both.
+        </p>
+        <ul aria-label="Started projects">
+          {started.map((id) => (
+            <li key={id}>
+              <Link to={projectPath(id)}>{id}</Link>
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
+  }
+
+  const bannerError =
+    error ?? (!showPicker && errors.method ? errors.method : null);
+
   return (
     <>
-      <StatusBanner variant="error" message={error} />
+      <StatusBanner variant="error" message={bannerError} />
       <StatusBanner variant="success" message={info} />
-      {methods.length > 1 && (
+      {editingSubmitted && (
+        <p className={styles.plain}>
+          You are changing a submitted proposal. It keeps its place in the
+          queue, and the curator sees that it was edited.
+        </p>
+      )}
+      {showPicker && (
         <ProcessPicker
           methods={methods}
           processInfo={processInfo}
@@ -379,14 +510,23 @@ function ProposeForm({
           onChange={changeMethod}
         />
       )}
-      {method && <WhatHappensNext info={processInfo[method.key]} />}
+      {method && !editingSubmitted && (
+        <WhatHappensNext info={processInfo[method.key]} direct={direct} />
+      )}
+      {method && !mayStart && (
+        <StatusBanner
+          variant="warning"
+          message={`Only writers and admins can start a project in ${method.name}.`}
+        />
+      )}
 
       {questions.length > 0 && (
         <section className={styles.card} aria-label="Is this an innovation?">
           <h2 className={styles.cardTitle}>Is this an innovation?</h2>
           <p className={styles.help}>
-            Answer a few questions. The result is advice: you can always
-            continue.
+            {direct
+              ? "Answer a few questions. The result decides whether a project starts, and on which track."
+              : "Answer a few questions. The result is advice: you can always continue."}
           </p>
           <TriageForm
             questions={questions}
@@ -399,6 +539,7 @@ function ProposeForm({
             justification={justification}
             onJustification={setJustification}
             justificationError={errors.justification}
+            stopBlocks={direct}
           />
         </section>
       )}
@@ -498,14 +639,33 @@ function ProposeForm({
         )}
       </section>
 
-      <div className={styles.actions}>
-        <Button variant="secondary" onClick={saveDraft} disabled={busy}>
-          Save draft
-        </Button>
-        <Button onClick={submit} disabled={busy}>
-          Submit proposal
-        </Button>
-      </div>
+      {editingSubmitted ? (
+        <div className={styles.actions}>
+          <Button variant="secondary" onClick={onCancel} disabled={busy}>
+            Cancel
+          </Button>
+          <Button onClick={saveChanges} disabled={busy}>
+            Save changes
+          </Button>
+        </div>
+      ) : (
+        <div className={styles.actions}>
+          {proposal?.permissions.can_delete && (
+            <Button variant="ghost" onClick={remove} disabled={busy}>
+              Delete
+            </Button>
+          )}
+          <Button variant="secondary" onClick={saveDraft} disabled={busy}>
+            Save draft
+          </Button>
+          <Button
+            onClick={submit}
+            disabled={busy || blockedByStop || !mayStart}
+          >
+            {direct ? "Start project" : "Submit proposal"}
+          </Button>
+        </div>
+      )}
     </>
   );
 }
@@ -514,13 +674,19 @@ function ProposalState({
   proposal,
   questionTexts,
   trackLabels,
+  notice,
+  onChange,
+  onEdit,
 }: {
   proposal: Proposal;
   questionTexts: Record<string, string>;
   trackLabels: Record<string, string>;
+  notice: string | null;
+  onChange: (proposal: Proposal) => void;
+  onEdit: () => void;
 }) {
   const navigate = useNavigate();
-  const [current, setCurrent] = useState(proposal);
+  const deleteWithConfirm = useDeleteProposal();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -533,7 +699,7 @@ function ProposalState({
     try {
       const next = await action();
       if (then) then(next);
-      else setCurrent(next);
+      else onChange(next);
     } catch (e) {
       setError(detailOf(e));
     } finally {
@@ -541,10 +707,20 @@ function ProposalState({
     }
   }
 
-  const p = current;
+  async function remove() {
+    setError(null);
+    try {
+      await deleteWithConfirm(proposal);
+    } catch (e) {
+      setError(detailOf(e));
+    }
+  }
+
+  const p = proposal;
   return (
     <>
       <StatusBanner variant="error" message={error} />
+      <StatusBanner variant="success" message={notice} />
       <ProposalCard
         proposal={p}
         questionTexts={questionTexts}
@@ -555,6 +731,11 @@ function ProposalState({
         {p.status === "declined" && p.next_id && (
           <Link to={proposalPath(p.next_id)}>View the resubmission</Link>
         )}
+        {p.permissions.can_delete && (
+          <Button variant="ghost" disabled={busy} onClick={remove}>
+            Delete
+          </Button>
+        )}
         {p.permissions.can_withdraw && (
           <Button
             variant="secondary"
@@ -562,6 +743,11 @@ function ProposalState({
             onClick={() => run(() => withdrawProposal(p.id))}
           >
             Withdraw
+          </Button>
+        )}
+        {p.status === "submitted" && p.permissions.can_edit && (
+          <Button variant="secondary" disabled={busy} onClick={onEdit}>
+            Edit
           </Button>
         )}
         {p.permissions.can_resubmit && (
@@ -579,6 +765,82 @@ function ProposalState({
         )}
       </div>
     </>
+  );
+}
+
+function ProposalDetail({
+  proposal,
+  methods,
+  processInfo,
+}: {
+  proposal: Proposal;
+  methods: IntakeMethod[];
+  processInfo: Record<string, ProcessInfo>;
+}) {
+  const [current, setCurrent] = useState(proposal);
+  const [editing, setEditing] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  if (editing) {
+    return (
+      <ProposeForm
+        methods={offeredMethods(methods, current)}
+        processInfo={processInfo}
+        proposal={current}
+        technology={null}
+        notice={null}
+        onSaved={(saved) => {
+          setCurrent(saved);
+          setEditing(false);
+          setNotice("Changes saved");
+        }}
+        onCancel={() => setEditing(false)}
+      />
+    );
+  }
+  return (
+    <ProposalState
+      proposal={current}
+      notice={notice}
+      questionTexts={Object.fromEntries(
+        methods.flatMap((m) =>
+          (m.intake?.questions ?? []).map((q) => [q.key, q.text]),
+        ),
+      )}
+      trackLabels={Object.fromEntries(
+        methods.flatMap((m) => m.tracks.map((t) => [t.key, t.label])),
+      )}
+      onChange={(next) => {
+        setCurrent(next);
+        setNotice(null);
+      }}
+      onEdit={() => {
+        setNotice(null);
+        setEditing(true);
+      }}
+    />
+  );
+}
+
+/** Methods offered in the form: those the caller may start, and the proposal's own. */
+function offeredMethods(
+  methods: IntakeMethod[],
+  proposal: Proposal | null,
+): IntakeMethod[] {
+  return methods.filter((m) => m.can_start || m.key === proposal?.method_key);
+}
+
+function NothingToStart() {
+  return (
+    <div role="status" className="nd-empty">
+      <p>
+        <strong>You cannot start a project here</strong>
+      </p>
+      <p>
+        In the published processes only writers and admins start projects. Ask
+        one of them to add your idea.
+      </p>
+    </div>
   );
 }
 
@@ -617,8 +879,9 @@ async function loadProcessInfo(
 }
 
 /**
- * Propose a project (`/projects/propose`) or show one proposal
- * (`/projects/proposals/:id`): an editable draft or a read-only status view.
+ * Propose or start a project (`/projects/propose`) or show one proposal
+ * (`/projects/proposals/:id`): an editable draft, or a status view from which
+ * the proposer can edit a submitted proposal.
  */
 export function ProposePage() {
   const { id } = useParams<{ id: string }>();
@@ -660,6 +923,11 @@ export function ProposePage() {
         }
       : null;
   const notice = (location.state as { notice?: string } | null)?.notice ?? null;
+  const proposal = data?.proposal ?? null;
+  const isDraftForm = Boolean(
+    proposal && proposal.status === "draft" && proposal.permissions.can_edit,
+  );
+  const offered = data ? offeredMethods(data.methods, proposal) : [];
 
   let body;
   if (failure === "not_found") {
@@ -672,35 +940,41 @@ export function ProposePage() {
     body = <EmptyState>The proposal could not be loaded.</EmptyState>;
   } else if (!data) {
     body = <LoadingState block />;
-  } else if (
-    data.proposal &&
-    !(data.proposal.status === "draft" && data.proposal.permissions.can_edit)
-  ) {
+  } else if (proposal && !isDraftForm) {
     body = (
-      <ProposalState
-        proposal={data.proposal}
-        questionTexts={Object.fromEntries(
-          data.methods.flatMap((m) =>
-            (m.intake?.questions ?? []).map((q) => [q.key, q.text]),
-          ),
-        )}
-        trackLabels={Object.fromEntries(
-          data.methods.flatMap((m) => m.tracks.map((t) => [t.key, t.label])),
-        )}
+      <ProposalDetail
+        key={proposal.id}
+        proposal={proposal}
+        methods={data.methods}
+        processInfo={data.processInfo}
       />
     );
+  } else if (data.methods.length === 0) {
+    body = <NoProcessNotice />;
+  } else if (offered.length === 0) {
+    body = <NothingToStart />;
   } else {
     body = (
       <ProposeForm
-        key={data.proposal?.id ?? "new"}
-        methods={data.methods}
+        key={proposal?.id ?? "new"}
+        methods={offered}
         processInfo={data.processInfo}
-        proposal={data.proposal}
+        proposal={proposal}
         technology={technology}
         notice={notice}
       />
     );
   }
+
+  const label = startLabel(data?.methods ?? null) ?? "Propose a project";
+  const draftMethod = isDraftForm
+    ? data?.methods.find((m) => m.key === proposal?.method_key)
+    : undefined;
+  const heading = id
+    ? draftMethod?.mode === "direct"
+      ? "Start a project"
+      : "Proposal"
+    : label;
 
   return (
     <div className={styles.page}>
@@ -713,9 +987,15 @@ export function ProposePage() {
             <span aria-hidden="true">›</span>
           </>
         )}
-        <span>{id ? "Proposal" : "New proposal"}</span>
+        <span>
+          {id
+            ? "Proposal"
+            : label === "Start a project"
+              ? "New project"
+              : "New proposal"}
+        </span>
       </nav>
-      <h1 className={styles.title}>{id ? "Proposal" : "Propose a project"}</h1>
+      <h1 className={styles.title}>{heading}</h1>
       {body}
     </div>
   );

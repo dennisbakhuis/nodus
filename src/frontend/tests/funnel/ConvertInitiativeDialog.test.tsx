@@ -9,6 +9,10 @@ const methods = vi.hoisted(() => ({
 }));
 vi.mock("../../src/api/funnelRadar", () => radar);
 vi.mock("../../src/api/methods", () => methods);
+const auth = vi.hoisted(() => ({ isAdmin: false }));
+vi.mock("../../src/shared/AuthContext", () => ({
+  useAuth: () => ({ isWriter: true, isAdmin: auth.isAdmin }),
+}));
 
 import { ConvertInitiativeDialog } from "../../src/funnel/ConvertInitiativeDialog";
 
@@ -92,5 +96,29 @@ describe("ConvertInitiativeDialog", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Create project" }));
     expect(await screen.findByText("already converted")).toBeInTheDocument();
+  });
+
+  it("says no process is published instead of the form", async () => {
+    auth.isAdmin = false;
+    methods.listMethods.mockResolvedValue([
+      { key: "draft", name: "Draft only", published_version: null },
+    ]);
+    renderDialog();
+    expect(
+      await screen.findByText("No process is published yet"),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Create project" })).toBeNull();
+    expect(
+      screen.queryByRole("link", { name: "Open the Process page" }),
+    ).toBeNull();
+  });
+
+  it("links admins to the Process page when no process is published", async () => {
+    auth.isAdmin = true;
+    methods.listMethods.mockResolvedValue([]);
+    renderDialog();
+    expect(
+      await screen.findByRole("link", { name: "Open the Process page" }),
+    ).toHaveAttribute("href", "/manage/process");
   });
 });

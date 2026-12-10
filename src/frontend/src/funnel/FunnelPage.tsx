@@ -32,6 +32,7 @@ import { MyWork } from "./MyWork";
 import { ProjectTable } from "./ProjectTable";
 import { ProposalsView } from "./ProposalsView";
 import { RadarLinksView } from "./RadarLinksView";
+import { useStartLabel } from "./useStartLabel";
 import type {
   FunnelSummaryMethod,
   MyWork as MyWorkData,
@@ -64,6 +65,7 @@ export function FunnelPage() {
   const [methodsReady, setMethodsReady] = useState(false);
   const [summaryReady, setSummaryReady] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
+  const entryLabel = useStartLabel();
 
   useEffect(() => {
     setFullBleed(true);
@@ -176,13 +178,12 @@ export function FunnelPage() {
     setAddTarget(
       isWriter
         ? { onClick: () => setCreateOpen(true), label: "Add a project" }
-        : {
-            onClick: () => navigate(proposePath()),
-            label: "Propose a project",
-          },
+        : entryLabel
+          ? { onClick: () => navigate(proposePath()), label: entryLabel }
+          : null,
     );
     return () => setAddTarget(null);
-  }, [isWriter, navigate, setAddTarget]);
+  }, [isWriter, entryLabel, navigate, setAddTarget]);
 
   const update = useCallback(
     (patch: Partial<FunnelFilters>, replace = false) => {
@@ -211,6 +212,7 @@ export function FunnelPage() {
             loading={myWorkLoading}
             error={myWorkError}
             onAdd={isWriter ? () => setCreateOpen(true) : undefined}
+            startLabel={entryLabel}
           />
         ) : view === "decisions" ? (
           <DecisionsView />
@@ -245,6 +247,7 @@ export function FunnelPage() {
         open={createOpen}
         onClose={() => setCreateOpen(false)}
         methods={methods}
+        loading={!methodsReady}
         defaultMethod={filters.method}
         onCreated={(identifier) => {
           setCreateOpen(false);

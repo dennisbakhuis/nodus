@@ -3,11 +3,13 @@ import { getPublishedVersion } from "../api/methods";
 import { createProject, searchPersonOptions } from "../api/funnel";
 import { Button } from "../shared/Button";
 import { Input } from "../shared/Input";
+import { LoadingState } from "../shared/LoadingState";
 import { Modal } from "../shared/Modal";
 import { Select } from "../shared/Select";
 import { StatusBanner } from "../shared/StatusBanner";
 import type { MethodTrack } from "./methodTypes";
 import type { MethodOption } from "./FunnelSidebar";
+import { NoProcessNotice } from "./NoProcessNotice";
 import { SimilarItems } from "./SimilarItems";
 import type { CreateProjectBody, PersonOption } from "./projectTypes";
 
@@ -16,6 +18,7 @@ type Props = {
   onClose: () => void;
   methods: MethodOption[];
   defaultMethod?: string;
+  loading?: boolean;
   onCreated: (identifier: string) => void;
 };
 
@@ -36,7 +39,7 @@ function CreateForm({
   defaultMethod,
   onClose,
   onCreated,
-}: Omit<Props, "open">) {
+}: Omit<Props, "open" | "loading">) {
   const [methodKey, setMethodKey] = useState(
     methods.length === 1 ? methods[0]?.key : (defaultMethod ?? ""),
   );
@@ -124,6 +127,10 @@ function CreateForm({
     }
   }
 
+  const showMethod = methods.length > 1;
+  const bannerError =
+    submitError ?? (!showMethod && errors.method ? errors.method : null);
+
   return (
     <form
       onSubmit={handleSubmit}
@@ -135,8 +142,8 @@ function CreateForm({
         minWidth: "min(380px, 100%)",
       }}
     >
-      <StatusBanner variant="error" message={submitError} />
-      {methods.length > 1 && (
+      <StatusBanner variant="error" message={bannerError} />
+      {showMethod && (
         <Select
           label="Process"
           value={methodKey}
@@ -250,11 +257,28 @@ function CreateForm({
   );
 }
 
+function DialogBody({ loading, ...rest }: Omit<Props, "open">) {
+  if (loading) return <LoadingState block />;
+  if (rest.methods.length === 0) {
+    return (
+      <>
+        <NoProcessNotice />
+        <div className="nd-dialog__actions">
+          <Button type="button" variant="secondary" onClick={rest.onClose}>
+            Close
+          </Button>
+        </div>
+      </>
+    );
+  }
+  return <CreateForm {...rest} />;
+}
+
 /** Dialog that registers a new project (writers and admins). */
 export function CreateProjectDialog({ open, ...rest }: Props) {
   return (
     <Modal open={open} onClose={rest.onClose} title="Add a project">
-      {open && <CreateForm {...rest} />}
+      {open && <DialogBody {...rest} />}
     </Modal>
   );
 }

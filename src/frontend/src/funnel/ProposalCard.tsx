@@ -105,8 +105,14 @@ export function ProposalCard({
       </div>
       {proposal.summary && <div>{proposal.summary}</div>}
       <div className={styles.meta}>
-        <span>Proposed by {proposal.proposer.name}</span>
+        <span>
+          {proposal.direct ? "Started by" : "Proposed by"}{" "}
+          {proposal.proposer.name}
+        </span>
         <span>{formatDate(dateLabel)}</span>
+        {proposal.edited_at && (
+          <span>Edited after submission {formatDate(proposal.edited_at)}</span>
+        )}
         {proposal.division && <span>Division: {proposal.division}</span>}
         {proposal.business_owner && (
           <span>Business owner: {proposal.business_owner.name}</span>

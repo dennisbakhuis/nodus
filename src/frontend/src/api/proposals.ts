@@ -7,6 +7,7 @@ import type {
   IntakeMethod,
   Proposal,
   ProposalBody,
+  ProposalEditBody,
   ProposalList,
   ProposalListQuery,
   ResubmitBody,
@@ -58,9 +59,13 @@ export function createProposal(body: ProposalBody): Promise<Proposal> {
 
 export function patchProposal(
   id: string,
-  body: ProposalBody,
+  body: ProposalEditBody,
 ): Promise<Proposal> {
   return send<Proposal>("PATCH", proposalPath(id), body);
+}
+
+export function deleteProposal(id: string): Promise<void> {
+  return send<void>("DELETE", proposalPath(id));
 }
 
 export function submitProposal(
