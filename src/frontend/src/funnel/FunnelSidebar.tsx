@@ -39,6 +39,7 @@ type Props = {
   effectiveMethod?: string;
   definition: MethodDefinition | null;
   badges?: ViewBadges;
+  showProposals?: boolean;
   onViewChange: (view: FunnelView) => void;
   onChange: (patch: Partial<FunnelFilters>, replace?: boolean) => void;
   onReset: () => void;
@@ -120,12 +121,16 @@ export function FunnelSidebar({
   effectiveMethod = "",
   definition,
   badges = {},
+  showProposals = true,
   onViewChange,
   onChange,
   onReset,
 }: Props) {
   const { isWriter } = useAuth();
-  const views = isWriter ? [...FUNNEL_VIEWS, RADAR_LINKS_VIEW] : FUNNEL_VIEWS;
+  const views = [
+    ...FUNNEL_VIEWS.filter((v) => showProposals || v.key !== "proposals"),
+    ...(isWriter ? [RADAR_LINKS_VIEW] : []),
+  ];
   const [search, setSearch] = useState(filters.q);
 
   useEffect(() => {

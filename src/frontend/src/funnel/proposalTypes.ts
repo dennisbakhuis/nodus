@@ -292,3 +292,35 @@ export function startLabel(methods: IntakeMethod[] | null): StartLabel | null {
     ? "Start a project"
     : "Propose a project";
 }
+
+/**
+ * Whether the funnel menu needs its "Proposals" entry.
+ *
+ * Parameters
+ * ----------
+ * methods
+ *     The intake methods, or null while they are unknown.
+ * failed
+ *     Whether the methods could not be loaded.
+ * counts
+ *     The caller's proposals that are sent and still open (drafts are not
+ *     counted, they are listed under My work), and those waiting for the
+ *     caller's validation.
+ *
+ * Returns
+ * -------
+ * True when a published method validates proposals, when the caller has a
+ * sent proposal that is still open, when one waits for them, or when the
+ * methods could not be loaded. False when every method starts projects
+ * directly and nothing is open.
+ */
+export function proposalsViewNeeded(
+  methods: IntakeMethod[] | null,
+  failed: boolean,
+  counts: { sent?: number; proposals_to_validate?: number },
+): boolean {
+  if (failed) return true;
+  if ((counts.sent ?? 0) > 0) return true;
+  if ((counts.proposals_to_validate ?? 0) > 0) return true;
+  return (methods ?? []).some((m) => m.mode === "validated");
+}

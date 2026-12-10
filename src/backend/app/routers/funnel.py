@@ -21,6 +21,7 @@ from app.models.project import Project
 from app.models.user import User
 from app.services import project_assessments as assessments
 from app.services import project_checkpoints as checkpoints
+from app.services import project_delete
 from app.services import project_views as views
 from app.services import projects as svc
 from app.services.projects import (
@@ -370,6 +371,14 @@ def patch_project(
     with _errors(session):
         svc.update_project(session, project, user, changes, definitions)
     return views.project_detail(session, project, user, definitions)
+
+
+@router.delete("/projects/{identifier}")
+def delete_project(identifier: str, session: SessionDep, user: FunnelUser) -> Json:
+    """Remove the project for good, with its history and its proposal (admins)."""
+    project = _project(session, identifier)
+    with _errors(session):
+        return project_delete.delete_project(session, project, user)
 
 
 @router.get("/projects/{identifier}/events")

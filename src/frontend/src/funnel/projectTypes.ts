@@ -19,6 +19,7 @@ import type {
   OutcomeEffect,
   RaciLetter,
 } from "./methodTypes";
+import type { Proposal } from "./proposalTypes";
 
 export type ProjectStatus =
   | "planned"
@@ -635,6 +636,8 @@ export type MyWorkCounts = {
   reviews_waiting?: number;
   awaiting_review?: number;
   more_info_asked?: number;
+  proposals_to_validate?: number;
+  my_open_proposals?: number;
 };
 
 export type MyWork = {
@@ -648,6 +651,7 @@ export type MyWork = {
   reviews_waiting?: AttemptView[];
   awaiting_review?: AttemptView[];
   more_info_asked?: AttemptView[];
+  my_proposals?: Proposal[];
   counts: MyWorkCounts;
 };
 

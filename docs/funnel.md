@@ -156,6 +156,7 @@ The four roles are unchanged. Owner and editor apply to one project only, whatev
 | Reopen a stopped or completed project                                                                              | No         | Yes                                | Yes            | No    | No     | No                              |
 | Correct a phase, unarchive a project                                                                               | No         | No                                 | Yes            | No    | No     | No                              |
 | Archive a project                                                                                                  | No         | No                                 | Yes            | Yes   | No     | No                              |
+| Delete a project for good                                                                                          | No         | No                                 | Yes            | No    | No     | No                              |
 | See the Radar check                                                                                                | No         | Yes                                | Yes            | n/a   | n/a    | n/a                             |
 | Create, edit, delete a draft, import, publish, migrate a method, bind authorities                                  | No         | No                                 | Yes            | n/a   | n/a    | n/a                             |
 | Export a method, read its versions                                                                                 | Yes        | Yes                                | Yes            | n/a   | n/a    | n/a                             |
@@ -165,7 +166,9 @@ A team member who is also an editor of the project may not decide on it, unless 
 
 ## What is recorded
 
-Projects are archived, never deleted.
+Projects are archived, not deleted, in daily use.
+
+An administrator can remove a project for good with `DELETE /api/funnel/projects/{identifier}`. It is meant for clearing test data before going live and has no button in the interface. The project goes with its checkpoint attempts and reviews, actions, events, role assignments, edit rights and links, and the proposal that led to it goes too (a proposal that led to two paired projects stays until both are deleted). The identifier counter is set back to one past the highest number still in use, so deleting every project of a process makes the next one start at 0001 again. This cannot be undone other than by restoring a backup.
 
 - **Decisions are append-only.** A decision is never edited or deleted through the API. A correction is a new decision that supersedes the latest one, and both stay visible. Its effect applies from where the project is now, and nothing is replayed.
 - **Attempts.** One open attempt per checkpoint and project. Evidence is frozen on submission, and the first recorded decision wins.
