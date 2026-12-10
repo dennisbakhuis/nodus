@@ -1,5 +1,5 @@
 /* The guide frame: the same shell and navigation recipe as Manage, and a
- * reading column that keeps prose near 75 characters a line. */
+ * reading column that keeps prose near 100 characters a line. */
 
 .shell {
   display: flex;
@@ -84,7 +84,7 @@
 }
 
 .content :is(h1, h2, h3, h4, p, ul, ol, blockquote) {
-  max-width: 35rem;
+  max-width: 45rem;
 }
 
 .content :is(td, th, figure) :is(p, ul, ol, blockquote) {
