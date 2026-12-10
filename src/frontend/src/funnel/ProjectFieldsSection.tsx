@@ -1,20 +1,11 @@
-import { useState, type FormEvent } from "react";
-import { Button } from "../shared/Button";
-import {
-  ErrorNote,
-  useAction,
-  type SectionProps,
-} from "./ProjectCommonSection";
+import { useState, type KeyboardEvent, type ReactNode } from "react";
+import { Chip } from "./Chip";
+import { InfoButton, InfoPanel, useInfo } from "./InfoToggle";
+import { errorText, type SectionProps } from "./ProjectCommonSection";
 import type { ProjectFieldView } from "./projectTypes";
 import { patchProject } from "../api/funnel";
-import styles from "./ProjectPage.module.css";
-import phaseStyles from "./ProjectPhase.module.css";
-
-type Props = SectionProps & {
-  fieldKeys: string[];
-  readOnly: boolean;
-  showTitle?: boolean;
-};
+import { fieldAnchor, fieldText, isFilled } from "./phase/pathModel";
+import styles from "./ProjectPhase.module.css";
 
 /**
  * Count how many of the given fields have a value.
@@ -36,11 +27,9 @@ export function countFields(
   fieldKeys: string[],
 ): { filled: number; total: number } {
   const fields = detail.fields.filter((f) => fieldKeys.includes(f.key));
-  const filled = fields.filter((f) => {
-    const value = detail.field_values[f.key];
-    if (Array.isArray(value)) return value.length > 0;
-    return value !== null && value !== undefined && value !== "";
-  }).length;
+  const filled = fields.filter((f) =>
+    isFilled(detail.field_values[f.key]),
+  ).length;
   return { filled, total: fields.length };
 }
 
@@ -71,88 +60,145 @@ function toPayload(field: ProjectFieldView, value: unknown): unknown {
   }
 }
 
-function FieldInput({
-  field,
-  value,
-  disabled,
-  onChange,
-}: {
+function samePayload(a: unknown, b: unknown): boolean {
+  return JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+}
+
+type SaveState = "idle" | "saving" | "saved" | "error";
+
+type FieldItemProps = SectionProps & {
   field: ProjectFieldView;
-  value: unknown;
-  disabled: boolean;
-  onChange: (value: unknown) => void;
-}) {
-  const label = field.label;
+  readOnly: boolean;
+  /** Show the "Needed" chip beside the label. */
+  needed?: boolean;
+};
+
+/**
+ * One field with its label, help and input; saves on blur, and on change for
+ * choices, check boxes and dates. A failed save keeps what the user typed and
+ * shows the error under the input.
+ */
+export function FieldItem({
+  field,
+  detail,
+  apply,
+  readOnly,
+  needed = false,
+}: FieldItemProps) {
+  const anchor = fieldAnchor(field.key);
+  const inputId = `${anchor}-input`;
+  const errorId = `${anchor}-error`;
+  const info = useInfo(`${anchor}-help`);
+  const [draft, setDraft] = useState<{ value: unknown } | null>(null);
+  const [state, setState] = useState<SaveState>("idle");
+  const [error, setError] = useState<string | null>(null);
+  const stored = detail.field_values[field.key];
+  const value = draft ? draft.value : stored;
+
+  async function save(next: { value: unknown }) {
+    const payload = toPayload(field, next.value);
+    if (samePayload(payload, toPayload(field, stored))) {
+      setDraft((d) => (d === next ? null : d));
+      return;
+    }
+    setState("saving");
+    setError(null);
+    try {
+      await apply(
+        patchProject(detail.identifier, {
+          field_values: { [field.key]: payload },
+        }),
+      );
+      setDraft((d) => (d === next ? null : d));
+      setState("saved");
+    } catch (e) {
+      setError(errorText(e));
+      setState("error");
+    }
+  }
+
+  function edit(next: unknown) {
+    const entry = { value: next };
+    setDraft(entry);
+    if (state === "saved") setState("idle");
+    return entry;
+  }
+
+  function editAndSave(next: unknown) {
+    void save(edit(next));
+  }
+
+  function onBlur() {
+    if (draft) void save(draft);
+  }
+
+  function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key === "Enter" && draft) {
+      event.preventDefault();
+      void save(draft);
+    }
+  }
+
+  const describedBy =
+    [field.help ? info.panelId : null, error ? errorId : null]
+      .filter(Boolean)
+      .join(" ") || undefined;
+  const placeholder = field.example ?? undefined;
+  const status =
+    state === "saving" ? "Saving…" : state === "saved" ? "Saved" : "";
+
+  const marks = (
+    <>
+      {field.help && <InfoButton info={info} label={field.label} />}
+      {needed && !isFilled(value) && <Chip tone="warning">Needed</Chip>}
+      <span className={styles.saveState} aria-live="polite">
+        {status}
+      </span>
+    </>
+  );
+
+  let control;
   switch (field.type) {
     case "long_text":
-      return (
-        <label className={styles.label}>
-          {label}
-          <textarea
-            className={styles.input}
-            rows={3}
-            disabled={disabled}
-            value={asText(value)}
-            onChange={(e) => onChange(e.target.value)}
-          />
-        </label>
+      control = (
+        <textarea
+          id={inputId}
+          className={styles.textarea}
+          rows={3}
+          disabled={readOnly}
+          placeholder={placeholder}
+          aria-describedby={describedBy}
+          aria-invalid={error ? true : undefined}
+          value={asText(value)}
+          onChange={(e) => edit(e.target.value)}
+          onBlur={onBlur}
+        />
       );
+      break;
     case "select":
-      return (
-        <label className={styles.label}>
-          {label}
-          <select
-            className="nd-input nd-input--md"
-            disabled={disabled}
-            value={asText(value)}
-            onChange={(e) => onChange(e.target.value)}
-          >
-            <option value="">Not set</option>
-            {field.options.map((o) => (
-              <option key={o.key} value={o.key}>
-                {o.label}
-              </option>
-            ))}
-          </select>
-        </label>
-      );
-    case "multi_select": {
-      const chosen = asList(value);
-      return (
-        <fieldset className={styles.outcomes}>
-          <legend className="nd-field__label">{label}</legend>
+      control = (
+        <select
+          id={inputId}
+          className="nd-input nd-input--md"
+          disabled={readOnly}
+          aria-describedby={describedBy}
+          aria-invalid={error ? true : undefined}
+          value={asText(value)}
+          onChange={(e) => editAndSave(e.target.value)}
+        >
+          <option value="">Not set</option>
           {field.options.map((o) => (
-            <label key={o.key} className={styles.outcome}>
-              <input
-                type="checkbox"
-                disabled={disabled}
-                checked={chosen.includes(o.key)}
-                onChange={(e) =>
-                  onChange(
-                    e.target.checked
-                      ? [...chosen, o.key]
-                      : chosen.filter((k) => k !== o.key),
-                  )
-                }
-              />
+            <option key={o.key} value={o.key}>
               {o.label}
-            </label>
+            </option>
           ))}
-        </fieldset>
+        </select>
       );
-    }
+      break;
+    case "multi_select":
     case "boolean":
-      return (
-        <label className={styles.outcome}>
-          <input
-            type="checkbox"
-            disabled={disabled}
-            checked={value === true}
-            onChange={(e) => onChange(e.target.checked)}
-          />
-          {label}
-        </label>
-      );
+      control = null;
+      break;
     default: {
       const type =
         field.type === "number"
@@ -162,90 +208,164 @@ function FieldInput({
             : field.type === "url"
               ? "url"
               : "text";
-      return (
-        <label className={styles.label}>
-          {label}
-          <input
-            className={styles.input}
-            type={type}
-            disabled={disabled}
-            value={asText(value)}
-            onChange={(e) => onChange(e.target.value)}
-          />
-        </label>
+      control = (
+        <input
+          id={inputId}
+          className={styles.input}
+          type={type}
+          disabled={readOnly}
+          placeholder={placeholder}
+          aria-describedby={describedBy}
+          aria-invalid={error ? true : undefined}
+          value={asText(value)}
+          onChange={(e) =>
+            type === "date" ? editAndSave(e.target.value) : edit(e.target.value)
+          }
+          onBlur={type === "date" ? undefined : onBlur}
+          onKeyDown={type === "date" ? undefined : onKeyDown}
+        />
       );
     }
   }
+
+  const tail = (
+    <>
+      {field.help && <InfoPanel info={info} text={field.help} />}
+      {error && (
+        <p id={errorId} role="alert" className={styles.fieldError}>
+          {error}
+        </p>
+      )}
+    </>
+  );
+
+  if (field.type === "multi_select") {
+    const chosen = asList(value);
+    return (
+      <fieldset
+        id={anchor}
+        className={`${styles.field} ${styles.fieldset}`}
+        aria-describedby={describedBy}
+      >
+        <legend className={styles.fieldLabel}>{field.label}</legend>
+        <div className={styles.fieldHead}>{marks}</div>
+        <div className={styles.choices}>
+          {field.options.map((o) => (
+            <label key={o.key} className={styles.choiceLine}>
+              <input
+                type="checkbox"
+                disabled={readOnly}
+                checked={chosen.includes(o.key)}
+                onChange={(e) =>
+                  editAndSave(
+                    e.target.checked
+                      ? [...chosen, o.key]
+                      : chosen.filter((k) => k !== o.key),
+                  )
+                }
+              />
+              {o.label}
+            </label>
+          ))}
+        </div>
+        {tail}
+      </fieldset>
+    );
+  }
+
+  if (field.type === "boolean") {
+    return (
+      <div id={anchor} className={styles.field}>
+        <div className={styles.fieldHead}>
+          <input
+            id={inputId}
+            type="checkbox"
+            className={styles.check}
+            disabled={readOnly}
+            aria-describedby={describedBy}
+            checked={value === true}
+            onChange={(e) => editAndSave(e.target.checked)}
+          />
+          <label htmlFor={inputId} className={styles.fieldLabel}>
+            {field.label}
+          </label>
+          {marks}
+        </div>
+        {tail}
+      </div>
+    );
+  }
+
+  return (
+    <div id={anchor} className={styles.field}>
+      <div className={styles.fieldHead}>
+        <label htmlFor={inputId} className={styles.fieldLabel}>
+          {field.label}
+        </label>
+        {marks}
+      </div>
+      {control}
+      {tail}
+    </div>
+  );
 }
 
-/** The phase's fields as typed inputs, saved together through the project patch. */
+/**
+ * A field's value as one line of text, for viewers who do not edit and for a
+ * field whose input sits at another step.
+ */
+export function FieldValueLine({
+  field,
+  value,
+  children,
+}: {
+  field: ProjectFieldView;
+  value: unknown;
+  children?: ReactNode;
+}) {
+  const text = fieldText(field, value);
+  return (
+    <span className={styles.valueLine}>
+      <span className={styles.valueLabel}>{field.label}:</span>{" "}
+      {text || <span className={styles.muted}>not filled in yet</span>}
+      {children}
+    </span>
+  );
+}
+
+type Props = SectionProps & {
+  fieldKeys: string[];
+  readOnly: boolean;
+  /** Keys of fields to mark "Needed". */
+  needed?: Set<string>;
+  /** @deprecated The fields save on their own; kept for callers. */
+  showTitle?: boolean;
+};
+
+/** A group of fields as typed inputs, each saving on its own. */
 export function ProjectFieldsSection({
   detail,
   apply,
   fieldKeys,
   readOnly,
-  showTitle = true,
+  needed,
 }: Props) {
-  const [draft, setDraft] = useState<Record<string, unknown>>({});
-  const { busy, error, run } = useAction();
-  const fields = detail.fields.filter((f) => fieldKeys.includes(f.key));
+  const fields = fieldKeys
+    .map((key) => detail.fields.find((f) => f.key === key))
+    .filter((f): f is ProjectFieldView => Boolean(f));
   if (fields.length === 0) return null;
-  const dirtyKeys = Object.keys(draft);
-
-  async function save(event: FormEvent) {
-    event.preventDefault();
-    const values: Record<string, unknown> = {};
-    for (const field of fields) {
-      if (field.key in draft) {
-        values[field.key] = toPayload(field, draft[field.key]);
-      }
-    }
-    const ok = await run(() =>
-      apply(patchProject(detail.identifier, { field_values: values })),
-    );
-    if (ok) setDraft({});
-  }
-
   return (
-    <form className={styles.form} style={{ maxWidth: "none" }} onSubmit={save}>
-      {showTitle && <strong>Fields for this phase</strong>}
-      <div className={styles.formGrid}>
-        {fields.map((field) => (
-          <div key={field.key} className={phaseStyles.capped}>
-            <FieldInput
-              field={field}
-              disabled={readOnly}
-              value={
-                field.key in draft
-                  ? draft[field.key]
-                  : detail.field_values[field.key]
-              }
-              onChange={(value) =>
-                setDraft((d) => ({ ...d, [field.key]: value }))
-              }
-            />
-            {field.help && <span className={styles.note}>{field.help}</span>}
-            {field.missing && (
-              <span className={styles.warning} style={{ display: "block" }}>
-                {field.label} is still needed.
-              </span>
-            )}
-          </div>
-        ))}
-      </div>
-      <ErrorNote message={error} />
-      {!readOnly && (
-        <div>
-          <Button
-            type="submit"
-            size="sm"
-            variant="secondary"
-            disabled={busy || dirtyKeys.length === 0}
-          >
-            Save fields
-          </Button>
-        </div>
-      )}
-    </form>
+    <div className={styles.fields}>
+      {fields.map((field) => (
+        <FieldItem
+          key={field.key}
+          field={field}
+          detail={detail}
+          apply={apply}
+          readOnly={readOnly}
+          needed={needed?.has(field.key)}
+        />
+      ))}
+    </div>
   );
 }

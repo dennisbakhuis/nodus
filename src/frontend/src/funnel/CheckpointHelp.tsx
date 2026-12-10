@@ -72,7 +72,10 @@ export function StepHelp({ help }: { help?: string | null }) {
   );
 }
 
-/** "How this checkpoint works": help text, generated rule line and outcome chips. */
+/**
+ * "How this checkpoint works": description, help text, generated rule line
+ * and outcome chips.
+ */
 export function CheckpointHelp({
   checkpoint,
   detail,
@@ -82,10 +85,12 @@ export function CheckpointHelp({
   detail: ProjectDetail;
   definition?: MethodDefinition | null;
 }) {
+  const description = checkpoint.description?.trim();
   const help = checkpoint.help?.trim();
   const outcomes = checkpoint.outcomes ?? [];
   return (
     <HelpDisclosure summary="How this checkpoint works">
+      {description && <p className={styles.disclosureText}>{description}</p>}
       {help && <HelpMarkdown source={help} variant="compact" />}
       <p className={styles.hint} style={{ fontSize: "var(--font-size-sm)" }}>
         {ruleSentence(checkpoint)}

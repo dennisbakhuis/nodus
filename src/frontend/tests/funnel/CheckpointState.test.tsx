@@ -275,14 +275,19 @@ describe("DeciderList", () => {
     expect(screen.getByText("Bo Owner, Cy Sponsor (no account)")).toBeVisible();
   });
 
-  it("says when no team is bound", () => {
+  it("says when no team is bound, to administrators only", () => {
+    const unbound = [authority({ bound: false, team: null, members: [] })];
+    const { unmount } = render(<DeciderList authorities={unbound} />);
+    expect(screen.queryByText(/No team is linked yet/)).toBeNull();
+    unmount();
     render(
-      <DeciderList
-        authorities={[authority({ bound: false, team: null, members: [] })]}
-      />,
+      <MemoryRouter>
+        <DeciderList authorities={unbound} isAdmin />
+      </MemoryRouter>,
     );
+    expect(screen.getByText(/No team is linked yet/)).toBeVisible();
     expect(
-      screen.getByText("No team is linked yet; ask an administrator."),
-    ).toBeVisible();
+      screen.getByRole("link", { name: "Link a team in Manage, Teams" }),
+    ).toHaveAttribute("href", "/manage/teams");
   });
 });
