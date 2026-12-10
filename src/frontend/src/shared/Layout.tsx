@@ -14,6 +14,7 @@ import { prepareTreeExportSvg } from "../tree/treeExport";
 import { HelpButton } from "../help/HelpButton";
 import { HelpPanel } from "../help/HelpPanel";
 import { ProfileCompletionModal } from "./ProfileCompletionModal";
+import { PasswordChangeModal } from "./PasswordChangeModal";
 import { useFunnelAccess } from "./CapabilityRoute";
 import { downloadProjectsCsv } from "../funnel/projectRowsCsv";
 import { useFunnelBadge } from "../funnel/useFunnelBadge";
@@ -365,6 +366,7 @@ export function Layout({ children }: Props) {
       </main>
 
       <HelpPanel />
+      <PasswordChangeModal />
       <ProfileCompletionModal />
 
       <style>{`
