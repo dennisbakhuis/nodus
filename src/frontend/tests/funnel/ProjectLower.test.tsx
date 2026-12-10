@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { makeDetail, readerPermissions } from "./ProjectFixtures";
@@ -9,6 +15,7 @@ const funnel = vi.hoisted(() => ({
   addProjectRole: vi.fn(),
   removeProjectEditor: vi.fn(),
   removeProjectRole: vi.fn(),
+  replaceProjectRole: vi.fn(),
   transferProjectOwner: vi.fn(),
   addProjectLink: vi.fn(),
   addProjectRelation: vi.fn(),
@@ -169,19 +176,104 @@ describe("ProjectTeamSection", () => {
     funnel.searchPersonOptions.mockResolvedValue([]);
   });
 
-  it("shows people as chips with a help line per group", () => {
-    renderSection(<ProjectTeamSection detail={makeDetail()} apply={apply} />);
+  const withRoles = () =>
+    makeDetail({
+      roles_available: [
+        {
+          key: "sponsor",
+          label: "Sponsor",
+          description: "Backs the project.",
+          raci: "A",
+          filled_by: [
+            {
+              track_key: "ts",
+              track_label: "Technical Service",
+              label: "DTT Emerging Tech",
+            },
+            {
+              track_key: "di",
+              track_label: "Division Innovation",
+              label: "The division team",
+            },
+          ],
+        },
+        {
+          key: "lead",
+          label: "Lead",
+          description: "Leads the work.",
+          raci: "R",
+          filled_by: [
+            {
+              track_key: "ts",
+              track_label: "Technical Service",
+              label: "DTT team",
+            },
+          ],
+        },
+      ],
+    });
+
+  it("shows the access block and one row per role", () => {
+    renderSection(<ProjectTeamSection detail={withRoles()} apply={apply} />);
+    expect(screen.getByRole("heading", { name: "Access" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Project lead" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Editors" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Roles in the process" }),
+    ).toBeInTheDocument();
     expect(screen.getByText("Olga Owner")).toBeInTheDocument();
     expect(screen.getByText("Eddie Editor")).toBeInTheDocument();
     expect(screen.getByText("Sam Sponsor")).toBeInTheDocument();
+    expect(screen.queryByText("No one assigned yet.")).toBeNull();
+    expect(screen.queryByText(/accountable/i)).toBeNull();
+    expect(screen.queryByRole("button", { name: /owner/i })).toBeNull();
+  });
+
+  it("keeps every explanation hidden until its i button opens it", () => {
+    renderSection(<ProjectTeamSection detail={withRoles()} apply={apply} />);
+    expect(screen.getByText(/Runs the project day to day/)).not.toBeVisible();
+    expect(screen.getByText("Backs the project.")).not.toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "About Project lead" }));
+    expect(screen.getByText(/Runs the project day to day/)).toBeVisible();
+    expect(screen.getByText(/Can hand the project over\./)).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "About Sponsor" }));
+    expect(screen.getByText("Backs the project.")).toBeVisible();
+    fireEvent.click(
+      screen.getByRole("button", { name: "About Roles in the process" }),
+    );
+    expect(screen.getByText(/RACI letter/)).toBeVisible();
+  });
+
+  it("shows the RACI letter on an empty role and spells it out", () => {
+    renderSection(<ProjectTeamSection detail={withRoles()} apply={apply} />);
+    const lead = screen.getByRole("group", { name: "Lead" });
+    const tag = within(lead).getByText("R");
+    expect(tag).toHaveAttribute(
+      "title",
+      expect.stringContaining("Responsible"),
+    );
+    expect(within(lead).queryByRole("list")).toBeNull();
     expect(
-      screen.getByText(/Can change the project, its steps/),
+      within(screen.getByRole("group", { name: "Sponsor" })).getByText("A"),
+    ).toHaveAttribute("title", expect.stringContaining("Accountable"));
+  });
+
+  it("names who fills a role on the track", () => {
+    renderSection(<ProjectTeamSection detail={withRoles()} apply={apply} />);
+    expect(screen.getByText("DTT team")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Technical Service: DTT Emerging Tech; Division Innovation: The division team",
+      ),
     ).toBeInTheDocument();
-    expect(screen.getByText("No one assigned yet.")).toBeInTheDocument();
   });
 
   it("keeps inputs hidden until an add button is used", () => {
-    renderSection(<ProjectTeamSection detail={makeDetail()} apply={apply} />);
+    renderSection(<ProjectTeamSection detail={withRoles()} apply={apply} />);
     expect(screen.queryByLabelText("Add an editor")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "+ Add editor" }));
     expect(screen.getByLabelText("Add an editor")).toBeInTheDocument();
@@ -189,13 +281,97 @@ describe("ProjectTeamSection", () => {
     expect(screen.queryByLabelText("Add an editor")).toBeNull();
   });
 
-  it("offers no add buttons to readers", () => {
+  it("assigns a person to the role whose button was used", async () => {
+    funnel.addProjectRole.mockResolvedValue(makeDetail());
+    renderSection(<ProjectTeamSection detail={withRoles()} apply={apply} />);
+    const lead = screen.getByRole("group", { name: "Lead" });
+    fireEvent.click(within(lead).getByRole("button", { name: "+ Assign" }));
+    fireEvent.change(within(lead).getByLabelText("Assign to Lead"), {
+      target: { value: "Ann" },
+    });
+    fireEvent.click(
+      await within(lead).findByRole("button", { name: "Assign as free text" }),
+    );
+    await waitFor(() =>
+      expect(funnel.addProjectRole).toHaveBeenCalledWith("INN-0042", {
+        role_key: "lead",
+        name: "Ann",
+      }),
+    );
+  });
+
+  it("replaces a person through the API and shows a server error", async () => {
+    funnel.replaceProjectRole.mockRejectedValue(new Error("Not allowed"));
+    renderSection(<ProjectTeamSection detail={withRoles()} apply={apply} />);
+    const sponsor = screen.getByRole("group", { name: "Sponsor" });
+    fireEvent.click(
+      within(sponsor).getByRole("button", { name: /^Replace Sam/ }),
+    );
+    fireEvent.change(
+      within(sponsor).getByLabelText("Replace Sam Sponsor with"),
+      {
+        target: { value: "Zed" },
+      },
+    );
+    fireEvent.click(
+      await within(sponsor).findByRole("button", {
+        name: "Replace with free text",
+      }),
+    );
+    await waitFor(() =>
+      expect(funnel.replaceProjectRole).toHaveBeenCalledWith("INN-0042", "r1", {
+        role_key: "sponsor",
+        name: "Zed",
+      }),
+    );
+    expect(await within(sponsor).findByRole("alert")).toHaveTextContent(
+      "Not allowed",
+    );
+    expect(
+      within(sponsor).getByRole("button", { name: /^Remove Sam/ }),
+    ).toBeInTheDocument();
+  });
+
+  it("offers no actions to readers", () => {
+    renderSection(
+      <ProjectTeamSection detail={withRoles()} viewer="reader" apply={apply} />,
+    );
+    expect(screen.queryByRole("button", { name: /^\+ / })).toBeNull();
+    expect(
+      screen.queryByRole("button", {
+        name: /Replace|Remove|Hand over|Make project lead/,
+      }),
+    ).toBeNull();
+  });
+
+  it("offers no actions to deciders even with edit rights", () => {
     renderSection(
       <ProjectTeamSection
-        detail={makeDetail({ permissions: readerPermissions })}
+        detail={withRoles()}
+        viewer="decider"
         apply={apply}
       />,
     );
+    expect(screen.queryByRole("button", { name: /^\+ / })).toBeNull();
+    expect(
+      screen.queryByRole("button", {
+        name: /Replace|Remove|Hand over|Make project lead/,
+      }),
+    ).toBeNull();
+  });
+
+  it("derives a reader from the permissions and hides empty editors", () => {
+    renderSection(
+      <ProjectTeamSection
+        detail={makeDetail({
+          permissions: readerPermissions,
+          grants: { owner: null, editors: [] },
+        })}
+        apply={apply}
+      />,
+    );
+    expect(screen.queryByRole("heading", { name: "Editors" })).toBeNull();
+    expect(screen.getByText("No project lead")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^\+ / })).toBeNull();
   });
 });

@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import { Button } from "../shared/Button";
 import { Icon } from "../shared/Icon";
 import {
@@ -13,10 +13,12 @@ import {
   addProjectRole,
   removeProjectEditor,
   removeProjectRole,
+  replaceProjectRole,
   searchPersonOptions,
   transferProjectOwner,
 } from "../api/funnel";
-import { ProjectAddReveal } from "./ProjectAddReveal";
+import { InfoButton, InfoPanel, useInfo } from "./InfoToggle";
+import type { ProjectRole, RoleAvailable } from "./projectTypes";
 import styles from "./ProjectPage.module.css";
 import lower from "./ProjectLower.module.css";
 
@@ -136,24 +138,89 @@ export const searchMembers = async (q: string): Promise<Choice[]> =>
   }));
 
 const ROLE_FALLBACK_HELP = "A role defined by the process.";
+const LEAD_HELP =
+  "Runs the project day to day and manages who can edit it. Can hand the project over.";
+const EDITORS_HELP = "Can change the project, its steps, actions and links.";
+const ROLES_HELP =
+  "The process defines these roles. The letter beside a role is its RACI letter in the current phase.";
+const RACI_WORDS = {
+  R: "Responsible",
+  A: "Accountable",
+  C: "Consulted",
+  I: "Informed",
+} as const;
+
+export type TeamViewer = "editor" | "decider" | "reader";
+
+type TeamProps = SectionProps & { viewer?: TeamViewer };
+
+type Role = Pick<ProjectRole, "id" | "name" | "role_label">;
+
+function InPlace({
+  label,
+  children,
+}: {
+  label: string;
+  children: (close: () => void) => ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const panelId = useId();
+  return (
+    <div className={lower.addRow}>
+      <Button
+        type="button"
+        size="xs"
+        variant="ghost"
+        aria-expanded={open}
+        aria-controls={panelId}
+        onClick={() => setOpen((v) => !v)}
+      >
+        {open ? "Cancel" : label}
+      </Button>
+      {open && (
+        <div id={panelId} className={lower.reveal}>
+          {children(() => setOpen(false))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Labelled({
+  label,
+  help,
+  level = 4,
+  children,
+}: {
+  label: string;
+  help: string;
+  level?: 3 | 4;
+  children?: ReactNode;
+}) {
+  const info = useInfo();
+  const Heading = level === 3 ? "h3" : "h4";
+  return (
+    <>
+      <div className={lower.roleRow}>
+        <Heading className={lower.subhead}>{label}</Heading>
+        <InfoButton info={info} label={label} />
+        {children}
+      </div>
+      <InfoPanel info={info} text={help} />
+    </>
+  );
+}
 
 function PersonChip({
   name,
-  badge,
   children,
 }: {
   name: string;
-  badge?: string | null;
   children?: ReactNode;
 }) {
   return (
     <li className={lower.person}>
       <span className={lower.personName}>{name}</span>
-      {badge && (
-        <span className="nd-tag" title="RACI letter in the current phase">
-          {badge}
-        </span>
-      )}
       {children}
     </li>
   );
@@ -182,15 +249,185 @@ function RemoveButton({
   );
 }
 
-/** One Team card: owner, editors and the roles of the process, each with a help line. */
-export function ProjectTeamSection({ detail, apply }: SectionProps) {
+function filledByText(available: RoleAvailable | undefined): string | null {
+  const entries = available?.filled_by ?? [];
+  if (entries.length === 0) return null;
+  if (entries.length === 1) return entries[0]?.label ?? null;
+  return entries.map((e) => `${e.track_label}: ${e.label}`).join("; ");
+}
+
+function AssignedChip({
+  assignment,
+  roleKey,
+  editable,
+  busy,
+  run,
+  onRemove,
+  onReplace,
+}: {
+  assignment: Role;
+  roleKey: string;
+  editable: boolean;
+  busy: boolean;
+  run: (task: () => Promise<unknown>) => Promise<boolean>;
+  onRemove: () => Promise<unknown>;
+  onReplace: (
+    body: Parameters<typeof replaceProjectRole>[2],
+  ) => Promise<unknown>;
+}) {
+  const [replacing, setReplacing] = useState(false);
+  return (
+    <PersonChip name={assignment.name}>
+      {editable && (
+        <>
+          <button
+            type="button"
+            className={lower.personAction}
+            aria-label={`Replace ${assignment.name} in ${assignment.role_label}`}
+            aria-expanded={replacing}
+            disabled={busy}
+            onClick={() => setReplacing((v) => !v)}
+          >
+            {replacing ? "Cancel" : "Replace"}
+          </button>
+          <RemoveButton
+            label={`Remove ${assignment.name} from ${assignment.role_label}`}
+            disabled={busy}
+            onClick={() => void run(onRemove)}
+          />
+        </>
+      )}
+      {replacing && (
+        <div className={lower.reveal}>
+          <PersonSearch
+            label={`Replace ${assignment.name} with`}
+            search={searchPeople}
+            freeTextLabel="Replace with free text"
+            onPick={(c) =>
+              void run(() =>
+                onReplace({
+                  role_key: roleKey,
+                  person_id: c.personId ?? null,
+                  user_id: c.userId ?? null,
+                  name: c.label,
+                }),
+              ).then((ok) => ok && setReplacing(false))
+            }
+            freeText={(name) =>
+              void run(() => onReplace({ role_key: roleKey, name })).then(
+                (ok) => ok && setReplacing(false),
+              )
+            }
+          />
+        </div>
+      )}
+    </PersonChip>
+  );
+}
+
+function RoleRow({
+  group,
+  editable,
+  id,
+  apply,
+}: {
+  group: {
+    key: string;
+    label: string;
+    help: string;
+    available: RoleAvailable | undefined;
+    assigned: ProjectRole[];
+  };
+  editable: boolean;
+  id: string;
+  apply: SectionProps["apply"];
+}) {
+  const { busy, error, run } = useAction();
+  const raci = group.available?.raci ?? null;
+  const filledBy = filledByText(group.available);
+  return (
+    <div role="group" aria-label={group.label} className={lower.role}>
+      <Labelled label={group.label} help={group.help}>
+        {raci && (
+          <span
+            className="nd-tag"
+            title={`${RACI_WORDS[raci]} in the current phase`}
+          >
+            {raci}
+          </span>
+        )}
+        {filledBy && <span className={lower.help}>{filledBy}</span>}
+      </Labelled>
+      {group.assigned.length > 0 && (
+        <ul className={lower.people} aria-label={`${group.label} people`}>
+          {group.assigned.map((r) => (
+            <AssignedChip
+              key={r.id}
+              assignment={r}
+              roleKey={group.key}
+              editable={editable}
+              busy={busy}
+              run={run}
+              onRemove={() => apply(removeProjectRole(id, r.id))}
+              onReplace={(body) => apply(replaceProjectRole(id, r.id, body))}
+            />
+          ))}
+        </ul>
+      )}
+      {editable && (
+        <InPlace label="+ Assign">
+          {(close) => (
+            <PersonSearch
+              label={`Assign to ${group.label}`}
+              search={searchPeople}
+              freeTextLabel="Assign as free text"
+              onPick={(c) =>
+                void run(() =>
+                  apply(
+                    addProjectRole(id, {
+                      role_key: group.key,
+                      person_id: c.personId ?? null,
+                      user_id: c.userId ?? null,
+                      name: c.label,
+                    }),
+                  ),
+                ).then((ok) => ok && close())
+              }
+              freeText={(name) =>
+                void run(() =>
+                  apply(addProjectRole(id, { role_key: group.key, name })),
+                ).then((ok) => ok && close())
+              }
+            />
+          )}
+        </InPlace>
+      )}
+      <ErrorNote message={error} />
+    </div>
+  );
+}
+
+/**
+ * One Team card: access (project lead and editors) and the roles of the
+ * process, with explanations behind "i" buttons.
+ *
+ * Parameters
+ * ----------
+ * viewer
+ *     "decider" and "reader" see no add, replace, remove or hand-over
+ *     actions. Defaults to "editor" when the permissions allow editing.
+ */
+export function ProjectTeamSection({ detail, apply, viewer }: TeamProps) {
   const id = detail.identifier;
   const p = detail.permissions;
-  const canEdit = p.can_edit && !detail.archived_at;
-  const [roleKey, setRoleKey] = useState("");
   const { busy, error, run } = useAction();
-  const chosenRole = roleKey || detail.roles_available[0]?.key || "";
-  const owner = detail.grants.owner;
+  const mode: TeamViewer = viewer ?? (p.can_edit ? "editor" : "reader");
+  const acting = mode === "editor" && !detail.archived_at;
+  const canEdit = acting && p.can_edit;
+  const canHandOver = acting && p.can_transfer_owner;
+  const canManageEditors = acting && p.can_manage_editors;
+  const lead = detail.grants.owner;
+  const editors = detail.grants.editors;
 
   const roleKeys = [
     ...detail.roles_available.map((r) => r.key),
@@ -198,38 +435,36 @@ export function ProjectTeamSection({ detail, apply }: SectionProps) {
       .map((r) => r.role_key)
       .filter((k) => !detail.roles_available.some((a) => a.key === k)),
   ];
-  const roleGroups = roleKeys
-    .map((key) => {
-      const assigned = detail.roles.filter((r) => r.role_key === key);
-      const available = detail.roles_available.find((a) => a.key === key);
-      return {
-        key,
-        label: available?.label ?? assigned[0]?.role_label ?? key,
-        help: available?.description || ROLE_FALLBACK_HELP,
-        assigned,
-      };
-    })
-    .filter((g) => g.assigned.length > 0 || canEdit);
+  const roleGroups = roleKeys.map((key) => {
+    const assigned = detail.roles.filter((r) => r.role_key === key);
+    const available = detail.roles_available.find((a) => a.key === key);
+    return {
+      key,
+      label: available?.label ?? assigned[0]?.role_label ?? key,
+      help: available?.description || ROLE_FALLBACK_HELP,
+      available,
+      assigned,
+    };
+  });
+  const showEditors = editors.length > 0 || canManageEditors;
 
   return (
     <SectionCard id="project-team" title="Team">
       <div className={lower.group}>
-        <h3 className={lower.subhead}>Owner</h3>
-        <p className={lower.help}>
-          Leads the project and is accountable for it. Can transfer ownership.
-        </p>
-        <ul className={lower.people} aria-label="Owner">
-          {owner ? (
-            <PersonChip name={owner.name} />
+        <h3 className={lower.subhead}>Access</h3>
+        <Labelled label="Project lead" help={LEAD_HELP} />
+        <ul className={lower.people} aria-label="Project lead">
+          {lead ? (
+            <PersonChip name={lead.name} />
           ) : (
-            <li className={lower.help}>No owner</li>
+            <li className={lower.help}>No project lead</li>
           )}
         </ul>
-        {p.can_transfer_owner && !detail.archived_at && (
-          <ProjectAddReveal label="Transfer ownership">
+        {canHandOver && (
+          <InPlace label="Hand over">
             {(close) => (
               <PersonSearch
-                label="Transfer ownership to"
+                label="Hand over to"
                 search={searchMembers}
                 onPick={(c) =>
                   c.userId &&
@@ -239,144 +474,79 @@ export function ProjectTeamSection({ detail, apply }: SectionProps) {
                 }
               />
             )}
-          </ProjectAddReveal>
+          </InPlace>
         )}
-      </div>
-
-      <div className={lower.group}>
-        <h3 className={lower.subhead}>Editors</h3>
-        <p className={lower.help}>
-          Can change the project, its steps, actions and links.
-        </p>
-        {detail.grants.editors.length === 0 ? (
-          <p className={lower.help}>No editors yet.</p>
-        ) : (
-          <ul className={lower.people} aria-label="Editors">
-            {detail.grants.editors.map((e) => (
-              <PersonChip key={e.user_id} name={e.name}>
-                {p.can_transfer_owner && (
-                  <button
-                    type="button"
-                    className={lower.personAction}
-                    disabled={busy}
-                    onClick={() =>
-                      void run(() => apply(transferProjectOwner(id, e.user_id)))
-                    }
-                  >
-                    Make owner
-                  </button>
-                )}
-                {p.can_manage_editors && (
-                  <RemoveButton
-                    label={`Remove editor ${e.name}`}
-                    disabled={busy}
-                    onClick={() =>
-                      void run(() => apply(removeProjectEditor(id, e.user_id)))
+        {showEditors && (
+          <>
+            <Labelled label="Editors" help={EDITORS_HELP} />
+            {editors.length > 0 && (
+              <ul className={lower.people} aria-label="Editors">
+                {editors.map((e) => (
+                  <PersonChip key={e.user_id} name={e.name}>
+                    {canHandOver && (
+                      <button
+                        type="button"
+                        className={lower.personAction}
+                        disabled={busy}
+                        onClick={() =>
+                          void run(() =>
+                            apply(transferProjectOwner(id, e.user_id)),
+                          )
+                        }
+                      >
+                        Make project lead
+                      </button>
+                    )}
+                    {canManageEditors && (
+                      <RemoveButton
+                        label={`Remove editor ${e.name}`}
+                        disabled={busy}
+                        onClick={() =>
+                          void run(() =>
+                            apply(removeProjectEditor(id, e.user_id)),
+                          )
+                        }
+                      />
+                    )}
+                  </PersonChip>
+                ))}
+              </ul>
+            )}
+            {canManageEditors && (
+              <InPlace label="+ Add editor">
+                {(close) => (
+                  <PersonSearch
+                    label="Add an editor"
+                    search={searchMembers}
+                    onPick={(c) =>
+                      c.userId &&
+                      void run(() =>
+                        apply(addProjectEditor(id, c.userId!)),
+                      ).then((ok) => ok && close())
                     }
                   />
                 )}
-              </PersonChip>
-            ))}
-          </ul>
-        )}
-        {p.can_manage_editors && !detail.archived_at && (
-          <ProjectAddReveal label="Add editor">
-            {(close) => (
-              <PersonSearch
-                label="Add an editor"
-                search={searchMembers}
-                onPick={(c) =>
-                  c.userId &&
-                  void run(() => apply(addProjectEditor(id, c.userId!))).then(
-                    (ok) => ok && close(),
-                  )
-                }
-              />
+              </InPlace>
             )}
-          </ProjectAddReveal>
+          </>
         )}
+        <ErrorNote message={error} />
       </div>
 
       {roleGroups.length > 0 && (
         <div className={lower.group}>
-          <h3 className={lower.subhead}>Roles in the process</h3>
-          <p className={lower.help}>
-            The process defines these roles. The letter on a name is the RACI
-            letter in the current phase.
-          </p>
+          <Labelled label="Roles in the process" help={ROLES_HELP} level={3} />
           {roleGroups.map((g) => (
-            <div key={g.key} className={lower.group}>
-              <h4 className={lower.subhead}>{g.label}</h4>
-              <p className={lower.help}>{g.help}</p>
-              {g.assigned.length === 0 ? (
-                <p className={lower.help}>No one assigned yet.</p>
-              ) : (
-                <ul className={lower.people} aria-label={`${g.label} people`}>
-                  {g.assigned.map((r) => (
-                    <PersonChip key={r.id} name={r.name} badge={r.raci}>
-                      {canEdit && (
-                        <RemoveButton
-                          label={`Remove ${r.name} from ${r.role_label}`}
-                          disabled={busy}
-                          onClick={() =>
-                            void run(() => apply(removeProjectRole(id, r.id)))
-                          }
-                        />
-                      )}
-                    </PersonChip>
-                  ))}
-                </ul>
-              )}
-            </div>
+            <RoleRow
+              key={g.key}
+              group={g}
+              editable={canEdit}
+              id={id}
+              apply={apply}
+            />
           ))}
-          {canEdit && detail.roles_available.length > 0 && (
-            <ProjectAddReveal label="Add a person to a role">
-              {(close) => (
-                <>
-                  <select
-                    aria-label="Role"
-                    className="nd-input nd-input--md"
-                    style={{ width: 200 }}
-                    value={chosenRole}
-                    onChange={(e) => setRoleKey(e.target.value)}
-                  >
-                    {detail.roles_available.map((r) => (
-                      <option key={r.key} value={r.key}>
-                        {r.label}
-                      </option>
-                    ))}
-                  </select>
-                  <PersonSearch
-                    label="Assign a person"
-                    search={searchPeople}
-                    freeTextLabel="Assign as free text"
-                    onPick={(c) =>
-                      void run(() =>
-                        apply(
-                          addProjectRole(id, {
-                            role_key: chosenRole,
-                            person_id: c.personId ?? null,
-                            user_id: c.userId ?? null,
-                            name: c.label,
-                          }),
-                        ),
-                      ).then((ok) => ok && close())
-                    }
-                    freeText={(name) =>
-                      void run(() =>
-                        apply(
-                          addProjectRole(id, { role_key: chosenRole, name }),
-                        ),
-                      ).then((ok) => ok && close())
-                    }
-                  />
-                </>
-              )}
-            </ProjectAddReveal>
-          )}
         </div>
       )}
-      <ErrorNote message={error} />
     </SectionCard>
   );
 }
