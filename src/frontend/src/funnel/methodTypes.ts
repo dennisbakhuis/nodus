@@ -254,7 +254,14 @@ export type IntakeResult = {
   advice?: string;
 };
 
+export type IntakeMode = "validated" | "direct";
+export type IntakeStarter = "reader" | "writer";
+
 export type MethodIntake = {
+  /** `direct` starts the project on submission; default `validated`. */
+  mode?: IntakeMode;
+  /** Who may propose or start a project; default `reader`. */
+  who_may_start?: IntakeStarter;
   questions?: IntakeQuestion[];
   rules?: IntakeRule[];
   results?: IntakeResult[];

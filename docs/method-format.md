@@ -109,6 +109,17 @@ Evaluation: an answer outside `safe` flags its question, and the authority of ea
 
 ### Intake
 
+`intake` holds two settings and the optional triage.
+
+| Field | Values | Default | Meaning |
+| --- | --- | --- | --- |
+| `mode` | `validated`, `direct` | `validated` | `validated`: a proposal waits until a writer or admin accepts or declines it. `direct`: submitting the intake starts the project (or both projects of a paired result) in the first phase, with the submitter as owner |
+| `who_may_start` | `reader`, `writer` | `reader` | `reader`: any signed-in reader may propose or start. `writer`: only writers and admins |
+
+Both fields are optional and additive, so `schema_version` stays 1. A method without `intake`, or with an `intake` that leaves them out, behaves as `validated` and `reader`. An older Nodus that does not know the fields refuses a file that uses them, as with the help fields below.
+
+An `intake` may hold only these settings, with no questions, rules or results. Triage is then skipped: a proposal or start carries no triage result, and nothing needs a default rule. As soon as an intake has questions, rules or results, the checks below apply, including the default rule at the end. In `direct` mode a result of kind `stop` cannot start a project; the person sees the result's `advice` instead.
+
 `intake.questions` are yes/no questions (`key`, `text`, `help`). `intake.rules` are tried in order and the first match wins: a rule holds when all its `conditions` (`{"question": key, "answer": true|false}`) hold and, if set, `min_yes` (`{"count": n, "questions": [...]}`, all questions when omitted) counts at least `n` yes answers. The last rule must have neither, so it always matches. Each rule names a `result`:
 
 | `kind` | Effect |

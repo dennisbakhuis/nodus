@@ -564,7 +564,7 @@ export function InitiativeEditor({
                       variant="secondary"
                       size="sm"
                       onClick={() => void handleSaveEdit(item.id)}
-                      disabled={saving}
+                      disabled={saving || !editDraft.title.trim()}
                     >
                       {saving ? "Saving…" : "Save"}
                     </Button>

@@ -30,7 +30,18 @@ A self-assessment is a questionnaire that the project team fills in; each questi
 
 ### Proposals and triage
 
-Anyone who can see Projects may propose a project. A method may ask yes/no intake questions; the answers give a triage result: proceed, enter on a track, two paired projects, hand over to another method, or decline with advice. A proposal is a draft, submitted, accepted, declined or withdrawn. A writer or admin validates a submitted proposal: accepting creates the project (the proposer becomes the owner), declining needs a reason. A writer cannot accept their own proposal, and accepting something other than the triage result needs a reason. A declined proposal can be resubmitted as a new one.
+How a project starts is a setting of the method, in its `intake` (see [`method-format.md`](method-format.md#intake)). Two choices apply:
+
+- **How a project starts** (`intake.mode`). With `validated` intake, the default, a submitted proposal waits until a writer or admin accepts or declines it. With `direct` intake, submitting the intake starts the project in the first phase at once, or both projects of a paired result, and the submitter becomes their owner. No one validates it. The proposal row stays as the audit trail and is marked accepted without a decider, and the project's first event says it was started directly. A direct start is refused when the triage result is a stop, and the form shows the method's advice for that result instead. A hand-over to a method that is not published is refused too.
+- **Who may start a project** (`intake.who_may_start`). With `reader`, the default, any signed-in reader who can see Projects may propose or start. With `writer`, only writers and admins may. The server enforces it when a proposal is created, moved to another method and submitted. The wording of the form follows the method: "Start" for direct intake and "Propose" for validated intake. Someone who may not start sees no entry point for that method. A reader who starts a project is its owner and nothing more.
+
+A method may ask yes/no intake questions; the answers give a triage result: proceed, enter on a track, two paired projects, hand over to another method, or decline with advice. A method can also carry only the two settings, with no questions: the form then has no triage and a project starts without a track. A proposal is a draft, submitted, accepted, declined or withdrawn; with direct intake a submitted proposal is accepted at once.
+
+With validated intake a writer or admin validates a submitted proposal: accepting creates the project (the proposer becomes the owner), declining needs a reason. A writer cannot accept their own proposal, and accepting something other than the triage result needs a reason. A declined proposal can be resubmitted as a new one.
+
+The proposer may edit a draft or a submitted proposal. A submitted proposal stays submitted, its triage result is computed again, and the card shows "Edited after submission" (`edited_at`). A stop result still needs a justification. The proposer may delete a draft, a submitted or a withdrawn proposal with `DELETE /api/funnel/proposals/{id}`; an accepted or declined one stays as the record. The writer-only "Add a project" dialog starts a project without a proposal, whatever the intake mode.
+
+When no method is published there is nothing to propose in or start. The propose page, the "Add a project" dialog and the dialog that converts an initiative then say that no process is published and, for an administrator, link to the Process page. They show no form, because a form would have nowhere to send its answers. Publish a method first.
 
 ### Decision sessions
 
@@ -101,6 +112,12 @@ A **team** is a named set of Nodus users, managed by an administrator on the Tea
 
 A method names its authorities by key and never contains user or team names, so it stays portable. When a method is published, an administrator binds each authority key to one or more teams. An authority can instead be a project role, such as the business owner, who is a person named on the project.
 
+### The business owner
+
+The business owner is one thing with two faces: the field on the project header and the project role with the business-owner key. Changing either changes the other, in both directions, so there is one answer to who decides for a checkpoint that the business owner decides.
+
+The project page says whether the business owner can decide. Someone with a linked, active Nodus account can record the decision. Someone without one cannot, and the page says that a writer or admin records it on their behalf. A checkpoint that an authority decides must be submitted for decision first, by an editor of the project. Until then only an admin can record on it, and the page tells a role holder that it must be submitted first and tells an editor who will decide after submitting.
+
 The same people decide or review for an authority, with the exclusion described under Permissions. When nobody is eligible, an administrator decides and the record shows an override.
 
 ## Permissions
@@ -110,15 +127,16 @@ The four roles are unchanged. Owner and editor apply to one project only, whatev
 | Action | Reader | Writer | Admin | Owner | Editor | Team member |
 |---|---|---|---|---|---|---|
 | See projects, methods and teams | Yes | Yes | Yes | Yes | Yes | Yes |
-| Propose a project, and edit, withdraw or resubmit one's own proposal | Yes | Yes | Yes | n/a | n/a | n/a |
+| Propose or start a project (readers only when the method's `who_may_start` is `reader`; writers and admins always) | Per method | Yes | Yes | n/a | n/a | n/a |
+| Edit, withdraw, resubmit or delete one's own proposal | Yes | Yes | Yes | n/a | n/a | n/a |
 | Validate a proposal (accept or decline) | No | Yes | Yes | n/a | n/a | No |
-| Create a project directly, convert an initiative | No | Yes | Yes | n/a | n/a | n/a |
+| Add a project without a proposal, convert an initiative | No | Yes | Yes | n/a | n/a | n/a |
 | Edit a project, link technologies, nominate a technology, link an initiative | No | No | Yes | Yes | Yes | No |
 | Hold, resume, stop, advance a phase without a checkpoint, submit or withdraw a submission | No | No | Yes | Yes | Yes | No |
 | Fill in and submit a self-assessment | No | No | Yes | Yes | Yes | No |
 | Record a checkpoint the team records itself | No | No | Yes | Yes | Yes | No |
 | Decide a checkpoint or review a self-assessment for an authority | No | No | Yes (override) | No | No | Yes, for the team it belongs to |
-| Record a decision on behalf of a role holder without an account | No | Yes | Yes | No | No | No |
+| Record a decision on behalf of a role holder without an account, once the checkpoint is submitted | No | Yes | Yes | No | No | No |
 | Create or change a decision session | No | No | Yes | No | No | Yes, for its own team |
 | Add editors, remove editors | No | No | Yes | Yes | No | No |
 | Transfer ownership | No | Only when the project has no owner | Yes | Yes | No | No |
@@ -154,6 +172,7 @@ Projects informs the radar and never changes it.
 - **Evidence.** The ring dialog of a curator shows the projects linked to the technology as a read-only line, with their phase, status and latest decision.
 - **Filter.** The radar sidebar has a "has active projects" filter (`has_active_projects=1` in the address). It appears only for people who can see Projects.
 - **Cycle activity.** The cycle delta lists the project activity in the cycle's period, and a closed cycle's snapshot keeps the linked projects of each entry. Public callers receive neither.
+- **Technology card.** Projects and initiatives share one list, "Projects and initiatives". Projects come first, with identifier, phase and status. An initiative that has a project is shown only as that project, and standalone initiatives follow with "Convert to project" for writers. The project page lists its linked initiatives under "Linked initiatives", which readers see only when there are some.
 - **Initiatives.** An editor links an existing initiative to a project. A writer converts an initiative into a project; the initiative stays as it is and cannot be converted twice.
 - **Nominating a technology.** An editor can nominate a technology that the radar does not have yet. It is created in the Backlog with the project's identifier on its first event, and the project is linked to it.
 - **Radar check.** Writers and admins have a "Radar check" view that lists mismatches for review: an Invest ring without an active project, a Monitor ring with a project in a late phase, a technology off the radar with active projects, or a technology whose projects are all stopped. Nothing is changed automatically.

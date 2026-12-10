@@ -19,8 +19,9 @@ This view, **My work**, is your inbox: what needs you first, then your projects.
 
 ## To start a project
 
-- Choose **Propose a project**. A writer checks the proposal before it becomes a project.
+- Choose **Propose a project**. Depending on the process, a writer checks it first, or it starts as a project at once.
 - Writers can choose **Add a project (skip the proposal)** instead.
+- Without a published process, these show a note instead of a form.
 
 ## The other views
 

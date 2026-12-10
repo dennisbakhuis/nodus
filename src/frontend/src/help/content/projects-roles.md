@@ -13,22 +13,25 @@ Four separate things decide what you can do in Projects. They do not depend on e
 
 ## Who may do what
 
-| Task                                                   | Who                                            |
-| ------------------------------------------------------ | ---------------------------------------------- |
-| See projects and the process, propose a project        | Everyone signed in with access to Projects     |
-| Validate a proposal, add a project directly            | Writers, administrators                        |
-| Edit a project, submit it, fill in a self-assessment   | Owner, editors, administrators                 |
-| Record a result your team checks itself                | Owner, editors, administrators                 |
-| Decide a checkpoint or review flagged answers          | Members of the named team, or the named person |
-| Add or remove editors, archive a project               | Owner, administrators                          |
-| Reopen a stopped or completed project, use Radar check | Writers, administrators                        |
-| Change the process, bind teams                         | Administrators                                 |
+| Task                                                   | Who                                                     |
+| ------------------------------------------------------ | ------------------------------------------------------- |
+| See projects and the process                           | Everyone signed in with access to Projects              |
+| Propose or start a project                             | Readers, if the process allows; writers, administrators |
+| Validate a proposal, add a project without a proposal  | Writers, administrators                                 |
+| Edit a project, submit it, fill in a self-assessment   | Owner, editors, administrators                          |
+| Record a result your team checks itself                | Owner, editors, administrators                          |
+| Decide a checkpoint or review flagged answers          | Members of the named team, or the named person          |
+| Add or remove editors, archive a project               | Owner, administrators                                   |
+| Reopen a stopped or completed project, use Radar check | Writers, administrators                                 |
+| Change the process, bind teams                         | Administrators                                          |
 
 ## Good to know
 
 - A team member who owns or edits a project cannot decide or review it, unless the process allows it. The page tells you when this applies.
 - When nobody can decide, an administrator can step in. The record then says **Recorded by an administrator**.
-- The **business owner** owns the problem and the business case. They are named on the project and decide the checkpoints the process gives them.
+- The **business owner** owns the problem and the business case. The field on the project and the business owner role are the same thing: change one and the other follows, and with it who decides.
+- A decider needs a Nodus account. Without one, a writer or administrator records the decision for them.
+- A checkpoint that a decision-maker decides must first be submitted by an editor. Until then only an administrator can record on it.
 - The **maintainer** looks after the project record. Projects you maintain appear in My work.
 - The **owner** can hand the project to someone else with **Transfer ownership** under **Team**.
 - Visitors who are not signed in never see projects.
