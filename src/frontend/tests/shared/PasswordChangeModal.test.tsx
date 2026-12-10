@@ -34,8 +34,11 @@ function renderModal() {
 const FIELDS = ["Current password", "New password", "New password again"];
 
 function fill(label: string, value: string) {
-  const inputs = document.querySelectorAll('input[type="password"]');
-  fireEvent.change(inputs[FIELDS.indexOf(label)], { target: { value } });
+  const input = document.querySelectorAll('input[type="password"]')[
+    FIELDS.indexOf(label)
+  ];
+  if (!input) throw new Error(`No password field ${label}`);
+  fireEvent.change(input, { target: { value } });
 }
 
 describe("PasswordChangeModal", () => {
