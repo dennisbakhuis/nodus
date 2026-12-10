@@ -142,12 +142,18 @@ export function decisionBannerText(
   }
 }
 
-function AssessmentDetails({
+/** The review state of an open self-assessment or objection window: clock, chips, questions, reply and continuing at own risk. */
+export function AssessmentDetails({
   detail,
   apply,
   checkpoint,
   compact,
-}: SectionProps & { checkpoint: CheckpointView; compact: boolean }) {
+  showDeciders = !compact,
+}: SectionProps & {
+  checkpoint: CheckpointView;
+  compact: boolean;
+  showDeciders?: boolean;
+}) {
   const attempt = checkpoint.open_attempt;
   const [reply, setReply] = useState("");
   const [atRisk, setAtRisk] = useState(false);
@@ -176,7 +182,7 @@ function AssessmentDetails({
           {risk.by_name ? ` (${risk.by_name})` : ""}: {risk.reason}
         </p>
       )}
-      {!compact && !moreInfo.length && checkpoint.deciders.length > 0 && (
+      {showDeciders && !moreInfo.length && checkpoint.deciders.length > 0 && (
         <DeciderList authorities={checkpoint.deciders} showStatus />
       )}
       {!compact && moreInfo.length > 0 && checkpoint.can_reply && (
@@ -262,6 +268,49 @@ function assessmentTitle(attempt: NonNullable<CheckpointView["open_attempt"]>) {
   return `Awaiting review by ${names.join(", ")}`;
 }
 
+/**
+ * Withdraw and Copy as e-mail for an open submission, as secondary buttons.
+ * Renders nothing for someone who may do neither.
+ */
+export function SubmissionActions({
+  detail,
+  apply,
+  checkpoint,
+}: SectionProps & { checkpoint: CheckpointView }) {
+  const [withdrawing, setWithdrawing] = useState(false);
+  const attempt = checkpoint.open_attempt;
+  if (!attempt) return null;
+  if (!checkpoint.can_withdraw && !detail.permissions.can_edit) return null;
+  return (
+    <>
+      {checkpoint.can_withdraw && (
+        <Button
+          type="button"
+          size="sm"
+          variant="secondary"
+          onClick={() => setWithdrawing(true)}
+        >
+          Withdraw
+        </Button>
+      )}
+      <CopyAsEmailButton attemptId={attempt.id} />
+      {withdrawing && (
+        <ProjectReasonDialog
+          open
+          title={`Withdraw submission: ${checkpoint.label}`}
+          label="Reason"
+          confirmLabel="Withdraw submission"
+          description="The submission closes without a decision. You can submit again later."
+          onSubmit={(reason) =>
+            apply(withdrawSubmission(detail.identifier, checkpoint.key, reason))
+          }
+          onClose={() => setWithdrawing(false)}
+        />
+      )}
+    </>
+  );
+}
+
 /** The state of one submitted checkpoint, with withdraw and copy as e-mail. */
 export function CheckpointStateBanner({
   detail,
@@ -269,7 +318,6 @@ export function CheckpointStateBanner({
   checkpoint,
   compact = false,
 }: OpenProps) {
-  const [withdrawing, setWithdrawing] = useState(false);
   const attempt = checkpoint.open_attempt;
   if (!attempt) return null;
   const reviewing =
@@ -322,31 +370,12 @@ export function CheckpointStateBanner({
       ))}
       {canShare && (
         <div className={styles.actions}>
-          {checkpoint.can_withdraw && (
-            <Button
-              type="button"
-              size="sm"
-              variant="secondary"
-              onClick={() => setWithdrawing(true)}
-            >
-              Withdraw
-            </Button>
-          )}
-          <CopyAsEmailButton attemptId={attempt.id} />
+          <SubmissionActions
+            detail={detail}
+            apply={apply}
+            checkpoint={checkpoint}
+          />
         </div>
-      )}
-      {withdrawing && (
-        <ProjectReasonDialog
-          open
-          title={`Withdraw submission: ${checkpoint.label}`}
-          label="Reason"
-          confirmLabel="Withdraw submission"
-          description="The submission closes without a decision. You can submit again later."
-          onSubmit={(reason) =>
-            apply(withdrawSubmission(detail.identifier, checkpoint.key, reason))
-          }
-          onClose={() => setWithdrawing(false)}
-        />
       )}
     </div>
   );
@@ -360,22 +389,17 @@ function NotPassedBanner({
   decision: CheckpointAttempt;
 }) {
   const key = decision.checkpoint_key ?? "";
-  const reasons = decision.reviews.filter(
-    (r) => r.status === "not_passed" || r.rationale,
-  );
+  const reasons = notPassedReasons(decision);
   return (
     <div className={styles.banner} role="status" aria-label="Not passed">
       <span className={styles.title}>
         {decision.checkpoint_label ?? "Checkpoint"}: Not passed
       </span>
-      {reasons.map((r) => (
-        <p key={r.key} className={styles.detail}>
-          {r.team?.name ?? r.label}: {r.rationale ?? "no reason given"}
+      {reasons.map((reason, i) => (
+        <p key={i} className={styles.detail}>
+          {reason}
         </p>
       ))}
-      {reasons.length === 0 && decision.rationale && (
-        <p className={styles.detail}>{decision.rationale}</p>
-      )}
       <div className={styles.actions}>
         <Link to={assessmentPath(detail.identifier, key)}>
           Revise and resubmit
@@ -383,6 +407,73 @@ function NotPassedBanner({
       </div>
     </div>
   );
+}
+
+/**
+ * The latest decision worth telling on the project page, when nothing is open.
+ *
+ * @param detail - The project detail.
+ * @returns The decision and whether it is a self-assessment that did not pass, or null.
+ */
+export function latestResult(
+  detail: SectionProps["detail"],
+): { decision: CheckpointAttempt; notPassed: boolean } | null {
+  const latest = detail.decisions[0];
+  if (
+    !latest ||
+    latest.kind !== "checkpoint" ||
+    !latest.submitted_at ||
+    latest.superseded_by_id
+  ) {
+    return null;
+  }
+  const hasAssessment = detail.current_phase.checkpoints.some(
+    (c) => c.key === latest.checkpoint_key && c.form.questionnaires.length > 0,
+  );
+  const passed = latest.effect === "advance" || latest.effect === "complete";
+  return {
+    decision: latest,
+    notPassed: hasAssessment && !passed && latest.effect !== "stop",
+  };
+}
+
+/**
+ * Why a self-assessment did not pass, one line per reviewer.
+ *
+ * @param decision - The decision that did not pass.
+ */
+export function notPassedReasons(decision: CheckpointAttempt): string[] {
+  const reasons = decision.reviews
+    .filter((r) => r.status === "not_passed" || r.rationale)
+    .map(
+      (r) => `${r.team?.name ?? r.label}: ${r.rationale ?? "no reason given"}`,
+    );
+  if (reasons.length === 0 && decision.rationale) return [decision.rationale];
+  return reasons;
+}
+
+const DISMISSED_KEY = "funnel.dismissedResults";
+
+/**
+ * Whether the reader dismissed the result of a decision, and a way to do so.
+ *
+ * @param identifier - The project identifier.
+ * @param decisionId - The decision shown.
+ */
+export function useDismissedResult(
+  identifier: string,
+  decisionId: string | null,
+): [boolean, () => void] {
+  const [dismissed, setDismissed] = useState(() =>
+    readPreference<Record<string, string>>(DISMISSED_KEY, {}),
+  );
+  const dismiss = () => {
+    if (!decisionId) return;
+    const next = { ...dismissed, [identifier]: decisionId };
+    writePreference(DISMISSED_KEY, next);
+    setDismissed(next);
+  };
+  return [decisionId !== null && dismissed[identifier] === decisionId, dismiss];
 }
 
 /** All open submissions of the current phase, or the result of the latest decision, which the reader can dismiss. */
@@ -402,26 +493,18 @@ export function ProjectStateBanners({ detail, apply }: SectionProps) {
       </>
     );
   }
-  const latest = detail.decisions[0];
-  if (
-    !latest ||
-    latest.kind !== "checkpoint" ||
-    !latest.submitted_at ||
-    latest.superseded_by_id
-  ) {
-    return null;
+  const result = latestResult(detail);
+  if (!result) return null;
+  if (result.notPassed) {
+    return <NotPassedBanner detail={detail} decision={result.decision} />;
   }
-  const hasAssessment = [...detail.current_phase.checkpoints].some(
-    (c) => c.key === latest.checkpoint_key && c.form.questionnaires.length > 0,
+  return (
+    <DismissibleResult
+      identifier={detail.identifier}
+      decision={result.decision}
+    />
   );
-  const passed = latest.effect === "advance" || latest.effect === "complete";
-  if (hasAssessment && !passed && latest.effect !== "stop") {
-    return <NotPassedBanner detail={detail} decision={latest} />;
-  }
-  return <DismissibleResult identifier={detail.identifier} decision={latest} />;
 }
-
-const DISMISSED_KEY = "funnel.dismissedResults";
 
 function DismissibleResult({
   identifier,
@@ -430,20 +513,14 @@ function DismissibleResult({
   identifier: string;
   decision: CheckpointAttempt;
 }) {
-  const [dismissed, setDismissed] = useState(() =>
-    readPreference<Record<string, string>>(DISMISSED_KEY, {}),
-  );
+  const [dismissed, dismiss] = useDismissedResult(identifier, decision.id);
   const banner = decisionBannerText(decision);
-  if (!banner || dismissed[identifier] === decision.id) return null;
+  if (!banner || dismissed) return null;
   return (
     <StatusBanner
       variant={banner.variant}
       message={banner.text}
-      onDismiss={() => {
-        const next = { ...dismissed, [identifier]: decision.id };
-        writePreference(DISMISSED_KEY, next);
-        setDismissed(next);
-      }}
+      onDismiss={dismiss}
     />
   );
 }

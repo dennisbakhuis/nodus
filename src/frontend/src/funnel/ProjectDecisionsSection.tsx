@@ -13,6 +13,7 @@ import type {
   ProjectEvent,
 } from "./projectTypes";
 import { isFolded } from "./useProjectEvents";
+import type { ViewerMode } from "./viewerMode";
 import lower from "./ProjectLower.module.css";
 
 const DOT_CLASS: Record<OutcomeTone | "info", string | undefined> = {
@@ -213,11 +214,15 @@ function EventStep({ event }: { event: ProjectEvent }) {
   );
 }
 
-/** Checkpoint decisions with the phase and status changes between them, newest first. */
+/**
+ * Checkpoint decisions with the phase and status changes between them, newest
+ * first. A reader sees nothing while there is nothing to tell.
+ */
 export function ProjectDecisionsSection({
   detail,
   events = [],
-}: SectionProps & { events?: ProjectEvent[] }) {
+  viewer,
+}: SectionProps & { events?: ProjectEvent[]; viewer?: ViewerMode }) {
   const actionsById = new Map(detail.actions.map((a) => [a.id, a.text]));
   const entries: Entry[] = [
     ...detail.decisions.map(
@@ -231,6 +236,7 @@ export function ProjectDecisionsSection({
       .filter((event) => isFolded(event, detail.decisions))
       .map((event): Entry => ({ kind: "event", at: stamp(event.at), event })),
   ].sort((a, b) => b.at - a.at);
+  if (entries.length === 0 && viewer === "reader") return null;
   return (
     <SectionCard id="project-decisions" title="Decisions">
       {entries.length === 0 ? (

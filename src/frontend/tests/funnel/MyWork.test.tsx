@@ -130,10 +130,7 @@ describe("MyWork", () => {
     const waiting = screen.getByRole("region", { name: "Waiting for you" });
     expect(within(waiting).getByText("3", { selector: "span" })).toBeVisible();
     const decide = within(waiting).getByRole("link", { name: /^Decide:/ });
-    expect(decide).toHaveAttribute(
-      "href",
-      "/projects/INN-0001#checkpoint-board",
-    );
+    expect(decide).toHaveAttribute("href", "/projects/INN-0001/decide/board");
     expect(
       within(waiting).getByRole("link", { name: /^Review:/ }),
     ).toHaveAttribute("href", "/projects/INN-0001/review/r1");
@@ -145,6 +142,28 @@ describe("MyWork", () => {
     expect(
       within(waiting).getByText("More information asked by Legal team"),
     ).toBeVisible();
+  });
+
+  it("says Record to someone who records for the deciders", () => {
+    renderMyWork(
+      myWork({
+        decisions_waiting: [
+          {
+            ...attemptView({ id: "w2" }),
+            caller_role: "admin",
+            decider_names: ["Ada Owner"],
+          } as ReturnType<typeof attemptView>,
+        ],
+      }),
+    );
+    const waiting = screen.getByRole("region", { name: "Waiting for you" });
+    expect(
+      within(waiting).getByRole("link", { name: /^Record:/ }),
+    ).toHaveAttribute("href", "/projects/INN-0001/decide/board");
+    expect(within(waiting).getByText("For Ada Owner")).toBeVisible();
+    expect(
+      within(waiting).queryByRole("link", { name: /^Decide:/ }),
+    ).toBeNull();
   });
 
   it("lists my submissions and reviews of mine under waiting for others", () => {

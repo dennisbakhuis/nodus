@@ -1,20 +1,21 @@
 import { ChosenDate } from "./ChosenDate";
 import { useState, type FormEvent } from "react";
 import { Button } from "../shared/Button";
+import { Icon } from "../shared/Icon";
 import { Modal } from "../shared/Modal";
 import { Textarea } from "../shared/Textarea";
 import { StepChecklist, displayValue } from "./AttemptEvidence";
 import { ErrorNote, useAction } from "./ProjectCommonSection";
-import { deciderNames } from "./CheckpointHelp";
+import { deciderNames } from "./methodProse";
 import { blockersOf, waitsForText } from "./projectNextStep";
 import type { EvidenceLink, SubmitBody } from "./decisionTypes";
 import {
   pluralise,
   type CheckpointView,
   type ProjectDetail,
+  type ReadinessItem,
 } from "./projectTypes";
 import styles from "./ProjectPage.module.css";
-import phaseStyles from "./ProjectPhase.module.css";
 
 type Props = {
   open: boolean;
@@ -52,6 +53,53 @@ export function submissionSummary(detail: ProjectDetail): string {
     : `${parts.join(", ")}. You can still submit.`;
 }
 
+/**
+ * The deliverable links already on the steps of the phase, as given.
+ *
+ * @param detail - The project detail.
+ */
+export function deliverableLinks(detail: ProjectDetail): EvidenceLink[] {
+  return detail.current_phase.steps.flatMap((s) =>
+    s.deliverables
+      .filter((d) => d.kind === "link")
+      .map((d) => ({ label: d.label, url: s.deliverable_values[d.key] ?? "" }))
+      .filter((link) => /^https?:\/\//i.test(link.url)),
+  );
+}
+
+/**
+ * What the decision rests on, each item marked present or missing.
+ *
+ * @param items - The counted readiness items of the checkpoint.
+ */
+export function ReadinessList({ items }: { items: ReadinessItem[] }) {
+  return (
+    <ul className={styles.marks} aria-label="What the decision rests on">
+      {items.map((item) => (
+        <li key={`${item.kind}:${item.key}`} data-present={item.present}>
+          <Icon
+            name={item.present ? "check" : "circle"}
+            size={14}
+            className={item.present ? styles.markDone : styles.markOpen}
+          />
+          <span>
+            <span className={styles.srOnly}>
+              {item.present ? "Present: " : "Missing: "}
+            </span>
+            {item.label}
+            {!item.present && (
+              <span className={styles.markMissing} aria-hidden="true">
+                {" "}
+                missing
+              </span>
+            )}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** Submit a checkpoint for a decision by its authority, showing what gets frozen. */
 export function ProjectSubmitDialog({
   open,
@@ -67,7 +115,9 @@ export function ProjectSubmitDialog({
   const review = checkpoint.rule === "objection_window";
   const verb = review ? "Submit for review" : "Submit for decision";
   const phase = detail.current_phase;
-  const summary = submissionSummary(detail);
+  const readiness = checkpoint.readiness ?? null;
+  const items = (readiness?.items ?? []).filter((i) => i.present !== null);
+  const given = deliverableLinks(detail);
   const filledFields = detail.fields.filter(
     (f) => !f.missing && detail.field_values[f.key] != null,
   );
@@ -106,33 +156,51 @@ export function ProjectSubmitDialog({
             : `${deciderNames(checkpoint)} ${checkpoint.deciders.length > 1 ? "decide" : "decides"}. `}
           They see the project as it is at the moment you submit.
         </p>
-        <section aria-label="What they will see" className={styles.form}>
-          <strong>{phase.label} as it stands</strong>
-          <StepChecklist
-            label="Steps"
-            steps={phase.steps.map((s) => ({
-              key: s.key,
-              label: s.label,
-              done: s.done,
-              deliverables: s.deliverables.map((d) => ({
-                key: d.key,
-                label: d.label,
-                value: s.deliverable_values[d.key] || null,
-              })),
-            }))}
-          />
-          <p className={styles.note}>{summary}</p>
-          {filledFields.length > 0 && (
-            <dl className={styles.meta} aria-label="Fields">
-              {filledFields.map((f) => (
-                <div key={f.key}>
-                  <dt>{f.label}</dt>
-                  <dd>{displayValue(detail.field_values[f.key])}</dd>
-                </div>
-              ))}
-            </dl>
-          )}
-        </section>
+        {readiness ? (
+          <section aria-label="What they will see" className={styles.form}>
+            <strong>What the decision rests on</strong>
+            {items.length > 0 && <ReadinessList items={items} />}
+            {readiness.steps_open > 0 && (
+              <p className={styles.note}>
+                {pluralise(readiness.steps_open, "step")} of {phase.label} not
+                done.
+              </p>
+            )}
+            {!readiness.ready && (
+              <p className={styles.note}>You can still submit.</p>
+            )}
+          </section>
+        ) : (
+          <section aria-label="What they will see" className={styles.form}>
+            <strong>{phase.label} as it stands</strong>
+            <StepChecklist
+              label="Steps"
+              steps={phase.steps.map((s) => ({
+                key: s.key,
+                label: s.label,
+                done: s.done,
+                deliverables: s.deliverables.map((d) => ({
+                  key: d.key,
+                  label: d.label,
+                  value: s.deliverable_values[d.key] || null,
+                })),
+              }))}
+            />
+            <p className={styles.note}>{submissionSummary(detail)}</p>
+            {filledFields.length > 0 && (
+              <dl className={styles.meta} aria-label="Fields">
+                {filledFields.map((f) => (
+                  <div key={f.key}>
+                    <dt>{f.label}</dt>
+                    <dd>
+                      {f.display ?? displayValue(detail.field_values[f.key])}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+          </section>
+        )}
         <div className={styles.form}>
           <Textarea
             label={
@@ -146,7 +214,7 @@ export function ProjectSubmitDialog({
             aria-describedby="recommendation-hint"
             onChange={(e) => setRecommendation(e.target.value)}
           />
-          <p id="recommendation-hint" className={phaseStyles.hint}>
+          <p id="recommendation-hint" className={styles.hint}>
             {review
               ? "What should the reviewers look at, and why?"
               : "What do you ask them to decide, and why?"}
@@ -154,6 +222,18 @@ export function ProjectSubmitDialog({
         </div>
         <div className={styles.form}>
           <strong>Evidence links</strong>
+          {given.length > 0 && (
+            <ul className={styles.list} aria-label="Links already given">
+              {given.map((link) => (
+                <li key={`${link.label}:${link.url}`}>
+                  {link.label}:{" "}
+                  <a href={link.url} target="_blank" rel="noreferrer">
+                    {link.url}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
           {evidence.map((e, i) => (
             <div key={i} className={styles.row}>
               <input
@@ -198,7 +278,7 @@ export function ProjectSubmitDialog({
                 setEvidence((list) => [...list, { label: "", url: "" }])
               }
             >
-              Add evidence link
+              {given.length > 0 ? "Add another link" : "Add evidence link"}
             </Button>
           </div>
         </div>

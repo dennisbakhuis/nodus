@@ -1,17 +1,32 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import { ProjectSubmitDialog } from "../../src/funnel/ProjectSubmitDialog";
+import type {
+  CheckpointView,
+  ProjectDetail,
+  ReadinessItem,
+} from "../../src/funnel/projectTypes";
 import { boardCheckpoint, makeDetail } from "./ProjectFixtures";
 
-function renderDialog(onSubmit = vi.fn().mockResolvedValue(undefined)) {
+function renderDialog(
+  onSubmit = vi.fn().mockResolvedValue(undefined),
+  detail: ProjectDetail = makeDetail(),
+  checkpoint: CheckpointView = boardCheckpoint,
+) {
   const onClose = vi.fn();
   render(
     <MemoryRouter>
       <ProjectSubmitDialog
         open
-        detail={makeDetail()}
-        checkpoint={boardCheckpoint}
+        detail={detail}
+        checkpoint={checkpoint}
         onSubmit={onSubmit}
         onClose={onClose}
       />
@@ -101,5 +116,73 @@ describe("ProjectSubmitDialog", () => {
       "An open attempt exists",
     );
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("marks each thing the decision rests on as present or missing", () => {
+    const item = (
+      key: string,
+      label: string,
+      present: boolean | null,
+    ): ReadinessItem => ({
+      kind: present === null ? "criterion" : "deliverable",
+      key,
+      label,
+      present,
+      reason: "form",
+      phase_key: "demo",
+      step_key: "build-demo",
+      field_key: null,
+    });
+    const items = [
+      item("report", "Demo report", true),
+      item("lbc", "Lean Business Case", false),
+      item("c1", "Business case agreed", null),
+    ];
+    renderDialog(undefined, makeDetail(), {
+      ...boardCheckpoint,
+      readiness: {
+        ready: false,
+        steps_open: 1,
+        item_count: 2,
+        missing_count: 1,
+        items,
+        missing: [items[1]!],
+      },
+    });
+    const list = screen.getByRole("list", {
+      name: "What the decision rests on",
+    });
+    expect(list).toHaveTextContent("Present: Demo report");
+    expect(list).toHaveTextContent("Missing: Lean Business Case");
+    expect(list).not.toHaveTextContent("Business case agreed");
+    expect(screen.queryByText(/deliverable missing/)).toBeNull();
+    expect(screen.getByText("1 step of Demonstration not done.")).toBeVisible();
+  });
+
+  it("lists the deliverable links already given and asks only for extra ones", () => {
+    const base = makeDetail();
+    renderDialog(
+      undefined,
+      makeDetail({
+        current_phase: {
+          ...base.current_phase,
+          steps: base.current_phase.steps.map((s) => ({
+            ...s,
+            deliverable_values: { report: "https://example.org/report" },
+          })),
+        },
+      }),
+    );
+    const given = screen.getByRole("list", { name: "Links already given" });
+    expect(given).toHaveTextContent("Demo report");
+    expect(
+      within(given).getByRole("link", { name: "https://example.org/report" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Add another link" }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: "Add evidence link" }),
+    ).toBeNull();
   });
 });

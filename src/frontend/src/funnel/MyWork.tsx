@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { LoadingState } from "../shared/LoadingState";
 import { StatusBanner } from "../shared/StatusBanner";
 import { AttemptRow } from "./AttemptRow";
+import type { AttemptView } from "./decisionTypes";
 import { Chip, type ChipTone } from "./Chip";
 import { FunnelView } from "./FunnelView";
 import { HowThisWorks } from "./HowThisWorks";
@@ -12,6 +13,7 @@ import { ReviewsList } from "./ReviewsList";
 import { nextStep } from "./projectNextStep";
 import {
   ACTION_KIND_LABELS,
+  type AttemptDecideExtras,
   type AttentionReason,
   type MyWork as MyWorkData,
   type ProjectListItem,
@@ -19,7 +21,7 @@ import {
 import styles from "./Landing.module.css";
 import { formatDate } from "./ProjectCommonSection";
 import { myDrafts } from "./funnelFilters";
-import { projectPath, proposalPath, proposePath } from "./paths";
+import { decidePath, projectPath, proposalPath, proposePath } from "./paths";
 
 type Props = {
   data: MyWorkData | null;
@@ -97,6 +99,54 @@ function ProjectCard({
       <span className={styles.next}>{next.text}</span>
       {next.clock && <span className={styles.muted}>{next.clock}</span>}
       {tag && <span className={styles.muted}>{tag}</span>}
+    </li>
+  );
+}
+
+/**
+ * A submission that waits for the caller's decision, linking to its decision
+ * page. Someone who records for deciders reads "Record" instead of "Decide".
+ */
+function DecisionRow({
+  attempt,
+}: {
+  attempt: AttemptView & AttemptDecideExtras;
+}) {
+  const behalf =
+    attempt.caller_role === "on_behalf" || attempt.caller_role === "admin";
+  const verb = behalf ? "Record" : "Decide";
+  const to = decidePath(attempt.project.identifier, attempt.checkpoint_key);
+  return (
+    <li className={styles.row}>
+      <span className={styles.rowMain}>
+        <span className={styles.id}>{attempt.project.identifier}</span>
+        <Link to={to} className={styles.link}>
+          {attempt.project.title}
+        </Link>
+      </span>
+      <Chip tone="info">Decision</Chip>
+      <span className={styles.rowDetail}>
+        <span>{attempt.checkpoint_label}</span>
+        <span>
+          Submitted {formatDate(attempt.submitted_at)}
+          {attempt.submitted_by_name ? ` by ${attempt.submitted_by_name}` : ""}
+        </span>
+        {attempt.target_date && (
+          <span>Target {formatDate(attempt.target_date)}</span>
+        )}
+        {behalf &&
+          attempt.decider_names &&
+          attempt.decider_names.length > 0 && (
+            <span>For {attempt.decider_names.join(", ")}</span>
+          )}
+      </span>
+      <Link
+        to={to}
+        className={styles.verb}
+        aria-label={`${verb}: ${attempt.project.identifier} ${attempt.project.title}`}
+      >
+        {verb}
+      </Link>
     </li>
   );
 }
@@ -208,12 +258,7 @@ export function MyWork({
           {waitingCount > 0 && (
             <Section title="Waiting for you" count={waitingCount}>
               {decisions.map((attempt) => (
-                <AttemptRow
-                  key={attempt.id}
-                  attempt={attempt}
-                  reason={{ label: "Decision", tone: "info" }}
-                  verb="Decide"
-                />
+                <DecisionRow key={attempt.id} attempt={attempt} />
               ))}
               <ReviewsList
                 items={reviews}

@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -30,11 +36,15 @@ vi.mock("../../src/api/decisions", () => ({
 import {
   IDLE_TEXT,
   NextStepCard,
+  ProjectRecord,
   nextStepFor,
 } from "../../src/funnel/NextStepCard";
 import type {
   CheckpointView,
+  CompletedRecord,
   ProjectDetail,
+  ReadinessItem,
+  WaitingFacts,
 } from "../../src/funnel/projectTypes";
 
 const base = makeDetail();
@@ -407,5 +417,327 @@ describe("NextStepCard", () => {
     expect(target.scrollIntoView).toHaveBeenCalled();
     expect(document.activeElement).toBe(target);
     target.remove();
+  });
+});
+
+describe("NextStepCard 0.10", () => {
+  const apply = vi.fn((p: Promise<unknown>) => p) as never;
+  const owner = authority({
+    key: "owner",
+    label: "Business owner",
+    kind: "role",
+    team: null,
+    members: [],
+    role_holders: [{ name: "Ada Owner", has_account: true }],
+  });
+
+  function renderCard(detail: ProjectDetail) {
+    return render(
+      <MemoryRouter initialEntries={["/projects/INN-0042"]}>
+        <NextStepCard detail={detail} apply={apply} />
+      </MemoryRouter>,
+    );
+  }
+
+  const missingItems: ReadinessItem[] = [
+    {
+      kind: "deliverable",
+      key: "lbc",
+      label: "Lean Business Case",
+      present: false,
+      reason: "form",
+      phase_key: "demo",
+      step_key: "build-demo",
+      field_key: null,
+    },
+    {
+      kind: "field",
+      key: "division",
+      label: "Division",
+      present: false,
+      reason: "form",
+      phase_key: "demo",
+      step_key: null,
+      field_key: "division",
+    },
+  ];
+
+  function waiting(overrides: Partial<WaitingFacts> = {}): WaitingFacts {
+    return {
+      attempt_id: "att1",
+      checkpoint_key: "board",
+      checkpoint_label: "Board decision",
+      rule: "authority_decides",
+      review_mode: null,
+      due_at: null,
+      paused: false,
+      working_days_left: null,
+      decider_names: ["Ada Owner"],
+      caller_role: "none",
+      can_record: false,
+      on_behalf_default: null,
+      ...overrides,
+    };
+  }
+
+  function waitingDetail(
+    facts: WaitingFacts,
+    checkpoint: Partial<CheckpointView> = {},
+    overrides: Partial<ProjectDetail> = {},
+  ): ProjectDetail {
+    const detail = withCheckpoint(openCheckpoint(checkpoint), overrides);
+    return { ...detail, next_step: { ...detail.next_step, waiting: facts } };
+  }
+
+  it("says ready only when nothing the decision rests on is missing", () => {
+    const ready = nextStepFor(
+      withCheckpoint({
+        ...boardCheckpoint,
+        can_submit: true,
+        deciders: [owner],
+        readiness: {
+          ready: true,
+          steps_open: 0,
+          item_count: 2,
+          missing_count: 0,
+          items: [],
+          missing: [],
+        },
+      }),
+      NOW,
+    );
+    expect(ready.text).toBe(
+      "Ready to submit Board decision to Business owner (Ada Owner).",
+    );
+    expect(ready.action?.secondary).toBeFalsy();
+  });
+
+  it("names the missing items with links and keeps Prepare as a secondary action", () => {
+    const scroll = vi.fn();
+    const target = document.createElement("div");
+    target.id = "step-build-demo";
+    target.scrollIntoView = scroll;
+    document.body.appendChild(target);
+    renderCard(
+      withCheckpoint({
+        ...boardCheckpoint,
+        can_submit: true,
+        deciders: [owner],
+        readiness: {
+          ready: false,
+          steps_open: 0,
+          item_count: 5,
+          missing_count: 2,
+          items: missingItems,
+          missing: missingItems,
+        },
+      }),
+    );
+    expect(
+      screen.getByText(
+        "2 of 5 things Business owner (Ada Owner) decides on are missing.",
+      ),
+    ).toBeVisible();
+    expect(screen.queryByText(/Ready to submit/)).toBeNull();
+    const link = screen.getByRole("link", { name: "Lean Business Case" });
+    expect(link).toHaveAttribute("href", "#step-build-demo");
+    expect(screen.getByRole("link", { name: "Division" })).toHaveAttribute(
+      "href",
+      "#field-division",
+    );
+    fireEvent.click(link);
+    expect(scroll).toHaveBeenCalled();
+    target.remove();
+    expect(
+      screen.getByRole("button", { name: "Prepare the submission" }),
+    ).toBeVisible();
+    const next = nextStepFor(
+      withCheckpoint({
+        ...boardCheckpoint,
+        can_submit: true,
+        readiness: {
+          ready: false,
+          steps_open: 0,
+          item_count: 5,
+          missing_count: 2,
+          items: missingItems,
+          missing: missingItems,
+        },
+      }),
+      NOW,
+    );
+    expect(next.action).toMatchObject({ kind: "submit", secondary: true });
+  });
+
+  it("keeps the steps wording while steps are open", () => {
+    expect(nextStepFor(base, NOW).text).toBe(
+      "Your team: finish 1 step, then record the result of Pilot review.",
+    );
+  });
+
+  it("sends a decider to the decision page", () => {
+    renderCard(
+      waitingDetail(waiting({ caller_role: "decider", can_record: true })),
+    );
+    expect(
+      screen.getByText("Board decision is waiting for your decision."),
+    ).toBeVisible();
+    expect(screen.getByRole("link", { name: "Decide now" })).toHaveAttribute(
+      "href",
+      "/projects/INN-0042/decide/board",
+    );
+  });
+
+  it("lets an admin record on behalf of the named deciders", () => {
+    renderCard(
+      waitingDetail(waiting({ caller_role: "admin", can_record: true }), {
+        decide_as: [{ authority_key: "board", mode: "admin_override" }],
+      }),
+    );
+    expect(
+      screen.getByText("Board decision is waiting for Ada Owner."),
+    ).toBeVisible();
+    expect(screen.queryByText(/your decision/)).toBeNull();
+    expect(
+      screen.getByRole("link", { name: "Record on their behalf" }),
+    ).toHaveAttribute("href", "/projects/INN-0042/decide/board");
+  });
+
+  it("tells everyone else only the wait, with the days left", () => {
+    renderCard(
+      waitingDetail(waiting({ working_days_left: 3 }), { can_decide: false }),
+    );
+    expect(
+      screen.getByText("Waiting for Ada Owner to decide on Board decision."),
+    ).toBeVisible();
+    expect(screen.getByText("3 working days left.")).toBeVisible();
+    expect(screen.queryByText(/your decision/)).toBeNull();
+    expect(screen.queryByRole("link", { name: "Decide now" })).toBeNull();
+  });
+
+  it("merges the submission into the card with withdraw and copy", () => {
+    renderCard(
+      waitingDetail(waiting(), { can_decide: false, can_withdraw: true }),
+    );
+    const card = screen.getByRole("region", { name: "Next step" });
+    expect(card).toHaveAttribute("id", "checkpoint-state-board");
+    expect(card).toHaveTextContent("Submitted 1 Dec 2026 by Sam Submitter");
+    expect(
+      within(card).getByRole("button", { name: "Withdraw" }),
+    ).toBeVisible();
+    expect(
+      within(card).getByRole("button", { name: /Copy as e-mail/ }),
+    ).toBeVisible();
+  });
+
+  it("lists what the team can do meanwhile", () => {
+    const detail = waitingDetail(waiting(), { can_decide: false });
+    renderCard({
+      ...detail,
+      next_step: {
+        ...detail.next_step,
+        meanwhile: [
+          {
+            kind: "step",
+            key: "build-demo",
+            label: "Build the demo",
+            action: "step",
+          },
+          {
+            kind: "checkpoint",
+            key: "risk",
+            label: "Risk check",
+            action: "assess",
+          },
+        ],
+      },
+    });
+    expect(screen.getByRole("heading", { name: "Meanwhile" })).toBeVisible();
+    expect(
+      screen.getByRole("link", { name: "Build the demo" }),
+    ).toHaveAttribute("href", "#step-build-demo");
+    expect(screen.getByRole("link", { name: "Risk check" })).toHaveAttribute(
+      "href",
+      "/projects/INN-0042/assess/risk",
+    );
+  });
+});
+
+describe("ProjectRecord", () => {
+  it("shows the end state, the decisions and the documents by phase", () => {
+    const record: CompletedRecord = {
+      status: "completed",
+      end_state_key: "service",
+      end_state_label: "In service",
+      decisions: [
+        {
+          id: "d1",
+          kind: "checkpoint",
+          checkpoint_key: "idea-gate",
+          checkpoint_label: "Idea gate",
+          outcome_key: "go",
+          outcome_label: "Go",
+          effect: "advance",
+          decision_date: "2026-10-10",
+          decided_by_name: "Olga Owner",
+          authority_label: "Decision board",
+          on_behalf: null,
+          admin_override: false,
+          phase_before_label: "Idea",
+          phase_after_label: "Demonstration",
+        },
+      ],
+      deliverables: [
+        {
+          phase_key: "idea",
+          phase_label: "Idea",
+          step_key: "s1",
+          step_label: "Write it",
+          key: "lbc",
+          label: "Lean Business Case",
+          kind: "link",
+          value: "https://example.org/lbc",
+        },
+        {
+          phase_key: "demo",
+          phase_label: "Demonstration",
+          step_key: "s2",
+          step_label: "Build",
+          key: "report",
+          label: "Demo report",
+          kind: "text",
+          value: "In the drive",
+        },
+      ],
+    };
+    render(
+      <MemoryRouter>
+        <ProjectRecord
+          detail={makeDetail({
+            status: "completed",
+            end_state_label: "In service",
+            record,
+          })}
+        />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByText("Next step")).toBeNull();
+    expect(
+      screen.getByText("This project is completed: In service."),
+    ).toBeVisible();
+    const decisions = screen.getByRole("list", { name: "Decisions" });
+    expect(decisions).toHaveTextContent(
+      "10 Oct 2026 Idea gate: Go (Decision board)",
+    );
+    expect(
+      within(screen.getByRole("list", { name: "Idea" })).getByRole("link", {
+        name: "Lean Business Case",
+      }),
+    ).toHaveAttribute("href", "https://example.org/lbc");
+    expect(
+      within(screen.getByRole("list", { name: "Demonstration" })).getByText(
+        "Demo report: In the drive",
+      ),
+    ).toBeVisible();
   });
 });

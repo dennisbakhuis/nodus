@@ -81,7 +81,9 @@
 .side {
   grid-column: 1;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  gap: var(--space-2);
 }
 
 .side:not(:empty) {
@@ -174,6 +176,120 @@
   border: 1px solid var(--neutral-rule-control);
   border-radius: var(--radius-md);
   background: var(--neutral-page);
+}
+
+.secondaryLink {
+  display: inline-flex;
+  align-items: center;
+  height: var(--control-md);
+  padding: 0 var(--space-4);
+  border: 1px solid var(--neutral-rule-control);
+  border-radius: var(--radius-md);
+  background: var(--neutral-page);
+  color: var(--neutral-ink);
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-medium);
+  text-decoration: none;
+}
+
+.secondaryLink:hover {
+  background: var(--neutral-hover);
+  text-decoration: none;
+}
+
+.secondaryLink:focus-visible {
+  outline: 2px solid var(--brand-link);
+  outline-offset: 2px;
+}
+
+.missing {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--neutral-ink-muted);
+}
+
+.missingList {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+}
+
+.missingList a,
+.lines a {
+  color: var(--brand-link);
+}
+
+.review {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  font-size: var(--font-size-sm);
+}
+
+.result {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--neutral-ink-muted);
+}
+
+.lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: var(--font-size-sm);
+}
+
+.meanwhile,
+.recordPart {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.meanwhileTitle {
+  margin: 0;
+  font-size: var(--type-label);
+  font-weight: var(--font-weight-medium);
+  color: var(--neutral-ink-muted);
+}
+
+.phaseTitle {
+  margin: var(--space-2) 0 var(--space-1);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+.other {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  font-size: var(--font-size-sm);
+  color: var(--neutral-ink-muted);
+}
+
+.summary {
+  margin: 0;
+  max-width: 46em;
+  font-size: var(--font-size-body);
+}
+
+.date {
+  color: var(--neutral-ink-muted);
+}
+
+.record {
+  row-gap: var(--space-3);
 }
 
 @media (max-width: 700px) {

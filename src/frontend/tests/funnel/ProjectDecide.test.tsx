@@ -47,7 +47,6 @@ vi.mock("../../src/topic-detail/TopicDetailModal", () => ({
   TopicDetailModal: () => null,
 }));
 
-import { ApiError } from "../../src/api/client";
 import { ProjectDecideDialog } from "../../src/funnel/ProjectDecideDialog";
 import ProjectPage from "../../src/funnel/ProjectPage";
 import type { CheckpointView } from "../../src/funnel/projectTypes";
@@ -269,28 +268,16 @@ describe("Project page decisions", () => {
     );
   });
 
-  it("names who decided on a 409 and reloads the project", async () => {
+  it("links the decide action to the decision page", async () => {
     funnel.getProject.mockResolvedValue(
       detailWith(openCheckpoint({ can_submit: false })),
     );
-    funnel.recordCheckpointDecision.mockRejectedValue(
-      new ApiError(409, "conflict", {
-        detail: "Already decided by Nora Board on 3 Dec 2026",
-      }),
-    );
     renderPage();
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Record decision" }),
+    expect(await screen.findByRole("link", { name: "Decide" })).toHaveAttribute(
+      "href",
+      "/projects/INN-0042/decide/board",
     );
-    const dialog = await screen.findByRole("dialog");
-    fireEvent.click(within(dialog).getByLabelText(/Go/));
-    fireEvent.click(
-      within(dialog).getByRole("button", { name: "Record decision" }),
-    );
-    await waitFor(() => expect(funnel.getProject).toHaveBeenCalledTimes(2));
-    expect(
-      await screen.findByText("Already decided by Nora Board on 3 Dec 2026"),
-    ).toBeVisible();
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("keeps admin override as a decision taken elsewhere without an open submission", async () => {

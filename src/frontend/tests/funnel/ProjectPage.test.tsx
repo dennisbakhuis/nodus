@@ -84,11 +84,7 @@ describe("ProjectPage", () => {
     const phases = screen.getByRole("list", { name: "Phases" });
     expect(within(phases).getAllByRole("listitem")).toHaveLength(3);
     expect(within(phases).getByText("Done 10 Oct 2026")).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        "Phase 2 of 3, 0 of 1 step done, next: Pilot review (your team)",
-      ),
-    ).toBeInTheDocument();
+    expect(screen.queryByText(/0 of 1 step done/)).not.toBeInTheDocument();
     expect(screen.getByText("Build the demo")).toBeInTheDocument();
     expect(screen.getByText("Sign the data agreement")).toBeInTheDocument();
     expect(screen.getByText("Overdue")).toBeInTheDocument();
@@ -143,11 +139,10 @@ describe("ProjectPage", () => {
     ).not.toBeInTheDocument();
     expect(screen.queryByText("Record result")).not.toBeInTheDocument();
     expect(screen.queryByText("Add action")).not.toBeInTheDocument();
-    expect(screen.queryByText("Save fields")).not.toBeInTheDocument();
     expect(screen.queryByText("Unlink")).not.toBeInTheDocument();
-    expect(
-      screen.getByRole("checkbox", { name: /Build the demo/ }),
-    ).toBeDisabled();
+    expect(screen.getByText("Build the demo")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Budget")).not.toBeInTheDocument();
+    expect(screen.queryByText("Mark done anyway")).not.toBeInTheDocument();
   });
 
   it("ticks a step and uses the returned detail", async () => {
@@ -156,7 +151,7 @@ describe("ProjectPage", () => {
     );
     renderPage();
     fireEvent.click(
-      await screen.findByRole("checkbox", { name: /Build the demo/ }),
+      await screen.findByRole("button", { name: "Mark done anyway" }),
     );
     await waitFor(() =>
       expect(funnel.updateProjectStep).toHaveBeenCalledWith(
@@ -170,12 +165,12 @@ describe("ProjectPage", () => {
     ).toBeInTheDocument();
   });
 
-  it("saves a field through patchProject", async () => {
+  it("saves a field through patchProject when it loses focus", async () => {
     funnel.patchProject.mockResolvedValue(makeDetail());
     renderPage();
     const input = await screen.findByLabelText("Budget");
     fireEvent.change(input, { target: { value: "12" } });
-    fireEvent.click(screen.getByText("Save fields"));
+    fireEvent.blur(input);
     await waitFor(() =>
       expect(funnel.patchProject).toHaveBeenCalledWith("INN-0042", {
         field_values: { budget: 12 },
@@ -186,13 +181,11 @@ describe("ProjectPage", () => {
   it("saves a deliverable slot", async () => {
     funnel.updateProjectStep.mockResolvedValue(makeDetail());
     renderPage();
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Add Demo report" }),
-    );
-    fireEvent.change(await screen.findByLabelText(/Demo report/), {
+    const input = await screen.findByLabelText("Demo report");
+    fireEvent.change(input, {
       target: { value: "https://example.org/report" },
     });
-    fireEvent.click(screen.getByText("Save Demo report"));
+    fireEvent.blur(input);
     await waitFor(() =>
       expect(funnel.updateProjectStep).toHaveBeenCalledWith(
         "INN-0042",
@@ -426,13 +419,13 @@ describe("ProjectPage", () => {
     );
   });
 
-  it("names the request section in plain words", async () => {
+  it("names the request section in plain words and prints no empty request", async () => {
     funnel.getProject.mockResolvedValue(makeDetail({ ask: "" }));
     renderPage();
     expect(
       await screen.findByRole("heading", { name: "What we need" }),
     ).toBeInTheDocument();
-    expect(screen.getByText("No open request.")).toBeInTheDocument();
+    expect(screen.queryByText("No open request.")).not.toBeInTheDocument();
   });
 
   it("opens the whole process with the project's phase", async () => {
@@ -462,5 +455,113 @@ describe("ProjectPage", () => {
     expect(
       screen.getByRole("table", { name: "Who decides in each phase" }),
     ).toBeInTheDocument();
+  });
+
+  it("offers the explain switch near the top and keeps the scroll targets", async () => {
+    renderPage();
+    await screen.findByRole("heading", { name: "Grid digital twin" });
+    expect(
+      screen.getByRole("switch", { name: "Explain this page" }),
+    ).not.toBeChecked();
+    expect(document.getElementById("project-phase")).not.toBeNull();
+    expect(document.getElementById("checkpoint-pilot-review")).not.toBeNull();
+  });
+
+  it("puts the state of an open submission on the card under the banner id", async () => {
+    const base = makeDetail();
+    const open = {
+      ...boardCheckpoint,
+      state: "open" as const,
+      can_withdraw: true,
+      open_attempt: {
+        id: "att1",
+        status: "open" as const,
+        checkpoint_key: "board",
+        checkpoint_label: "Board decision",
+        attempt_no: 1,
+        ask: "Decide",
+        recommendation: null,
+        evidence: [],
+        target_date: null,
+        submitted_at: "2026-12-01T09:00:00Z",
+        submitted_by_name: "Sam Submitter",
+        snapshot: null,
+        authorities: [],
+        outcomes: [],
+        session_id: null,
+        paired_with: [],
+        withdrawal: null,
+        decision: null,
+        can_decide: false,
+        decide_as: [],
+        excluded_reason: null,
+        can_withdraw: true,
+        project: null,
+      },
+    };
+    funnel.getProject.mockResolvedValue({
+      ...base,
+      current_phase: { ...base.current_phase, checkpoints: [open] },
+      next_checkpoint: open,
+    });
+    renderPage();
+    const card = await screen.findByRole("region", { name: "Next step" });
+    expect(card).toHaveAttribute("id", "checkpoint-state-board");
+    expect(
+      within(card).getByRole("button", { name: "Withdraw" }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole("status", { name: "Board decision state" }),
+    ).toBeNull();
+  });
+
+  it("shows the record of a completed project in place of the next step", async () => {
+    funnel.getProject.mockResolvedValue(
+      makeDetail({
+        status: "completed",
+        end_state_label: "In service",
+        record: {
+          status: "completed",
+          end_state_key: "service",
+          end_state_label: "In service",
+          decisions: [],
+          deliverables: [],
+        },
+      }),
+    );
+    renderPage();
+    expect(
+      await screen.findByText("This project is completed: In service."),
+    ).toBeVisible();
+    expect(screen.queryByRole("region", { name: "Next step" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "What we need" })).toBeNull();
+    expect(screen.queryByText("Confirm it is up to date")).toBeNull();
+  });
+
+  it("names the access right Project lead in the header", async () => {
+    renderPage();
+    const header = await screen.findByRole("region", {
+      name: "Project header",
+    });
+    expect(within(header).getByText("Project lead")).toBeInTheDocument();
+    expect(within(header).queryByText("Owner")).toBeNull();
+    expect(within(header).getByText("Business owner")).toBeInTheDocument();
+  });
+
+  it("hides empty sections and add actions from a reader", async () => {
+    funnel.getProject.mockResolvedValue(
+      makeDetail({
+        permissions: readerPermissions,
+        summary: "",
+        ask: "",
+        decisions: [],
+      }),
+    );
+    renderPage();
+    await screen.findByRole("heading", { name: "Grid digital twin" });
+    expect(screen.queryByRole("heading", { name: "What we need" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Decisions" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+    expect(screen.queryByText("Add details")).toBeNull();
   });
 });
