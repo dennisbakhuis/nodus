@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FunnelPage } from "../../src/funnel/FunnelPage";
@@ -289,6 +295,31 @@ describe("FunnelPage", () => {
     });
     renderPage();
     await waitFor(() => expect(setAddTarget).toHaveBeenLastCalledWith(null));
+  });
+
+  it("offers readers the form when no process is published, which then says so", async () => {
+    isWriter = false;
+    getIntake.mockResolvedValue({ methods: [] });
+    renderPage();
+    await screen.findByRole("heading", { name: "All projects" });
+    await waitFor(() => expect(getIntake).toHaveBeenCalled());
+    expect(setAddTarget).toHaveBeenLastCalledWith(
+      expect.objectContaining({ label: "Propose a project" }),
+    );
+  });
+
+  it("says the processes could not be loaded rather than that none is published", async () => {
+    listMethods.mockRejectedValue(new Error("offline"));
+    renderPage();
+    await screen.findByRole("heading", { name: "All projects" });
+    const target = setAddTarget.mock.calls.at(-1)![0] as {
+      onClick: () => void;
+    };
+    act(() => target.onClick());
+    expect(
+      await screen.findByText("The processes could not be loaded"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("No process is published yet")).toBeNull();
   });
 
   it("keeps Add a project for writers whatever the intake", async () => {

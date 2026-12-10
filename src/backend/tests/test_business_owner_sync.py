@@ -89,21 +89,72 @@ def test_clearing_the_header_clears_the_rows(dw: DW) -> None:
     assert dw.refresh().business_owner_name is None
 
 
+def _delete_row(dw: DW, row: ProjectRoleAssignment) -> None:
+    path = f"/projects/{dw.project.identifier}/roles/{row.id}"
+    assert dw.call("owner", "DELETE", path).status_code == 200
+
+
 def test_adding_and_removing_roles_updates_the_header(dw: DW) -> None:
     outsider = dw.users["outsider"]
+    outsider_name = f"{outsider.first_name} {outsider.last_name}".strip()
     assert _add(dw, "owner", user_id=str(outsider.id)).status_code == 200
-    assert dw.refresh().business_owner_name == f"{outsider.first_name} {outsider.last_name}".strip()
-    assert dw.project.business_owner_person_id is None
-    first_name = dw.project.business_owner_name
+    assert dw.refresh().business_owner_name == "Bea Owner"
+    assert dw.project.business_owner_person_id == dw.person.id
     assert _add(dw, "admin", name="Second Holder").status_code == 200
-    assert dw.refresh().business_owner_name == first_name
-    first, second = sorted(_rows(dw), key=lambda r: r.created_at)
-    path = f"/projects/{dw.project.identifier}/roles/{first.id}"
-    assert dw.call("owner", "DELETE", path).status_code == 200
+    assert dw.refresh().business_owner_name == "Bea Owner"
+    bea, first, second = sorted(_rows(dw), key=lambda r: r.created_at)
+    assert [r.name for r in (bea, first, second)] == ["Bea Owner", outsider_name, "Second Holder"]
+    _delete_row(dw, bea)
+    assert dw.refresh().business_owner_name == outsider_name
+    assert dw.project.business_owner_person_id is None
+    _delete_row(dw, first)
     assert dw.refresh().business_owner_name == "Second Holder"
-    path = f"/projects/{dw.project.identifier}/roles/{second.id}"
-    assert dw.call("owner", "DELETE", path).status_code == 200
+    _delete_row(dw, second)
     assert dw.refresh().business_owner_name is None
+
+
+def test_a_new_project_holds_its_business_owner_role(dw: DW) -> None:
+    rows = _rows(dw)
+    assert [(r.person_id, r.name) for r in rows] == [(dw.person.id, "Bea Owner")]
+    response = dw.call(
+        "admin", "POST", f"/projects/{dw.project.identifier}/pair", {"track_key": "beta"}
+    )
+    assert response.status_code in (200, 201), response.text
+    partner = svc.get_project(dw.session, response.json()["identifier"])
+    partner_rows = dw.session.exec(
+        select(ProjectRoleAssignment).where(ProjectRoleAssignment.project_id == partner.id)
+    ).all()
+    assert [(r.role_key, r.person_id) for r in partner_rows] == [(ROLE, dw.person.id)]
+
+
+def test_a_project_without_a_business_owner_gets_no_role_row(dw: DW) -> None:
+    bare = svc.create_project(
+        dw.session, dw.users["owner"], svc.ProjectInput(title="Bare", method_key="deck")
+    )
+    assert (
+        dw.session.exec(
+            select(ProjectRoleAssignment).where(ProjectRoleAssignment.project_id == bare.id)
+        ).all()
+        == []
+    )
+
+
+def test_adding_a_holder_keeps_the_header_owner_of_an_older_project(dw: DW) -> None:
+    for row in _rows(dw):
+        dw.session.delete(row)
+    dw.session.commit()
+    assert dw.refresh().business_owner_name == "Bea Owner"
+    assert _add(dw, "admin", name="Second Holder").status_code == 200
+    assert dw.refresh().business_owner_name == "Bea Owner"
+    assert dw.project.business_owner_person_id == dw.person.id
+    rows = sorted(_rows(dw), key=lambda r: r.created_at)
+    assert [(r.person_id, r.name) for r in rows] == [
+        (dw.person.id, "Bea Owner"),
+        (None, "Second Holder"),
+    ]
+    dw.to_phase("owned")
+    assert dw.submit("owner-gate").status_code == 201
+    assert dw.decide("bo_user", key="owner-gate").status_code == 201
 
 
 def test_other_roles_do_not_touch_the_header(dw: DW) -> None:
@@ -131,9 +182,10 @@ def test_free_text_owner_is_recorded_on_behalf(dw: DW) -> None:
 
 def test_method_without_the_role_is_unchanged(dw: DW, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(svc, "BUSINESS_OWNER_ROLE_KEYS", frozenset({"not-in-method"}))
+    before = [r.id for r in _rows(dw)]
     other = _linked_person(dw, "outsider")
     assert _patch(dw, "owner", {"business_owner_person_id": str(other.id)}).status_code == 200
-    assert _rows(dw) == []
+    assert [r.id for r in _rows(dw)] == before
     assert dw.refresh().business_owner_person_id == other.id
 
 
@@ -152,6 +204,24 @@ def test_view_says_whether_the_business_owner_can_decide(dw: DW) -> None:
     assert dw.detail("owner")["business_owner_decision"] == {"has_account": False}
     assert _patch(dw, "owner", {"business_owner_person_id": None}).status_code == 200
     assert dw.detail("owner")["business_owner_decision"] is None
+
+
+def test_a_holder_assigned_by_account_counts_as_having_one(dw: DW) -> None:
+    free_text = {"business_owner_person_id": None, "business_owner_name": "Ext Partner"}
+    assert _patch(dw, "owner", free_text).status_code == 200
+    assert dw.detail("owner")["business_owner_decision"] == {"has_account": False}
+    for row in _rows(dw):
+        dw.session.delete(row)
+    dw.session.commit()
+    assert _add(dw, "admin", user_id=str(dw.users["outsider"].id)).status_code == 200
+    assert dw.refresh().business_owner_name == "Ext Partner"
+    assert dw.detail("owner")["business_owner_decision"] == {"has_account": True}
+    for row in _rows(dw):
+        if row.name == "Ext Partner":
+            _delete_row(dw, row)
+    assert dw.refresh().business_owner_person_id is None
+    assert dw.project.business_owner_name != "Ext Partner"
+    assert dw.detail("owner")["business_owner_decision"] == {"has_account": True}
 
 
 def test_checkpoint_view_flags_deciders_before_submission(dw: DW) -> None:

@@ -16,9 +16,10 @@ import {
  *
  * Returns
  * -------
- * "Start a project", "Propose a project", or null when the caller may start
- * a project in no published method. While the methods are unknown, or when
- * they cannot be loaded, "Propose a project".
+ * "Start a project", "Propose a project", or null when methods are
+ * published but the caller may start a project in none of them. While the
+ * methods are unknown, when they cannot be loaded, or when none is
+ * published, "Propose a project".
  */
 export function useStartLabel(enabled = true): StartLabel | null {
   const [methods, setMethods] = useState<IntakeMethod[] | null>(null);

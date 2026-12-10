@@ -19,6 +19,7 @@ type Props = {
   methods: MethodOption[];
   defaultMethod?: string;
   loading?: boolean;
+  loadFailed?: boolean;
   onCreated: (identifier: string) => void;
 };
 
@@ -39,7 +40,7 @@ function CreateForm({
   defaultMethod,
   onClose,
   onCreated,
-}: Omit<Props, "open" | "loading">) {
+}: Omit<Props, "open" | "loading" | "loadFailed">) {
   const [methodKey, setMethodKey] = useState(
     methods.length === 1 ? methods[0]?.key : (defaultMethod ?? ""),
   );
@@ -257,12 +258,19 @@ function CreateForm({
   );
 }
 
-function DialogBody({ loading, ...rest }: Omit<Props, "open">) {
+function DialogBody({ loading, loadFailed, ...rest }: Omit<Props, "open">) {
   if (loading) return <LoadingState block />;
   if (rest.methods.length === 0) {
     return (
       <>
-        <NoProcessNotice />
+        {loadFailed ? (
+          <StatusBanner
+            variant="error"
+            message="The processes could not be loaded"
+          />
+        ) : (
+          <NoProcessNotice />
+        )}
         <div className="nd-dialog__actions">
           <Button type="button" variant="secondary" onClick={rest.onClose}>
             Close

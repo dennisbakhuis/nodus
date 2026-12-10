@@ -637,6 +637,8 @@ def _insert_project(
     )
     session.add(project)
     session.flush()
+    _replace_owner_roles(session, project, definition)
+    session.flush()
     return project
 
 
@@ -988,6 +990,7 @@ def transfer_owner(session: Session, project: Project, actor: User, user_id: uui
 
 
 def _owner_role_keys(definition: MethodDefinition) -> frozenset[str]:
+    """Return the business-owner role keys the method defines; empty when it has none."""
     return frozenset(r.key for r in definition.roles) & BUSINESS_OWNER_ROLE_KEYS
 
 
@@ -1019,6 +1022,34 @@ def _replace_owner_roles(session: Session, project: Project, definition: MethodD
                     name=project.business_owner_name,
                 )
             )
+
+
+def _seed_owner_role(session: Session, project: Project, role_key: str) -> None:
+    """Record the header business owner as holder of ``role_key`` when it has no rows yet.
+
+    Projects created before the header and the role rows were kept in step
+    have a header owner without a row; seeding it first keeps that owner as
+    the earliest holder when another holder is added.
+    """
+    if role_key not in BUSINESS_OWNER_ROLE_KEYS or not project.business_owner_name:
+        return
+    existing = session.exec(
+        select(ProjectRoleAssignment.id)
+        .where(ProjectRoleAssignment.project_id == project.id)
+        .where(ProjectRoleAssignment.role_key == role_key)
+    ).first()
+    if existing is not None:
+        return
+    session.add(
+        ProjectRoleAssignment(
+            project_id=project.id,
+            role_key=role_key,
+            person_id=project.business_owner_person_id,
+            name=project.business_owner_name,
+            created_at=aware(project.created_at),
+        )
+    )
+    session.flush()
 
 
 def _sync_owner_header(session: Session, project: Project, role_key: str) -> None:
@@ -1072,6 +1103,7 @@ def add_role(
         resolved = resolved or display_name(account)
     if not resolved:
         raise ProjectInputError("Name a person, an account or a name")
+    _seed_owner_role(session, project, role_key)
     row = ProjectRoleAssignment(
         project_id=project.id,
         role_key=role_key,

@@ -155,9 +155,21 @@ def _bindings(session: Session, method_id: uuid.UUID) -> dict[str, uuid.UUID]:
     return {row.authority_key: row.team_id for row in rows}
 
 
-def _role_holders(
+def role_holders(
     session: Session, project: Project, role_key: str | None
 ) -> list[tuple[str, uuid.UUID | None]]:
+    """Return the holders of ``role_key`` on the project, earliest assigned first.
+
+    A holder named by account or by a person linked to an account carries that
+    account's id while it is an active internal account, otherwise None. A
+    business-owner role without rows falls back to the header business owner.
+
+    Returns
+    -------
+    list of tuple
+        ``(name, user_id)`` per holder; ``user_id`` is None when the holder
+        cannot decide in person.
+    """
     if role_key is None:
         return []
     rows = session.exec(
@@ -220,7 +232,7 @@ def authority_infos(
                 if not info.member_ids:
                     info.note = f"Team '{team.name}' has no members: only an admin can decide"
         else:
-            info.holders = _role_holders(session, project, info.role_key)
+            info.holders = role_holders(session, project, info.role_key)
             if not info.holders:
                 info.note = (
                     f"Nobody holds the role for '{info.label}' on this project: "

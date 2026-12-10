@@ -280,11 +280,12 @@ export type StartLabel = "Start a project" | "Propose a project";
  * Returns
  * -------
  * "Start a project" when every method the caller may start has direct
- * intake, "Propose a project" otherwise or while unknown, and null when the
- * caller may start a project in no method.
+ * intake, "Propose a project" otherwise, while unknown or when no method is
+ * published (the form then says so), and null when methods are published
+ * but the caller may start a project in none of them.
  */
 export function startLabel(methods: IntakeMethod[] | null): StartLabel | null {
-  if (methods === null) return "Propose a project";
+  if (methods === null || methods.length === 0) return "Propose a project";
   const startable = methods.filter((m) => m.can_start);
   if (startable.length === 0) return null;
   return startable.every((m) => m.mode === "direct")

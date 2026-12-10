@@ -279,7 +279,38 @@ describe("ProposePage", () => {
         expect.objectContaining({ title: "Renamed" }),
       ),
     );
+    expect(patchProposal.mock.calls[0]![1]).not.toHaveProperty("method_key");
     expect(await screen.findByText("Draft saved")).toBeInTheDocument();
+  });
+
+  it("never moves a draft whose process is no longer published", async () => {
+    getProposal.mockResolvedValue(
+      draft({ method_key: "gone", method_name: "Old funnel" }),
+    );
+    renderAt("/projects/proposals/pr1");
+    expect(
+      await screen.findByText(
+        "Old funnel is no longer published. Choose another process to continue.",
+      ),
+    ).toBeInTheDocument();
+    const other = screen.getByRole("radio", { name: /Five-phase funnel/ });
+    expect(other).not.toBeChecked();
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    expect(
+      await screen.findByText(
+        "This process is no longer published; choose another",
+      ),
+    ).toBeInTheDocument();
+    expect(patchProposal).not.toHaveBeenCalled();
+
+    fireEvent.click(other);
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    await waitFor(() =>
+      expect(patchProposal).toHaveBeenCalledWith(
+        "pr1",
+        expect.objectContaining({ method_key: "five-phase" }),
+      ),
+    );
   });
 });
 
@@ -425,6 +456,16 @@ async function fillAbout() {
   });
 }
 
+async function answerAll(result = triage({ kind: "proceed" })) {
+  triageProposal.mockResolvedValue(result);
+  fireEvent.click(
+    await screen.findByLabelText(
+      "Is the approach new to the organisation? Yes",
+    ),
+  );
+  fireEvent.click(screen.getByLabelText("Is the outcome uncertain? No"));
+}
+
 describe("ProposePage with direct intake", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -465,6 +506,7 @@ describe("ProposePage with direct intake", () => {
     );
     renderAt("/projects/propose");
     await fillAbout();
+    await answerAll();
     fireEvent.click(screen.getByRole("button", { name: "Start project" }));
     await waitFor(() =>
       expect(screen.getByTestId("where")).toHaveTextContent(
@@ -485,6 +527,7 @@ describe("ProposePage with direct intake", () => {
     );
     renderAt("/projects/propose");
     await fillAbout();
+    await answerAll();
     fireEvent.click(screen.getByRole("button", { name: "Start project" }));
     expect(await screen.findByText("Projects started")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "INN-0009" })).toHaveAttribute(
@@ -525,6 +568,7 @@ describe("ProposePage with direct intake", () => {
     );
     renderAt("/projects/propose");
     await fillAbout();
+    await answerAll();
     fireEvent.click(screen.getByRole("button", { name: "Start project" }));
     expect(
       await screen.findByText(/does not start a project. Use PMP./),
@@ -533,6 +577,59 @@ describe("ProposePage with direct intake", () => {
     await waitFor(() => expect(submitProposal).toHaveBeenCalledTimes(2));
     expect(createProposal).toHaveBeenCalledTimes(1);
     expect(patchProposal).toHaveBeenCalledWith("new1", expect.anything());
+  });
+
+  it("keeps Start disabled until every intake question is answered", async () => {
+    renderAt("/projects/propose");
+    await fillAbout();
+    const start = screen.getByRole("button", { name: "Start project" });
+    expect(start).toBeDisabled();
+    expect(
+      screen.getByText(
+        /Answer all intake questions to start the project \(2 still open\)/,
+      ),
+    ).toBeVisible();
+    expect(screen.getByRole("button", { name: "Save draft" })).toBeEnabled();
+    await answerAndWait(triage({ kind: "proceed" }));
+    expect(
+      await screen.findByText(/Answer the last intake question/),
+    ).toBeVisible();
+    expect(start).toBeDisabled();
+    fireEvent.click(screen.getByLabelText("Is the outcome uncertain? No"));
+    await waitFor(() => expect(start).toBeEnabled());
+    expect(screen.queryByText(/Answer the last intake question/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    await waitFor(() => expect(createProposal).toHaveBeenCalled());
+  });
+
+  it("shows the waiting status when the result hands over to a validated process", async () => {
+    submitProposal.mockResolvedValue(
+      proposal({
+        status: "submitted",
+        direct: false,
+        computed_result: triage({
+          kind: "method",
+          method_key: "loop",
+          method_name: "Loop process",
+        }),
+      }),
+    );
+    renderAt("/projects/propose");
+    await fillAbout();
+    await answerAll(
+      triage({
+        kind: "method",
+        method_key: "loop",
+        method_name: "Loop process",
+      }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Start project" }));
+    expect(await screen.findByText("Proposal submitted")).toBeInTheDocument();
+    expect(
+      screen.getByText(/Your answers point to Loop process/),
+    ).toBeVisible();
+    expect(screen.getByRole("link", { name: "My proposals" })).toBeVisible();
+    expect(screen.getByTestId("where")).toHaveTextContent("/projects/propose");
   });
 
   it("does not offer methods the caller may not start in", async () => {

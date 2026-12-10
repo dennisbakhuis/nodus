@@ -223,8 +223,7 @@ function ProposeForm({
   const deleteWithConfirm = useDeleteProposal();
   const editingSubmitted = proposal?.status === "submitted";
   const [methodKey, setMethodKey] = useState(() => {
-    const own = proposal?.method_key;
-    if (own && methods.some((m) => m.key === own)) return own;
+    if (proposal) return proposal.method_key;
     return methods.length === 1 ? methods[0]!.key : "";
   });
   const [answers, setAnswers] = useState<IntakeAnswers>(
@@ -265,11 +264,16 @@ function ProposeForm({
   const triageSeq = useRef(0);
 
   const method = methods.find((m) => m.key === methodKey) ?? null;
+  const ownMethodGone = proposal !== null && method === null;
   const direct = !editingSubmitted && method?.mode === "direct";
   const blockedByStop = direct && result?.kind === "stop";
   const mayStart = method?.can_start ?? true;
   const questions = method?.intake?.questions ?? [];
-  const showPicker = methods.length > 1;
+  const unanswered = direct
+    ? questions.filter((q) => typeof answers[q.key] !== "boolean").length
+    : 0;
+  const showPicker =
+    methods.length > 1 || (ownMethodGone && methods.length > 0);
   const tech: TechnologyRef | null = proposal?.technology
     ? { id: proposal.technology.technology_id, name: proposal.technology.name }
     : technology;
@@ -345,7 +349,9 @@ function ProposeForm({
       suggested_track_key: trackKey || null,
       intake_answers: answers,
     };
-    if (methodKey) body.method_key = methodKey;
+    if (methodKey && methodKey !== proposal?.method_key) {
+      body.method_key = methodKey;
+    }
     if (tech) {
       body.technology_id = tech.id;
       body.relevance = relevance.trim();
@@ -365,6 +371,8 @@ function ProposeForm({
   function check(complete: boolean): boolean {
     const next: Errors = {};
     if (!methodKey) next.method = "Choose a process";
+    else if (!method)
+      next.method = "This process is no longer published; choose another";
     if (!title.trim()) next.title = "Title is required";
     if (complete) {
       if (!summary.trim()) next.summary = "Summary is required";
@@ -401,7 +409,7 @@ function ProposeForm({
   }
 
   async function submit() {
-    if (!check(true) || blockedByStop) return;
+    if (!check(true) || blockedByStop || unanswered > 0) return;
     setBusy(true);
     setError(null);
     try {
@@ -455,9 +463,20 @@ function ProposeForm({
   }
 
   if (submitted) {
+    const handedOver =
+      direct && submitted.computed_result?.kind === "method"
+        ? (submitted.computed_result.method_name ??
+          submitted.computed_result.method_key)
+        : null;
     return (
       <div className={styles.card}>
         <StatusBanner variant="success" message="Proposal submitted" />
+        {handedOver && (
+          <p>
+            Your answers point to {handedOver}, where a curator checks each
+            proposal before a project starts.
+          </p>
+        )}
         <p>
           A curator checks your proposal. When it is accepted, the project is
           created and you become its owner. You can follow the status, and
@@ -512,6 +531,12 @@ function ProposeForm({
       )}
       {method && !editingSubmitted && (
         <WhatHappensNext info={processInfo[method.key]} direct={direct} />
+      )}
+      {ownMethodGone && (
+        <StatusBanner
+          variant="warning"
+          message={`${proposal?.method_name ?? "Its process"} is no longer published. Choose another process to continue.`}
+        />
       )}
       {method && !mayStart && (
         <StatusBanner
@@ -660,11 +685,20 @@ function ProposeForm({
           </Button>
           <Button
             onClick={submit}
-            disabled={busy || blockedByStop || !mayStart}
+            disabled={busy || blockedByStop || !mayStart || unanswered > 0}
+            aria-describedby={unanswered > 0 ? "start-blocked" : undefined}
           >
             {direct ? "Start project" : "Submit proposal"}
           </Button>
         </div>
+      )}
+      {!editingSubmitted && unanswered > 0 && (
+        <p id="start-blocked" className={styles.help}>
+          {unanswered === 1
+            ? "Answer the last intake question to start the project."
+            : `Answer all intake questions to start the project (${unanswered} still open).`}{" "}
+          You can save a draft in the meantime.
+        </p>
       )}
     </>
   );
@@ -937,7 +971,13 @@ export function ProposePage() {
       </EmptyState>
     );
   } else if (failure === "error") {
-    body = <EmptyState>The proposal could not be loaded.</EmptyState>;
+    body = (
+      <EmptyState>
+        {id
+          ? "The proposal could not be loaded."
+          : "The processes could not be loaded."}
+      </EmptyState>
+    );
   } else if (!data) {
     body = <LoadingState block />;
   } else if (proposal && !isDraftForm) {

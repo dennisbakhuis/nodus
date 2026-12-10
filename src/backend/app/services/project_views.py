@@ -16,10 +16,8 @@ from typing import Any
 from sqlalchemy import false, func, or_
 from sqlmodel import Session, col, select
 
-from app.auth import is_internal_user
 from app.models.decision import CheckpointReview, ReviewStatus
 from app.models.method import Method
-from app.models.person import Person
 from app.models.project import (
     PROJECT_RECORD_TYPE,
     ActionStatus,
@@ -66,6 +64,7 @@ from app.services.project_decisions import (
     evidence_of,
     ordered_reviews,
     reviews_by_attempt,
+    role_holders,
 )
 from app.services.project_next_step import (
     DeciderNames,
@@ -1040,15 +1039,25 @@ def _checkpoint_state(
 def _business_owner_decision(
     session: Session, project: Project, definition: MethodDefinition
 ) -> dict[str, bool] | None:
+    """Tell whether a business owner who decides a checkpoint can record it in person.
+
+    The holders are resolved as the deciders are (:func:`role_holders`): role
+    rows first, the header business owner when there are none.
+
+    Returns
+    -------
+    dict or None
+        ``{"has_account": bool}``, true when at least one holder has an
+        active internal account; None when the business owner decides no
+        checkpoint or nobody holds the role.
+    """
     owner_roles = authority_role_keys(definition) & BUSINESS_OWNER_ROLE_KEYS
-    if not owner_roles or not project.business_owner_name:
+    if not owner_roles:
         return None
-    user_id = None
-    if project.business_owner_person_id is not None:
-        person = session.get(Person, project.business_owner_person_id)
-        user_id = person.user_id if person is not None else None
-    account = session.get(User, user_id) if user_id is not None else None
-    return {"has_account": account is not None and is_internal_user(account)}
+    holders = [h for key in sorted(owner_roles) for h in role_holders(session, project, key)]
+    if not holders:
+        return None
+    return {"has_account": any(user_id is not None for _, user_id in holders)}
 
 
 def _augment_checkpoints(

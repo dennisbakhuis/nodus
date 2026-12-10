@@ -13,7 +13,13 @@ from sqlmodel import Session, select
 from app import config
 from app.models.decision import ProjectProposal
 from app.models.person import Person
-from app.models.project import Project, ProjectEvent, ProjectRelation, ProjectTechnology
+from app.models.project import (
+    Project,
+    ProjectEvent,
+    ProjectRelation,
+    ProjectRoleAssignment,
+    ProjectTechnology,
+)
 from app.models.user import User, UserRole
 from app.services import methods as method_service
 from app.services import projects as svc
@@ -23,10 +29,10 @@ from tests.decision_helpers import deck_definition, fast_user, headers, publish_
 from tests.project_helpers import loop_definition, technology
 
 BASE = "/api/funnel/proposals"
-TECH = {"new": True, "tech": True}
+TECH = {"new": True, "tech": True, "case": False}
 PAIRED = {"new": True, "tech": True, "case": True}
-STOP = {"new": False}
-ELSEWHERE = {"new": True, "case": True}
+STOP = {"new": False, "tech": False, "case": False}
+ELSEWHERE = {"new": True, "tech": False, "case": True}
 
 
 @pytest.fixture(autouse=True)
@@ -146,6 +152,30 @@ def test_direct_submit_creates_one_project_with_the_proposer_as_owner(iw: IW) ->
     assert '"direct": true' in origin.detail
 
 
+@pytest.mark.parametrize("mode", ["validated", "direct"])
+def test_projects_from_a_proposal_hold_the_business_owner_role(iw: IW, mode: str) -> None:
+    set_intake(iw.session, mode)
+    draft = iw.draft(intake_answers=TECH, business_owner_person_id=str(iw.person.id))
+    body = iw.submit(draft).json()
+    if mode == "validated":
+        body = iw.call("writer", "POST", f"/{body['id']}/accept").json()
+    project = svc.get_project(iw.session, body["project_identifier"])
+    rows = iw.session.exec(
+        select(ProjectRoleAssignment).where(ProjectRoleAssignment.project_id == project.id)
+    ).all()
+    assert [(r.role_key, r.person_id) for r in rows] == [("business-owner", iw.person.id)]
+    svc.add_role(
+        iw.session,
+        project,
+        iw.users["admin"],
+        svc.Definitions(iw.session),
+        role_key="business-owner",
+        name="Second",
+    )
+    iw.session.refresh(project)
+    assert project.business_owner_name == "Bea Owner"
+
+
 def test_direct_paired_result_creates_two_related_projects(iw: IW) -> None:
     set_intake(iw.session, "direct")
     body = iw.submit(iw.draft(intake_answers=PAIRED)).json()
@@ -176,12 +206,49 @@ def test_direct_stop_result_is_refused_with_its_advice(iw: IW) -> None:
     assert iw.projects() == []
 
 
+def test_direct_submit_refuses_unanswered_intake_questions(iw: IW) -> None:
+    set_intake(iw.session, "direct")
+    for answers, count in (
+        ({}, "3 intake questions are"),
+        ({"new": True, "tech": True}, "1 intake question is"),
+    ):
+        draft = iw.draft(intake_answers=answers)
+        response = iw.submit(draft)
+        assert response.status_code == 422
+        assert response.json()["detail"].startswith(count + " unanswered")
+        assert iw.call("reader", "GET", f"/{draft['id']}").json()["status"] == "draft"
+    assert iw.projects() == []
+
+
+def test_validated_submit_still_accepts_unanswered_intake_questions(iw: IW) -> None:
+    body = iw.submit(iw.draft(intake_answers={"new": True, "tech": True})).json()
+    assert body["status"] == "submitted"
+    assert body["computed_result"]["missing"] == ["case"]
+
+
 def test_direct_method_result_starts_in_the_other_method_while_it_is_published(iw: IW) -> None:
     set_intake(iw.session, "direct")
+    set_loop_intake(iw.session, {"mode": "direct"})
     body = iw.submit(iw.draft(intake_answers=ELSEWHERE)).json()
     assert body["status"] == "accepted"
     assert body["final_result"]["method_key"] == "loop"
     assert body["project_identifier"].startswith("TST-")
+
+    set_loop_intake(iw.session, {"mode": "validated"})
+    waiting = iw.submit(iw.draft(intake_answers=ELSEWHERE))
+    assert waiting.status_code == 200, waiting.text
+    body = waiting.json()
+    assert (body["status"], body["direct"], body["project_identifier"]) == (
+        "submitted",
+        False,
+        None,
+    )
+    assert body["computed_result"]["method_key"] == "loop"
+    assert len(iw.projects()) == 1
+    accepted = iw.call("writer", "POST", f"/{body['id']}/accept").json()
+    assert accepted["status"] == "accepted"
+    assert accepted["final_result"]["method_key"] == "loop"
+    assert accepted["decided_by_name"] == "Writer Tester"
 
     method_service.archive_method(iw.session, method_service.get_method(iw.session, "loop"))
     response = iw.submit(iw.draft(intake_answers=ELSEWHERE))
@@ -192,7 +259,7 @@ def test_direct_method_result_starts_in_the_other_method_while_it_is_published(i
 
 def test_direct_hand_over_respects_who_may_start_in_the_other_method(iw: IW) -> None:
     set_intake(iw.session, "direct")
-    set_loop_intake(iw.session, {"who_may_start": "writer"})
+    set_loop_intake(iw.session, {"mode": "direct", "who_may_start": "writer"})
     response = iw.submit(iw.draft(intake_answers=ELSEWHERE))
     assert response.status_code == 403
     assert iw.projects() == []
@@ -310,6 +377,58 @@ def test_a_stale_second_direct_submit_creates_nothing(iw: IW) -> None:
     assert len(iw.projects()) == 2
     assert iw.submit(draft).status_code == 409
     assert len(iw.projects()) == 2
+
+
+def test_a_stale_edit_after_acceptance_changes_nothing(iw: IW) -> None:
+    submitted = iw.submit(iw.draft(intake_answers=TECH)).json()
+    other = Session(iw.session.get_bind())
+    stale = other.get(ProjectProposal, uuid.UUID(submitted["id"]))
+    stale_reader = other.get(User, iw.users["reader"].id)
+    assert stale is not None and stale_reader is not None
+    assert stale.status == "submitted"
+
+    assert iw.call("writer", "POST", f"/{submitted['id']}/accept").status_code == 200
+    with pytest.raises(svc.ProjectConflictError):
+        proposals.update(other, stale, stale_reader, proposals.ProposalInput(title="Late"))
+    other.close()
+
+    iw.session.expire_all()
+    row = iw.session.get(ProjectProposal, uuid.UUID(submitted["id"]))
+    assert row is not None
+    assert (row.status, row.title, row.edited_at) == ("accepted", "Smart sensors", None)
+
+
+def test_a_stale_edit_of_a_draft_submitted_meanwhile_is_refused(iw: IW) -> None:
+    draft = iw.draft(intake_answers=TECH)
+    other = Session(iw.session.get_bind())
+    stale = other.get(ProjectProposal, uuid.UUID(draft["id"]))
+    stale_reader = other.get(User, iw.users["reader"].id)
+    assert stale is not None and stale_reader is not None
+
+    assert iw.submit(draft).status_code == 200
+    with pytest.raises(svc.ProjectConflictError):
+        proposals.update(other, stale, stale_reader, proposals.ProposalInput(intake_answers=STOP))
+    other.close()
+    shown = iw.call("reader", "GET", f"/{draft['id']}").json()
+    assert (shown["intake_answers"], shown["computed_result"]["kind"]) == (TECH, "track")
+
+
+def test_a_stale_delete_after_acceptance_keeps_the_proposal(iw: IW) -> None:
+    submitted = iw.submit(iw.draft(intake_answers=TECH)).json()
+    other = Session(iw.session.get_bind())
+    stale = other.get(ProjectProposal, uuid.UUID(submitted["id"]))
+    stale_reader = other.get(User, iw.users["reader"].id)
+    assert stale is not None and stale_reader is not None
+
+    assert iw.call("writer", "POST", f"/{submitted['id']}/accept").status_code == 200
+    with pytest.raises(svc.ProjectConflictError):
+        proposals.delete(other, stale, stale_reader)
+    other.close()
+
+    iw.session.expire_all()
+    row = iw.session.get(ProjectProposal, uuid.UUID(submitted["id"]))
+    assert row is not None and row.status == "accepted"
+    assert len(iw.projects()) == 1
 
 
 def test_editing_a_submitted_proposal_recomputes_triage(iw: IW) -> None:

@@ -21,7 +21,7 @@ vi.mock("../../src/shared/AuthContext", () => ({
 
 const METHODS = [{ key: "five-phase", name: "Five-phase funnel" }];
 
-function renderDialog(methods = METHODS) {
+function renderDialog(methods = METHODS, loadFailed = false) {
   const onCreated = vi.fn();
   render(
     <MemoryRouter>
@@ -29,6 +29,7 @@ function renderDialog(methods = METHODS) {
         open
         onClose={vi.fn()}
         methods={methods}
+        loadFailed={loadFailed}
         onCreated={onCreated}
       />
     </MemoryRouter>,
@@ -165,6 +166,13 @@ describe("CreateProjectDialog", () => {
     expect(
       screen.queryByRole("link", { name: "Open the Process page" }),
     ).toBeNull();
+  });
+
+  it("says the processes could not be loaded when loading them failed", () => {
+    renderDialog([], true);
+    expect(screen.getByText("The processes could not be loaded")).toBeVisible();
+    expect(screen.queryByText("No process is published yet")).toBeNull();
+    expect(screen.queryByLabelText(/^Title/)).toBeNull();
   });
 
   it("links admins to the Process page when no process is published", () => {

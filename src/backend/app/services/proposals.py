@@ -17,6 +17,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from sqlalchemy import delete as sql_delete
 from sqlalchemy import or_
 from sqlalchemy import update as sql_update
 from sqlmodel import Session, col, select
@@ -372,6 +373,34 @@ def _touch(row: ProjectProposal) -> None:
     row.updated_at = now_utc()
 
 
+def _claim_status(
+    session: Session, row: ProjectProposal, allowed: Sequence[str], message: str
+) -> None:
+    """Lock ``row`` for this transaction while its stored status is still the one read.
+
+    A conditional update on the status, so a change committed meanwhile by
+    another session (submitted, accepted, declined, withdrawn) is refused
+    instead of overwritten.
+
+    Raises
+    ------
+    ProjectConflictError
+        With ``message`` when the status is not in ``allowed`` or changed underneath.
+    """
+    if row.status not in allowed:
+        raise ProjectConflictError(message)
+    claimed = session.exec(
+        sql_update(ProjectProposal)
+        .where(col(ProjectProposal.id) == row.id)
+        .where(col(ProjectProposal.status) == row.status)
+        .values(updated_at=now_utc())
+        .execution_options(synchronize_session=False)
+    )
+    if claimed.rowcount != 1:
+        session.rollback()
+        raise ProjectConflictError(f"{message}; it changed meanwhile, reload it")
+
+
 def _require_justified(result: Mapping[str, Any], justification: str | None) -> None:
     """Raise ProjectInputError for a "stop" result without a justification."""
     if result["kind"] == "stop" and justification is None:
@@ -400,11 +429,11 @@ def update(
         The caller is not the proposer, or moves the proposal to a method in
         which they may not start a project.
     ProjectConflictError
-        The proposal is accepted, declined or withdrawn.
+        The proposal is accepted, declined or withdrawn, also when that
+        happened in another session after it was read.
     """
     _own(row, actor)
-    if row.status not in OPEN_STATUSES:
-        raise ProjectConflictError("Only a draft or submitted proposal can be edited")
+    _claim_status(session, row, OPEN_STATUSES, "Only a draft or submitted proposal can be edited")
     previous_method_id = row.method_id
     method, definition = _apply(session, row, data)
     if row.method_id != previous_method_id:
@@ -435,17 +464,28 @@ def delete(session: Session, row: ProjectProposal, actor: User) -> None:
     ProjectForbiddenError
         The caller is not the proposer.
     ProjectConflictError
-        The proposal is accepted or declined; those stay as the record.
+        The proposal is accepted or declined; those stay as the record. Also
+        when it was accepted or declined in another session after it was read.
     """
     _own(row, actor)
+    message = "An accepted or declined proposal cannot be deleted"
     if row.status not in DELETABLE_STATUSES:
-        raise ProjectConflictError("An accepted or declined proposal cannot be deleted")
+        raise ProjectConflictError(message)
     session.exec(
         sql_update(ProjectProposal)
         .where(col(ProjectProposal.previous_id) == row.id)
         .values(previous_id=None)
     )
-    session.delete(row)
+    deleted = session.exec(
+        sql_delete(ProjectProposal)
+        .where(col(ProjectProposal.id) == row.id)
+        .where(col(ProjectProposal.status).in_(DELETABLE_STATUSES))
+        .execution_options(synchronize_session=False)
+    )
+    if deleted.rowcount != 1:
+        session.rollback()
+        raise ProjectConflictError(f"{message}; it changed meanwhile, reload it")
+    session.expunge(row)
     session.commit()
 
 
@@ -454,6 +494,17 @@ def _method_of(session: Session, row: ProjectProposal) -> Method:
     if method is None:
         raise ProjectConflictError("The proposal's method no longer exists")
     return method
+
+
+def _refuse_unanswered(result: Mapping[str, Any]) -> None:
+    """Raise ProjectInputError when intake questions are unanswered (direct intake)."""
+    missing = len(result.get("missing") or [])
+    if not missing:
+        return
+    noun = "question is" if missing == 1 else "questions are"
+    raise ProjectInputError(
+        f"{missing} intake {noun} unanswered; answer every question to start a project"
+    )
 
 
 def _refuse_stop(result: Mapping[str, Any]) -> None:
@@ -468,17 +519,25 @@ def _refuse_stop(result: Mapping[str, Any]) -> None:
 
 def _direct_target(
     session: Session, row: ProjectProposal, method: Method, actor: User, result: Mapping[str, Any]
-) -> dict[str, Any]:
+) -> dict[str, Any] | None:
     """Store the triage result on ``row`` and return the final result a direct start creates.
+
+    Returns
+    -------
+    dict or None
+        The final result, or None when it hands over to a method with
+        validated intake: nobody may skip that method's validation, so the
+        proposal is submitted for it instead.
 
     Raises
     ------
     ProjectInputError
-        A "stop" result, or a result that hands over to a method that is not
-        published or is archived.
+        Unanswered intake questions, a "stop" result, or a result that hands
+        over to a method that is not published or is archived.
     ProjectForbiddenError
         The caller may not start a project in the method handed over to.
     """
+    _refuse_unanswered(result)
     _refuse_stop(result)
     if result["kind"] == "method" and result["method_name"] is None:
         raise ProjectInputError(
@@ -488,6 +547,8 @@ def _direct_target(
     row.computed_result = json.dumps(dict(result), sort_keys=True)
     final, definition = _final(session, row, method, AcceptInput())
     if final["method_key"] != method.key:
+        if intake_mode(definition) == "validated":
+            return None
         target = pick_method(session, final["method_key"])
         _require_may_start(target, definition, actor)
     final["direct"] = True
@@ -502,7 +563,9 @@ def submit(
     In a method with validated intake the proposal waits for validation and a
     "stop" triage result needs a justification. In a method with direct
     intake the proposal is accepted at once and its project(s) are created
-    with the caller as owner; a "stop" result is refused with its advice.
+    with the caller as owner; unanswered intake questions are refused, and so
+    is a "stop" result, with its advice. A direct result that hands over to a
+    method with validated intake waits for validation like a validated submit.
 
     Raises
     ------
@@ -513,7 +576,8 @@ def submit(
         method has no published version.
     ProjectInputError
         No title, a "stop" result without justification (validated) or at all
-        (direct), or a hand-over to a method that cannot be started.
+        (direct), unanswered intake questions (direct), or a hand-over to a
+        method that cannot be started.
     """
     _own(row, actor)
     if row.status != ProposalStatus.Draft.value:
@@ -526,7 +590,9 @@ def submit(
     result = triage(session, method, answers_of(row))
     text = _text(justification, limit=2000, label="The justification")
     if intake_mode(definition) == "direct":
-        return _start_directly(session, row, actor, method, result, text)
+        final = _direct_target(session, row, method, actor, result)
+        if final is not None:
+            return _start_directly(session, row, actor, final, text)
     _require_justified(result, text)
     row.computed_result = json.dumps(result, sort_keys=True)
     row.justification = text
@@ -890,16 +956,14 @@ def _start_directly(
     session: Session,
     row: ProjectProposal,
     actor: User,
-    method: Method,
-    result: Mapping[str, Any],
+    final: Mapping[str, Any],
     justification: str | None,
 ) -> ProjectProposal:
     """Submit and accept the caller's draft at once, creating its project(s) (direct intake).
 
-    No one validates it, so the decider stays empty and the final result
-    carries ``direct: true``.
+    No one validates it, so the decider stays empty and ``final``, from
+    :func:`_direct_target`, carries ``direct: true``.
     """
-    final = _direct_target(session, row, method, actor, result)
     _create_projects(
         session,
         row,

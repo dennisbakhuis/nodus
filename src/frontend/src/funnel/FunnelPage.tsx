@@ -63,6 +63,7 @@ export function FunnelPage() {
   const [myWorkError, setMyWorkError] = useState<string | null>(null);
   const [summary, setSummary] = useState<FunnelSummaryMethod[]>([]);
   const [methodsReady, setMethodsReady] = useState(false);
+  const [methodsFailed, setMethodsFailed] = useState(false);
   const [summaryReady, setSummaryReady] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const entryLabel = useStartLabel();
@@ -83,7 +84,9 @@ export function FunnelPage() {
             .map((m) => ({ key: m.key, name: m.name })),
         );
       })
-      .catch(() => undefined)
+      .catch(() => {
+        if (!cancelled) setMethodsFailed(true);
+      })
       .finally(() => {
         if (!cancelled) setMethodsReady(true);
       });
@@ -248,6 +251,7 @@ export function FunnelPage() {
         onClose={() => setCreateOpen(false)}
         methods={methods}
         loading={!methodsReady}
+        loadFailed={methodsFailed}
         defaultMethod={filters.method}
         onCreated={(identifier) => {
           setCreateOpen(false);
