@@ -1,6 +1,7 @@
 import { Icon } from "../shared/Icon";
 import { formatDate } from "./ProjectCommonSection";
 import type { AttemptBase } from "./decisionTypes";
+import type { SnapshotFieldExtras } from "./projectTypes";
 import { submissionWording } from "./assessmentTypes";
 import styles from "./ProjectPage.module.css";
 import phaseStyles from "./ProjectPhase.module.css";
@@ -75,7 +76,10 @@ function Linkish({ value }: { value: string }) {
   );
 }
 
-/** The ask, recommendation and the evidence frozen at submission, read-only. */
+/**
+ * The ask, recommendation and the evidence frozen at submission, read-only.
+ * Frozen fields show their display text (option labels) when the server sent one.
+ */
 export function AttemptEvidence({ attempt }: { attempt: AttemptBase }) {
   const snapshot = attempt.snapshot;
   return (
@@ -122,12 +126,14 @@ export function AttemptEvidence({ attempt }: { attempt: AttemptBase }) {
           <StepChecklist steps={snapshot.steps} label="Steps at submission" />
           {snapshot.fields.length > 0 && (
             <dl className={styles.meta} aria-label="Fields at submission">
-              {snapshot.fields.map((f) => (
-                <div key={f.key}>
-                  <dt>{f.label}</dt>
-                  <dd>{displayValue(f.value)}</dd>
-                </div>
-              ))}
+              {snapshot.fields.map(
+                (f: (typeof snapshot.fields)[number] & SnapshotFieldExtras) => (
+                  <div key={f.key}>
+                    <dt>{f.label}</dt>
+                    <dd>{f.display ?? displayValue(f.value)}</dd>
+                  </div>
+                ),
+              )}
             </dl>
           )}
           {snapshot.open_actions.length > 0 && (

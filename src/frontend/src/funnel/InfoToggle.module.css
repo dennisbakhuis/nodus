@@ -1,0 +1,57 @@
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  margin-inline-start: var(--space-1);
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--neutral-ink-muted);
+  cursor: pointer;
+  vertical-align: middle;
+}
+
+.button:hover,
+.button[aria-expanded="true"] {
+  color: var(--neutral-ink);
+}
+
+.button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 1px;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+}
+
+.panel {
+  margin: var(--space-1) 0 0;
+  font-size: var(--font-size-sm);
+  color: var(--neutral-ink-muted);
+}
+
+.panel[hidden] {
+  display: none;
+}
+
+.panel p {
+  margin: 0 0 var(--space-1);
+}
+
+.panel p:last-child {
+  margin-bottom: 0;
+}
+
+.switch {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--font-size-sm);
+  color: var(--neutral-ink-muted);
+  cursor: pointer;
+}

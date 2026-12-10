@@ -441,3 +441,24 @@ def test_strip_editor_notes_covers_every_model_with_a_note(raw):
     assert "editor_note" not in json.dumps(stripped)
     assert raw["meta"]["editor_note"] == "m"
     assert parse_definition(stripped).meta.overview == parse_definition(raw).meta.overview
+
+
+def test_new_optional_fields_round_trip_and_stay_absent_when_unused(raw):
+    plain = dump_definition(parse_definition(raw))
+    assert '"example":' not in plain
+    assert '"filled_by"' not in plain
+    assert '"template_url"' not in plain
+    used = json.loads(json.dumps(raw))
+    used["fields"][0]["example"] = "Division A"
+    used["roles"][0]["filled_by"] = {"track-a": "Lead"}
+    used["phases"][0]["steps"][0].setdefault("deliverables", []).append(
+        {"key": "doc", "label": "Doc", "template_url": "https://example.org/t"}
+    )
+    dumped = dump_definition(parse_definition(used))
+    reparsed = json.loads(dumped)
+    assert reparsed["fields"][0]["example"] == "Division A"
+    assert reparsed["roles"][0]["filled_by"] == {"track-a": "Lead"}
+    assert reparsed["phases"][0]["steps"][0]["deliverables"][-1]["template_url"] == (
+        "https://example.org/t"
+    )
+    assert dump_definition(parse_definition(dumped)) == dumped

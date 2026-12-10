@@ -422,3 +422,40 @@ def test_writer_cannot_create_user(
         headers=auth_header(token),
     )
     assert response.status_code == 403
+
+
+def test_must_change_password_is_reported_and_cleared_by_a_change(
+    anon_client: TestClient,
+    make_user: Callable[..., tuple[User, str]],
+    session: Session,
+) -> None:
+    """The flag shows on login and on me, and a password change clears it."""
+    user, _ = make_user(role=UserRole.Reader, username="newbie", password="start1")
+    user.must_change_password = True
+    session.add(user)
+    session.commit()
+
+    login = anon_client.post("/api/auth/login", json={"username": "newbie", "password": "start1"})
+    assert login.json()["user"]["must_change_password"] is True
+    headers = {"Authorization": f"Bearer {login.json()['token']}"}
+
+    wrong = anon_client.post(
+        "/api/auth/change-password",
+        json={"current_password": "nope", "new_password": "fresh-one"},
+        headers=headers,
+    )
+    assert wrong.status_code == 400
+    assert anon_client.get("/api/auth/me", headers=headers).status_code == 200
+
+    changed = anon_client.post(
+        "/api/auth/change-password",
+        json={"current_password": "start1", "new_password": "fresh-one"},
+        headers=headers,
+    )
+    assert changed.status_code == 200
+    assert changed.json()["must_change_password"] is False
+    again = anon_client.post(
+        "/api/auth/login", json={"username": "newbie", "password": "fresh-one"}
+    )
+    assert again.status_code == 200
+    assert again.json()["user"]["must_change_password"] is False

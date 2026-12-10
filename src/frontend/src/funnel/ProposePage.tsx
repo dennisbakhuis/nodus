@@ -78,12 +78,12 @@ type FormProps = {
 const NEXT_STEPS = [
   "You describe the idea.",
   "A curator checks that it fits.",
-  "If it fits, it becomes a project in the first phase and you become its owner.",
+  "If it fits, it becomes a project in the first phase and you become its project lead.",
 ];
 
 const DIRECT_NEXT_STEPS = [
   "You answer the questions and describe the idea.",
-  "The project starts at once in the first phase, and you become its owner.",
+  "The project starts at once in the first phase, and you become its project lead.",
 ];
 
 /**
@@ -343,11 +343,24 @@ function ProposeForm({
     setTrackTouched(false);
   }
 
+  const divisionField = method?.division_field ?? null;
+  const savedDivision = proposal?.division ?? "";
+  const keepsSaved =
+    divisionField !== null &&
+    savedDivision !== "" &&
+    !divisionField.options.some((o) => o.label === savedDivision);
+  const divisionChoice =
+    divisionField?.options.find((o) => o.label === division)?.label ??
+    (keepsSaved && division === savedDivision ? division : "");
+  const divisionValue = divisionField
+    ? divisionChoice || null
+    : division.trim() || null;
+
   function buildBody(): ProposalBody {
     const body: ProposalBody = {
       title: title.trim(),
       summary: summary.trim(),
-      division: division.trim() || null,
+      division: divisionValue,
       business_owner_person_id: ownerPersonId,
       business_owner_name: ownerPersonId ? null : ownerText.trim() || null,
       suggested_track_key: trackKey || null,
@@ -483,8 +496,9 @@ function ProposeForm({
         )}
         <p>
           A curator checks your proposal. When it is accepted, the project is
-          created and you become its owner. You can follow the status, and
-          change or withdraw the proposal while it waits, under My proposals.
+          created and you become its project lead. You can follow the status,
+          and change or withdraw the proposal while it waits, under My
+          proposals.
         </p>
         <div>
           <Link to={funnelViewPath("proposals")}>My proposals</Link>
@@ -498,7 +512,8 @@ function ProposeForm({
       <div className={styles.card}>
         <StatusBanner variant="success" message="Projects started" />
         <p>
-          Your idea runs as two linked projects, and you are the owner of both.
+          Your idea runs as two linked projects, and you are the project lead of
+          both.
         </p>
         <ul aria-label="Started projects">
           {started.map((id) => (
@@ -606,12 +621,30 @@ function ProposeForm({
             ]}
           />
         )}
-        <Input
-          label="Division"
-          value={division}
-          maxLength={120}
-          onChange={(e) => setDivision(e.target.value)}
-        />
+        {divisionField ? (
+          <Select
+            label={divisionField.label}
+            value={divisionChoice}
+            onChange={(e) => setDivision(e.target.value)}
+            options={[
+              { value: "", label: "Not chosen yet" },
+              ...divisionField.options.map((o) => ({
+                value: o.label,
+                label: o.label,
+              })),
+              ...(keepsSaved
+                ? [{ value: savedDivision, label: savedDivision }]
+                : []),
+            ]}
+          />
+        ) : (
+          <Input
+            label="Division"
+            value={division}
+            maxLength={120}
+            onChange={(e) => setDivision(e.target.value)}
+          />
+        )}
         <div className={styles.suggestionsAnchor}>
           <Input
             label="Business owner"

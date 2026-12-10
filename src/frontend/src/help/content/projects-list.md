@@ -11,9 +11,11 @@ All projects lists every project you can see in one table. The line under the ti
 - Select a column header to sort, for example **Next decision expected**, which puts projects without a date last. Select it again to flip the order.
 - Select a row to open the project.
 
+An empty list offers **Start a project** or **Propose a project** in place of a sentence.
+
 ## To choose the columns
 
-Choose **Columns** and tick what you want to see. ID and title always stay. You can add **Next step**, **Strategic priorities**, **Next decision expected**, **Track**, **Division**, **Business owner**, **Owner**, **Updated**, **Last checked**, **Technologies** and **Open actions**. Your choice is kept for next time.
+Choose **Columns** and tick what you want to see. ID and title always stay. You can add **Next step**, **Strategic priorities**, **Next decision expected**, **Track**, **Division**, **Business owner**, **Project lead**, **Updated**, **Last checked**, **Technologies** and **Open actions**. Your choice is kept for next time.
 
 ## To export
 

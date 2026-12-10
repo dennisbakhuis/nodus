@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { LoadingState } from "../shared/LoadingState";
 import { StatusBanner } from "../shared/StatusBanner";
 import { AttemptRow } from "./AttemptRow";
+import type { AttemptView } from "./decisionTypes";
 import { Chip, type ChipTone } from "./Chip";
 import { FunnelView } from "./FunnelView";
 import { HowThisWorks } from "./HowThisWorks";
@@ -12,6 +13,7 @@ import { ReviewsList } from "./ReviewsList";
 import { nextStep } from "./projectNextStep";
 import {
   ACTION_KIND_LABELS,
+  type AttemptDecideExtras,
   type AttentionReason,
   type MyWork as MyWorkData,
   type ProjectListItem,
@@ -19,13 +21,12 @@ import {
 import styles from "./Landing.module.css";
 import { formatDate } from "./ProjectCommonSection";
 import { myDrafts } from "./funnelFilters";
-import { projectPath, proposalPath, proposePath } from "./paths";
+import { decidePath, projectPath, proposalPath, proposePath } from "./paths";
 
 type Props = {
   data: MyWorkData | null;
   loading: boolean;
   error: string | null;
-  onAdd?: () => void;
   startLabel?: string | null;
 };
 
@@ -34,9 +35,9 @@ const REASONS: Record<
   { label: string; tone: ChipTone; verb: string; rank: number }
 > = {
   no_owner: {
-    label: "No owner",
+    label: "No project lead",
     tone: "warning",
-    verb: "Assign an owner",
+    verb: "Assign a project lead",
     rank: 0,
   },
   stale: {
@@ -102,6 +103,54 @@ function ProjectCard({
   );
 }
 
+/**
+ * A submission that waits for the caller's decision, linking to its decision
+ * page. Someone who records for deciders reads "Record" instead of "Decide".
+ */
+function DecisionRow({
+  attempt,
+}: {
+  attempt: AttemptView & AttemptDecideExtras;
+}) {
+  const behalf =
+    attempt.caller_role === "on_behalf" || attempt.caller_role === "admin";
+  const verb = behalf ? "Record" : "Decide";
+  const to = decidePath(attempt.project.identifier, attempt.checkpoint_key);
+  return (
+    <li className={styles.row}>
+      <span className={styles.rowMain}>
+        <span className={styles.id}>{attempt.project.identifier}</span>
+        <Link to={to} className={styles.link}>
+          {attempt.project.title}
+        </Link>
+      </span>
+      <Chip tone="info">Decision</Chip>
+      <span className={styles.rowDetail}>
+        <span>{attempt.checkpoint_label}</span>
+        <span>
+          Submitted {formatDate(attempt.submitted_at)}
+          {attempt.submitted_by_name ? ` by ${attempt.submitted_by_name}` : ""}
+        </span>
+        {attempt.target_date && (
+          <span>Target {formatDate(attempt.target_date)}</span>
+        )}
+        {behalf &&
+          attempt.decider_names &&
+          attempt.decider_names.length > 0 && (
+            <span>For {attempt.decider_names.join(", ")}</span>
+          )}
+      </span>
+      <Link
+        to={to}
+        className={styles.verb}
+        aria-label={`${verb}: ${attempt.project.identifier} ${attempt.project.title}`}
+      >
+        {verb}
+      </Link>
+    </li>
+  );
+}
+
 function HousekeepingRow({
   project,
   reasons,
@@ -144,7 +193,6 @@ export function MyWork({
   data,
   loading,
   error,
-  onAdd,
   startLabel = "Propose a project",
 }: Props) {
   const propose = startLabel && (
@@ -152,19 +200,7 @@ export function MyWork({
       {startLabel}
     </Link>
   );
-  const add = onAdd && (
-    <button type="button" className={styles.secondary} onClick={onAdd}>
-      {startLabel === "Start a project"
-        ? "Add a project (skip the questions)"
-        : "Add a project (skip the proposal)"}
-    </button>
-  );
-  const header = (
-    <div className={styles.headerActions}>
-      {add}
-      {propose}
-    </div>
-  );
+  const header = <div className={styles.headerActions}>{propose}</div>;
 
   if (loading) return <LoadingState block>Loading your work…</LoadingState>;
   if (error || !data) {
@@ -185,7 +221,10 @@ export function MyWork({
   const awaitingReview = data.awaiting_review ?? [];
   const drafts = myDrafts(data);
   const mine = [
-    ...data.owned.map((project) => ({ project, tag: "You are the owner" })),
+    ...data.owned.map((project) => ({
+      project,
+      tag: "You are the project lead",
+    })),
     ...data.editing.map((project) => ({ project, tag: "You can edit" })),
   ];
   const waitingCount = decisions.length + reviews.length + questions.length;
@@ -209,12 +248,9 @@ export function MyWork({
         <div className={styles.empty}>
           <h2 className={styles.emptyTitle}>Waiting for you</h2>
           <p className={styles.emptyText}>
-            Nothing waits for you, and you do not own or edit a project yet.
+            Nothing waits for you, and you do not lead or edit a project yet.
           </p>
-          <div className={styles.emptyActions}>
-            {propose}
-            {add}
-          </div>
+          <div className={styles.emptyActions}>{propose}</div>
         </div>
       )}
       {showLists && (
@@ -222,12 +258,7 @@ export function MyWork({
           {waitingCount > 0 && (
             <Section title="Waiting for you" count={waitingCount}>
               {decisions.map((attempt) => (
-                <AttemptRow
-                  key={attempt.id}
-                  attempt={attempt}
-                  reason={{ label: "Decision", tone: "info" }}
-                  verb="Decide"
-                />
+                <DecisionRow key={attempt.id} attempt={attempt} />
               ))}
               <ReviewsList
                 items={reviews}
@@ -324,8 +355,9 @@ export function MyWork({
                 <span className={styles.count}>{data.attention.length}</span>
               </summary>
               <p className={styles.sectionNote}>
-                Projects that have no owner, were not checked recently or are on
-                hold. They are not yours, but someone should look at them.
+                Projects that have no project lead, were not checked recently or
+                are on hold. They are not yours, but someone should look at
+                them.
               </p>
               <ul className={styles.list}>
                 {data.attention.map(({ project, reasons }) => (

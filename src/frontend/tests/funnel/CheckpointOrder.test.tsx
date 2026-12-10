@@ -282,9 +282,14 @@ describe("the next step around checkpoint order", () => {
       detailWith([optional, gate], gate, { permissions: editorPermissions }),
     );
     const card = document.getElementById("checkpoint-hub-poc")!;
+    expect(within(card).getByText("Optional")).toBeVisible();
     expect(
-      within(card).getByRole("button", { name: "Submit for decision" }),
+      within(card).queryByRole("button", { name: "Submit for decision" }),
+    ).toBeNull();
+    fireEvent.click(within(card).getByRole("button", { name: "More" }));
+    expect(
+      within(card).getByRole("menuitem", { name: "Submit for decision" }),
     ).toBeVisible();
-    expect(card.closest("[data-next]")).toBeNull();
+    expect(card).not.toHaveAttribute("data-current");
   });
 });

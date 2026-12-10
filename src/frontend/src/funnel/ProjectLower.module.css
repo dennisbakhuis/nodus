@@ -308,3 +308,16 @@
   border-bottom: none;
   padding-bottom: 0;
 }
+
+.roleRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+
+.role {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}

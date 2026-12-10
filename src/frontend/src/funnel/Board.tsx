@@ -10,6 +10,8 @@ import { ExportButton } from "./ExportButton";
 import { Icon } from "../shared/Icon";
 import { FunnelGraphic } from "./FunnelGraphic";
 import { FunnelView } from "./FunnelView";
+import { proposePath } from "./paths";
+import { useStartLabel } from "./useStartLabel";
 import styles from "./Board.module.css";
 import {
   filtersToQuery,
@@ -117,6 +119,7 @@ function StripSection({
 
 /** Board of the selected process: one column per phase, one card per project. */
 export function Board({ filters, method, definition, summary }: Props) {
+  const entryLabel = useStartLabel();
   const query = useMemo(
     () => ({
       ...filtersToQuery(filters),
@@ -261,7 +264,17 @@ export function Board({ filters, method, definition, summary }: Props) {
           {hasActiveFilters(filters) ? (
             "No projects match the current filters."
           ) : (
-            <strong>No projects yet</strong>
+            <>
+              <strong>No projects yet</strong>
+              {entryLabel && (
+                <>
+                  {" "}
+                  <Link to={proposePath()} className="nd-action">
+                    {entryLabel}
+                  </Link>
+                </>
+              )}
+            </>
           )}
         </div>
       )}

@@ -29,11 +29,12 @@ function Holders({
 }) {
   if (authority.kind === "team") {
     if (!authority.bound || !authority.team) {
-      return (
+      return isAdmin ? (
         <span className={styles.note}>
-          No team is linked yet; ask an administrator.
+          No team is linked yet.{" "}
+          <Link to="/manage/teams">Link a team in Manage, Teams</Link>.
         </span>
-      );
+      ) : null;
     }
     const count = authority.members.length;
     if (count === 0) {
@@ -83,7 +84,8 @@ function Holders({
 /**
  * Who decides at a checkpoint: the bound team and its members, or the role holders.
  *
- * The empty-team warning is shown to administrators only.
+ * The notes on a team that is not linked or has no members are for
+ * administrators only: nobody else can act on them.
  */
 export function DeciderList({
   authorities,

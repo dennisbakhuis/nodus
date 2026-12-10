@@ -20,6 +20,8 @@ export type JourneyStepperProps = {
   status?: ProjectStatus;
   steps?: { done: number; total: number };
   nextCheckpoint?: CheckpointBrief | null;
+  /** Show the one-line summary under the strip; off where the page says it already. */
+  summary?: boolean;
 };
 
 type PhaseState = "done" | "current" | "upcoming";
@@ -98,7 +100,7 @@ function sentenceStart(text: string): string {
 
 /**
  * The project's journey through the phases: numbered circles on a line, the
- * checkpoint that closes each phase between them, and a summary line.
+ * checkpoint that closes each phase between them, and an optional summary line.
  */
 export function JourneyStepper({
   phases,
@@ -107,6 +109,7 @@ export function JourneyStepper({
   status,
   steps,
   nextCheckpoint,
+  summary: showSummary = true,
 }: JourneyStepperProps) {
   const uid = useId().replace(/:/g, "");
   const scrollerRef = useRef<HTMLDivElement>(null);
@@ -287,14 +290,16 @@ export function JourneyStepper({
             )}
         </div>
       )}
-      <p className={styles.summary}>
-        <span className={styles.srOnly}>{summary}</span>
-        {summaryParts.map((part) => (
-          <span key={part} className={styles.summaryPart} aria-hidden="true">
-            {sentenceStart(part)}
-          </span>
-        ))}
-      </p>
+      {showSummary && (
+        <p className={styles.summary}>
+          <span className={styles.srOnly}>{summary}</span>
+          {summaryParts.map((part) => (
+            <span key={part} className={styles.summaryPart} aria-hidden="true">
+              {sentenceStart(part)}
+            </span>
+          ))}
+        </p>
+      )}
     </div>
   );
 }

@@ -117,6 +117,28 @@ describe("DecisionSessionPage", () => {
     expect(screen.getByText("1 of 2 decided")).toBeVisible();
   });
 
+  it("shows a choice field by its label in the evidence", async () => {
+    const withChoice = attemptView({
+      id: "a1",
+      snapshot: {
+        ...first.snapshot!,
+        fields: [
+          {
+            key: "division",
+            label: "Division",
+            value: "grid",
+            display: "Grid Operations",
+          } as NonNullable<typeof first.snapshot>["fields"][number],
+        ],
+      },
+    });
+    decisions.getSession.mockResolvedValue(sessionDetail([withChoice, second]));
+    renderPage();
+    const fields = await screen.findByRole("definition");
+    expect(fields).toHaveTextContent("Grid Operations");
+    expect(screen.queryByText("grid")).toBeNull();
+  });
+
   it("skips an item without recording", async () => {
     renderPage();
     await screen.findByRole("heading", { name: "Grid digital twin" });

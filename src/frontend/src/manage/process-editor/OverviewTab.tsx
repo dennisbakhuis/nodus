@@ -9,6 +9,7 @@ import {
   wordCount,
 } from "./HelpInputs";
 import { helpId } from "./issues";
+import { alwaysVisibleWords } from "./textLimits";
 import { Hint, Mark, Section } from "./ui";
 import styles from "./ProcessEditor.module.css";
 
@@ -56,6 +57,7 @@ export function helpCompleteness(
 export function OverviewTab() {
   const { def, apply, jumpTo } = useEditor();
   const completeness = helpCompleteness(def);
+  const visible = alwaysVisibleWords(def);
 
   function setMeta(
     patch: Record<string, string | undefined>,
@@ -133,6 +135,20 @@ export function OverviewTab() {
           </button>
         )}
       </p>
+      <div aria-label="Always-visible words">
+        <p className={styles.hint}>
+          Always-visible words per phase: the phase, step and checkpoint short
+          lines. Role descriptions and field help ({visible.method} words) count
+          once for the whole method.
+        </p>
+        <ul className={styles.wordsPerPhase}>
+          {visible.phases.map((p) => (
+            <li key={p.key}>
+              {p.label}: {p.words} {p.words === 1 ? "word" : "words"}
+            </li>
+          ))}
+        </ul>
+      </div>
     </Section>
   );
 }

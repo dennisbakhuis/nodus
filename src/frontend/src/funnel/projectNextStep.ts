@@ -5,6 +5,7 @@ import {
   type CheckpointBrief,
   type CheckpointRef,
   type ProjectListItem,
+  type ReadinessItem,
 } from "./projectTypes";
 
 export type NextStepKind =
@@ -338,4 +339,78 @@ export function nextStep(item: ProjectListItem): NextStep {
     checkpointLabel: null,
     rule: null,
   };
+}
+
+/** Element id of a step on the project page. */
+export function stepElementId(stepKey: string): string {
+  return `step-${stepKey}`;
+}
+
+/** Element id of a field on the project page. */
+export function fieldElementId(fieldKey: string): string {
+  return `field-${fieldKey}`;
+}
+
+/** Element id of a checkpoint on the project page. */
+export function checkpointElementId(checkpointKey: string): string {
+  return `checkpoint-${checkpointKey}`;
+}
+
+/**
+ * Where a missing item lives on the project page: its step, else its field,
+ * else the phase. A document of a step in another phase has its slot under
+ * the checkpoint that rests on it, with the same id.
+ *
+ * @param item - The readiness item.
+ */
+export function readinessTarget(item: ReadinessItem): string {
+  if (item.kind === "field" && item.field_key) {
+    return fieldElementId(item.field_key);
+  }
+  if (item.kind === "deliverable" && item.step_key) {
+    return `deliverable-${item.step_key}-${item.key}`;
+  }
+  if (item.step_key) return stepElementId(item.step_key);
+  if (item.field_key) return fieldElementId(item.field_key);
+  return "project-phase";
+}
+
+/**
+ * The sentence for a checkpoint whose decision rests on missing items.
+ *
+ * @param missing - How many items are missing.
+ * @param total - How many items count.
+ * @param who - Who decides, already as words ("Business owner (Ada)", "your team").
+ * @param plural - Whether `who` names more than one party.
+ */
+export function missingText(
+  missing: number,
+  total: number,
+  who: string,
+  plural = false,
+): string {
+  const thing = total === 1 ? "thing" : "things";
+  const verb = plural ? "decide on" : "decides on";
+  return `${missing} of ${total} ${thing} ${who} ${verb} ${missing === 1 ? "is" : "are"} missing.`;
+}
+
+/**
+ * The sentence for someone who may record for deciders who have not acted.
+ *
+ * @param label - The checkpoint label.
+ * @param who - The names of the deciders.
+ */
+export function waitingForText(label: string, who: string[]): string {
+  return `${label} is waiting for ${deciderText(who)}.`;
+}
+
+/**
+ * How many working days are left to decide.
+ *
+ * @param days - Working days left; negative once the date has passed.
+ */
+export function daysLeftText(days: number): string {
+  if (days < 0) return "The waiting period has ended.";
+  if (days === 0) return "Today is the last day of the waiting period.";
+  return `${pluralise(days, "working day")} left.`;
 }

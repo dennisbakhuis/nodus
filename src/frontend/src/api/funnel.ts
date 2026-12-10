@@ -26,6 +26,7 @@ import type {
   ProjectListResponse,
   ProjectTechnologyInput,
   RecordDecisionBody,
+  ReplaceRoleBody,
   StrategicPriority,
   StepUpdateBody,
   StopProjectBody,
@@ -177,6 +178,25 @@ export function addProjectRole(
   body: AddRoleBody,
 ): Promise<ProjectDetail> {
   return post<ProjectDetail>(`${projectPath(identifier)}/roles`, body);
+}
+
+/**
+ * Put someone else in a role assignment, in one step.
+ *
+ * @param identifier - The project identifier.
+ * @param assignmentId - The role assignment to change.
+ * @param body - The new holder; `role_key` must be the assignment's role.
+ */
+export function replaceProjectRole(
+  identifier: string,
+  assignmentId: string,
+  body: ReplaceRoleBody,
+): Promise<ProjectDetail> {
+  return send<ProjectDetail>(
+    "PUT",
+    `${projectPath(identifier)}/roles/${encodeURIComponent(assignmentId)}`,
+    body,
+  );
 }
 
 export function removeProjectRole(

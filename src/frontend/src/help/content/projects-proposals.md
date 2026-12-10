@@ -15,6 +15,6 @@ The coloured line on each card gives its state: **Draft**, **Waiting for validat
 3. To accept, choose what it becomes: **One project**, **One project on a track** or **Two linked projects**. Pick the process and the tracks. If you differ from the advice, give a reason.
 4. To decline, give a reason. The proposer sees it and can revise.
 
-When you accept, the project starts in the first phase and the proposer becomes its owner. You cannot validate your own proposal unless you are an administrator.
+When you accept, the project starts in the first phase and the proposer becomes its project lead. You cannot validate your own proposal unless you are an administrator.
 
 See also: [Propose a project](help:projects-propose), [Who can do what](help:projects-roles).

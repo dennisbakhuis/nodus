@@ -46,6 +46,9 @@ describe("ProjectInitiativesList", () => {
     );
     expect(await screen.findByText("Twin pilot")).toBeInTheDocument();
     expect(screen.getByText("Linked initiatives")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "About Linked initiatives" }),
+    ).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByRole("button", { name: /Unlink/ })).toBeNull();
     expect(screen.queryByLabelText("Initiative to link")).toBeNull();
     expect(initiatives.listInitiatives).not.toHaveBeenCalled();
@@ -68,7 +71,7 @@ describe("ProjectInitiativesList", () => {
     );
   });
 
-  it("keeps the block for editors when nothing is linked", async () => {
+  it("shows editors one add chip, not a sentence, when nothing is linked", async () => {
     radar.listProjectInitiatives.mockResolvedValue([]);
     render(
       <ProjectInitiativesList
@@ -77,11 +80,11 @@ describe("ProjectInitiativesList", () => {
         canEdit
       />,
     );
-    expect(await screen.findByText("Linked initiatives")).toBeInTheDocument();
-    expect(screen.getByText("No initiatives linked.")).toBeInTheDocument();
     expect(
-      await screen.findByRole("button", { name: "+ Link initiative" }),
+      await screen.findByRole("button", { name: "+ Initiative" }),
     ).toBeInTheDocument();
+    expect(screen.queryByText("Linked initiatives")).toBeNull();
+    expect(screen.queryByText("No initiatives linked.")).toBeNull();
   });
 
   it("lets editors link an unlinked initiative of the project's technologies", async () => {
@@ -96,6 +99,7 @@ describe("ProjectInitiativesList", () => {
         canEdit
       />,
     );
+    await screen.findByText("Twin pilot");
     fireEvent.click(
       await screen.findByRole("button", { name: "+ Link initiative" }),
     );
@@ -126,9 +130,8 @@ describe("ProjectInitiativesList", () => {
         name: "Unlink initiative Twin pilot",
       }),
     );
-    expect(
-      await screen.findByText("No initiatives linked."),
-    ).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText("Twin pilot")).toBeNull());
+    expect(screen.queryByText("No initiatives linked.")).toBeNull();
     expect(radar.unlinkProjectInitiative).toHaveBeenCalledWith(
       "INN-0001",
       "i1",

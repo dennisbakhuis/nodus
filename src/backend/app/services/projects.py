@@ -270,7 +270,7 @@ def require_editor(session: Session, project: Project, user: User | None) -> Non
 def require_owner(session: Session, project: Project, user: User | None) -> None:
     """Raise unless ``user`` is owner or admin and the project is not archived."""
     if not is_owner(session, project, user):
-        raise ProjectForbiddenError("Only the owner or an admin can do this")
+        raise ProjectForbiddenError("Only the project lead or an admin can do this")
     _not_archived(project)
 
 
@@ -779,9 +779,12 @@ def update_project(
     Accepted keys: ``title``, ``summary``, ``ask``, ``track_key``, ``division``,
     ``business_owner_person_id``, ``business_owner_name``, ``maintainer_user_id``,
     ``next_decision_date`` (a date or None) and ``field_values`` (merged, a
-    None value removes the key).
+    None value removes the key). Field values merge into the row as stored
+    now, read under a row lock where the database has one.
     """
     require_editor(session, project, actor)
+    if changes.get("field_values"):
+        session.refresh(project, with_for_update=True)
     definition = definitions.of(project)
     changed: dict[str, Any] = {}
     for key in ("title", "summary", "ask"):
@@ -895,7 +898,7 @@ def add_editor(session: Session, project: Project, actor: User, user_id: uuid.UU
     target = _internal_user(session, user_id)
     level = grants.user_level(session, PROJECT_RECORD_TYPE, project.id, target)
     if level == GrantLevel.Owner.value:
-        raise ProjectConflictError("This account is the owner")
+        raise ProjectConflictError("This account is the project lead")
     if level == GrantLevel.Editor.value:
         raise ProjectConflictError("This account is already an editor")
     grants.grant(
@@ -933,7 +936,7 @@ def remove_editor(session: Session, project: Project, actor: User, user_id: uuid
     if row is None:
         raise ProjectNotFoundError("This account is not an editor")
     if row.level == GrantLevel.Owner.value:
-        raise ProjectConflictError("Transfer ownership before removing the owner")
+        raise ProjectConflictError("Hand the project over before removing the project lead")
     session.delete(row)
     add_event(
         session,
@@ -956,12 +959,12 @@ def can_transfer_owner(session: Session, project: Project, user: User | None) ->
 def transfer_owner(session: Session, project: Project, actor: User, user_id: uuid.UUID) -> None:
     """Make an internal account the owner; the previous owner stays as editor."""
     if not can_transfer_owner(session, project, actor):
-        raise ProjectForbiddenError("Only the owner or an admin can transfer ownership")
+        raise ProjectForbiddenError("Only the project lead or an admin can hand the project over")
     _not_archived(project)
     target = _internal_user(session, user_id)
     previous = owner_grant(session, project)
     if previous is not None and previous.user_id == target.id:
-        raise ProjectConflictError("This account is already the owner")
+        raise ProjectConflictError("This account is already the project lead")
     if previous is not None:
         previous.level = GrantLevel.Editor.value
         session.add(previous)
@@ -980,7 +983,7 @@ def transfer_owner(session: Session, project: Project, actor: User, user_id: uui
         project,
         actor,
         "owner_transferred",
-        f"Made {display_name(target)} owner",
+        f"Made {display_name(target)} project lead",
         {
             "user_id": str(target.id),
             "previous_user_id": str(previous.user_id) if previous else None,
@@ -1123,6 +1126,78 @@ def add_role(
         {"role_key": role_key, "name": resolved},
     )
     session.commit()
+    return row
+
+
+def replace_role(
+    session: Session,
+    project: Project,
+    actor: User,
+    definitions: Definitions,
+    assignment_id: uuid.UUID,
+    *,
+    role_key: str,
+    person_id: uuid.UUID | None = None,
+    user_id: uuid.UUID | None = None,
+    name: str | None = None,
+) -> ProjectRoleAssignment:
+    """Put someone else in a role assignment, in one transaction.
+
+    The assignment keeps its id and its place among the holders (its creation
+    time), so the header business owner follows when the earliest holder is
+    replaced. Deciders are resolved from the role rows when a decision is
+    recorded, so an open submission waits for the new holder from now on.
+    Same permission as adding and removing: editors, and writers and admins
+    only for a role that decides a checkpoint.
+
+    Raises
+    ------
+    ProjectNotFoundError
+        The assignment does not exist on this project.
+    ProjectForbiddenError
+        The caller may not change this role.
+    ProjectInputError
+        ``role_key`` is not the assignment's role, or nobody is named.
+    """
+    require_editor(session, project, actor)
+    row = session.get(ProjectRoleAssignment, assignment_id)
+    if row is None or row.project_id != project.id:
+        raise ProjectNotFoundError("Role assignment not found")
+    if role_key != row.role_key:
+        raise ProjectInputError(
+            f"The assignment holds role '{row.role_key}'; replacing keeps the role"
+        )
+    definition = definitions.of(project)
+    role = next((r for r in definition.roles if r.key == role_key), None)
+    check_authority_assignment(
+        session, definition, actor, (role_key,), person_id=person_id, user_id=user_id
+    )
+    resolved = _clean(name, limit=200)
+    if person_id is not None:
+        resolved = _person(session, person_id).full_name
+    if user_id is not None:
+        account = _internal_user(session, user_id)
+        resolved = resolved or display_name(account)
+    if not resolved:
+        raise ProjectInputError("Name a person, an account or a name")
+    previous = row.name
+    row.person_id = person_id
+    row.user_id = user_id
+    row.name = resolved
+    session.add(row)
+    session.flush()
+    _sync_owner_header(session, project, role_key)
+    label = role.label if role is not None else role_key
+    add_event(
+        session,
+        project,
+        actor,
+        "role_replaced",
+        f"{label}: {resolved} instead of {previous}",
+        {"role_key": role_key, "name": resolved, "previous_name": previous},
+    )
+    session.commit()
+    session.refresh(row)
     return row
 
 
@@ -1547,6 +1622,144 @@ def void_open_attempts(
     return count
 
 
+MANUAL_DONE = "done"
+MANUAL_NOT_DONE = "not_done"
+SOURCE_CONTENTS = "contents"
+SOURCE_MANUAL = "manual"
+
+
+def is_filled(value: Any) -> bool:
+    """Whether a field or deliverable value counts as given (empty text and lists do not)."""
+    if isinstance(value, str):
+        return bool(value.strip())
+    return value is not None and value != []
+
+
+def display_value(field: MethodField | None, value: Any) -> str | None:
+    """Return a field value as text for summaries: option labels for choices, None when empty.
+
+    Parameters
+    ----------
+    field
+        The method field, or None when the method no longer defines it.
+    value
+        The stored value.
+    """
+    if not is_filled(value):
+        return None
+    labels = {o.key: o.label for o in field.options} if field is not None else {}
+    if isinstance(value, list):
+        return ", ".join(labels.get(str(v), str(v)) for v in value)
+    if isinstance(value, bool):
+        return "Yes" if value else "No"
+    if isinstance(value, str):
+        return labels.get(value, value)
+    return str(value)
+
+
+@dataclass(frozen=True, slots=True)
+class StepState:
+    """Whether a step is done, and why.
+
+    Attributes
+    ----------
+    done
+        The state every view, count and summary uses.
+    source
+        ``"contents"`` when done because every bound field and deliverable is
+        filled, ``"manual"`` when marked done by hand, None when not done.
+    manual
+        The stored override: ``"done"`` (marked done anyway), ``"not_done"``
+        (un-ticked although the contents are complete) or None.
+    complete
+        Whether every bound field and deliverable is filled; False for a step
+        without any.
+    filled, total
+        How many of the step's bound fields and deliverables are filled.
+    missing_fields, missing_deliverables
+        Keys of the bound fields and deliverables still empty.
+    """
+
+    done: bool
+    source: str | None
+    manual: str | None
+    complete: bool
+    filled: int
+    total: int
+    missing_fields: tuple[str, ...]
+    missing_deliverables: tuple[str, ...]
+    manual_at: str | None
+    manual_by_name: str | None
+
+
+def manual_override(entry: Mapping[str, Any]) -> str | None:
+    """Return the stored override of a progress entry.
+
+    Entries written before overrides existed only carry ``done``; a ticked one
+    counts as marked done by hand, an unticked one has no override.
+    """
+    manual = entry.get("manual")
+    if manual in (MANUAL_DONE, MANUAL_NOT_DONE):
+        return manual
+    return MANUAL_DONE if entry.get("done") else None
+
+
+def step_state(
+    step: Step, entry: Mapping[str, Any] | None, field_values: Mapping[str, Any]
+) -> StepState:
+    """Return the done state of a step: the one function every consumer uses.
+
+    A step with bound fields or deliverables is done when all of them are
+    filled; a step with neither only when ticked. A stored override wins in
+    both directions.
+
+    Parameters
+    ----------
+    step
+        The method step.
+    entry
+        The step's entry in the project's progress, or None.
+    field_values
+        The project's field values.
+    """
+    entry = entry or {}
+    given = entry.get("deliverables") or {}
+    missing_fields = tuple(k for k in step.fields if not is_filled(field_values.get(k)))
+    missing_deliverables = tuple(
+        d.key for d in step.deliverables if not is_filled(given.get(d.key))
+    )
+    total = len(step.fields) + len(step.deliverables)
+    filled = total - len(missing_fields) - len(missing_deliverables)
+    complete = total > 0 and filled == total
+    manual = manual_override(entry)
+    if manual == MANUAL_DONE:
+        done, source = True, SOURCE_MANUAL
+    elif manual == MANUAL_NOT_DONE:
+        done, source = False, None
+    else:
+        done, source = complete, SOURCE_CONTENTS if complete else None
+    return StepState(
+        done=done,
+        source=source,
+        manual=manual,
+        complete=complete,
+        filled=filled,
+        total=total,
+        missing_fields=missing_fields,
+        missing_deliverables=missing_deliverables,
+        manual_at=entry.get("manual_at") or (entry.get("done_at") if manual else None),
+        manual_by_name=entry.get("manual_by_name")
+        or (entry.get("done_by_name") if manual else None),
+    )
+
+
+def step_states(project: Project, steps: Iterable[Step]) -> dict[str, StepState]:
+    """Return :func:`step_state` for each step, keyed by step key."""
+    progress = loads(project.progress)
+    values = loads(project.field_values)
+    return {s.key: step_state(s, progress.get(s.key), values) for s in steps}
+
+
 def step_warnings(
     definition: MethodDefinition, project: Project, phase: Phase, step: Step
 ) -> list[str]:
@@ -1574,6 +1787,12 @@ def update_step(
     deliverables: Mapping[str, str | None] | None = None,
 ) -> list[str]:
     """Tick a step and fill its deliverables, in any order; returns warnings.
+
+    The tick toggles the state the page shows. ``done=True`` on a step whose
+    contents are incomplete stores the override "done anyway"; on a step whose
+    contents are complete it drops any override. ``done=False`` on a step whose
+    contents are complete stores "not done"; otherwise it drops any override.
+    Deliverables given in the same call count before the tick is applied.
 
     Raises
     ------
@@ -1605,13 +1824,21 @@ def update_step(
             raise ProjectInputError("A deliverable value is longer than 2000 characters")
         values[key] = check_url(value) if kinds[key] == "link" else value.strip()
     entry["deliverables"] = values
-    if done is not None and done != entry["done"]:
+    field_values = loads(project.field_values)
+    before = step_state(step, entry, field_values)
+    if done is not None and done != before.done:
         _, actor_name = actor_snapshot(actor)
-        entry["done"] = done
-        entry["done_at"] = now_utc().isoformat() if done else None
-        entry["done_by_name"] = actor_name if done else None
+        now = now_utc().isoformat()
+        manual = None if done == before.complete else MANUAL_DONE if done else MANUAL_NOT_DONE
+        entry["manual"] = manual
+        entry["manual_at"] = now if manual else None
+        entry["manual_by_name"] = actor_name if manual else None
+        entry["done"] = manual == MANUAL_DONE
+        entry["done_at"] = now if manual == MANUAL_DONE else None
+        entry["done_by_name"] = actor_name if manual == MANUAL_DONE else None
     progress[step_key] = entry
     project.progress = dumps(progress)
+    after = step_state(step, entry, field_values)
     summary = f"Step '{step.label}'" + (
         " done" if done else " reopened" if done is False else " updated"
     )
@@ -1621,7 +1848,12 @@ def update_step(
         actor,
         "step_updated",
         summary,
-        {"step": step_key, "done": entry["done"], "deliverables": sorted(values)},
+        {
+            "step": step_key,
+            "done": after.done,
+            "manual": after.manual,
+            "deliverables": sorted(values),
+        },
     )
     session.commit()
     session.refresh(project)

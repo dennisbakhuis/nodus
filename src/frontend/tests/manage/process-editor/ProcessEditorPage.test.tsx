@@ -241,6 +241,20 @@ describe("ProcessEditorPage", () => {
     );
   });
 
+  it("undoes an edit of a field example", async () => {
+    await outline();
+    fireEvent.click(screen.getByRole("tab", { name: "Fields" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Division/ }));
+    const input = () =>
+      screen.getAllByLabelText(
+        "Example (shown as placeholder)",
+      )[0] as HTMLInputElement;
+    fireEvent.change(input(), { target: { value: "Division A" } });
+    expect(input().value).toBe("Division A");
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(input().value).toBe("");
+  });
+
   it("shows validation issues and jumps to the element", async () => {
     api.validateMethod.mockResolvedValue({
       issues: [
@@ -356,11 +370,14 @@ describe("ProcessEditorPage", () => {
   it("treats a help-only edit as a change and omits blank help", async () => {
     await outline();
     fireEvent.click(
-      screen.getByRole("button", { name: /Help for project leads/ }),
+      screen.getByRole("button", { name: /Explanation \(shown on demand\)/ }),
     );
-    fireEvent.change(screen.getAllByLabelText("Help for project leads")[0]!, {
-      target: { value: "Start with a **question**." },
-    });
+    fireEvent.change(
+      screen.getAllByLabelText("Explanation (shown on demand)")[0]!,
+      {
+        target: { value: "Start with a **question**." },
+      },
+    );
     expect(screen.getByText("Unsaved changes")).toBeTruthy();
     expect(screen.getByText("Help: 4 words")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
@@ -368,9 +385,12 @@ describe("ProcessEditorPage", () => {
     const [, saved] = api.saveDraft.mock.calls[0] as [string, MethodDefinition];
     expect(saved.phases[0]?.help).toBe("Start with a **question**.");
 
-    fireEvent.change(screen.getAllByLabelText("Help for project leads")[0]!, {
-      target: { value: "  " },
-    });
+    fireEvent.change(
+      screen.getAllByLabelText("Explanation (shown on demand)")[0]!,
+      {
+        target: { value: "  " },
+      },
+    );
     fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
     await waitFor(() => expect(api.saveDraft).toHaveBeenCalledTimes(2));
     const [, blank] = api.saveDraft.mock.calls[1] as [string, MethodDefinition];
@@ -404,7 +424,7 @@ describe("ProcessEditorPage", () => {
       ).toBe("true"),
     );
     expect(
-      screen.getAllByLabelText("Help for project leads").length,
+      screen.getAllByLabelText("Explanation (shown on demand)").length,
     ).toBeGreaterThan(0);
   });
 

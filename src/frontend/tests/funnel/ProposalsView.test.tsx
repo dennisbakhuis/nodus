@@ -169,7 +169,7 @@ describe("ProposalsView", () => {
     ).toBeInTheDocument();
   });
 
-  it("accepts the default result without an override reason and names the owner", async () => {
+  it("accepts the default result without an override reason and names the project lead", async () => {
     acceptProposal.mockResolvedValue(
       proposal({ ...others, status: "accepted" }),
     );
@@ -179,7 +179,7 @@ describe("ProposalsView", () => {
     });
     fireEvent.click(within(card).getByRole("button", { name: "Accept" }));
     expect(
-      await screen.findByText(/Pat Proposer becomes its owner/),
+      await screen.findByText(/Pat Proposer becomes its project lead/),
     ).toBeInTheDocument();
     expect(screen.queryByLabelText(/Override reason/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Accept proposal" }));

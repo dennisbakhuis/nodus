@@ -1,10 +1,12 @@
 import { Button } from "../shared/Button";
 import { Modal } from "../shared/Modal";
 import { AttemptEvidence } from "./AttemptEvidence";
+import type { CheckpointAttemptView } from "./decisionTypes";
 import { DecisionForm } from "./DecisionForm";
 import { describeOutcome } from "./ProjectCheckpointDialog";
 import type { MethodDefinition } from "./methodTypes";
 import type {
+  AttemptDecideExtras,
   CheckpointView,
   ProjectDetail,
   RecordDecisionBody,
@@ -21,6 +23,36 @@ type Props = {
   onClose: () => void;
 };
 
+/**
+ * What the decision rests on that is missing: live while the checkpoint is
+ * in the current phase, else as frozen at submission.
+ *
+ * @param attempt - The open submission with the 0.10 additions.
+ * @param checkpoint - The checkpoint, with its live readiness, when known.
+ */
+export function missingOf(
+  attempt: AttemptDecideExtras,
+  checkpoint?: Pick<CheckpointView, "readiness"> | null,
+) {
+  return (
+    attempt.readiness?.missing ??
+    checkpoint?.readiness?.missing ??
+    attempt.missing_at_submission ??
+    []
+  );
+}
+
+/**
+ * Prefill of "Recorded on behalf of": only for someone who is not a decider.
+ *
+ * @param attempt - The open submission with the 0.10 additions.
+ */
+export function behalfDefault(attempt: AttemptDecideExtras): string | null {
+  return attempt.caller_role && attempt.caller_role !== "decider"
+    ? (attempt.on_behalf_default ?? null)
+    : null;
+}
+
 /** Record the decision of an authority on a submitted checkpoint. */
 export function ProjectDecideDialog({
   open,
@@ -31,7 +63,8 @@ export function ProjectDecideDialog({
   onConflict,
   onClose,
 }: Props) {
-  const attempt = checkpoint.open_attempt;
+  const attempt: (CheckpointAttemptView & AttemptDecideExtras) | null =
+    checkpoint.open_attempt;
   if (!attempt) return null;
   const overrideOnly =
     checkpoint.decide_as.length > 0 &&
@@ -65,6 +98,11 @@ export function ProjectDecideDialog({
           submitLabel="Record decision"
           warning={warning}
           blockedBy={checkpoint.blocked_by}
+          criteria={attempt.criteria ?? []}
+          explainUnticked={checkpoint.rule === "team_records"}
+          outcomeHint={attempt.outcome_hint}
+          missing={missingOf(attempt, checkpoint)}
+          onBehalfDefault={behalfDefault(attempt)}
           onSubmit={onSubmit}
           onDone={onClose}
           onConflict={onConflict}

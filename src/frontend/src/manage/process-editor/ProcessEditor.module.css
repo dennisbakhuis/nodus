@@ -1024,3 +1024,42 @@
 .outcomeMore[open] > summary {
   margin-bottom: var(--space-2);
 }
+
+.shortLine {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.counterRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--font-size-sm);
+}
+
+.counter {
+  color: var(--neutral-ink-muted);
+}
+
+.counterOver {
+  color: var(--color-warning-text, var(--color-danger-text));
+  font-weight: var(--font-weight-medium);
+}
+
+.filledBy {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: var(--space-2);
+  border: none;
+  padding: 0;
+  margin: var(--space-1) 0;
+}
+
+.wordsPerPhase {
+  font-size: var(--font-size-sm);
+  margin: var(--space-1) 0;
+  padding-left: var(--space-4);
+}

@@ -82,7 +82,15 @@ WARNING_CODES = (
     "path_filter_before_choice",
     "path_group_single",
     "help_unsupported_content",
+    "text_long",
 )
+TEXT_TARGETS = {
+    "phase": 240,
+    "step": 140,
+    "checkpoint": 140,
+    "role": 140,
+    "field_help": 90,
+}
 CHOICE_FIELD_TYPES = ("select", "multi_select")
 END_STATE_KIND_FOR_EFFECT = {"stop": "stopped", "complete": "completed"}
 FLOW_STATE_LIMIT = 5000
@@ -335,7 +343,50 @@ class _Validator:
         if d.intake is not None:
             self.check_intake(d.intake)
         self.check_help()
+        self.check_roles()
+        self.check_text_length()
         return self.issues
+
+    def long_texts(self) -> Iterable[tuple[str, str, str, int]]:
+        """Yield (path, text, noun, target) for every always-shown text with a soft target."""
+        d = self.d
+        for i, role in enumerate(d.roles):
+            yield f"roles.{i}.description", role.description, "role", TEXT_TARGETS["role"]
+        for i, field in enumerate(d.fields):
+            yield f"fields.{i}.help", field.help, "field", TEXT_TARGETS["field_help"]
+        for i, phase in enumerate(d.phases):
+            yield f"phases.{i}.description", phase.description, "phase", TEXT_TARGETS["phase"]
+            for j, step in enumerate(phase.steps):
+                yield (
+                    f"phases.{i}.steps.{j}.description",
+                    step.description,
+                    "step",
+                    TEXT_TARGETS["step"],
+                )
+            for j, checkpoint in enumerate(phase.checkpoints):
+                yield (
+                    f"phases.{i}.checkpoints.{j}.description",
+                    checkpoint.description,
+                    "checkpoint",
+                    TEXT_TARGETS["checkpoint"],
+                )
+
+    def check_text_length(self) -> None:
+        """Warn about always-shown texts longer than their soft target."""
+        for path, text, noun, target in self.long_texts():
+            if len(text) > target:
+                self.warn(
+                    "text_long",
+                    path,
+                    f"This {noun} text has {len(text)} characters; "
+                    f"aim for at most {target} and move the rest to the explanation.",
+                )
+
+    def check_roles(self) -> None:
+        """Check that every track a role is filled by exists."""
+        for i, role in enumerate(self.d.roles):
+            for track_key in role.filled_by or {}:
+                self.ref(track_key, self.track_keys, f"roles.{i}.filled_by.{track_key}", "track")
 
     def help_texts(self) -> Iterable[tuple[str, str | None]]:
         """Yield (path, text) for every markdown help text in the definition."""

@@ -28,7 +28,10 @@ type Form = {
  */
 export function ProfileCompletionModal() {
   const { user, isAuthenticated, refreshUser } = useAuth();
-  const open = isAuthenticated && user?.profile_incomplete === true;
+  const open =
+    isAuthenticated &&
+    user?.profile_incomplete === true &&
+    user.must_change_password !== true;
 
   const [form, setForm] = useState<Form>({
     full_name: "",

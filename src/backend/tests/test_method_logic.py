@@ -694,6 +694,42 @@ class TestCompareDefinitions:
             ("text_changed", path, False, message)
         ]
 
+    def test_new_optional_attributes_are_compatible_text_changes(self):
+        def with_deliverable(d):
+            d["phases"][0]["steps"][0]["deliverables"] = [{"key": "doc", "label": "Doc"}]
+
+        before = _with_tracks()
+        with_deliverable(before)
+        field_key = before["fields"][0]["key"]
+        role_key = before["roles"][0]["key"]
+        phase_key = before["phases"][0]["key"]
+        step_key = before["phases"][0]["steps"][0]["key"]
+        cases = [
+            (
+                lambda d: d["fields"][0].update(example="Division A"),
+                f"fields.{field_key}.example",
+                f"Example of fields.{field_key} changed.",
+            ),
+            (
+                lambda d: d["roles"][0].update(filled_by={"alpha": "Lead"}),
+                f"roles.{role_key}.filled_by",
+                f"Who fills roles.{role_key} per track changed.",
+            ),
+            (
+                lambda d: d["phases"][0]["steps"][0]["deliverables"][0].update(
+                    template_url="https://example.org/template"
+                ),
+                f"phases.{phase_key}.steps.{step_key}.deliverables.doc.template_url",
+                f"Template link of phases.{phase_key}.steps.{step_key}.deliverables.doc changed.",
+            ),
+        ]
+        for mutate, path, message in cases:
+            result = compare(mutate, before)
+            assert result.compatible
+            assert [(c.kind, c.path, c.breaking, c.message) for c in result.changes] == [
+                ("text_changed", path, False, message)
+            ]
+
     def test_track_help_is_a_text_change(self):
         result = compare(lambda d: d["tracks"][0].update(help="Alpha help"), _with_tracks())
         assert kinds(result) == {("text_changed", "tracks.alpha.help", False)}

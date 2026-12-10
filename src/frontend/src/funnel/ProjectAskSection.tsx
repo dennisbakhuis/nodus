@@ -8,15 +8,26 @@ import {
   type SectionProps,
 } from "./ProjectCommonSection";
 import { patchProject } from "../api/funnel";
+import type { ViewerMode } from "./viewerMode";
 import styles from "./ProjectPage.module.css";
 
-/** The one-line summary and what the project needs now. */
-export function ProjectAskSection({ detail, apply }: SectionProps) {
+/**
+ * The one-line summary and what the project needs now. Prints nothing for an
+ * empty request; hidden entirely for someone who cannot edit when both are empty.
+ */
+export function ProjectAskSection({
+  detail,
+  apply,
+  viewer,
+}: SectionProps & { viewer?: ViewerMode }) {
   const [editing, setEditing] = useState(false);
   const [summary, setSummary] = useState(detail.summary);
   const [ask, setAsk] = useState(detail.ask);
   const { busy, error, run } = useAction();
-  const canEdit = detail.permissions.can_edit && !detail.archived_at;
+  const canEdit =
+    detail.permissions.can_edit &&
+    !detail.archived_at &&
+    (viewer === undefined || viewer === "editor");
 
   async function save(event: FormEvent) {
     event.preventDefault();
@@ -25,6 +36,8 @@ export function ProjectAskSection({ detail, apply }: SectionProps) {
     );
     if (ok) setEditing(false);
   }
+
+  if (!canEdit && !detail.summary && !detail.ask) return null;
 
   return (
     <SectionCard
@@ -79,10 +92,14 @@ export function ProjectAskSection({ detail, apply }: SectionProps) {
         </form>
       ) : (
         <>
-          <p style={{ margin: 0 }}>{detail.summary || "No summary yet."}</p>
-          <p className={styles.note} style={{ whiteSpace: "pre-wrap" }}>
-            {detail.ask || "No open request."}
-          </p>
+          {(detail.summary || canEdit) && (
+            <p style={{ margin: 0 }}>{detail.summary || "No summary yet."}</p>
+          )}
+          {detail.ask && (
+            <p className={styles.note} style={{ whiteSpace: "pre-wrap" }}>
+              {detail.ask}
+            </p>
+          )}
         </>
       )}
     </SectionCard>

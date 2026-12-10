@@ -28,6 +28,6 @@ After a checkpoint has passed you can still raise a late objection with **Record
 
 ## If you cannot review
 
-A team member who also owns or edits the project cannot review it, unless the process allows it. The page tells you why.
+A team member who also leads or edits the project cannot review it, unless the process allows it. The page tells you why.
 
 See also: [Self-assessment](help:projects-assessment), [Checkpoints](help:projects-checkpoints).

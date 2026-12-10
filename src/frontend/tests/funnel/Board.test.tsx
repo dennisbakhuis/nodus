@@ -24,6 +24,10 @@ vi.mock("../../src/api/funnel", () => ({
 vi.mock("../../src/shared/AuthContext", () => ({
   useAuth: () => auth,
 }));
+const getIntake = vi.fn();
+vi.mock("../../src/api/proposals", () => ({
+  getIntake: () => getIntake(),
+}));
 vi.mock("../../src/api/methods", () => ({
   listMethods: () => listMethods(),
 }));
@@ -142,6 +146,7 @@ describe("Board", () => {
     vi.clearAllMocks();
     auth.isAdmin = false;
     listMethods.mockResolvedValue([]);
+    getIntake.mockResolvedValue({ methods: [] });
     listProjects.mockResolvedValue({ items, total: items.length });
   });
 
@@ -243,8 +248,26 @@ describe("Board", () => {
 
   it("shows the empty state", async () => {
     listProjects.mockResolvedValue({ items: [], total: 0 });
+    getIntake.mockResolvedValue({ methods: [] });
     renderBoard();
     expect(await screen.findByText("No projects yet")).toBeInTheDocument();
+  });
+
+  it("offers the start link in the empty state", async () => {
+    listProjects.mockResolvedValue({ items: [], total: 0 });
+    getIntake.mockResolvedValue({
+      methods: [
+        {
+          key: "five-phase",
+          label: "Five phase",
+          mode: "direct",
+          can_start: true,
+        },
+      ],
+    });
+    renderBoard();
+    const link = await screen.findByRole("link", { name: "Start a project" });
+    expect(link).toHaveAttribute("href", "/projects/propose");
   });
 
   it("tells readers that projects run on an earlier version", async () => {

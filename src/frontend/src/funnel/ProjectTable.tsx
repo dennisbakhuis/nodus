@@ -8,10 +8,14 @@ import { LoadingState } from "../shared/LoadingState";
 import { StatusBanner } from "../shared/StatusBanner";
 import { ExportButton } from "./ExportButton";
 import { Chip } from "./Chip";
-import { FunnelView } from "./FunnelView";
+import { FunnelView, ViewEmpty } from "./FunnelView";
 import { PhaseStepper } from "./PhaseStepper";
 import { ProjectStatusChip } from "./ProjectStatusChip";
-import { filtersToQuery, type FunnelFilters } from "./funnelFilters";
+import {
+  filtersToQuery,
+  hasActiveFilters,
+  type FunnelFilters,
+} from "./funnelFilters";
 import { formatDate } from "./ProjectCommonSection";
 import { nextStep } from "./projectNextStep";
 import type {
@@ -20,11 +24,15 @@ import type {
   ProjectSortField,
 } from "./projectTypes";
 import styles from "./ProjectTable.module.css";
-import { projectPath } from "./paths";
+import { projectPath, proposePath } from "./paths";
 
 type Props = {
   filters: FunnelFilters;
   onSortChange: (sort: ProjectSort) => void;
+  /** Wording of the intake entry point, or null when the caller may start none. */
+  startLabel?: string | null;
+  /** Admin-only path without the intake questions; the Actions menu shows it when set. */
+  onAddWithoutQuestions?: () => void;
 };
 
 type Column = {
@@ -46,7 +54,7 @@ export const ALL_COLUMNS: Column[] = [
   { key: "track", header: "Track" },
   { key: "division", header: "Division" },
   { key: "business_owner", header: "Business owner" },
-  { key: "owner", header: "Owner" },
+  { key: "owner", header: "Project lead" },
   { key: "updated", header: "Updated", sortField: "updated_at" },
   {
     key: "last_checked",
@@ -106,7 +114,12 @@ function describeError(error: unknown): string {
 }
 
 /** Sortable table of all projects matching the funnel filters. */
-export function ProjectTable({ filters, onSortChange }: Props) {
+export function ProjectTable({
+  filters,
+  onSortChange,
+  startLabel,
+  onAddWithoutQuestions,
+}: Props) {
   const navigate = useNavigate();
   const query = useMemo(() => filtersToQuery(filters), [filters]);
   const queryKey = JSON.stringify(query);
@@ -116,6 +129,7 @@ export function ProjectTable({ filters, onSortChange }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [actionsOpen, setActionsOpen] = useState(false);
   const [columnKeys, setColumnKeys] = useState<string[]>(readColumnKeys);
 
   useEffect(() => {
@@ -256,6 +270,34 @@ export function ProjectTable({ filters, onSortChange }: Props) {
             <Icon name="chevron-down" size={12} />
           </Button>
           <ExportButton onClick={handleDownload} />
+          {onAddWithoutQuestions && (
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              aria-haspopup="menu"
+              aria-expanded={actionsOpen}
+              onClick={() => setActionsOpen((open) => !open)}
+            >
+              Actions
+              <Icon name="chevron-down" size={12} />
+            </Button>
+          )}
+          {onAddWithoutQuestions && actionsOpen && (
+            <div role="menu" className={`nd-menu ${styles.picker}`}>
+              <button
+                type="button"
+                role="menuitem"
+                className="nd-menu__item"
+                onClick={() => {
+                  setActionsOpen(false);
+                  onAddWithoutQuestions();
+                }}
+              >
+                Add without the questions
+              </button>
+            </div>
+          )}
           {pickerOpen && (
             <fieldset
               id="project-columns"
@@ -285,9 +327,20 @@ export function ProjectTable({ filters, onSortChange }: Props) {
       {!loading && !error && (
         <div className={`nd-table-wrap ${styles.tableWrap}`}>
           {items.length === 0 ? (
-            <div className="nd-empty nd-empty--inline">
-              No projects match the current filters.
-            </div>
+            <ViewEmpty
+              title={
+                hasActiveFilters(filters)
+                  ? "No projects match the current filters."
+                  : "No projects yet."
+              }
+              action={
+                startLabel && (
+                  <Link to={proposePath()} className="nd-action">
+                    {startLabel}
+                  </Link>
+                )
+              }
+            />
           ) : (
             <table className={`nd-table ${styles.table}`} aria-label="Projects">
               <thead>

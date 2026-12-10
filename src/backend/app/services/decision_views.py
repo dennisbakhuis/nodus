@@ -94,7 +94,11 @@ def session_detail(session: Session, ds: DecisionSession, user: User | None) -> 
 
 
 def email_text(session: Session, attempt: CheckpointAttempt, user: User | None) -> dict[str, Any]:
-    """Return a plain-text subject and body for a submission, without any address."""
+    """Return a plain-text subject and body for a submission, without any address.
+
+    ``decide_path`` is the decision page of the submission's checkpoint;
+    the body names it and lists what was missing at submission.
+    """
     project = session.get(Project, attempt.project_id)
     if project is None:
         raise LookupError("Project not found")
@@ -117,9 +121,18 @@ def email_text(session: Session, attempt: CheckpointAttempt, user: User | None) 
     if view["evidence"]:
         lines += ["", "Evidence:"]
         lines += [f"- {link['label']}: {link['url']}" for link in view["evidence"]]
-    lines += ["", f"Open the project in Nodus: {link_path}"]
+    if missing := (view.get("missing_at_submission") or []):
+        lines += ["", "Not yet provided when submitted:"]
+        lines += [f"- {item['label']}" for item in missing]
+    decide_path = f"/projects/{project.identifier}/decide/{attempt.checkpoint_key}"
+    lines += [
+        "",
+        f"Open the project in Nodus: {link_path}",
+        f"Record the decision in Nodus: {decide_path}",
+    ]
     return {
         "subject": f"{project.identifier} {project.title}: {attempt.checkpoint_label} for decision",
         "body": "\n".join(lines),
         "link_path": link_path,
+        "decide_path": decide_path,
     }

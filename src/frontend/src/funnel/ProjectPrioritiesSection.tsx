@@ -6,6 +6,7 @@ import {
 } from "../api/funnel";
 import { Button } from "../shared/Button";
 import { Chip } from "./Chip";
+import { AddChip } from "./AddChips";
 import { ProjectAddReveal } from "./ProjectAddReveal";
 import {
   ErrorNote,
@@ -193,14 +194,23 @@ function AddPriority({
   );
 }
 
-/** The strategic priorities a project contributes to, each with its contribution line. */
+/**
+ * The strategic priorities a project contributes to, each with its contribution line.
+ *
+ * Without links the section is one "+ Strategic priority" chip for editors
+ * and not shown to readers.
+ */
 export function ProjectPrioritiesSection({ detail, apply }: SectionProps) {
   const canEdit = detail.permissions.can_edit && !detail.archived_at;
   const links = detail.strategic_priorities ?? [];
+  const form = (close: () => void) => (
+    <AddPriority detail={detail} apply={apply} close={close} />
+  );
+  if (links.length === 0 && !canEdit) return null;
   return (
     <SectionCard id="project-priorities" title="Strategic priorities">
       {links.length === 0 ? (
-        <p className={lower.help}>No strategic priority linked yet.</p>
+        <AddChip label="Strategic priority">{form}</AddChip>
       ) : (
         <ul className={lower.entries} aria-label="Strategic priorities">
           {links.map((link) => (
@@ -214,11 +224,9 @@ export function ProjectPrioritiesSection({ detail, apply }: SectionProps) {
           ))}
         </ul>
       )}
-      {canEdit && (
+      {canEdit && links.length > 0 && (
         <ProjectAddReveal label="Add strategic priority">
-          {(close) => (
-            <AddPriority detail={detail} apply={apply} close={close} />
-          )}
+          {form}
         </ProjectAddReveal>
       )}
     </SectionCard>

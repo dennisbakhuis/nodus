@@ -6,10 +6,11 @@ import { getVersion } from "../api/methods";
 import { EmptyState } from "../shared/EmptyState";
 import { LoadingState } from "../shared/LoadingState";
 import { Button } from "../shared/Button";
-import { ProjectStateBanners } from "./CheckpointStateBanner";
+import { useAuth } from "../shared/AuthContext";
 import { HowThisWorks } from "./HowThisWorks";
+import { ExplainSwitch } from "./InfoToggle";
 import { JourneyStepper } from "./JourneyStepper";
-import { NextStepCard } from "./NextStepCard";
+import { NextStepCard, ProjectRecord } from "./NextStepCard";
 import { ProcessMapDialog } from "./ProcessMapDialog";
 import { ProjectActionsSection } from "./ProjectActionsSection";
 import { ProjectActivitySection } from "./ProjectActivitySection";
@@ -25,6 +26,7 @@ import { WhoDecides } from "./WhoDecides";
 import type { MethodDefinition } from "./methodTypes";
 import type { ProjectDetail } from "./projectTypes";
 import { useProjectEvents } from "./useProjectEvents";
+import { viewerMode } from "./viewerMode";
 import styles from "./ProjectPage.module.css";
 import { projectsPath } from "./paths";
 
@@ -41,6 +43,7 @@ export function ProjectPage() {
   const [state, setState] = useState<LoadState>({ kind: "loading" });
   const [definition, setDefinition] = useState<MethodDefinition | null>(null);
   const [mapOpen, setMapOpen] = useState(false);
+  const { isAdmin } = useAuth();
   const closeMap = useCallback(() => setMapOpen(false), []);
 
   useEffect(() => {
@@ -115,11 +118,17 @@ export function ProjectPage() {
       <span>{identifier}</span>
     </nav>
   );
+  const topBar = (
+    <div className={styles.topBar}>
+      {breadcrumb}
+      <ExplainSwitch />
+    </div>
+  );
 
   if (state.kind === "loading") {
     return (
       <div className={styles.page}>
-        {breadcrumb}
+        {topBar}
         <LoadingState block>Loading project…</LoadingState>
       </div>
     );
@@ -133,19 +142,25 @@ export function ProjectPage() {
           : state.message;
     return (
       <div className={styles.page}>
-        {breadcrumb}
+        {topBar}
         <EmptyState>{message}</EmptyState>
       </div>
     );
   }
 
   const { detail } = state;
+  const viewer = viewerMode(detail, { isAdmin });
   const sectionProps = { detail, apply };
+  const ended = Boolean(detail.record);
   return (
     <div className={styles.page}>
-      {breadcrumb}
-      <ProjectHeaderSection {...sectionProps} />
-      <NextStepCard {...sectionProps} definition={definition} />
+      {topBar}
+      <ProjectHeaderSection {...sectionProps} viewer={viewer} />
+      {ended ? (
+        <ProjectRecord detail={detail} />
+      ) : (
+        <NextStepCard {...sectionProps} definition={definition} />
+      )}
       <SectionCard
         id="project-phases"
         prominent
@@ -159,13 +174,9 @@ export function ProjectPage() {
         <JourneyStepper
           phases={detail.phases}
           currentKey={detail.phase_key}
-          nextCheckpoint={detail.next_step.checkpoint}
           definition={definition}
           status={detail.status}
-          steps={{
-            done: detail.next_step.steps_done,
-            total: detail.next_step.steps_total,
-          }}
+          summary={false}
         />
         <div className={styles.disclosures}>
           {definition && (
@@ -182,16 +193,23 @@ export function ProjectPage() {
       </SectionCard>
       <div className={styles.layout}>
         <div className={styles.workColumn}>
-          <ProjectAskSection {...sectionProps} />
-          <ProjectStateBanners {...sectionProps} />
-          <ProjectPhaseSection {...sectionProps} definition={definition} />
+          {!ended && <ProjectAskSection {...sectionProps} viewer={viewer} />}
+          <ProjectPhaseSection
+            {...sectionProps}
+            definition={definition}
+            viewer={viewer}
+          />
           <ProjectActionsSection {...sectionProps} />
         </div>
         <div className={styles.contextColumn}>
-          <ProjectTeamSection {...sectionProps} />
+          <ProjectTeamSection {...sectionProps} viewer={viewer} />
           <ProjectPrioritiesSection {...sectionProps} />
           <ProjectLinksSection {...sectionProps} />
-          <ProjectDecisionsSection {...sectionProps} events={activity.events} />
+          <ProjectDecisionsSection
+            {...sectionProps}
+            events={activity.events}
+            viewer={viewer}
+          />
           <ProjectActivitySection
             activity={activity}
             decisions={detail.decisions}

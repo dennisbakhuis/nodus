@@ -47,12 +47,20 @@ describe("ProjectPrioritiesSection", () => {
     });
   });
 
-  it("tells readers when nothing is linked", () => {
+  it("shows readers nothing when nothing is linked", () => {
     renderIt({ permissions: readerPermissions });
-    expect(
-      screen.getByText("No strategic priority linked yet."),
-    ).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Add/ })).toBeNull();
+    expect(screen.queryByText("Strategic priorities")).toBeNull();
+    expect(screen.queryByText(/No strategic priority/)).toBeNull();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("gives editors one add chip instead of a sentence when nothing is linked", async () => {
+    renderIt();
+    expect(screen.queryByText(/No strategic priority/)).toBeNull();
+    fireEvent.click(
+      screen.getByRole("button", { name: "+ Strategic priority" }),
+    );
+    expect(await screen.findByLabelText("Strategic priority")).toBeVisible();
   });
 
   it("lists linked priorities with their contribution", () => {

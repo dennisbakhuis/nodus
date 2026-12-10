@@ -3,6 +3,7 @@ import { MemoryRouter, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ProjectTable } from "../../src/funnel/ProjectTable";
 import { EMPTY_FILTERS } from "../../src/funnel/funnelFilters";
+import { readPreference, writePreference } from "../../src/shared/prefsStore";
 import { project } from "./FunnelPageFixtures";
 
 const listProjects = vi.fn();
@@ -17,10 +18,17 @@ function Where() {
   return <div data-testid="where">{useLocation().pathname}</div>;
 }
 
-function renderTable(filters = EMPTY_FILTERS, onSortChange = vi.fn()) {
+function renderTable(
+  filters = EMPTY_FILTERS,
+  onSortChange = vi.fn(),
+  extra: {
+    startLabel?: string | null;
+    onAddWithoutQuestions?: () => void;
+  } = {},
+) {
   render(
     <MemoryRouter>
-      <ProjectTable filters={filters} onSortChange={onSortChange} />
+      <ProjectTable filters={filters} onSortChange={onSortChange} {...extra} />
       <Where />
     </MemoryRouter>,
   );
@@ -137,16 +145,17 @@ describe("ProjectTable", () => {
     expect(
       screen.queryByRole("columnheader", { name: "Next step" }),
     ).toBeNull();
-    expect(
-      JSON.parse(localStorage.getItem("funnel.table.columns") ?? "[]"),
-    ).toContain("track");
+    expect(readPreference<string[]>("funnel.table.columns", [])).toContain(
+      "track",
+    );
   });
 
   it("reads the chosen columns from storage", async () => {
-    localStorage.setItem(
-      "funnel.table.columns",
-      JSON.stringify(["identifier", "title", "division"]),
-    );
+    writePreference("funnel.table.columns", [
+      "identifier",
+      "title",
+      "division",
+    ]);
     renderTable();
     expect(
       await screen.findByRole("columnheader", { name: "Division" }),
@@ -189,12 +198,51 @@ describe("ProjectTable", () => {
     expect(onSortChange).toHaveBeenLastCalledWith("-title");
   });
 
-  it("shows the empty state", async () => {
+  it("shows the empty state with the start button", async () => {
     listProjects.mockResolvedValue({ items: [], total: 0 });
-    renderTable();
+    renderTable(EMPTY_FILTERS, vi.fn(), { startLabel: "Start a project" });
+    expect(await screen.findByText("No projects yet.")).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Start a project" }),
+    ).toHaveAttribute("href", "/projects/propose");
+  });
+
+  it("says the filters match nothing, and offers no start without a label", async () => {
+    listProjects.mockResolvedValue({ items: [], total: 0 });
+    renderTable({ ...EMPTY_FILTERS, stale: true });
     expect(
       await screen.findByText("No projects match the current filters."),
     ).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /project$/ })).toBeNull();
+  });
+
+  it("names the access right Project lead in the column picker", async () => {
+    renderTable();
+    await screen.findByText("2 projects");
+    fireEvent.click(screen.getByRole("button", { name: "Columns" }));
+    expect(screen.getByLabelText("Project lead")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Owner")).toBeNull();
+    fireEvent.click(screen.getByLabelText("Project lead"));
+    expect(
+      screen.getByRole("columnheader", { name: "Project lead" }),
+    ).toBeInTheDocument();
+  });
+
+  it("shows the Actions menu only when the path without questions is given", async () => {
+    const add = vi.fn();
+    renderTable(EMPTY_FILTERS, vi.fn(), { onAddWithoutQuestions: add });
+    await screen.findByText("2 projects");
+    fireEvent.click(screen.getByRole("button", { name: /Actions/ }));
+    fireEvent.click(
+      screen.getByRole("menuitem", { name: "Add without the questions" }),
+    );
+    expect(add).toHaveBeenCalled();
+  });
+
+  it("has no Actions menu by default", async () => {
+    renderTable();
+    await screen.findByText("2 projects");
+    expect(screen.queryByRole("button", { name: /Actions/ })).toBeNull();
   });
 
   it("shows an error banner", async () => {

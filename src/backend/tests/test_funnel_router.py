@@ -282,6 +282,14 @@ ENDPOINTS: list[tuple[str, str, str, Any, dict[str, int], Prepare]] = [
         EDIT,
         None,
     ),
+    (
+        "replace_role",
+        "PUT",
+        "/api/funnel/projects/{id}/roles/{role}",
+        {"role_key": "sponsor", "name": "Sam"},
+        EDIT,
+        None,
+    ),
     ("remove_role", "DELETE", "/api/funnel/projects/{id}/roles/{role}", None, EDIT, None),
     (
         "add_tech",

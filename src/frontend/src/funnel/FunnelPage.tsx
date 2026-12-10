@@ -50,7 +50,7 @@ const PortfolioOverview = lazy(() => import("./overview/PortfolioOverview"));
 export function FunnelPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { isWriter } = useAuth();
+  const { isWriter, isAdmin } = useAuth();
   const { setFullBleed } = useRadarCycle();
   const { setTarget: setAddTarget } = useAddAction();
   const filters = useMemo(
@@ -182,18 +182,16 @@ export function FunnelPage() {
 
   useEffect(() => {
     setAddTarget(
-      isWriter
-        ? { onClick: () => setCreateOpen(true), label: "Add a project" }
-        : entryLabel
-          ? {
-              onClick: () => navigate(proposePath()),
-              label: entryLabel,
-              text: entryLabel,
-            }
-          : null,
+      entryLabel
+        ? {
+            onClick: () => navigate(proposePath()),
+            label: entryLabel,
+            text: entryLabel,
+          }
+        : null,
     );
     return () => setAddTarget(null);
-  }, [isWriter, entryLabel, navigate, setAddTarget]);
+  }, [entryLabel, navigate, setAddTarget]);
 
   const update = useCallback(
     (patch: Partial<FunnelFilters>, replace = false) => {
@@ -228,7 +226,6 @@ export function FunnelPage() {
             data={myWork}
             loading={myWorkLoading}
             error={myWorkError}
-            onAdd={isWriter ? () => setCreateOpen(true) : undefined}
             startLabel={entryLabel}
           />
         ) : view === "decisions" ? (
@@ -257,21 +254,27 @@ export function FunnelPage() {
           <ProjectTable
             filters={filters}
             onSortChange={(sort: ProjectSort) => update({ sort }, true)}
+            startLabel={entryLabel}
+            onAddWithoutQuestions={
+              isAdmin ? () => setCreateOpen(true) : undefined
+            }
           />
         )}
       </div>
-      <CreateProjectDialog
-        open={createOpen}
-        onClose={() => setCreateOpen(false)}
-        methods={methods}
-        loading={!methodsReady}
-        loadFailed={methodsFailed}
-        defaultMethod={filters.method}
-        onCreated={(identifier) => {
-          setCreateOpen(false);
-          navigate(projectPath(identifier));
-        }}
-      />
+      {isAdmin && (
+        <CreateProjectDialog
+          open={createOpen}
+          onClose={() => setCreateOpen(false)}
+          methods={methods}
+          loading={!methodsReady}
+          loadFailed={methodsFailed}
+          defaultMethod={filters.method}
+          onCreated={(identifier) => {
+            setCreateOpen(false);
+            navigate(projectPath(identifier));
+          }}
+        />
+      )}
     </div>
   );
 }

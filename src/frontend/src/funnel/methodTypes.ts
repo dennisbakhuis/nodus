@@ -67,6 +67,8 @@ export type MethodRole = {
   key: string;
   label: string;
   description?: string;
+  /** Who fills the role per track: track key to a short label; absent when empty. */
+  filled_by?: Record<string, string> | null;
 };
 
 export type MethodAuthority = {
@@ -88,6 +90,8 @@ export type MethodField = {
   options?: MethodOption[];
   required_from_phase?: string | null;
   help?: string;
+  /** Example value shown as placeholder, at most 200 characters; absent when empty. */
+  example?: string | null;
 };
 
 export type NumberRange = { min?: number | null; max?: number | null };
@@ -127,6 +131,8 @@ export type MethodDeliverable = {
   label: string;
   kind?: DeliverableKind;
   description?: string;
+  /** Absolute http(s) link to a template for this deliverable; absent when empty. */
+  template_url?: string | null;
 };
 
 export type MethodPath = {

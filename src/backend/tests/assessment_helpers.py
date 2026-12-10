@@ -39,8 +39,13 @@ def sa_definition(
     always_review: list[str] | None = None,
     setup_text: str = "Describe the set-up.",
     extra_question: bool = False,
+    second_assessment: bool = False,
 ) -> dict[str, Any]:
-    """Return the ``sa`` method definition."""
+    """Return the ``sa`` method definition.
+
+    With ``second_assessment`` a checkpoint "sa-pilot" asks the same
+    questionnaire as "sa-check" after the second step.
+    """
     go = {"key": "go", "label": "Cleared", "effect": "advance", "allows_conditions": True}
     revise = {"key": "revise", "label": "Revise", "effect": "stay"}
     stop = {"key": "stop", "label": "Stop", "effect": "stop", "end_state": "stopped"}
@@ -84,7 +89,18 @@ def sa_definition(
                 "authority": "security",
             }
         )
-    return {
+    pilot = [
+        {
+            "key": "sa-pilot",
+            "label": "Pilot self-assessment",
+            "position": {"after_step": "s2"},
+            "form": {"questionnaires": ["arch-sec"]},
+            "rule": "auto_if_safe",
+            "required": False,
+            "outcomes": [go, revise, stop],
+        }
+    ]
+    definition = {
         "format": "nodus.method",
         "schema_version": 1,
         "meta": {"key": SA, "name": "Self-assessment test", "description": "Assessment tests"},
@@ -189,6 +205,9 @@ def sa_definition(
             {"key": "stopped", "label": "Stopped", "kind": "stopped"},
         ],
     }
+    if second_assessment:
+        definition["phases"][0]["checkpoints"].extend(pilot)
+    return definition
 
 
 def publish_sa(session: Session, **options: Any) -> Method:

@@ -12,16 +12,16 @@ This view, **My work**, is your inbox: what needs you first, then your projects.
 
 1. **Waiting for you**: submissions to **Decide**, self-assessments to **Review** and reviewer questions to **Answer**.
 2. **My open actions**: conditions and follow-ups you own, with overdue ones marked.
-3. **Your projects**: a card per project you own or can edit, with its phase and next step. **Projects you maintain** follows if you maintain any.
+3. **Your projects**: a card per project you lead or can edit, with its phase and next step. **Projects you maintain** follows if you maintain any.
 4. **Waiting for others**: what you submitted. Nothing to do until they respond.
 
-**Housekeeping**, folded at the bottom, lists projects with no owner, not checked recently or on hold. Its link names the fix, such as **Confirm it is up to date**.
+**Housekeeping**, folded at the bottom, lists projects with no project lead, not checked recently or on hold. Its link names the fix, such as **Confirm it is up to date**.
 
 ## To start a project
 
-- Choose **Propose a project**, or **Start a project** when the process starts projects directly. Depending on the process, a writer checks it first, or it starts as a project at once.
-- Writers can choose **Add a project (skip the proposal)** instead.
-- Without a published process, these show a note instead of a form.
+- Choose **Start a project**, or **Propose a project** when a writer checks it first. It is the same button in every view, also when a view is empty.
+- Administrators can choose **Add without the questions** under **Actions** in All projects.
+- Without a published process, you see a note instead of a form.
 
 ## The other views
 

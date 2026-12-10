@@ -99,7 +99,7 @@
         { "key": "division-b", "label": "Division B" },
         { "key": "division-c", "label": "Division C" }
       ],
-      "help": "The part of the organisation the problem belongs to. Replace these options with your own divisions."
+      "help": "The part of the organisation the problem belongs to."
     },
     {
       "key": "strategic-theme",

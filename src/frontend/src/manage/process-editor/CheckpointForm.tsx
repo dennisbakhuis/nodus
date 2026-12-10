@@ -9,6 +9,8 @@ import { Select } from "../../shared/Select";
 import { AddInline } from "./AddInline";
 import { useEditor } from "./context";
 import { EditorNote, HelpField, blankToAbsent } from "./HelpInputs";
+import { SHORT_LINE_LABEL, ShortLine } from "./ShortLine";
+import { TEXT_TARGETS } from "./textLimits";
 import {
   EFFECT_EXPLAIN,
   EFFECT_NAMES,
@@ -613,15 +615,21 @@ export function CheckpointForm({
 
       <Fold
         id="cp-text"
-        title="5. Description and help"
+        title="5. Short line and explanation"
         summary={textSummary}
         paths={[`${cpPath}.description`, `${cpPath}.help`]}
       >
-        <LabelInput
-          label="Description"
+        <ShortLine
+          label={SHORT_LINE_LABEL}
           value={cp.description ?? ""}
-          onChange={(v) =>
-            update(ref, cp.key, { description: v }, `cpd:${cp.key}`)
+          target={TEXT_TARGETS.checkpoint}
+          path={cpPath}
+          help={cp.help}
+          onChange={(description) =>
+            update(ref, cp.key, { description }, `cpd:${cp.key}`)
+          }
+          onMove={(description, help) =>
+            update(ref, cp.key, { description, help }, `mv:${cp.key}`)
           }
         />
         <HelpField

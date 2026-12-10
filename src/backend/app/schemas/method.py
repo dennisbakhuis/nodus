@@ -17,6 +17,7 @@ from urllib.parse import urlsplit
 from pydantic import (
     AfterValidator,
     BaseModel,
+    BeforeValidator,
     ConfigDict,
     Field,
     StrictBool,
@@ -37,6 +38,7 @@ MAX_URL_LENGTH = 2000
 MAX_HELP_LENGTH = 8000
 MAX_OVERVIEW_LENGTH = 40000
 MAX_EDITOR_NOTE_LENGTH = 4000
+MAX_EXAMPLE_LENGTH = 200
 
 MAX_TRACKS = 20
 MAX_ROLES = 30
@@ -101,6 +103,11 @@ EditorNote = Annotated[
     | None,
     AfterValidator(_blank_as_none),
 ]
+ExampleText = Annotated[
+    Annotated[str, StringConstraints(strip_whitespace=True, max_length=MAX_EXAMPLE_LENGTH)] | None,
+    AfterValidator(_blank_as_none),
+]
+OptionalUrl = Annotated[Url | None, BeforeValidator(_blank_as_none)]
 
 AuthorityKind = Literal["team", "role"]
 FieldType = Literal[
@@ -190,6 +197,7 @@ class Role(KeyedModel):
 
     label: Label
     description: Text = ""
+    filled_by: dict[Key, Label] | None = Field(default=None, max_length=MAX_TRACKS)
 
 
 class Authority(KeyedModel):
@@ -210,6 +218,7 @@ class MethodField(KeyedModel):
     options: list[Option] = Field(default_factory=list, max_length=MAX_OPTIONS)
     required_from_phase: Key | None = None
     help: Text = ""
+    example: ExampleText = None
 
 
 class NumberRange(MethodModel):
@@ -270,6 +279,7 @@ class Deliverable(KeyedModel):
     label: Label
     kind: DeliverableKind = "link"
     description: Text = ""
+    template_url: OptionalUrl = None
 
 
 class Step(KeyedModel):

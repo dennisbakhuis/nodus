@@ -130,7 +130,7 @@ def test_live_evaluation_shows_who_reviews_before_submitting(w: SW) -> None:
     assert questions["setup"]["reviewer"] is None
     assert [r["team_name"] for r in view["would_send_to"]] == ["Security"]
     assert view["outcome_preview"] == "decide"
-    assert (view["answered"], view["total"], view["flagged"], view["missing"]) == (2, 4, 1, 1)
+    assert (view["answered"], view["total"], view["flagged"], view["missing"]) == (2, 3, 1, 1)
     assert view["can_edit"] is True and view["can_submit"] is False
 
 
@@ -217,6 +217,14 @@ def test_flagged_answer_opens_a_review_for_that_team_only(w: SW) -> None:
     assert response.status_code == 201, response.text
     assert response.json()["status"] == "decided"
     assert w.checkpoint("sa-check")["state"] == "passed"
+
+
+def test_a_submitted_self_assessment_freezes_its_readiness(w: SW) -> None:
+    w.fill(FLAG_HOSTING)
+    snapshot = w.attempt(_open_id(w), who="sec_member")["snapshot"]
+    assert snapshot["readiness"]["item_count"] == 0
+    assert snapshot["readiness"]["missing_count"] == 0
+    assert snapshot["missing"] == []
 
 
 def test_approve_with_conditions_creates_condition_actions(w: SW) -> None:

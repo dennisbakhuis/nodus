@@ -6,21 +6,28 @@ import { Icon } from "../shared/Icon";
 import { Textarea } from "../shared/Textarea";
 import { ErrorNote, errorText } from "./ProjectCommonSection";
 import type { AuthorityState, DecideAs } from "./decisionTypes";
-import { forwardBlockedText, isForward } from "./projectNextStep";
+import { forwardBlockedText, isForward, joinNames } from "./projectNextStep";
 import type {
+  CheckpointCriterion,
   CheckpointRef,
   DecisionCondition,
+  OutcomeHint,
   ProjectOutcome,
+  ReadinessItem,
   RecordDecisionBody,
 } from "./projectTypes";
 import styles from "./ProjectPage.module.css";
 
-type Props = {
-  attemptId: string;
+/** An authority as the form needs it: key, label and whether it is a team. */
+export type FormAuthority = Pick<AuthorityState, "key" | "label" | "kind">;
+
+export type DecisionFormProps = {
+  /** The open submission decided; left out for a result recorded without one. */
+  attemptId?: string | null;
   sessionId?: string | null;
   outcomes: ProjectOutcome[];
   describe: (outcome: ProjectOutcome) => string;
-  authorities: AuthorityState[];
+  authorities: FormAuthority[];
   decideAs: DecideAs[];
   submitLabel: string;
   onSubmit: (body: RecordDecisionBody) => Promise<unknown>;
@@ -30,6 +37,29 @@ type Props = {
   warning?: string | null;
   /** Required earlier checkpoints that have not passed; outcomes that move on are disabled. */
   blockedBy?: CheckpointRef[];
+  /** Criteria to tick; their keys are sent as `criteria_ticked`. */
+  criteria?: CheckpointCriterion[];
+  /** Ask a rationale for a passing outcome with criteria left unticked (self-checks). */
+  explainUnticked?: boolean;
+  /** Outcome to preselect: `passing` when every criterion is ticked, `failing` otherwise. */
+  outcomeHint?: OutcomeHint | null;
+  /** Items the decision rests on that were not provided, shown first. */
+  missing?: ReadinessItem[] | null;
+  /** Prefill of "Recorded on behalf of" for someone who records for the deciders. */
+  onBehalfDefault?: string | null;
+  /** Ask who it is recorded for even when no authority is chosen. */
+  requireBehalf?: boolean;
+  /** Label of the on-behalf input, without "(required)". */
+  behalfLabel?: string;
+  behalfPlaceholder?: string;
+  /** Label of the choice between authorities when there are several. */
+  authorityLabel?: string;
+  /** Offer follow-ups (actions that are not conditions). */
+  followUps?: boolean;
+  /** Offer votes and veto when the deciding authority is a team. */
+  votes?: boolean;
+  /** Ask a rationale for every outcome that does not move the project on. */
+  rationaleUnlessPassing?: boolean;
 };
 
 function today(): string {
@@ -120,9 +150,30 @@ function cleanItems(items: DecisionCondition[]): DecisionCondition[] {
   }));
 }
 
-/** The decision fields shared by the decision dialog and the meeting page. */
+/**
+ * The outcome the criteria point to.
+ *
+ * @param criteria - The criteria of the checkpoint.
+ * @param ticked - Which criteria are ticked, by key.
+ * @param hint - The passing and failing outcome keys from the server.
+ */
+export function hintedOutcome(
+  criteria: CheckpointCriterion[],
+  ticked: Record<string, boolean>,
+  hint: OutcomeHint | null | undefined,
+): string | null {
+  if (!hint || criteria.length === 0) return null;
+  const all = criteria.every((c) => ticked[c.key]);
+  return all ? hint.passing : hint.failing;
+}
+
+/**
+ * The decision form shared by the decision page, the decide and record
+ * dialogs and the meeting page: outcome, date, rationale, conditions,
+ * follow-ups, votes, criteria and who it is recorded for.
+ */
 export function DecisionForm({
-  attemptId,
+  attemptId = null,
   sessionId,
   outcomes,
   describe,
@@ -135,15 +186,28 @@ export function DecisionForm({
   extraActions,
   warning,
   blockedBy = [],
-}: Props) {
-  const [outcomeKey, setOutcomeKey] = useState("");
+  criteria = [],
+  explainUnticked = true,
+  outcomeHint = null,
+  missing = null,
+  onBehalfDefault = null,
+  requireBehalf = false,
+  behalfLabel = "Recorded on behalf of",
+  behalfPlaceholder = "For example: Decision board, meeting 4 Dec",
+  authorityLabel = "Deciding for",
+  followUps: offerFollowUps = true,
+  votes = true,
+  rationaleUnlessPassing = true,
+}: DecisionFormProps) {
+  const [chosenKey, setChosenKey] = useState<string | null>(null);
+  const [ticked, setTicked] = useState<Record<string, boolean>>({});
   const [date, setDate] = useState(today());
   const [rationale, setRationale] = useState("");
   const [conditions, setConditions] = useState<DecisionCondition[]>([]);
   const [followUps, setFollowUps] = useState<DecisionCondition[]>([]);
   const [stopReason, setStopReason] = useState("");
   const [lesson, setLesson] = useState("");
-  const [behalfText, setBehalfText] = useState("");
+  const [behalfText, setBehalfText] = useState(onBehalfDefault ?? "");
   const [votesFor, setVotesFor] = useState("");
   const [votesAgainst, setVotesAgainst] = useState("");
   const [veto, setVeto] = useState(false);
@@ -155,26 +219,35 @@ export function DecisionForm({
 
   const authority = authorities.find((a) => a.key === authorityKey) ?? null;
   const mode = decideAs.find((d) => d.authority_key === authorityKey)?.mode;
-  const needsBehalf = mode === "on_behalf" || mode === "admin_override";
-  const teamAuthority = authority?.kind === "team";
+  const needsBehalf =
+    requireBehalf || mode === "on_behalf" || mode === "admin_override";
+  const teamAuthority = votes && authority?.kind === "team";
   const blocked = (o: ProjectOutcome) =>
     blockedBy.length > 0 && isForward(o.effect);
+  const outcomeKey =
+    chosenKey ?? hintedOutcome(criteria, ticked, outcomeHint) ?? "";
   const outcome =
     outcomes.find((o) => o.key === outcomeKey && !blocked(o)) ?? null;
   const passing = isForward(outcome?.effect);
+  const unticked = criteria.filter((c) => !ticked[c.key]);
+  const passesAnyway = explainUnticked && passing && unticked.length > 0;
   const rationaleRequired =
-    outcome !== null && (outcome.requires_rationale || !passing);
+    outcome !== null &&
+    (outcome.requires_rationale ||
+      (rationaleUnlessPassing && !passing) ||
+      passesAnyway);
   const needsStopText = outcome?.effect === "stop";
+  const notProvided = (missing ?? []).map((item) => item.label);
 
-  const missing: string[] = [];
-  if (!outcome) missing.push("an outcome");
-  if (rationaleRequired && !rationale.trim()) missing.push("a rationale");
-  if (needsStopText && !stopReason.trim()) missing.push("a stop reason");
-  if (needsStopText && !lesson.trim()) missing.push("a lesson learned");
-  if (needsBehalf && !behalfText.trim()) missing.push("who it is recorded for");
-  if (conditions.some((c) => !c.text.trim())) missing.push("condition text");
-  if (followUps.some((c) => !c.text.trim())) missing.push("follow-up text");
-  const valid = missing.length === 0 && date !== "";
+  const still: string[] = [];
+  if (!outcome) still.push("an outcome");
+  if (rationaleRequired && !rationale.trim()) still.push("a rationale");
+  if (needsStopText && !stopReason.trim()) still.push("a stop reason");
+  if (needsStopText && !lesson.trim()) still.push("a lesson learned");
+  if (needsBehalf && !behalfText.trim()) still.push("who it is recorded for");
+  if (conditions.some((c) => !c.text.trim())) still.push("condition text");
+  if (followUps.some((c) => !c.text.trim())) still.push("follow-up text");
+  const valid = still.length === 0 && date !== "";
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -183,10 +256,15 @@ export function DecisionForm({
       outcome_key: outcome.key,
       decision_date: date,
       rationale: rationale.trim() || null,
-      attempt_id: attemptId,
     };
+    if (attemptId) body.attempt_id = attemptId;
     if (authorityKey) body.authority_key = authorityKey;
     if (sessionId) body.session_id = sessionId;
+    if (criteria.length > 0) {
+      body.criteria_ticked = criteria
+        .filter((c) => ticked[c.key])
+        .map((c) => c.key);
+    }
     if (outcome.allows_conditions && conditions.length > 0) {
       body.conditions = cleanItems(conditions);
     }
@@ -219,10 +297,13 @@ export function DecisionForm({
 
   return (
     <form className={styles.form} onSubmit={submit} aria-label="Decision">
+      {notProvided.length > 0 && (
+        <p className={styles.warning}>Not provided: {joinNames(notProvided)}</p>
+      )}
       {warning && <p className={styles.warning}>{warning}</p>}
       {decideAs.length > 1 && (
         <label className={styles.label}>
-          Deciding for
+          {authorityLabel}
           <select
             className="nd-input nd-input--md"
             value={authorityKey}
@@ -239,14 +320,42 @@ export function DecisionForm({
       )}
       {needsBehalf && (
         <label className={styles.label}>
-          Recorded on behalf of (required)
+          {behalfLabel} (required)
           <input
             className="nd-input nd-input--md"
             value={behalfText}
-            placeholder="For example: Decision board, meeting 4 Dec"
+            placeholder={behalfPlaceholder}
             onChange={(e) => setBehalfText(e.target.value)}
           />
         </label>
+      )}
+      {criteria.length > 0 && (
+        <fieldset className={styles.outcomes}>
+          <legend className="nd-field__label">Criteria</legend>
+          {criteria.map((c) => (
+            <label key={c.key} className={styles.outcome}>
+              <input
+                type="checkbox"
+                checked={Boolean(ticked[c.key])}
+                onChange={(e) =>
+                  setTicked((t) => ({ ...t, [c.key]: e.target.checked }))
+                }
+              />
+              <span>
+                {c.label}
+                {c.description && (
+                  <span className={styles.effect}>{c.description}</span>
+                )}
+              </span>
+            </label>
+          ))}
+          {unticked.length > 0 && (
+            <span className={styles.note}>
+              {unticked.length} of {criteria.length} criteria not ticked.
+              {passesAnyway && " Explain in the rationale why it passes."}
+            </span>
+          )}
+        </fieldset>
       )}
       <fieldset className={styles.outcomes}>
         <legend className="nd-field__label">Outcome (required)</legend>
@@ -257,11 +366,11 @@ export function DecisionForm({
           <label key={o.key} className={styles.outcome}>
             <input
               type="radio"
-              name={`outcome-${attemptId}`}
+              name={`outcome-${attemptId ?? "record"}`}
               value={o.key}
               checked={outcomeKey === o.key && !blocked(o)}
               disabled={blocked(o)}
-              onChange={() => setOutcomeKey(o.key)}
+              onChange={() => setChosenKey(o.key)}
             />
             <span>
               {o.label}
@@ -310,7 +419,9 @@ export function DecisionForm({
           onChange={setConditions}
         />
       )}
-      <ItemRows label="Follow-up" items={followUps} onChange={setFollowUps} />
+      {offerFollowUps && (
+        <ItemRows label="Follow-up" items={followUps} onChange={setFollowUps} />
+      )}
       {teamAuthority && (
         <div className={styles.row}>
           <label className={styles.label} style={{ width: 120 }}>
@@ -343,8 +454,8 @@ export function DecisionForm({
           </label>
         </div>
       )}
-      {missing.length > 0 && outcome && (
-        <p className={styles.note}>Still needed: {missing.join(", ")}.</p>
+      {still.length > 0 && outcome && (
+        <p className={styles.note}>Still needed: {still.join(", ")}.</p>
       )}
       <ErrorNote message={error} />
       <div className={styles.row}>

@@ -26,6 +26,7 @@ import {
   unarchiveProject,
 } from "../api/funnel";
 import type { ProjectDetail } from "./projectTypes";
+import type { ViewerMode } from "./viewerMode";
 import styles from "./ProjectPage.module.css";
 
 type DialogKind = "hold" | "resume" | "stop" | "reopen" | "archive" | "phase";
@@ -206,7 +207,11 @@ function DetailsForm({
 }
 
 /** Document head: identifier, title, one line of facts and the actions menu. */
-export function ProjectHeaderSection({ detail, apply }: SectionProps) {
+export function ProjectHeaderSection({
+  detail,
+  apply,
+  viewer,
+}: SectionProps & { viewer?: ViewerMode }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [dialog, setDialog] = useState<DialogKind | null>(null);
   const [editingDetails, setEditingDetails] = useState(false);
@@ -216,6 +221,9 @@ export function ProjectHeaderSection({ detail, apply }: SectionProps) {
   const id = detail.identifier;
   const archived = Boolean(detail.archived_at);
   const canEdit = p.can_edit && !archived;
+  const ended = detail.status === "completed" || detail.status === "stopped";
+  const canConfirm =
+    canEdit && !ended && (viewer === undefined || viewer === "editor");
 
   const items: { label: string; show: boolean; onClick: () => void }[] = [
     {
@@ -263,7 +271,7 @@ export function ProjectHeaderSection({ detail, apply }: SectionProps) {
           <ProjectTitle detail={detail} apply={apply} />
         </div>
         <div className={styles.row}>
-          {canEdit && (
+          {canConfirm && (
             <Button
               size="sm"
               variant="ghost"
@@ -323,7 +331,7 @@ export function ProjectHeaderSection({ detail, apply }: SectionProps) {
           <span className={styles.factValue}>{detail.phase_label}</span>
         </div>
         <ul className={styles.people} aria-label="People">
-          {owner && <PersonFact role="Owner" name={owner.name} />}
+          {owner && <PersonFact role="Project lead" name={owner.name} />}
           {detail.business_owner && (
             <PersonFact
               role="Business owner"
