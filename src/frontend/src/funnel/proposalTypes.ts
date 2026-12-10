@@ -95,6 +95,12 @@ export type IntakeMode = "validated" | "direct";
 
 export type IntakeStarter = "reader" | "writer";
 
+export type DivisionField = {
+  label: string;
+  help: string;
+  options: { key: string; label: string }[];
+};
+
 export type IntakeMethod = {
   key: string;
   name: string;
@@ -104,6 +110,8 @@ export type IntakeMethod = {
   can_start: boolean;
   tracks: { key: string; label: string }[];
   intake: { questions: IntakeQuestion[] } | null;
+  /** The method's select field with key `division`, asked at intake in place of free text. */
+  division_field?: DivisionField | null;
 };
 
 export type ProcessInfo = {

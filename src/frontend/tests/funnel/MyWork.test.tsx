@@ -1,6 +1,6 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { MyWork } from "../../src/funnel/MyWork";
 import { reviewAttempt } from "./AssessmentFixtures";
 import { attemptView, authority } from "./DecisionFixtures";
@@ -10,7 +10,6 @@ import { proposal } from "./ProposalFixtures";
 function renderMyWork(
   data: ReturnType<typeof myWork> | null,
   error = null,
-  onAdd?: () => void,
   startLabel?: string | null,
 ) {
   return render(
@@ -19,7 +18,6 @@ function renderMyWork(
         data={data}
         loading={false}
         error={error}
-        onAdd={onAdd}
         startLabel={startLabel}
       />
     </MemoryRouter>,
@@ -34,7 +32,7 @@ describe("MyWork", () => {
     ).toBeVisible();
     expect(
       screen.getByText(
-        "Nothing waits for you, and you do not own or edit a project yet.",
+        "Nothing waits for you, and you do not lead or edit a project yet.",
       ),
     ).toBeVisible();
     expect(screen.queryByRole("img", { name: /Three steps/ })).toBeNull();
@@ -51,42 +49,27 @@ describe("MyWork", () => {
     ).toBeVisible();
   });
 
-  it("always offers Propose, and Add only when given", () => {
-    const onAdd = vi.fn();
-    renderMyWork(myWork({ owned: [project()] }), null, onAdd);
+  it("offers Propose and never the path without questions", () => {
+    renderMyWork(myWork({ owned: [project()] }));
     expect(
       screen.getByRole("link", { name: "Propose a project" }),
     ).toBeVisible();
-    fireEvent.click(
-      screen.getByRole("button", {
-        name: "Add a project (skip the proposal)",
-      }),
-    );
-    expect(onAdd).toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: /Add a project/ })).toBeNull();
   });
 
   it("says Start a project when every startable method is direct", () => {
-    renderMyWork(
-      myWork({ owned: [project()] }),
-      null,
-      vi.fn(),
-      "Start a project",
-    );
+    renderMyWork(myWork({ owned: [project()] }), null, "Start a project");
     expect(
       screen.getByRole("link", { name: "Start a project" }),
     ).toHaveAttribute("href", "/projects/propose");
     expect(
       screen.queryByRole("link", { name: "Propose a project" }),
     ).toBeNull();
-    expect(
-      screen.getByRole("button", {
-        name: "Add a project (skip the questions)",
-      }),
-    ).toBeVisible();
+    expect(screen.queryByRole("button", { name: /Add a project/ })).toBeNull();
   });
 
   it("hides the entry when the caller may start no project", () => {
-    renderMyWork(myWork(), null, undefined, null);
+    renderMyWork(myWork(), null, null);
     expect(
       screen.queryByRole("link", { name: "Propose a project" }),
     ).toBeNull();
@@ -189,10 +172,10 @@ describe("MyWork", () => {
     );
     const details = screen.getByText(/^Housekeeping/).closest("details");
     expect(details).not.toHaveAttribute("open");
-    expect(screen.getByText("No owner")).toBeInTheDocument();
+    expect(screen.getByText("No project lead")).toBeInTheDocument();
     expect(screen.getByText("Not checked recently")).toBeInTheDocument();
     expect(
-      screen.getByRole("link", { name: /^Assign an owner:/ }),
+      screen.getByRole("link", { name: /^Assign a project lead:/ }),
     ).toHaveAttribute("href", "/projects/INN-0001");
   });
 

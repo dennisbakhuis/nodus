@@ -23,3 +23,5 @@ export function writePreference(key: string, value: unknown): void {
     /* storage absent or full; the preference still applies for this visit */
   }
 }
+
+export const EXPLAIN_PAGE_KEY = "ui.explainPage";

@@ -17,6 +17,8 @@ import {
 import { ProjectInitiativesList } from "./ProjectInitiativesList";
 import { Chip } from "./Chip";
 import { PairDialog } from "./PairDialog";
+import { AddChip, AddChipsRow } from "./AddChips";
+import { InfoHeading } from "./InfoToggle";
 import { ProjectAddReveal } from "./ProjectAddReveal";
 import { ProjectStatusChip } from "./ProjectStatusChip";
 import { TechnologyPicker } from "./TechnologyPicker";
@@ -166,81 +168,88 @@ function OtherLinks({
     return ok;
   }
 
+  const form = (close: () => void) => (
+    <form
+      className={styles.row}
+      onSubmit={(e) => void add(e).then((ok) => ok && close())}
+    >
+      <input
+        aria-label="Link label"
+        className={styles.input}
+        style={{ width: 200 }}
+        placeholder="Label"
+        value={label}
+        onChange={(e) => setLabel(e.target.value)}
+      />
+      <input
+        aria-label="Link URL"
+        type="url"
+        className={styles.input}
+        style={{ flex: 1, minWidth: 220 }}
+        placeholder="https://"
+        value={url}
+        onChange={(e) => setUrl(e.target.value)}
+      />
+      <Button
+        type="submit"
+        size="sm"
+        disabled={busy || !label.trim() || !url.trim()}
+      >
+        Add link
+      </Button>
+    </form>
+  );
+
+  if (detail.links.length === 0) {
+    if (!canEdit) return null;
+    return (
+      <>
+        <AddChip label="Link" order={3}>
+          {form}
+        </AddChip>
+        <ErrorNote message={error} />
+      </>
+    );
+  }
+
   return (
     <div className={lower.group}>
-      <h3 className={lower.subhead}>Other links</h3>
-      <p className={lower.help}>
-        Documents, pages and tools the team works with.
-      </p>
-      {detail.links.length === 0 ? (
-        <p className={lower.help}>No other links.</p>
-      ) : (
-        <ul className={lower.people} aria-label="Other links">
-          {detail.links.map((l) => (
-            <li key={l.id} className={lower.person}>
-              <a
-                className={lower.personName}
-                href={l.url}
-                target="_blank"
-                rel="noreferrer"
-              >
-                {l.label}
-              </a>
-              {canEdit && (
-                <button
-                  type="button"
-                  className={`${lower.personAction} ${lower.personRemove}`}
-                  disabled={busy}
-                  aria-label={`Remove link ${l.label}`}
-                  title={`Remove link ${l.label}`}
-                  onClick={() =>
-                    void run(() =>
-                      apply(removeProjectLink(detail.identifier, l.id)),
-                    )
-                  }
-                >
-                  <Icon name="close" size={12} />
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-      {canEdit && (
-        <ProjectAddReveal label="Add link">
-          {(close) => (
-            <form
-              className={styles.row}
-              onSubmit={(e) => void add(e).then((ok) => ok && close())}
+      <InfoHeading
+        heading={<h3 className={lower.subhead}>Other links</h3>}
+        label="Other links"
+        text="Documents, pages and tools the team works with."
+      />
+      <ul className={lower.people} aria-label="Other links">
+        {detail.links.map((l) => (
+          <li key={l.id} className={lower.person}>
+            <a
+              className={lower.personName}
+              href={l.url}
+              target="_blank"
+              rel="noreferrer"
             >
-              <input
-                aria-label="Link label"
-                className={styles.input}
-                style={{ width: 200 }}
-                placeholder="Label"
-                value={label}
-                onChange={(e) => setLabel(e.target.value)}
-              />
-              <input
-                aria-label="Link URL"
-                type="url"
-                className={styles.input}
-                style={{ flex: 1, minWidth: 220 }}
-                placeholder="https://"
-                value={url}
-                onChange={(e) => setUrl(e.target.value)}
-              />
-              <Button
-                type="submit"
-                size="sm"
-                disabled={busy || !label.trim() || !url.trim()}
+              {l.label}
+            </a>
+            {canEdit && (
+              <button
+                type="button"
+                className={`${lower.personAction} ${lower.personRemove}`}
+                disabled={busy}
+                aria-label={`Remove link ${l.label}`}
+                title={`Remove link ${l.label}`}
+                onClick={() =>
+                  void run(() =>
+                    apply(removeProjectLink(detail.identifier, l.id)),
+                  )
+                }
               >
-                Add link
-              </Button>
-            </form>
-          )}
-        </ProjectAddReveal>
-      )}
+                <Icon name="close" size={12} />
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+      {canEdit && <ProjectAddReveal label="Add link">{form}</ProjectAddReveal>}
       <ErrorNote message={error} />
     </div>
   );
@@ -272,87 +281,109 @@ function Relations({
     return ok;
   }
 
+  const form = (close: () => void) => (
+    <form
+      className={styles.row}
+      onSubmit={(e) => void add(e).then((ok) => ok && close())}
+    >
+      <select
+        aria-label="Relation kind"
+        className="nd-input nd-input--md"
+        style={{ width: 160 }}
+        value={kind}
+        onChange={(e) => setKind(e.target.value as RelationKind)}
+      >
+        {(Object.keys(RELATION_KIND_LABELS) as RelationKind[]).map((k) => (
+          <option key={k} value={k}>
+            {RELATION_KIND_LABELS[k]}
+          </option>
+        ))}
+      </select>
+      <input
+        aria-label="Project identifier"
+        className={styles.input}
+        style={{ width: 160 }}
+        placeholder="INN-0001"
+        value={target}
+        onChange={(e) => setTarget(e.target.value)}
+      />
+      <Button type="submit" size="sm" disabled={busy || !target.trim()}>
+        Add relation
+      </Button>
+    </form>
+  );
+  const pairDialog = canPair && (
+    <PairDialog
+      open={pairOpen}
+      detail={detail}
+      onClose={() => setPairOpen(false)}
+    />
+  );
+
+  if (detail.relations.length === 0) {
+    if (!canEdit) return null;
+    return (
+      <>
+        <AddChip label="Related project" order={4}>
+          {form}
+        </AddChip>
+        {canPair && (
+          <AddChip
+            label="Second track"
+            order={5}
+            onClick={() => setPairOpen(true)}
+          />
+        )}
+        {pairDialog}
+        <ErrorNote message={error} />
+      </>
+    );
+  }
+
   return (
     <div className={lower.group}>
-      <h3 className={lower.subhead}>Related projects</h3>
-      <p className={lower.help}>
-        Projects this one depends on, follows from or is paired with.
-      </p>
-      {detail.relations.length === 0 ? (
-        <p className={lower.help}>No related projects.</p>
-      ) : (
-        <ul className={lower.entries} aria-label="Related projects">
-          {detail.relations.map((r) => (
-            <li key={r.id} className={lower.entry}>
-              <div className={lower.entryMain}>
-                <div className={lower.entryTitle}>
-                  <span className="nd-tag">
-                    {RELATION_KIND_LABELS[r.kind]}
-                    {r.direction === "incoming" ? " (incoming)" : ""}
-                  </span>
-                  <Link to={projectPath(r.other.identifier)}>
-                    {r.other.identifier} {r.other.title}
-                  </Link>
-                  <span className={lower.muted}>{r.other.phase_label}</span>
-                  <ProjectStatusChip status={r.other.status} />
-                </div>
-                {r.note && <p className={lower.muted}>{r.note}</p>}
+      <InfoHeading
+        heading={<h3 className={lower.subhead}>Related projects</h3>}
+        label="Related projects"
+        text="Projects this one depends on, follows from or is paired with."
+      />
+      <ul className={lower.entries} aria-label="Related projects">
+        {detail.relations.map((r) => (
+          <li key={r.id} className={lower.entry}>
+            <div className={lower.entryMain}>
+              <div className={lower.entryTitle}>
+                <span className="nd-tag">
+                  {RELATION_KIND_LABELS[r.kind]}
+                  {r.direction === "incoming" ? " (incoming)" : ""}
+                </span>
+                <Link to={projectPath(r.other.identifier)}>
+                  {r.other.identifier} {r.other.title}
+                </Link>
+                <span className={lower.muted}>{r.other.phase_label}</span>
+                <ProjectStatusChip status={r.other.status} />
               </div>
-              {canEdit && (
-                <Button
-                  size="xs"
-                  variant="ghost"
-                  disabled={busy}
-                  aria-label={`Remove relation to ${r.other.identifier}`}
-                  onClick={() =>
-                    void run(() =>
-                      apply(removeProjectRelation(detail.identifier, r.id)),
-                    )
-                  }
-                >
-                  Remove
-                </Button>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-      {canEdit && (
-        <ProjectAddReveal label="Add related project">
-          {(close) => (
-            <form
-              className={styles.row}
-              onSubmit={(e) => void add(e).then((ok) => ok && close())}
-            >
-              <select
-                aria-label="Relation kind"
-                className="nd-input nd-input--md"
-                style={{ width: 160 }}
-                value={kind}
-                onChange={(e) => setKind(e.target.value as RelationKind)}
+              {r.note && <p className={lower.muted}>{r.note}</p>}
+            </div>
+            {canEdit && (
+              <Button
+                size="xs"
+                variant="ghost"
+                disabled={busy}
+                aria-label={`Remove relation to ${r.other.identifier}`}
+                onClick={() =>
+                  void run(() =>
+                    apply(removeProjectRelation(detail.identifier, r.id)),
+                  )
+                }
               >
-                {(Object.keys(RELATION_KIND_LABELS) as RelationKind[]).map(
-                  (k) => (
-                    <option key={k} value={k}>
-                      {RELATION_KIND_LABELS[k]}
-                    </option>
-                  ),
-                )}
-              </select>
-              <input
-                aria-label="Project identifier"
-                className={styles.input}
-                style={{ width: 160 }}
-                placeholder="INN-0001"
-                value={target}
-                onChange={(e) => setTarget(e.target.value)}
-              />
-              <Button type="submit" size="sm" disabled={busy || !target.trim()}>
-                Add relation
+                Remove
               </Button>
-            </form>
-          )}
-        </ProjectAddReveal>
+            )}
+          </li>
+        ))}
+      </ul>
+      {canEdit && (
+        <ProjectAddReveal label="Add related project">{form}</ProjectAddReveal>
       )}
       {canPair && (
         <div className={lower.addRow}>
@@ -364,11 +395,7 @@ function Relations({
           >
             Add the second track
           </Button>
-          <PairDialog
-            open={pairOpen}
-            detail={detail}
-            onClose={() => setPairOpen(false)}
-          />
+          {pairDialog}
         </div>
       )}
       <ErrorNote message={error} />
@@ -409,73 +436,95 @@ export function ProjectLinksSection({ detail, apply }: SectionProps) {
     if (window.location.pathname.startsWith("/radar/")) window.history.back();
   }
 
-  return (
-    <SectionCard id="project-links" title="Links">
-      <div className={lower.group}>
-        <h3 className={lower.subhead}>Radar technologies</h3>
-        <p className={lower.help}>
-          Technologies from the radar that this project builds on or tests.
-        </p>
-        {detail.technologies.length === 0 ? (
-          <p className={lower.help}>No technologies linked.</p>
-        ) : (
-          <ul className={lower.entries} aria-label="Linked technologies">
-            {detail.technologies.map((chip) => (
-              <TechnologyRow
-                key={chip.link_id}
-                chip={chip}
-                canEdit={canEdit}
-                detail={detail}
-                apply={apply}
-                onOpen={(c) => void openTechnology(c)}
-              />
-            ))}
-          </ul>
-        )}
-        <ErrorNote message={openError} />
-        {canEdit && (
-          <ProjectAddReveal label="Add technology">
-            {() => (
-              <TechnologyPicker
-                linked={detail.technologies}
-                projectIdentifier={detail.identifier}
-                onNominated={(updated) => void apply(Promise.resolve(updated))}
-                onAdd={(technologyId, relevance) =>
-                  apply(
-                    linkProjectTechnology(detail.identifier, {
-                      technology_id: technologyId,
-                      relevance,
-                    }),
-                  )
-                }
-              />
-            )}
-          </ProjectAddReveal>
-        )}
-      </div>
-      <ProjectInitiativesList
-        identifier={detail.identifier}
-        technologies={detail.technologies}
-        canEdit={canEdit}
-      />
-      <OtherLinks detail={detail} apply={apply} canEdit={canEdit} />
-      <Relations detail={detail} apply={apply} canEdit={canEdit} />
+  const [initiativeCount, setInitiativeCount] = useState<number | null>(null);
+  const techEmpty = detail.technologies.length === 0;
+  const nothingToShow =
+    !canEdit &&
+    techEmpty &&
+    detail.links.length === 0 &&
+    detail.relations.length === 0 &&
+    !initiativeCount;
 
-      {radar && (
-        <DetailPanel
-          entry={entry}
-          data={radar}
-          relations={[]}
-          onClose={closePanel}
-          onNavigate={setEntry}
-          historyMode="push"
+  const technologyPicker = (
+    <TechnologyPicker
+      linked={detail.technologies}
+      projectIdentifier={detail.identifier}
+      onNominated={(updated) => void apply(Promise.resolve(updated))}
+      onAdd={(technologyId, relevance) =>
+        apply(
+          linkProjectTechnology(detail.identifier, {
+            technology_id: technologyId,
+            relevance,
+          }),
+        )
+      }
+    />
+  );
+
+  return (
+    <div hidden={nothingToShow}>
+      <SectionCard id="project-links" title="Links">
+        <AddChipsRow>
+          {techEmpty ? (
+            canEdit && (
+              <AddChip label="Technology" order={1}>
+                {() => technologyPicker}
+              </AddChip>
+            )
+          ) : (
+            <div className={lower.group}>
+              <InfoHeading
+                heading={<h3 className={lower.subhead}>Radar technologies</h3>}
+                label="Radar technologies"
+                text="Technologies from the radar that this project builds on or tests."
+              />
+              <ul className={lower.entries} aria-label="Linked technologies">
+                {detail.technologies.map((chip) => (
+                  <TechnologyRow
+                    key={chip.link_id}
+                    chip={chip}
+                    canEdit={canEdit}
+                    detail={detail}
+                    apply={apply}
+                    onOpen={(c) => void openTechnology(c)}
+                  />
+                ))}
+              </ul>
+              <ErrorNote message={openError} />
+              {canEdit && (
+                <ProjectAddReveal label="Add technology">
+                  {() => technologyPicker}
+                </ProjectAddReveal>
+              )}
+            </div>
+          )}
+          <ProjectInitiativesList
+            identifier={detail.identifier}
+            technologies={detail.technologies}
+            canEdit={canEdit}
+            onLoaded={setInitiativeCount}
+          />
+          <OtherLinks detail={detail} apply={apply} canEdit={canEdit} />
+          <Relations detail={detail} apply={apply} canEdit={canEdit} />
+        </AddChipsRow>
+        {techEmpty && <ErrorNote message={openError} />}
+
+        {radar && (
+          <DetailPanel
+            entry={entry}
+            data={radar}
+            relations={[]}
+            onClose={closePanel}
+            onNavigate={setEntry}
+            historyMode="push"
+          />
+        )}
+        <TopicDetailModal
+          slug={modalSlug}
+          open={modalSlug !== null}
+          onClose={() => setModalSlug(null)}
         />
-      )}
-      <TopicDetailModal
-        slug={modalSlug}
-        open={modalSlug !== null}
-        onClose={() => setModalSlug(null)}
-      />
-    </SectionCard>
+      </SectionCard>
+    </div>
   );
 }

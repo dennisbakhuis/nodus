@@ -545,3 +545,101 @@ def test_an_intake_with_only_settings_is_valid() -> None:
     data["intake"] = {"mode": "direct", "questions": [{"key": "q", "text": "Q?"}]}
     issues = validate_definition(method_service.parse_document(data))
     assert "intake_no_default" in {i.code for i in issues}
+
+
+DIVISIONS = [
+    {"key": "onshore", "label": "Onshore"},
+    {"key": "offshore", "label": "Offshore"},
+]
+
+
+def set_division_field(session: Session, mode: str = "validated", kind: str = "select") -> None:
+    """Publish a new deck version with a ``division`` field of ``kind``."""
+    definition = deck_definition()
+    definition["intake"] |= {"mode": mode, "who_may_start": "reader"}
+    field: dict[str, Any] = {"key": "division", "label": "Division", "type": kind}
+    if kind == "select":
+        field["options"] = DIVISIONS
+    definition["fields"].append(field)
+    method_service.import_definition(
+        session, method_service.parse_document(definition), publish=True
+    )
+
+
+def test_intake_endpoint_describes_the_division_field(iw: IW) -> None:
+    set_intake(iw.session, "direct")
+    deck = {m["key"]: m for m in iw.call("reader", "GET", "/intake").json()["methods"]}["deck"]
+    assert deck["division_field"] is None
+
+    set_division_field(iw.session, "direct")
+    deck = {m["key"]: m for m in iw.call("reader", "GET", "/intake").json()["methods"]}["deck"]
+    assert deck["division_field"]["label"] == "Division"
+    assert deck["division_field"]["options"] == DIVISIONS
+
+    set_division_field(iw.session, "direct", kind="text")
+    deck = {m["key"]: m for m in iw.call("reader", "GET", "/intake").json()["methods"]}["deck"]
+    assert deck["division_field"] is None
+
+
+def test_direct_intake_writes_the_division_label_and_the_method_field(iw: IW) -> None:
+    set_division_field(iw.session, "direct")
+    draft = iw.draft(intake_answers=TECH, division="offshore")
+    assert draft["division"] == "Offshore"
+    body = iw.submit(draft).json()
+    project = svc.get_project(iw.session, body["project_identifier"])
+    assert project.division == "Offshore"
+    assert svc.loads(project.field_values)["division"] == "offshore"
+
+
+def test_accepted_proposal_writes_the_division_field_on_every_project(iw: IW) -> None:
+    set_division_field(iw.session, "validated")
+    draft = iw.draft(intake_answers=PAIRED, division="Onshore")
+    submitted = iw.submit(draft).json()
+    body = iw.call("writer", "POST", f"/{submitted['id']}/accept").json()
+    for identifier in (body["project_identifier"], body["second_project_identifier"]):
+        project = svc.get_project(iw.session, identifier)
+        assert project.division == "Onshore"
+        assert svc.loads(project.field_values)["division"] == "onshore"
+
+
+def test_a_division_outside_the_options_is_refused(iw: IW) -> None:
+    set_division_field(iw.session, "direct")
+    response = iw.call(
+        "reader", "POST", "", {"title": "T", "method_key": "deck", "division": "Moon base"}
+    )
+    assert response.status_code == 422, response.text
+
+
+def test_without_a_division_field_the_free_text_stays(iw: IW) -> None:
+    set_intake(iw.session, "direct")
+    body = iw.submit(iw.draft(intake_answers=TECH, division="Grid")).json()
+    project = svc.get_project(iw.session, body["project_identifier"])
+    assert project.division == "Grid"
+    assert "division" not in svc.loads(project.field_values)
+
+
+@pytest.mark.parametrize("mode", ["validated", "direct"])
+def test_paired_projects_both_hold_the_business_owner_role(iw: IW, mode: str) -> None:
+    set_intake(iw.session, mode)
+    draft = iw.draft(intake_answers=PAIRED, business_owner_person_id=str(iw.person.id))
+    body = iw.submit(draft).json()
+    if mode == "validated":
+        body = iw.call("writer", "POST", f"/{body['id']}/accept").json()
+    for identifier in (body["project_identifier"], body["second_project_identifier"]):
+        project = svc.get_project(iw.session, identifier)
+        rows = iw.session.exec(
+            select(ProjectRoleAssignment).where(ProjectRoleAssignment.project_id == project.id)
+        ).all()
+        assert [(r.role_key, r.person_id) for r in rows] == [("business-owner", iw.person.id)]
+        assert project.business_owner_name == "Bea Owner"
+
+
+def test_a_typed_business_owner_name_becomes_the_role_holder(iw: IW) -> None:
+    set_intake(iw.session, "direct")
+    draft = iw.draft(intake_answers=TECH, business_owner_name="Chris Typed")
+    body = iw.submit(draft).json()
+    project = svc.get_project(iw.session, body["project_identifier"])
+    rows = iw.session.exec(
+        select(ProjectRoleAssignment).where(ProjectRoleAssignment.project_id == project.id)
+    ).all()
+    assert [(r.role_key, r.name) for r in rows] == [("business-owner", "Chris Typed")]

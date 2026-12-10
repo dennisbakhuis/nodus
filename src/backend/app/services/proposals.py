@@ -30,7 +30,7 @@ from app.models.project import Project, ProjectRelation, RelationKind
 from app.models.technology import Technology
 from app.models.topic import Topic
 from app.models.user import User
-from app.schemas.method import MethodDefinition
+from app.schemas.method import MethodDefinition, MethodField
 from app.services.grants import actor_snapshot
 from app.services.method_logic import evaluate_intake
 from app.services.methods import published_of, stored_definition
@@ -53,6 +53,7 @@ from app.services.projects import (
 from app.time_utils import now_utc
 
 UNSET: Any = object()
+DIVISION_FIELD_KEY = "division"
 OPEN_STATUSES = (ProposalStatus.Draft.value, ProposalStatus.Submitted.value)
 DELETABLE_STATUSES = (*OPEN_STATUSES, ProposalStatus.Withdrawn.value)
 
@@ -175,6 +176,49 @@ def triage(session: Session, method: Method, answers: Mapping[str, bool | None])
     }
 
 
+def division_field(definition: MethodDefinition | None) -> MethodField | None:
+    """Return the method's select field with key ``division``, or None."""
+    if definition is None:
+        return None
+    for field in definition.fields:
+        if field.key == DIVISION_FIELD_KEY and field.type == "select" and field.options:
+            return field
+    return None
+
+
+def _division_label(field: MethodField, value: str) -> str:
+    """Return the option label for an option key or label; raise for anything else."""
+    for option in field.options:
+        if value in (option.key, option.label):
+            return option.label
+    raise ProjectInputError(
+        f"The division must be one of: {', '.join(o.label for o in field.options)}"
+    )
+
+
+def _division_values(definition: MethodDefinition, division: str | None) -> dict[str, str]:
+    """Return the method field value that matches the stored division label, or nothing."""
+    field = division_field(definition)
+    if field is None or division is None:
+        return {}
+    for option in field.options:
+        if option.label == division:
+            return {DIVISION_FIELD_KEY: option.key}
+    return {}
+
+
+def _division_field_dict(definition: MethodDefinition) -> dict[str, Any] | None:
+    """Return the division field's label, help and options for the intake form, or None."""
+    field = division_field(definition)
+    if field is None:
+        return None
+    return {
+        "label": field.label,
+        "help": field.help,
+        "options": [{"key": o.key, "label": o.label} for o in field.options],
+    }
+
+
 def intake_methods(session: Session, user: User | None) -> list[dict[str, Any]]:
     """Return the published methods with their tracks, intake questions and intake settings.
 
@@ -193,6 +237,7 @@ def intake_methods(session: Session, user: User | None) -> list[dict[str, Any]]:
                 "who_may_start": who_may_start(definition),
                 "can_start": may_start(definition, user),
                 "tracks": [{"key": t.key, "label": t.label} for t in definition.tracks],
+                "division_field": _division_field_dict(definition),
                 "intake": (
                     {
                         "questions": [
@@ -288,7 +333,9 @@ def _apply(
     if data.summary is not UNSET:
         row.summary = _text(data.summary, limit=2000, label="The summary") or ""
     if data.division is not UNSET:
-        row.division = _text(data.division, limit=120, label="The division")
+        division = _text(data.division, limit=120, label="The division")
+        field = division_field(definition)
+        row.division = _division_label(field, division) if field and division else division
     if data.business_owner_person_id is not UNSET or data.business_owner_name is not UNSET:
         person_id = (
             data.business_owner_person_id
@@ -868,6 +915,8 @@ def _create_projects(
         The created project, or the two paired ones.
     """
     owner = _owner_account(session, row)
+    _, target_definition = _published(session, pick_method(session, final["method_key"]))
+    division_values = _division_values(target_definition, row.division)
     tracks: list[str | None] = (
         list(final["tracks"]) if final["kind"] == "paired" else [final["track_key"]]
     )
@@ -898,6 +947,7 @@ def _create_projects(
                     method_key=final["method_key"],
                     track_key=track,
                     division=row.division,
+                    field_values=division_values,
                     business_owner_person_id=row.business_owner_person_id,
                     business_owner_name=row.business_owner_name,
                     technologies=technologies,

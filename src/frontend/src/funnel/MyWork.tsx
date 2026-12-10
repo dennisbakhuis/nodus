@@ -25,7 +25,6 @@ type Props = {
   data: MyWorkData | null;
   loading: boolean;
   error: string | null;
-  onAdd?: () => void;
   startLabel?: string | null;
 };
 
@@ -34,9 +33,9 @@ const REASONS: Record<
   { label: string; tone: ChipTone; verb: string; rank: number }
 > = {
   no_owner: {
-    label: "No owner",
+    label: "No project lead",
     tone: "warning",
-    verb: "Assign an owner",
+    verb: "Assign a project lead",
     rank: 0,
   },
   stale: {
@@ -144,7 +143,6 @@ export function MyWork({
   data,
   loading,
   error,
-  onAdd,
   startLabel = "Propose a project",
 }: Props) {
   const propose = startLabel && (
@@ -152,19 +150,7 @@ export function MyWork({
       {startLabel}
     </Link>
   );
-  const add = onAdd && (
-    <button type="button" className={styles.secondary} onClick={onAdd}>
-      {startLabel === "Start a project"
-        ? "Add a project (skip the questions)"
-        : "Add a project (skip the proposal)"}
-    </button>
-  );
-  const header = (
-    <div className={styles.headerActions}>
-      {add}
-      {propose}
-    </div>
-  );
+  const header = <div className={styles.headerActions}>{propose}</div>;
 
   if (loading) return <LoadingState block>Loading your work…</LoadingState>;
   if (error || !data) {
@@ -185,7 +171,10 @@ export function MyWork({
   const awaitingReview = data.awaiting_review ?? [];
   const drafts = myDrafts(data);
   const mine = [
-    ...data.owned.map((project) => ({ project, tag: "You are the owner" })),
+    ...data.owned.map((project) => ({
+      project,
+      tag: "You are the project lead",
+    })),
     ...data.editing.map((project) => ({ project, tag: "You can edit" })),
   ];
   const waitingCount = decisions.length + reviews.length + questions.length;
@@ -209,12 +198,9 @@ export function MyWork({
         <div className={styles.empty}>
           <h2 className={styles.emptyTitle}>Waiting for you</h2>
           <p className={styles.emptyText}>
-            Nothing waits for you, and you do not own or edit a project yet.
+            Nothing waits for you, and you do not lead or edit a project yet.
           </p>
-          <div className={styles.emptyActions}>
-            {propose}
-            {add}
-          </div>
+          <div className={styles.emptyActions}>{propose}</div>
         </div>
       )}
       {showLists && (
@@ -324,8 +310,9 @@ export function MyWork({
                 <span className={styles.count}>{data.attention.length}</span>
               </summary>
               <p className={styles.sectionNote}>
-                Projects that have no owner, were not checked recently or are on
-                hold. They are not yours, but someone should look at them.
+                Projects that have no project lead, were not checked recently or
+                are on hold. They are not yours, but someone should look at
+                them.
               </p>
               <ul className={styles.list}>
                 {data.attention.map(({ project, reasons }) => (

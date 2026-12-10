@@ -1,5 +1,4 @@
 import {
-  act,
   fireEvent,
   render,
   screen,
@@ -19,6 +18,7 @@ const getFunnelSummary = vi.fn();
 const setAddTarget = vi.fn();
 const getIntake = vi.fn();
 let isWriter = true;
+let isAdmin = false;
 
 vi.mock("../../src/api/funnel", () => ({
   listProjects: (q: unknown) => listProjects(q),
@@ -40,7 +40,7 @@ vi.mock("../../src/api/methods", () => ({
   getPublishedVersion: (k: string) => getPublishedVersion(k),
 }));
 vi.mock("../../src/shared/AuthContext", () => ({
-  useAuth: () => ({ isWriter, isAdmin: false }),
+  useAuth: () => ({ isWriter, isAdmin }),
 }));
 vi.mock("../../src/shared/RadarCycleContext", () => ({
   useRadarCycle: () => ({ setFullBleed: vi.fn() }),
@@ -84,6 +84,7 @@ describe("FunnelPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     isWriter = true;
+    isAdmin = false;
     getIntake.mockResolvedValue({ methods: [] });
     listProjects.mockResolvedValue({ items: [project()], total: 1 });
     getMyWork.mockResolvedValue(myWork());
@@ -254,12 +255,44 @@ describe("FunnelPage", () => {
     expect(screen.queryByLabelText("Process")).toBeNull();
   });
 
-  it("offers the add action to a writer", async () => {
+  it("offers a writer the intake, not the path without questions", async () => {
+    getIntake.mockResolvedValue({ methods: [intakeMethod("direct")] });
     renderPage();
     await screen.findByRole("heading", { name: "All projects" });
-    expect(setAddTarget).toHaveBeenCalledWith(
+    await waitFor(() =>
+      expect(setAddTarget).toHaveBeenLastCalledWith(
+        expect.objectContaining({ label: "Start a project" }),
+      ),
+    );
+    expect(setAddTarget).not.toHaveBeenCalledWith(
       expect.objectContaining({ label: "Add a project" }),
     );
+  });
+
+  it("offers the intake in the empty list for everyone who may start", async () => {
+    isWriter = false;
+    getIntake.mockResolvedValue({ methods: [intakeMethod("validated")] });
+    listProjects.mockResolvedValue({ items: [], total: 0 });
+    renderPage("/projects?view=all");
+    expect(
+      await screen.findByRole("link", { name: "Propose a project" }),
+    ).toHaveAttribute("href", "/projects/propose");
+  });
+
+  it("keeps the path without questions to admins, in the Actions menu", async () => {
+    isAdmin = true;
+    renderPage("/projects?view=all");
+    await screen.findByRole("heading", { name: "All projects" });
+    fireEvent.click(screen.getByRole("button", { name: /Actions/ }));
+    expect(
+      screen.getByRole("menuitem", { name: "Add without the questions" }),
+    ).toBeInTheDocument();
+  });
+
+  it("gives writers who are not admins no Actions menu", async () => {
+    renderPage("/projects?view=all");
+    await screen.findByRole("heading", { name: "All projects" });
+    expect(screen.queryByRole("button", { name: /Actions/ })).toBeNull();
   });
 
   it("offers readers to propose a project", async () => {
@@ -310,26 +343,27 @@ describe("FunnelPage", () => {
   });
 
   it("says the processes could not be loaded rather than that none is published", async () => {
+    isAdmin = true;
     listMethods.mockRejectedValue(new Error("offline"));
-    renderPage();
+    renderPage("/projects?view=all");
     await screen.findByRole("heading", { name: "All projects" });
-    const target = setAddTarget.mock.calls.at(-1)![0] as {
-      onClick: () => void;
-    };
-    act(() => target.onClick());
+    fireEvent.click(screen.getByRole("button", { name: /Actions/ }));
+    fireEvent.click(
+      screen.getByRole("menuitem", { name: "Add without the questions" }),
+    );
     expect(
       await screen.findByText("The processes could not be loaded"),
     ).toBeInTheDocument();
     expect(screen.queryByText("No process is published yet")).toBeNull();
   });
 
-  it("keeps Add a project for writers whatever the intake", async () => {
-    getIntake.mockResolvedValue({ methods: [intakeMethod("direct")] });
+  it("offers a writer the intake whatever the mode", async () => {
+    getIntake.mockResolvedValue({ methods: [intakeMethod("validated")] });
     renderPage();
     await screen.findByRole("heading", { name: "All projects" });
     await waitFor(() => expect(getIntake).toHaveBeenCalled());
     expect(setAddTarget).toHaveBeenLastCalledWith(
-      expect.objectContaining({ label: "Add a project" }),
+      expect.objectContaining({ label: "Propose a project" }),
     );
   });
 

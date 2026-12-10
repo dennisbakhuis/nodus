@@ -197,7 +197,7 @@ describe("ProposePage", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Submit proposal" }));
     expect(await screen.findByText("Proposal submitted")).toBeInTheDocument();
-    expect(screen.getByText(/you become its owner/)).toBeInTheDocument();
+    expect(screen.getByText(/you become its project lead/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "My proposals" })).toHaveAttribute(
       "href",
       "/projects?view=proposals",
@@ -206,6 +206,47 @@ describe("ProposePage", () => {
       expect.objectContaining({ division: "Ops", summary: "A twin" }),
     );
     expect(submitProposal).toHaveBeenCalledWith("new1", undefined);
+  });
+
+  it("asks the method's division field in place of the free text", async () => {
+    getIntake.mockResolvedValue({
+      methods: [
+        {
+          ...INTAKE_METHODS[0]!,
+          division_field: {
+            label: "Division",
+            help: "",
+            options: [
+              { key: "onshore", label: "Onshore" },
+              { key: "offshore", label: "Offshore" },
+            ],
+          },
+        },
+      ],
+    });
+    renderAt("/projects/propose");
+    fireEvent.change(await screen.findByLabelText("Title"), {
+      target: { value: "Twin" },
+    });
+    const select = screen.getByLabelText("Division");
+    expect(select.tagName).toBe("SELECT");
+    expect(
+      within(select as HTMLElement)
+        .getAllByRole("option")
+        .map((o) => o.textContent),
+    ).toEqual(["Not chosen yet", "Onshore", "Offshore"]);
+    fireEvent.change(select, { target: { value: "Offshore" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    await waitFor(() =>
+      expect(createProposal).toHaveBeenCalledWith(
+        expect.objectContaining({ title: "Twin", division: "Offshore" }),
+      ),
+    );
+  });
+
+  it("keeps the free-text division when the method has no such field", async () => {
+    renderAt("/projects/propose");
+    expect((await screen.findByLabelText("Division")).tagName).toBe("INPUT");
   });
 
   it("skips the questions for a method without intake", async () => {
