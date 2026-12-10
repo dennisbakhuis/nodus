@@ -25,6 +25,11 @@ export function reviewPath(identifier: string, attemptId: string): string {
   return `${projectPath(identifier)}/review/${encodeURIComponent(attemptId)}`;
 }
 
+/** Path of the page where a checkpoint of a project is decided. */
+export function decidePath(identifier: string, checkpointKey: string): string {
+  return `${projectPath(identifier)}/decide/${encodeURIComponent(checkpointKey)}`;
+}
+
 /** Path of the page for proposing a project. */
 export function proposePath(): string {
   return `${ROOT}/propose`;
