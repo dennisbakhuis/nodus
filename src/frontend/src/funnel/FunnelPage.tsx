@@ -32,7 +32,8 @@ import { MyWork } from "./MyWork";
 import { ProjectTable } from "./ProjectTable";
 import { ProposalsView } from "./ProposalsView";
 import { RadarLinksView } from "./RadarLinksView";
-import { useStartLabel } from "./useStartLabel";
+import { proposalsViewNeeded, startLabel } from "./proposalTypes";
+import { useIntakeMethods } from "./useStartLabel";
 import type {
   FunnelSummaryMethod,
   MyWork as MyWorkData,
@@ -66,7 +67,8 @@ export function FunnelPage() {
   const [methodsFailed, setMethodsFailed] = useState(false);
   const [summaryReady, setSummaryReady] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
-  const entryLabel = useStartLabel();
+  const intake = useIntakeMethods();
+  const entryLabel = startLabel(intake.methods);
 
   useEffect(() => {
     setFullBleed(true);
@@ -208,6 +210,14 @@ export function FunnelPage() {
         effectiveMethod={effectiveMethod}
         definition={definition}
         badges={viewBadges(myWork)}
+        showProposals={
+          view === "proposals" ||
+          proposalsViewNeeded(
+            intake.methods,
+            intake.failed,
+            myWork?.counts ?? {},
+          )
+        }
         onViewChange={(next) => update({ view: next })}
         onChange={update}
         onReset={() => update(resetFilters(filters))}

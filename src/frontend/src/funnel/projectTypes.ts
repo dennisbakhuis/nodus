@@ -635,6 +635,8 @@ export type MyWorkCounts = {
   reviews_waiting?: number;
   awaiting_review?: number;
   more_info_asked?: number;
+  proposals_to_validate?: number;
+  my_open_proposals?: number;
 };
 
 export type MyWork = {

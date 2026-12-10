@@ -367,11 +367,25 @@ describe("FunnelPage", () => {
     expect(screen.getByLabelText("3 waiting")).toBeInTheDocument();
   });
 
+  it("leaves Proposals out of the views when every process starts directly", async () => {
+    getIntake.mockResolvedValue({ methods: [intakeMethod("direct")] });
+    renderPage("/projects?view=decisions");
+    expect(await screen.findByText("Decisions view")).toBeInTheDocument();
+    const group = screen.getByRole("group", { name: "View" });
+    await waitFor(() => expect(getIntake).toHaveBeenCalled());
+    expect(
+      Array.from(group.querySelectorAll("button")).map(
+        (b) => b.querySelector("span")?.textContent,
+      ),
+    ).not.toContain("Proposals");
+  });
+
   it("opens the decisions and proposals views without the filter block", async () => {
+    getIntake.mockResolvedValue({ methods: [intakeMethod("validated")] });
     renderPage("/projects?view=decisions");
     expect(await screen.findByText("Decisions view")).toBeInTheDocument();
     expect(screen.queryByLabelText("Search projects")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Proposals" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Proposals" }));
     expect(
       await screen.findByRole("heading", { name: "Proposals" }),
     ).toBeInTheDocument();
