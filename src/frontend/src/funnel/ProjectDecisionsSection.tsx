@@ -64,7 +64,8 @@ export function SubmitFirstNote({
     checkpoint.form.questionnaires.length === 0;
   if (
     (checkpoint.rule !== "authority_decides" && !window) ||
-    checkpoint.open_attempt
+    checkpoint.open_attempt ||
+    (checkpoint.blocked_by?.length ?? 0) > 0
   ) {
     return null;
   }

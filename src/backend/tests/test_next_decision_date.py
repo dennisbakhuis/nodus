@@ -88,6 +88,7 @@ def test_a_phase_change_clears_the_date(session: Session, pw: PW) -> None:
     _set(session, pw.project, pw, 10)
     _decide(session, pw.project, pw, "a-check", "revise")
     assert pw.project.next_decision_date is not None
+    _decide(session, pw.project, pw, "a-check", "ok")
     _decide(session, pw.project, pw, "a-gate", "go-build")
     session.refresh(pw.project)
     assert pw.project.phase_key == "build"
@@ -99,6 +100,7 @@ def test_hold_keeps_the_date_and_advance_clears_it(session: Session, pw: PW) -> 
     svc.hold(session, pw.project, pw.users["writer"], "Budget")
     assert pw.project.next_decision_date is not None
     svc.resume(session, pw.project, pw.users["writer"])
+    _decide(session, pw.project, pw, "a-check", "ok")
     _decide(session, pw.project, pw, "a-gate", "go")
     _set(session, pw.project, pw, 10)
     cp.advance(session, pw.project, pw.users["writer"], Definitions(session))

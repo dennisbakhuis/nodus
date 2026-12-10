@@ -2,7 +2,8 @@
 
 The ``deck`` method has two tracks, an intake whose rules reach every result
 kind, and checkpoints decided by a team, by two teams together, and by a
-project role.
+project role. Its Self-check is optional, so the Board gate can be submitted
+straight away; the order of checkpoints is tested in ``test_checkpoint_order``.
 """
 
 from __future__ import annotations
@@ -80,6 +81,7 @@ def deck_definition(*, allow_editor_approval: bool = False) -> dict[str, Any]:
                         "label": "Self-check",
                         "position": {"after_step": "s1"},
                         "rule": "team_records",
+                        "required": False,
                         "outcomes": [{"key": "ok", "label": "OK", "effect": "advance"}],
                     },
                     {

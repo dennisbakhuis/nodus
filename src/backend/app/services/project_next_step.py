@@ -17,9 +17,9 @@ from app.models.project import (
 )
 from app.models.team import Team
 from app.schemas.method import Checkpoint, MethodDefinition
-from app.services.method_logic import PASS_EFFECTS, steps_for
-from app.services.project_checkpoints import applicable_checkpoints
-from app.services.projects import BUSINESS_OWNER_ROLE_KEYS, Definitions, aware, loads, phase_of
+from app.services.method_logic import steps_for
+from app.services.project_checkpoints import applicable_checkpoints, passed_since_entry
+from app.services.projects import BUSINESS_OWNER_ROLE_KEYS, Definitions, loads, phase_of
 
 TEAM_KIND = "team"
 
@@ -97,18 +97,10 @@ def passed_keys(session: Session, projects: Sequence[Project]) -> dict[uuid.UUID
         .where(col(CheckpointAttempt.project_id).in_(ids))
         .where(CheckpointAttempt.status == AttemptStatus.Decided.value)
     ).all()
-    replaced = {a.supersedes_id for a in attempts if a.supersedes_id is not None}
-    entered = {p.id: aware(p.phase_entered_at) for p in projects}
-    result: dict[uuid.UUID, set[str]] = defaultdict(set)
+    by_project: dict[uuid.UUID, list[CheckpointAttempt]] = defaultdict(list)
     for attempt in attempts:
-        if (
-            attempt.id not in replaced
-            and attempt.checkpoint_key
-            and attempt.effect in PASS_EFFECTS
-            and aware(attempt.decided_at or attempt.created_at) >= entered[attempt.project_id]
-        ):
-            result[attempt.project_id].add(attempt.checkpoint_key)
-    return dict(result)
+        by_project[attempt.project_id].append(attempt)
+    return {p.id: passed_since_entry(p, by_project.get(p.id, [])) for p in projects}
 
 
 def checkpoint_brief(
@@ -146,9 +138,11 @@ def next_step_facts(
         ]
         total = len(steps)
         done = sum(1 for _, finished in steps if finished)
-        upcoming = next(
-            (c for c in applicable_checkpoints(definition, project) if c.key not in passed),
-            None,
+        open_checkpoints = [
+            c for c in applicable_checkpoints(definition, project) if c.key not in passed
+        ]
+        upcoming = next((c for c in open_checkpoints if c.required), None) or next(
+            iter(open_checkpoints), None
         )
     before = steps
     if upcoming is not None and upcoming.position != "phase_end":

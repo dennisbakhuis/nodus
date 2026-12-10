@@ -18,6 +18,7 @@ import type {
   RecordDecisionBody,
 } from "./projectTypes";
 import { describeOutcomeEffect } from "./outcomeText";
+import { blockersOf, forwardBlockedText, isForward } from "./projectNextStep";
 import styles from "./ProjectPage.module.css";
 import phaseStyles from "./ProjectPhase.module.css";
 
@@ -80,7 +81,12 @@ export function ProjectCheckpointDialog({
   );
   const { busy, error, run } = useAction();
 
-  const outcome = checkpoint.outcomes.find((o) => o.key === outcomeKey) ?? null;
+  const blockers = blockersOf(checkpoint);
+  const blocked = (o: ProjectOutcome) =>
+    blockers.length > 0 && isForward(o.effect);
+  const outcome =
+    checkpoint.outcomes.find((o) => o.key === outcomeKey && !blocked(o)) ??
+    null;
   const needsStopText = outcome?.effect === "stop";
   const missing: string[] = [];
   if (!outcome) missing.push("an outcome");
@@ -200,13 +206,17 @@ export function ProjectCheckpointDialog({
 
         <fieldset className={styles.outcomes}>
           <legend className="nd-field__label">Outcome (required)</legend>
+          {blockers.length > 0 && (
+            <p className={styles.note}>{forwardBlockedText(blockers)}</p>
+          )}
           {checkpoint.outcomes.map((o) => (
             <label key={o.key} className={phaseStyles.choice}>
               <input
                 type="radio"
                 name="outcome"
                 value={o.key}
-                checked={outcomeKey === o.key}
+                checked={outcomeKey === o.key && !blocked(o)}
+                disabled={blocked(o)}
                 onChange={() => setOutcomeKey(o.key)}
               />
               <span>

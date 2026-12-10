@@ -20,6 +20,19 @@ A **method** is a versioned process description made of **phases**, **steps**, *
 
 A checkpoint follows one of four rules: an authority decides (`authority_decides`); the team records the result of a self-check (`team_records`); a self-assessment passes when no answer is flagged, and a flagged answer opens a review by the team responsible for that question (`auto_if_safe`); or an objection window, which passes unless someone objects within a number of working days (`objection_window`). Project screens call these "Your team checks this itself", "A decision-maker decides", "Self-assessment" and "Objection window"; the editor presets are called Self-check, Decision, Self-assessment and Notify and wait.
 
+### Checkpoint order
+
+The checkpoint at the end of a phase (`position: "phase_end"`) only moves the project on once every **required** checkpoint before it in that phase has passed. "Before it" means every checkpoint of the phase placed after a step; "required" means `required` is not `false`, so an optional checkpoint never holds it up. Only checkpoints that apply to the project count: a checkpoint limited to another track or to a path the project is not on does not block. "Passed" is what the project page shows: a decision that passes (go on or complete), recorded since the project entered the phase and not replaced by a later decision. A return to an earlier phase or a superseded decision takes the pass away.
+
+While a phase-end checkpoint waits:
+
+- Recording an outcome that goes on or completes is refused with a conflict (HTTP 409) that names every blocker, for example "Pilot completed cannot go ahead yet: Pilot Plan approval has not passed". Outcomes that hold, stay, send back or stop stay allowed, so a project can always be held or stopped.
+- Submitting it for decision, submitting its self-assessment or starting its objection window is refused the same way, because the outcome is not known yet. Filling in a draft self-assessment is still allowed.
+- This holds for every caller: team records, deciders, decisions recorded on behalf of someone, and administrators recording a decision taken elsewhere. An administrator who sets the phase directly, with a reason, is the deliberate way around it.
+- An open submission from before the blocker was lost (for example a superseded pass) stays open. A decider can still hold, return or stop it. If its objection window runs out, it does not pass by itself: it stays open and passes at the first read after the blocker has passed.
+
+The project page lists the blockers of each phase-end checkpoint in `blocked_by` (`[{key, label}]`, empty when it is free) and shows "Waits for: …" on the card. `can_submit` is false while it waits; recording stays possible, and the record form disables only the outcomes that go on. The next step points at the blocking checkpoint, and never at an optional one while a required one is left. Projects that already moved on before this rule are left as they are.
+
 ### Decision paths
 
 A track is chosen when a project starts. A **path** is chosen along the way: a checkpoint outcome can put the project on a path (for example build, buy or partner), and later steps and checkpoints can be limited to certain paths. A project is in one phase and on at most one path per path group. The choice stays until another outcome changes it, also after a return to an earlier phase. Paths let one method hold alternative routes without a second method. The syntax and its validation are in [`method-format.md`](method-format.md#decision-paths).
@@ -156,6 +169,7 @@ Projects are archived, never deleted.
 
 - **Decisions are append-only.** A decision is never edited or deleted through the API. A correction is a new decision that supersedes the latest one, and both stay visible. Its effect applies from where the project is now, and nothing is replayed.
 - **Attempts.** One open attempt per checkpoint and project. Evidence is frozen on submission, and the first recorded decision wins.
+- **Checkpoint order.** A phase-end checkpoint goes on only after the required checkpoints before it have passed (see [Checkpoint order](#checkpoint-order)). When a project leaves its phase or ends, open submissions at its other checkpoints are voided with the reason on record.
 - **Activity log.** Changes to projects, links, roles and statuses are written to a log with the actor and time.
 - **Snapshots.** Names are stored as snapshots, so history survives a removed account. Project payloads contain no e-mail addresses.
 

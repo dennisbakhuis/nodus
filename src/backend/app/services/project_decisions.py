@@ -61,6 +61,7 @@ from app.services.project_checkpoints import (
     authority_label,
     find_checkpoint,
     next_attempt_no,
+    require_not_blocked,
     validate_outcome,
 )
 from app.services.projects import (
@@ -444,8 +445,15 @@ def close_attempt(
     -------
     bool
         False when the attempt was no longer open (nothing was changed).
+
+    Raises
+    ------
+    ProjectConflictError
+        The outcome passes a phase-end checkpoint while a required earlier
+        checkpoint has not passed; nothing was changed.
     """
     session.flush()
+    require_not_blocked(session, project, definition, checkpoint, closing.outcome)
     statement = (
         update(CheckpointAttempt)
         .where(col(CheckpointAttempt.id) == attempt.id)
@@ -695,6 +703,7 @@ def submit(
         The method has no such checkpoint.
     ProjectConflictError
         The checkpoint is not decided by an authority or does not apply now,
+        it ends the phase while a required earlier checkpoint has not passed,
         it already has an open attempt, or the project is ended or archived.
     ProjectInputError
         A blank recommendation, too many evidence links or a non-http(s) link.
@@ -715,6 +724,7 @@ def submit(
         raise ProjectConflictError(
             f"Checkpoint '{checkpoint.label}' does not apply to the project's current phase"
         )
+    require_not_blocked(session, project, definition, checkpoint)
     existing = open_attempt(session, project, checkpoint.key)
     if existing is not None:
         raise ProjectConflictError(
@@ -990,6 +1000,7 @@ def _decide_attempt(
         authority_key=key or None,
     )
     outcome = validate_outcome(checkpoint, checked)
+    require_not_blocked(session, project, definition, checkpoint, outcome)
     passing = outcome.effect in PASS_EFFECTS
     rationale = (data.rationale or "").strip() or None
     if not passing and rationale is None:

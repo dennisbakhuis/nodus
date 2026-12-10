@@ -50,6 +50,8 @@ from app.services.project_checkpoints import (
     can_advance,
     decided_attempts,
     find_checkpoint,
+    passed_since_entry,
+    phase_end_blockers,
 )
 from app.services.project_decisions import (
     MODE_ADMIN,
@@ -804,19 +806,19 @@ def _current_phase(
                 "deliverable_values": dict(entry.get("deliverables") or {}),
             }
         )
-    entered = aware(project.phase_entered_at)
     live = [a for a in attempts if a.id not in replaced_by]
+    passed = passed_since_entry(project, attempts)
     views: list[dict[str, Any]] = []
     for checkpoint in applicable_checkpoints(definition, project):
-        own = [a for a in live if a.checkpoint_key == checkpoint.key]
-        latest = own[0] if own else None
-        passed = any(
-            a.effect in ("advance", "complete") and aware(a.decided_at or a.created_at) >= entered
-            for a in own
+        latest = next((a for a in live if a.checkpoint_key == checkpoint.key), None)
+        view = _checkpoint_view(
+            checkpoint, definition, latest, checkpoint.key in passed, replaced_by, conditions
         )
-        views.append(
-            _checkpoint_view(checkpoint, definition, latest, passed, replaced_by, conditions)
-        )
+        view["blocked_by"] = [
+            {"key": b.key, "label": b.label}
+            for b in phase_end_blockers(definition, project, checkpoint, passed)
+        ]
+        views.append(view)
     closing = next((v["key"] for v in views if v["position"] == "phase_end"), None)
     following = next_phase(definition, phase.key)
     current = {
@@ -831,7 +833,9 @@ def _current_phase(
         "phase_end_checkpoint_key": closing,
         "can_advance_without_checkpoint": closing is None and following is not None,
     }
-    upcoming = next((v for v in views if not v["passed"]), None)
+    upcoming = next((v for v in views if not v["passed"] and v["required"]), None) or next(
+        (v for v in views if not v["passed"]), None
+    )
     return current, upcoming, warnings
 
 
@@ -1112,7 +1116,11 @@ def _augment_checkpoints(
                 ),
                 "open_attempt": opened,
                 "deciders": deciders,
-                "can_submit": editor and not ended and submittable and attempt is None,
+                "can_submit": editor
+                and not ended
+                and submittable
+                and attempt is None
+                and not view["blocked_by"],
                 "can_withdraw": editor and attempt is not None,
                 "can_decide": can_decide,
                 "decide_as": decide_as,

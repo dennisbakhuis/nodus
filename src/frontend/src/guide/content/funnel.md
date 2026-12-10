@@ -16,11 +16,11 @@ Nodus ships one example process with five phases, which your organisation replac
 
 ![From an idea to a project](figure:proposal-flow)
 
-Each process decides how a project starts. With validated intake you choose **Propose a project**, answer a few yes or no questions and describe the idea. The answers give advice. A writer then accepts the proposal, which makes you the owner of a new project, or declines it with a reason you can act on. You can edit, withdraw or delete your proposal meanwhile. With direct intake you choose **Start a project** and it begins at once, with you as owner. The process also says whether every reader may start, or only writers and administrators. Without a published process Nodus says so and points administrators to the Process page.
+Each process decides how a project starts. With validated intake you choose **Propose a project**, answer a few yes or no questions and describe the idea. A writer then accepts the proposal, which makes you the owner of a new project, or declines it with a reason you can act on. You can edit, withdraw or delete your proposal meanwhile. With direct intake you choose **Start a project** and it begins at once, with you as owner. The process also says whether every reader may start, or only writers and administrators. Without a published process Nodus says so and points administrators to the Process page.
 
 ### Working on a project
 
-The project page tells you what to do next in one card at the top with one button. Mostly that means ticking off steps and adding deliverables. **My work** gathers your projects and anything that waits for you.
+The project page tells you what to do next in one card at the top with one button, mostly ticking off steps and adding deliverables. **My work** gathers your projects and anything that waits for you.
 
 ### Checkpoints
 
@@ -33,7 +33,7 @@ A checkpoint follows one of four rules:
 - **Self-assessment.** Your team answers a short list of questions. Unflagged answers let the project go on; a flagged one goes to the team that owns the question.
 - **Objection window.** The others are told, and the checkpoint passes unless someone objects within a set number of working days.
 
-A decision can let the project go on, hold it, send it back or stop it. If it does not pass, you deal with the points raised and submit again.
+A decision can let the project go on, hold it, send it back or stop it. If it does not pass, you deal with the points raised and submit again. The checkpoint that ends a phase waits until the required checkpoints before it have passed.
 
 ### How a project ends
 

@@ -24,7 +24,7 @@ from app.services.method_migration import (
 )
 from app.services.methods import MethodConflictError
 from app.services.projects import Definitions
-from tests.project_helpers import LOOP_KEY, new_project, publish_loop
+from tests.project_helpers import LOOP_KEY, new_project, pass_check, publish_loop
 
 MakeUser = Callable[..., tuple[User, str]]
 Mutate = Callable[[dict[str, Any]], None]
@@ -130,6 +130,7 @@ def _end(session: Session, project: Project, status: str) -> None:
 def _in_build_on_buy(session: Session, writer: User, title: str = "Buyer") -> Project:
     project = new_project(session, writer, title, track_key="beta", field_values={"size": "s"})
     svc.update_step(session, project, writer, Definitions(session), "s1", done=True)
+    pass_check(session, project, writer)
     cp.record_decision(
         session,
         project,
@@ -288,7 +289,9 @@ def test_migrate_maps_phase_track_and_path_and_keeps_progress_values_and_decisio
     stopped = _in_build_on_buy(session, writer, "Stopped")
     _end(session, stopped, "stopped")
     decision = session.exec(
-        select(CheckpointAttempt).where(CheckpointAttempt.project_id == moved.id)
+        select(CheckpointAttempt)
+        .where(CheckpointAttempt.project_id == moved.id)
+        .where(CheckpointAttempt.checkpoint_key == "a-gate")
     ).one()
     progress_before = svc.loads(moved.progress)
 

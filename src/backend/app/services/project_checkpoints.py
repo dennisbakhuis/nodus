@@ -32,6 +32,7 @@ from app.models.user import User
 from app.schemas.method import Checkpoint, MethodDefinition, Outcome, Phase
 from app.services.grants import actor_snapshot
 from app.services.method_logic import (
+    PASS_EFFECTS,
     apply_outcome_path,
     checkpoints_for,
     next_phase,
@@ -129,6 +130,116 @@ def decided_attempts(session: Session, project: Project) -> list[CheckpointAttem
 def superseded_ids(attempts: Sequence[CheckpointAttempt]) -> set[uuid.UUID]:
     """Return the ids of attempts some other attempt supersedes."""
     return {a.supersedes_id for a in attempts if a.supersedes_id is not None}
+
+
+def passed_since_entry(project: Project, attempts: Sequence[CheckpointAttempt]) -> set[str]:
+    """Return the keys of the checkpoints the project passed since it entered its phase.
+
+    A checkpoint passed when a decided attempt at it that no other attempt
+    supersedes has an effect that passes (advance or complete) and was decided
+    in the current stay in the phase.
+
+    Parameters
+    ----------
+    project
+        The project.
+    attempts
+        Its decided attempts (other projects' attempts and open ones are ignored).
+    """
+    replaced = superseded_ids(attempts)
+    entered = aware(project.phase_entered_at)
+    return {
+        a.checkpoint_key
+        for a in attempts
+        if a.project_id == project.id
+        and a.status == AttemptStatus.Decided.value
+        and a.checkpoint_key
+        and a.id not in replaced
+        and a.effect in PASS_EFFECTS
+        and aware(a.decided_at or a.created_at) >= entered
+    }
+
+
+def phase_end_blockers(
+    definition: MethodDefinition, project: Project, checkpoint: Checkpoint, passed: set[str]
+) -> list[Checkpoint]:
+    """Return the required earlier checkpoints that keep a phase-end checkpoint from moving on.
+
+    Only a phase-end checkpoint of the project's current phase can be blocked.
+    It is blocked by every checkpoint of the phase that applies to the project
+    (track and chosen paths), sits after a step, is required and has not passed.
+
+    Parameters
+    ----------
+    definition
+        The project's method version.
+    project
+        The project.
+    checkpoint
+        The checkpoint whose forward outcome is asked for.
+    passed
+        The keys :func:`passed_since_entry` returns.
+    """
+    if checkpoint.position != "phase_end":
+        return []
+    applicable = applicable_checkpoints(definition, project)
+    if checkpoint.key not in {cp.key for cp in applicable}:
+        return []
+    return [
+        cp
+        for cp in applicable
+        if cp.position != "phase_end" and cp.required and cp.key not in passed
+    ]
+
+
+def _and_list(labels: Sequence[str]) -> str:
+    if len(labels) <= 1:
+        return "".join(labels)
+    return f"{', '.join(labels[:-1])} and {labels[-1]}"
+
+
+def blocked_message(checkpoint: Checkpoint, blockers: Sequence[Checkpoint]) -> str:
+    """Return why a phase-end checkpoint cannot go ahead, naming every blocker."""
+    verb = "has" if len(blockers) == 1 else "have"
+    names = _and_list([b.label for b in blockers])
+    return f"{checkpoint.label} cannot go ahead yet: {names} {verb} not passed"
+
+
+def current_blockers(
+    session: Session, project: Project, definition: MethodDefinition, checkpoint: Checkpoint
+) -> list[Checkpoint]:
+    """Load the project's decisions and return :func:`phase_end_blockers` for ``checkpoint``."""
+    if checkpoint.position != "phase_end":
+        return []
+    passed = passed_since_entry(project, decided_attempts(session, project))
+    return phase_end_blockers(definition, project, checkpoint, passed)
+
+
+def require_not_blocked(
+    session: Session,
+    project: Project,
+    definition: MethodDefinition,
+    checkpoint: Checkpoint,
+    outcome: Outcome | None = None,
+) -> None:
+    """Refuse to move past a phase-end checkpoint while a required earlier one has not passed.
+
+    Parameters
+    ----------
+    outcome
+        The outcome asked for; None when it is not known yet (a submission).
+        An outcome that does not pass (hold, stay, return, stop) is always allowed.
+
+    Raises
+    ------
+    ProjectConflictError
+        The checkpoint is blocked; the message names every blocker.
+    """
+    if outcome is not None and outcome.effect not in PASS_EFFECTS:
+        return
+    blockers = current_blockers(session, project, definition, checkpoint)
+    if blockers:
+        raise ProjectConflictError(blocked_message(checkpoint, blockers))
 
 
 def authority_label(definition: MethodDefinition, key: str | None) -> str | None:
@@ -325,8 +436,9 @@ def record_decision(
         A ``team_records`` checkpoint and the caller is not an editor.
     ProjectConflictError
         The checkpoint needs its authority (non-admin caller), is not in the
-        current phase, the project is stopped, completed or archived, or the
-        supersede target is not the latest decision.
+        current phase, the project is stopped, completed or archived, the
+        supersede target is not the latest decision, or the outcome moves past
+        a phase-end checkpoint while a required earlier one has not passed.
     ProjectInputError
         Unknown outcome, missing rationale, stop reason or lesson learned,
         conditions the outcome does not take, or an administrative record
@@ -348,6 +460,7 @@ def record_decision(
             f"Checkpoint '{checkpoint.label}' does not apply to the project's current phase"
         )
     outcome = validate_outcome(checkpoint, data)
+    require_not_blocked(session, project, definition, checkpoint, outcome)
     _claim_state(session, project)
 
     phase_before = project.phase_key

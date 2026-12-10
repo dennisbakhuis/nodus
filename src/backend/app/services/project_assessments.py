@@ -66,10 +66,12 @@ from app.services.project_checkpoints import (
     add_decision_actions,
     applicable_checkpoints,
     authority_label,
+    current_blockers,
     decided_attempts,
     find_checkpoint,
     next_attempt_no,
-    superseded_ids,
+    passed_since_entry,
+    require_not_blocked,
     validate_outcome,
 )
 from app.services.projects import (
@@ -584,16 +586,7 @@ def find_draft(session: Session, project: Project, checkpoint_key: str) -> Check
 
 
 def _passed_now(session: Session, project: Project, checkpoint_key: str) -> bool:
-    attempts = decided_attempts(session, project)
-    replaced = superseded_ids(attempts)
-    entered = aware(project.phase_entered_at)
-    return any(
-        a.checkpoint_key == checkpoint_key
-        and a.id not in replaced
-        and a.effect in PASS_EFFECTS
-        and aware(a.decided_at or a.created_at) >= entered
-        for a in attempts
-    )
+    return checkpoint_key in passed_since_entry(project, decided_attempts(session, project))
 
 
 def _checkpoint(
@@ -807,13 +800,15 @@ def submit_assessment(
         Required answers are missing (``missing`` lists them).
     ProjectConflictError
         No draft, the checkpoint is recorded by the team, does not apply now,
-        is already submitted or passed, or the project is ended or archived.
+        is already submitted or passed, ends the phase while a required earlier
+        checkpoint has not passed, or the project is ended or archived.
     """
     require_editor(session, project, actor)
     definition, phase, checkpoint = _checkpoint(definitions, project, checkpoint_key)
     blocked = _edit_block(session, project, definition, checkpoint)
     if blocked is not None:
         raise ProjectConflictError(blocked)
+    require_not_blocked(session, project, definition, checkpoint)
     draft = find_draft(session, project, checkpoint.key)
     if draft is None:
         raise ProjectConflictError("Fill in the self-assessment first")
@@ -1295,6 +1290,7 @@ def record_review(
                 lesson_learned=data.lesson_learned,
             ),
         )
+        require_not_blocked(session, project, definition, checkpoint, outcome)
         passing = outcome.effect in PASS_EFFECTS
         values = {
             "status": (ReviewStatus.Passed if passing else ReviewStatus.NotPassed).value,
@@ -1454,6 +1450,8 @@ def _expire(
     if any(
         r.status in (ReviewStatus.MoreInfo.value, ReviewStatus.NotPassed.value) for r in reviews
     ):
+        return False
+    if current_blockers(session, project, definition, checkpoint):
         return False
     closing = _system_closing(outcome, name, due.date())
     try:
@@ -1754,6 +1752,7 @@ def assessment_view(
         _questionnaire_dict(q, answers, notes, previous_answers, names) for q in questionnaires
     ]
     plan = plan_submission(checkpoint, questionnaires, answers)
+    blockers = current_blockers(session, project, definition, checkpoint)
     editable = (
         status in ("new", AttemptStatus.Draft.value)
         and blocked is None
@@ -1782,7 +1781,8 @@ def assessment_view(
         "snapshot_taken_at": taken,
         "updated_at": doc.get("updated_at"),
         "can_edit": editable,
-        "can_submit": editable and not plan.missing,
+        "can_submit": editable and not plan.missing and not blockers,
+        "blocked_by": [{"key": b.key, "label": b.label} for b in blockers],
     }
 
 

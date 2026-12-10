@@ -230,3 +230,17 @@ def new_project(session: Session, actor: User, title: str = "Sensor pilot", **kw
     """Create a project on the loop method."""
     kwargs.setdefault("method_key", LOOP_KEY)
     return svc.create_project(session, actor, svc.ProjectInput(title=title, **kwargs))
+
+
+def pass_check(session: Session, project: Any, actor: User) -> None:
+    """Record the Start phase's required Self-check, so the Start gate may move the project on."""
+    from app.services import project_checkpoints as cp
+
+    cp.record_decision(
+        session,
+        project,
+        actor,
+        svc.Definitions(session),
+        "a-check",
+        cp.DecisionInput(outcome_key="ok"),
+    )

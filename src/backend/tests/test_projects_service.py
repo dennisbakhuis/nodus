@@ -32,7 +32,7 @@ from app.services.projects import (
     TechnologyInput,
 )
 from app.time_utils import now_utc
-from tests.project_helpers import LOOP_KEY, new_project, publish_loop, technology
+from tests.project_helpers import LOOP_KEY, new_project, pass_check, publish_loop, technology
 
 MakeUser = Callable[..., tuple[User, str]]
 
@@ -233,6 +233,7 @@ def test_steps_and_checkpoints_follow_track_and_paths(session: Session, writer: 
     assert [s["key"] for s in alpha_steps] == ["s1"]
     assert [s["key"] for s in beta_steps] == ["s1", "s2"]
 
+    pass_check(session, alpha, writer)
     _decide(session, alpha, writer, "a-gate", "go-buy")
     detail = views.project_detail(session, alpha, writer)
     assert alpha.phase_key == "build"
@@ -244,6 +245,7 @@ def test_steps_and_checkpoints_follow_track_and_paths(session: Session, writer: 
 
 def test_advance_at_a_phase_end_moves_to_the_next_phase(session: Session, writer: User) -> None:
     project = new_project(session, writer)
+    pass_check(session, project, writer)
     attempt = _decide(session, project, writer, "a-gate", "go", decision_date=date(2026, 11, 30))
 
     assert (project.phase_key, project.status) == ("build", "active")
@@ -282,6 +284,7 @@ def test_hold_needs_a_rationale(session: Session, writer: User) -> None:
 
 def test_return_goes_back_and_keeps_the_path(session: Session, writer: User) -> None:
     project = new_project(session, writer)
+    pass_check(session, project, writer)
     _decide(session, project, writer, "a-gate", "go-buy")
     _decide(session, project, writer, "b-gate-buy", "back")
 
@@ -311,6 +314,7 @@ def test_stop_needs_reason_and_lesson(session: Session, writer: User) -> None:
 
 def test_complete_ends_the_project(session: Session, writer: User) -> None:
     project = new_project(session, writer)
+    pass_check(session, project, writer)
     _decide(session, project, writer, "a-gate", "go")
     cp.advance(session, project, writer, Definitions(session), "No gate in build")
     assert project.phase_key == "close"
@@ -323,6 +327,7 @@ def test_conditions_become_actions(session: Session, writer: User, make_user: Ma
     owner = make_user(role=UserRole.Reader, first_name="Ole", last_name="Owner")[0]
     with pytest.raises(ProjectInputError):
         _decide(session, project, writer, "a-check", "ok", conditions=(ActionInput(text="x"),))
+    pass_check(session, project, writer)
     attempt = _decide(
         session,
         project,
@@ -352,6 +357,7 @@ def test_authority_checkpoints_need_an_admin_record(
     session: Session, writer: User, make_user: MakeUser
 ) -> None:
     project = new_project(session, writer)
+    pass_check(session, project, writer)
     _decide(session, project, writer, "a-gate", "go-build")
     with pytest.raises(ProjectConflictError, match="needs a decision by its authority"):
         _decide(session, project, writer, "b-gate-build", "go")
@@ -374,6 +380,7 @@ def test_supersede_applies_the_new_effect_from_the_current_state(
     session: Session, writer: User
 ) -> None:
     project = new_project(session, writer)
+    pass_check(session, project, writer)
     first = _decide(session, project, writer, "a-gate", "go")
     assert project.phase_key == "build"
 
@@ -405,6 +412,7 @@ def test_advance_without_checkpoint_only_where_none_applies(session: Session, wr
     defs = Definitions(session)
     with pytest.raises(ProjectConflictError):
         cp.advance(session, project, writer, defs)
+    pass_check(session, project, writer)
     _decide(session, project, writer, "a-gate", "go")
     attempt = cp.advance(session, project, writer, defs)
     assert (attempt.kind, attempt.phase_before, attempt.phase_after) == (

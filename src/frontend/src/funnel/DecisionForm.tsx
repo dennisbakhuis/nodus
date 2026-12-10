@@ -6,7 +6,9 @@ import { Icon } from "../shared/Icon";
 import { Textarea } from "../shared/Textarea";
 import { ErrorNote, errorText } from "./ProjectCommonSection";
 import type { AuthorityState, DecideAs } from "./decisionTypes";
+import { forwardBlockedText, isForward } from "./projectNextStep";
 import type {
+  CheckpointRef,
   DecisionCondition,
   ProjectOutcome,
   RecordDecisionBody,
@@ -26,6 +28,8 @@ type Props = {
   onConflict?: (message: string) => void;
   extraActions?: ReactNode;
   warning?: string | null;
+  /** Required earlier checkpoints that have not passed; outcomes that move on are disabled. */
+  blockedBy?: CheckpointRef[];
 };
 
 function today(): string {
@@ -130,6 +134,7 @@ export function DecisionForm({
   onConflict,
   extraActions,
   warning,
+  blockedBy = [],
 }: Props) {
   const [outcomeKey, setOutcomeKey] = useState("");
   const [date, setDate] = useState(today());
@@ -152,9 +157,11 @@ export function DecisionForm({
   const mode = decideAs.find((d) => d.authority_key === authorityKey)?.mode;
   const needsBehalf = mode === "on_behalf" || mode === "admin_override";
   const teamAuthority = authority?.kind === "team";
-  const outcome = outcomes.find((o) => o.key === outcomeKey) ?? null;
-  const passing =
-    outcome?.effect === "advance" || outcome?.effect === "complete";
+  const blocked = (o: ProjectOutcome) =>
+    blockedBy.length > 0 && isForward(o.effect);
+  const outcome =
+    outcomes.find((o) => o.key === outcomeKey && !blocked(o)) ?? null;
+  const passing = isForward(outcome?.effect);
   const rationaleRequired =
     outcome !== null && (outcome.requires_rationale || !passing);
   const needsStopText = outcome?.effect === "stop";
@@ -243,13 +250,17 @@ export function DecisionForm({
       )}
       <fieldset className={styles.outcomes}>
         <legend className="nd-field__label">Outcome (required)</legend>
+        {blockedBy.length > 0 && (
+          <p className={styles.note}>{forwardBlockedText(blockedBy)}</p>
+        )}
         {outcomes.map((o) => (
           <label key={o.key} className={styles.outcome}>
             <input
               type="radio"
               name={`outcome-${attemptId}`}
               value={o.key}
-              checked={outcomeKey === o.key}
+              checked={outcomeKey === o.key && !blocked(o)}
+              disabled={blocked(o)}
               onChange={() => setOutcomeKey(o.key)}
             />
             <span>

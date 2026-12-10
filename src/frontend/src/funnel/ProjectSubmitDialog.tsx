@@ -6,6 +6,7 @@ import { Textarea } from "../shared/Textarea";
 import { StepChecklist, displayValue } from "./AttemptEvidence";
 import { ErrorNote, useAction } from "./ProjectCommonSection";
 import { deciderNames } from "./CheckpointHelp";
+import { blockersOf, waitsForText } from "./projectNextStep";
 import type { EvidenceLink, SubmitBody } from "./decisionTypes";
 import {
   pluralise,
@@ -73,7 +74,9 @@ export function ProjectSubmitDialog({
   const badLink = evidence.some(
     (e) => e.url.trim() !== "" && !/^https?:\/\//i.test(e.url.trim()),
   );
-  const valid = recommendation.trim().length > 0 && !badLink;
+  const blockers = blockersOf(checkpoint);
+  const valid =
+    recommendation.trim().length > 0 && !badLink && blockers.length === 0;
 
   function updateLink(index: number, patch: Partial<EvidenceLink>) {
     setEvidence((list) =>
@@ -209,6 +212,12 @@ export function ProjectSubmitDialog({
           />
         </label>
         <ChosenDate value={targetDate} />
+        {blockers.length > 0 && (
+          <p className={styles.warning}>
+            {waitsForText(blockers)}. You can submit once{" "}
+            {blockers.length > 1 ? "they have" : "it has"} passed.
+          </p>
+        )}
         <ErrorNote message={error} />
         <div className="nd-dialog__actions">
           <Button type="button" variant="secondary" onClick={onClose}>

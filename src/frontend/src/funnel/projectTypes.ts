@@ -281,7 +281,12 @@ export type CheckpointView = {
   continuing_at_risk?: ContinuingAtRisk | null;
   can_reply?: boolean;
   can_continue_at_risk?: boolean;
+  /** Required earlier checkpoints that have not passed; only a phase-end checkpoint has them. */
+  blocked_by?: CheckpointRef[];
 };
+
+/** A checkpoint named by key and label. */
+export type CheckpointRef = { key: string; label: string };
 
 export type ContinuingAtRisk = {
   reason: string;

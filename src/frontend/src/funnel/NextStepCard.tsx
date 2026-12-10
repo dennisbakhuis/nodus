@@ -14,12 +14,14 @@ import type { AuthorityState } from "./decisionTypes";
 import type { MethodDefinition } from "./methodTypes";
 import { assessPath, reviewPath } from "./paths";
 import {
+  blockersOf,
   endedText,
   holdText,
   joinNames,
   readyText,
   stepsText,
   waitingText,
+  waitsForText,
   windowText,
 } from "./projectNextStep";
 import { NextDecisionDate } from "./NextDecisionDate";
@@ -277,6 +279,30 @@ function readyStep(
 }
 
 /**
+ * The checkpoint the team works towards next.
+ *
+ * An optional checkpoint is never the next step while a required one is left,
+ * and a phase-end checkpoint that waits for a required earlier one gives way
+ * to that checkpoint.
+ *
+ * @param detail - The project detail.
+ */
+export function upcomingCheckpoint(
+  detail: ProjectDetail,
+): CheckpointView | null {
+  const checkpoints = detail.current_phase.checkpoints;
+  let next = detail.next_checkpoint;
+  if (next && !next.required) {
+    next = checkpoints.find((c) => !c.passed && c.required) ?? next;
+  }
+  const blocker = next ? blockersOf(next)[0] : undefined;
+  if (blocker) {
+    next = checkpoints.find((c) => c.key === blocker.key) ?? next;
+  }
+  return next;
+}
+
+/**
  * Work out the one next step of a project for the reader.
  *
  * Parameters
@@ -338,7 +364,7 @@ export function nextStepFor(detail: ProjectDetail, now = new Date()): NextStep {
   }
 
   const phase = detail.current_phase;
-  const next = detail.next_checkpoint;
+  const next = upcomingCheckpoint(detail);
   const open =
     (next?.open_attempt ? next : null) ??
     phase.checkpoints.find((c) => c.open_attempt) ??
@@ -358,6 +384,9 @@ export function nextStepFor(detail: ProjectDetail, now = new Date()): NextStep {
       });
     }
     return step("waiting", text("other"));
+  }
+  if (next && blockersOf(next).length > 0) {
+    return step("waiting", `${next.label}: ${waitsForText(blockersOf(next))}.`);
   }
   if (next) return readyStep(detail, next);
 

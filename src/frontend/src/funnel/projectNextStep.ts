@@ -3,6 +3,7 @@ import { formatDate } from "./ProjectCommonSection";
 import {
   pluralise,
   type CheckpointBrief,
+  type CheckpointRef,
   type ProjectListItem,
 } from "./projectTypes";
 
@@ -41,6 +42,46 @@ export function joinNames(names: string[]): string {
  */
 export function deciderText(names: string[]): string {
   return names.length > 0 ? joinNames(names) : DECISION_MAKER;
+}
+
+/**
+ * Whether an outcome effect moves the project on (to the next phase, or completes it).
+ *
+ * @param effect - The outcome effect.
+ */
+export function isForward(effect: string | null | undefined): boolean {
+  return effect === "advance" || effect === "complete";
+}
+
+/**
+ * The required earlier checkpoints a phase-end checkpoint waits for.
+ *
+ * @param checkpoint - The checkpoint view, with its optional blockers.
+ */
+export function blockersOf(checkpoint: {
+  blocked_by?: CheckpointRef[];
+}): CheckpointRef[] {
+  return checkpoint.blocked_by ?? [];
+}
+
+/**
+ * The plain line on a blocked phase-end checkpoint: "Waits for: A and B".
+ *
+ * @param blockers - The checkpoints that have not passed.
+ */
+export function waitsForText(blockers: CheckpointRef[]): string {
+  return `Waits for: ${joinNames(blockers.map((b) => b.label))}`;
+}
+
+/**
+ * Why the outcomes that move the project on cannot be chosen yet.
+ *
+ * @param blockers - The checkpoints that have not passed.
+ */
+export function forwardBlockedText(blockers: CheckpointRef[]): string {
+  const names = joinNames(blockers.map((b) => b.label));
+  const verb = blockers.length > 1 ? "have" : "has";
+  return `${waitsForText(blockers)}. Outcomes that move the project on are available once ${names} ${verb} passed; you can still hold or stop.`;
 }
 
 /**

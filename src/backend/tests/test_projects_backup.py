@@ -31,7 +31,7 @@ from app.services.backup_service import (
     restore_backup,
 )
 from app.services.projects import ActionInput, Definitions, TechnologyInput
-from tests.project_helpers import new_project, publish_loop, technology
+from tests.project_helpers import new_project, pass_check, publish_loop, technology
 from tests.test_methods_backup import _empty_engine
 
 FIXTURE = Path(__file__).parent / "fixtures" / "backup-v0.8.10.zip"
@@ -96,6 +96,7 @@ def _seed(session: Session) -> Project:
     svc.add_link(session, project, writer, label="Plan", url="https://example.org/plan")
     svc.add_role(session, project, writer, defs, role_key="sponsor", user_id=reader.id)
     svc.add_relation(session, project, writer, to_identifier=other.identifier, kind="paired")
+    pass_check(session, project, writer)
     first = cp.record_decision(
         session,
         project,
