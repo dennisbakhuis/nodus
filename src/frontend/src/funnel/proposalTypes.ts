@@ -41,6 +41,7 @@ export type FinalResult = {
 export type ProposalPermissions = {
   can_edit: boolean;
   can_submit: boolean;
+  can_delete: boolean;
   can_withdraw: boolean;
   can_resubmit: boolean;
   can_accept: boolean;
@@ -69,10 +70,12 @@ export type Proposal = {
   computed_result: TriageResult | null;
   justification: string | null;
   final_result: FinalResult | null;
+  direct: boolean;
   override_reason: string | null;
   proposer: { user_id: string | null; name: string };
   technology: ProposalTechnology | null;
   submitted_at: string | null;
+  edited_at: string | null;
   decided_at: string | null;
   decided_by_name: string | null;
   decline_reason: string | null;
@@ -88,10 +91,17 @@ export type Proposal = {
 
 export type IntakeQuestion = { key: string; text: string; help: string };
 
+export type IntakeMode = "validated" | "direct";
+
+export type IntakeStarter = "reader" | "writer";
+
 export type IntakeMethod = {
   key: string;
   name: string;
   item_word: string;
+  mode: IntakeMode;
+  who_may_start: IntakeStarter;
+  can_start: boolean;
   tracks: { key: string; label: string }[];
   intake: { questions: IntakeQuestion[] } | null;
 };
@@ -115,6 +125,8 @@ export type ProposalBody = {
   technology_id?: string | null;
   relevance?: string | null;
 };
+
+export type ProposalEditBody = ProposalBody & { justification?: string };
 
 export type ResubmitBody = ProposalBody & {
   justification?: string;
@@ -201,7 +213,11 @@ export function proposalOutcome(proposal: Proposal): {
   ].filter((id): id is string => Boolean(id));
   switch (proposal.status) {
     case "accepted":
-      return { tone: "success", text: "Accepted, became", projects };
+      return {
+        tone: "success",
+        text: proposal.direct ? "Started directly as" : "Accepted, became",
+        projects,
+      };
     case "declined":
       return {
         tone: "warning",
@@ -249,4 +265,30 @@ export function finalSummary(
       (suggested.key === final.track_key ? suggested.label : null))
     : null;
   return label ? `Project on track ${label}` : "Project";
+}
+
+export type StartLabel = "Start a project" | "Propose a project";
+
+/**
+ * Wording of the entry point to the proposal form for the caller.
+ *
+ * Parameters
+ * ----------
+ * methods
+ *     The intake methods, or null while they are unknown.
+ *
+ * Returns
+ * -------
+ * "Start a project" when every method the caller may start has direct
+ * intake, "Propose a project" otherwise, while unknown or when no method is
+ * published (the form then says so), and null when methods are published
+ * but the caller may start a project in none of them.
+ */
+export function startLabel(methods: IntakeMethod[] | null): StartLabel | null {
+  if (methods === null || methods.length === 0) return "Propose a project";
+  const startable = methods.filter((m) => m.can_start);
+  if (startable.length === 0) return null;
+  return startable.every((m) => m.mode === "direct")
+    ? "Start a project"
+    : "Propose a project";
 }

@@ -11,6 +11,7 @@ import {
 } from "./ProjectCommonSection";
 import { ProjectCheckpointDialog } from "./ProjectCheckpointDialog";
 import { ProjectFieldsSection, countFields } from "./ProjectFieldsSection";
+import { SubmitFirstNote } from "./ProjectDecisionsSection";
 import { CheckpointStateBanner } from "./CheckpointStateBanner";
 import { DeciderList } from "./DeciderList";
 import { Chip } from "./Chip";
@@ -40,6 +41,7 @@ import {
 import styles from "./ProjectPage.module.css";
 import phaseStyles from "./ProjectPhase.module.css";
 import { assessPath, reviewPath } from "./paths";
+import { blockersOf, waitsForText } from "./projectNextStep";
 
 type Props = SectionProps & { definition?: MethodDefinition | null };
 
@@ -283,10 +285,13 @@ function CheckpointBlock({
     active;
   const latest = checkpoint.latest_decision;
   const openAttempt = checkpoint.open_attempt;
+  const blockers = checkpoint.passed ? [] : blockersOf(checkpoint);
   const canSubmit =
     !hasAssessment &&
-    checkpoint.rule === "authority_decides" &&
+    (checkpoint.rule === "authority_decides" ||
+      checkpoint.rule === "objection_window") &&
     checkpoint.can_submit &&
+    blockers.length === 0 &&
     !openAttempt &&
     !archived;
   const canDecide =
@@ -384,7 +389,11 @@ function CheckpointBlock({
           {notice}
         </p>
       )}
+      {blockers.length > 0 && (
+        <p className={styles.note}>{waitsForText(blockers)}</p>
+      )}
       {excluded && <p className={styles.note}>{checkpoint.excluded_reason}</p>}
+      <SubmitFirstNote checkpoint={checkpoint} className={styles.note} />
       {latest && !checkpoint.passed && (
         <p className={styles.note}>
           Latest result: {latest.outcome_label ?? "recorded"} on{" "}
@@ -411,7 +420,9 @@ function CheckpointBlock({
             variant="secondary"
             onClick={() => setMode("submit")}
           >
-            Submit for decision
+            {checkpoint.rule === "objection_window"
+              ? "Submit for review"
+              : "Submit for decision"}
           </Button>
         )}
         {canReview && openAttempt && (
@@ -419,7 +430,9 @@ function CheckpointBlock({
             to={reviewPath(detail.identifier, openAttempt.id)}
             className={`nd-btn nd-btn--secondary ${phaseStyles.linkBtn}`}
           >
-            Review this self-assessment
+            {hasAssessment
+              ? "Review this self-assessment"
+              : "Review this submission"}
           </Link>
         )}
         {canDecide && (
@@ -567,7 +580,11 @@ export function ProjectPhaseSection({ detail, apply, definition }: Props) {
   const stepsDone = phase.steps.filter((s) => s.done).length;
   const fieldCount = countFields(detail, fieldKeys);
   const passed = phase.checkpoints.filter((c) => c.passed).length;
-  const nextKey = phase.checkpoints.find((c) => !c.passed)?.key ?? null;
+  const nextKey =
+    (
+      phase.checkpoints.find((c) => !c.passed && c.required) ??
+      phase.checkpoints.find((c) => !c.passed)
+    )?.key ?? null;
   const hasFields = fieldCount.total > 0;
   const hasCheckpoints = phase.checkpoints.length > 0;
   const fieldsNumber = 2;

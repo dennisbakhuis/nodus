@@ -2070,6 +2070,7 @@ function SegmentAdminPanel({
             <button
               type="button"
               onClick={() => void handleCreate()}
+              disabled={!newName.trim()}
               style={{ ...btnArrow, padding: "2px 6px", flex: 1 }}
             >
               Add

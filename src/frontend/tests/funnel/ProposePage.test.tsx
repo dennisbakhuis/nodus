@@ -1,7 +1,14 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ProposePage } from "../../src/funnel/ProposePage";
+import { ConfirmProvider } from "../../src/shared/ConfirmDialog";
 import { INTAKE_METHODS, proposal, triage } from "./ProposalFixtures";
 
 const getIntake = vi.fn();
@@ -12,7 +19,9 @@ const patchProposal = vi.fn();
 const submitProposal = vi.fn();
 const withdrawProposal = vi.fn();
 const resubmitProposal = vi.fn();
+const deleteProposal = vi.fn();
 const searchPersonOptions = vi.fn();
+const auth = vi.hoisted(() => ({ isAdmin: false }));
 
 vi.mock("../../src/api/proposals", () => ({
   getIntake: () => getIntake(),
@@ -23,6 +32,10 @@ vi.mock("../../src/api/proposals", () => ({
   submitProposal: (id: string, j?: string) => submitProposal(id, j),
   withdrawProposal: (id: string) => withdrawProposal(id),
   resubmitProposal: (id: string, b: unknown) => resubmitProposal(id, b),
+  deleteProposal: (id: string) => deleteProposal(id),
+}));
+vi.mock("../../src/shared/AuthContext", () => ({
+  useAuth: () => ({ isWriter: false, isAdmin: auth.isAdmin }),
 }));
 const getPublishedVersion = vi.fn();
 vi.mock("../../src/api/methods", () => ({
@@ -33,17 +46,32 @@ vi.mock("../../src/api/funnel", () => ({
 }));
 
 function Where() {
-  return <div data-testid="where">{useLocation().pathname}</div>;
+  const location = useLocation();
+  return (
+    <div data-testid="where">
+      {location.pathname}
+      {location.search}
+    </div>
+  );
+}
+
+function ProjectsNotice() {
+  const state = useLocation().state as { notice?: string } | null;
+  return <div data-testid="notice">{state?.notice ?? ""}</div>;
 }
 
 function renderAt(url: string) {
   render(
     <MemoryRouter initialEntries={[url]}>
-      <Routes>
-        <Route path="/projects/propose" element={<ProposePage />} />
-        <Route path="/projects/proposals/:id" element={<ProposePage />} />
-      </Routes>
-      <Where />
+      <ConfirmProvider>
+        <Routes>
+          <Route path="/projects/propose" element={<ProposePage />} />
+          <Route path="/projects/proposals/:id" element={<ProposePage />} />
+          <Route path="/projects" element={<ProjectsNotice />} />
+          <Route path="/projects/:identifier" element={<div>project</div>} />
+        </Routes>
+        <Where />
+      </ConfirmProvider>
     </MemoryRouter>,
   );
 }
@@ -55,6 +83,7 @@ const draft = (over = {}) =>
     permissions: {
       can_edit: true,
       can_submit: true,
+      can_delete: true,
       can_withdraw: true,
       can_resubmit: false,
       can_accept: false,
@@ -250,7 +279,38 @@ describe("ProposePage", () => {
         expect.objectContaining({ title: "Renamed" }),
       ),
     );
+    expect(patchProposal.mock.calls[0]![1]).not.toHaveProperty("method_key");
     expect(await screen.findByText("Draft saved")).toBeInTheDocument();
+  });
+
+  it("never moves a draft whose process is no longer published", async () => {
+    getProposal.mockResolvedValue(
+      draft({ method_key: "gone", method_name: "Old funnel" }),
+    );
+    renderAt("/projects/proposals/pr1");
+    expect(
+      await screen.findByText(
+        "Old funnel is no longer published. Choose another process to continue.",
+      ),
+    ).toBeInTheDocument();
+    const other = screen.getByRole("radio", { name: /Five-phase funnel/ });
+    expect(other).not.toBeChecked();
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    expect(
+      await screen.findByText(
+        "This process is no longer published; choose another",
+      ),
+    ).toBeInTheDocument();
+    expect(patchProposal).not.toHaveBeenCalled();
+
+    fireEvent.click(other);
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    await waitFor(() =>
+      expect(patchProposal).toHaveBeenCalledWith(
+        "pr1",
+        expect.objectContaining({ method_key: "five-phase" }),
+      ),
+    );
   });
 });
 
@@ -382,5 +442,461 @@ describe("ProposePage status banners", () => {
     await screen.findByLabelText("Title");
     expect(screen.queryByText("Choose a process")).toBeNull();
     expect(screen.getByText("What happens next")).toBeInTheDocument();
+  });
+});
+
+const DIRECT = { ...INTAKE_METHODS[0]!, mode: "direct" as const };
+
+async function fillAbout() {
+  fireEvent.change(await screen.findByLabelText("Title"), {
+    target: { value: "Twin" },
+  });
+  fireEvent.change(screen.getByLabelText("One-line summary"), {
+    target: { value: "A twin" },
+  });
+}
+
+async function answerAll(result = triage({ kind: "proceed" })) {
+  triageProposal.mockResolvedValue(result);
+  fireEvent.click(
+    await screen.findByLabelText(
+      "Is the approach new to the organisation? Yes",
+    ),
+  );
+  fireEvent.click(screen.getByLabelText("Is the outcome uncertain? No"));
+}
+
+describe("ProposePage with direct intake", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    auth.isAdmin = false;
+    getIntake.mockResolvedValue({ methods: [DIRECT] });
+    searchPersonOptions.mockResolvedValue([]);
+    getPublishedVersion.mockRejectedValue(new Error("offline"));
+    createProposal.mockResolvedValue(draft({ id: "new1" }));
+  });
+
+  it("speaks of starting a project", async () => {
+    renderAt("/projects/propose");
+    expect(
+      await screen.findByRole("heading", { name: "Start a project" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("navigation", { name: "Breadcrumb" }),
+    ).toHaveTextContent("New project");
+    expect(
+      screen.getByRole("button", { name: "Start project" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Submit proposal" }),
+    ).toBeNull();
+    expect(screen.queryByText(/A curator checks/)).toBeNull();
+    expect(
+      screen.getByText(/The result decides whether a project starts/),
+    ).toBeInTheDocument();
+  });
+
+  it("starts the project and opens it", async () => {
+    submitProposal.mockResolvedValue(
+      proposal({
+        status: "accepted",
+        direct: true,
+        project_identifier: "INN-0009",
+      }),
+    );
+    renderAt("/projects/propose");
+    await fillAbout();
+    await answerAll();
+    fireEvent.click(screen.getByRole("button", { name: "Start project" }));
+    await waitFor(() =>
+      expect(screen.getByTestId("where")).toHaveTextContent(
+        "/projects/INN-0009",
+      ),
+    );
+    expect(submitProposal).toHaveBeenCalledWith("new1", undefined);
+  });
+
+  it("links both projects of a paired result", async () => {
+    submitProposal.mockResolvedValue(
+      proposal({
+        status: "accepted",
+        direct: true,
+        project_identifier: "INN-0009",
+        second_project_identifier: "INN-0010",
+      }),
+    );
+    renderAt("/projects/propose");
+    await fillAbout();
+    await answerAll();
+    fireEvent.click(screen.getByRole("button", { name: "Start project" }));
+    expect(await screen.findByText("Projects started")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "INN-0009" })).toHaveAttribute(
+      "href",
+      "/projects/INN-0009",
+    );
+    expect(screen.getByRole("link", { name: "INN-0010" })).toHaveAttribute(
+      "href",
+      "/projects/INN-0010",
+    );
+  });
+
+  it("shows the advice of a stop result and does not let it start", async () => {
+    renderAt("/projects/propose");
+    await answerAndWait(
+      triage({ kind: "stop", advice: "Run it as a regular PMP project." }),
+    );
+    expect(
+      await screen.findByText("Run it as a regular PMP project."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/With this result no project starts/),
+    ).toBeVisible();
+    expect(screen.queryByLabelText(/Why do you want/)).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Start project" }),
+    ).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Save draft" })).toBeEnabled();
+  });
+
+  it("shows the server's refusal", async () => {
+    const { ApiError } = await import("../../src/api/client");
+    submitProposal.mockRejectedValue(
+      new ApiError(422, "x", {
+        detail:
+          "The triage result 'Not new' does not start a project. Use PMP.",
+      }),
+    );
+    renderAt("/projects/propose");
+    await fillAbout();
+    await answerAll();
+    fireEvent.click(screen.getByRole("button", { name: "Start project" }));
+    expect(
+      await screen.findByText(/does not start a project. Use PMP./),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Start project" }));
+    await waitFor(() => expect(submitProposal).toHaveBeenCalledTimes(2));
+    expect(createProposal).toHaveBeenCalledTimes(1);
+    expect(patchProposal).toHaveBeenCalledWith("new1", expect.anything());
+  });
+
+  it("keeps Start disabled until every intake question is answered", async () => {
+    renderAt("/projects/propose");
+    await fillAbout();
+    const start = screen.getByRole("button", { name: "Start project" });
+    expect(start).toBeDisabled();
+    expect(
+      screen.getByText(
+        /Answer all intake questions to start the project \(2 still open\)/,
+      ),
+    ).toBeVisible();
+    expect(screen.getByRole("button", { name: "Save draft" })).toBeEnabled();
+    await answerAndWait(triage({ kind: "proceed" }));
+    expect(
+      await screen.findByText(/Answer the last intake question/),
+    ).toBeVisible();
+    expect(start).toBeDisabled();
+    fireEvent.click(screen.getByLabelText("Is the outcome uncertain? No"));
+    await waitFor(() => expect(start).toBeEnabled());
+    expect(screen.queryByText(/Answer the last intake question/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    await waitFor(() => expect(createProposal).toHaveBeenCalled());
+  });
+
+  it("shows the waiting status when the result hands over to a validated process", async () => {
+    submitProposal.mockResolvedValue(
+      proposal({
+        status: "submitted",
+        direct: false,
+        computed_result: triage({
+          kind: "method",
+          method_key: "loop",
+          method_name: "Loop process",
+        }),
+      }),
+    );
+    renderAt("/projects/propose");
+    await fillAbout();
+    await answerAll(
+      triage({
+        kind: "method",
+        method_key: "loop",
+        method_name: "Loop process",
+      }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Start project" }));
+    expect(await screen.findByText("Proposal submitted")).toBeInTheDocument();
+    expect(
+      screen.getByText(/Your answers point to Loop process/),
+    ).toBeVisible();
+    expect(screen.getByRole("link", { name: "My proposals" })).toBeVisible();
+    expect(screen.getByTestId("where")).toHaveTextContent("/projects/propose");
+  });
+
+  it("does not offer methods the caller may not start in", async () => {
+    getIntake.mockResolvedValue({
+      methods: [
+        DIRECT,
+        {
+          ...INTAKE_METHODS[0]!,
+          key: "writers",
+          name: "Writers only",
+          who_may_start: "writer",
+          can_start: false,
+        },
+      ],
+    });
+    renderAt("/projects/propose");
+    await screen.findByLabelText("Title");
+    expect(screen.queryByRole("radio", { name: /Writers only/ })).toBeNull();
+    expect(screen.queryByText("Choose a process")).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Start project" }),
+    ).toBeInTheDocument();
+  });
+
+  it("explains when no method can be started by the caller", async () => {
+    getIntake.mockResolvedValue({
+      methods: [{ ...DIRECT, who_may_start: "writer", can_start: false }],
+    });
+    renderAt("/projects/propose");
+    expect(
+      await screen.findByText("You cannot start a project here"),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText("Title")).toBeNull();
+  });
+});
+
+describe("ProposePage without a published process", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    getIntake.mockResolvedValue({ methods: [] });
+    getPublishedVersion.mockRejectedValue(new Error("offline"));
+  });
+
+  it("says so instead of showing the form", async () => {
+    auth.isAdmin = false;
+    renderAt("/projects/propose");
+    expect(
+      await screen.findByText("No process is published yet"),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText("Title")).toBeNull();
+    expect(
+      screen.queryByRole("link", { name: "Open the Process page" }),
+    ).toBeNull();
+  });
+
+  it("links admins to the Process page", async () => {
+    auth.isAdmin = true;
+    renderAt("/projects/propose");
+    expect(
+      await screen.findByRole("link", { name: "Open the Process page" }),
+    ).toHaveAttribute("href", "/manage/process");
+  });
+});
+
+describe("ProposePage validation", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    searchPersonOptions.mockResolvedValue([]);
+    getPublishedVersion.mockRejectedValue(new Error("offline"));
+  });
+
+  it("shows an error for a field that is not on the form in the banner", async () => {
+    getIntake.mockResolvedValue({
+      methods: [{ ...INTAKE_METHODS[0]!, key: "" }],
+    });
+    renderAt("/projects/propose");
+    fireEvent.change(await screen.findByLabelText("Title"), {
+      target: { value: "Twin" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Choose a process",
+    );
+    expect(createProposal).not.toHaveBeenCalled();
+  });
+});
+
+const submittedOwn = (over = {}) =>
+  proposal({
+    permissions: {
+      ...proposal().permissions,
+      can_edit: true,
+      can_withdraw: true,
+      can_delete: true,
+    },
+    ...over,
+  });
+
+describe("ProposePage editing a submitted proposal", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    getIntake.mockResolvedValue({ methods: INTAKE_METHODS });
+    searchPersonOptions.mockResolvedValue([]);
+    getPublishedVersion.mockRejectedValue(new Error("offline"));
+    triageProposal.mockResolvedValue(triage());
+  });
+
+  it("offers Edit only with permission", async () => {
+    getProposal.mockResolvedValue(proposal());
+    renderAt("/projects/proposals/pr1");
+    await findBanner("Waiting for validation");
+    expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
+  });
+
+  it("patches the proposal and returns to the status view", async () => {
+    getProposal.mockResolvedValue(submittedOwn());
+    patchProposal.mockResolvedValue(
+      submittedOwn({ title: "Renamed", edited_at: "2026-12-01T09:00:00Z" }),
+    );
+    renderAt("/projects/proposals/pr1");
+    await findBanner("Waiting for validation");
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    const title = await screen.findByLabelText("Title");
+    expect(screen.queryByRole("button", { name: "Save draft" })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Submit proposal" }),
+    ).toBeNull();
+    fireEvent.change(title, { target: { value: "Renamed" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() =>
+      expect(patchProposal).toHaveBeenCalledWith(
+        "pr1",
+        expect.objectContaining({ title: "Renamed" }),
+      ),
+    );
+    expect(patchProposal.mock.calls[0]![1]).not.toHaveProperty("justification");
+    expect(await findBanner("Changes saved")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Title")).toBeNull();
+    expect(screen.getByText("Renamed")).toBeInTheDocument();
+    expect(
+      screen.getByText("Edited after submission 1 Dec 2026"),
+    ).toBeInTheDocument();
+  });
+
+  it("asks for a justification when the edit turns the result into a stop", async () => {
+    getProposal.mockResolvedValue(submittedOwn());
+    patchProposal.mockResolvedValue(submittedOwn());
+    renderAt("/projects/proposals/pr1");
+    await findBanner("Waiting for validation");
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    triageProposal.mockResolvedValue(
+      triage({ kind: "stop", advice: "Use the normal route." }),
+    );
+    fireEvent.click(
+      await screen.findByLabelText("Is the outcome uncertain? No"),
+    );
+    await screen.findByText("Use the normal route.");
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(
+      await screen.findByText("A justification is required"),
+    ).toBeInTheDocument();
+    expect(patchProposal).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText(/Why do you want/), {
+      target: { value: "Much larger scale" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() =>
+      expect(patchProposal).toHaveBeenCalledWith(
+        "pr1",
+        expect.objectContaining({ justification: "Much larger scale" }),
+      ),
+    );
+  });
+
+  it("cancels back to the status view", async () => {
+    getProposal.mockResolvedValue(submittedOwn());
+    renderAt("/projects/proposals/pr1");
+    await findBanner("Waiting for validation");
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+    expect(await findBanner("Waiting for validation")).toBeInTheDocument();
+    expect(patchProposal).not.toHaveBeenCalled();
+  });
+});
+
+describe("ProposePage deleting", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    getIntake.mockResolvedValue({ methods: INTAKE_METHODS });
+    searchPersonOptions.mockResolvedValue([]);
+    getPublishedVersion.mockRejectedValue(new Error("offline"));
+    deleteProposal.mockResolvedValue(undefined);
+  });
+
+  it("deletes a submitted proposal after confirmation", async () => {
+    getProposal.mockResolvedValue(submittedOwn());
+    renderAt("/projects/proposals/pr1");
+    await findBanner("Waiting for validation");
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog).toHaveTextContent("Delete proposal?");
+    expect(deleteProposal).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+    await waitFor(() =>
+      expect(screen.getByTestId("where")).toHaveTextContent(
+        "/projects?view=proposals",
+      ),
+    );
+    expect(deleteProposal).toHaveBeenCalledWith("pr1");
+    expect(screen.getByTestId("notice")).toHaveTextContent(
+      'Deleted "Digital twin of the grid".',
+    );
+  });
+
+  it("keeps the proposal when the confirmation is cancelled", async () => {
+    getProposal.mockResolvedValue(submittedOwn());
+    renderAt("/projects/proposals/pr1");
+    await findBanner("Waiting for validation");
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(deleteProposal).not.toHaveBeenCalled();
+  });
+
+  it("deletes a draft from the form", async () => {
+    getProposal.mockResolvedValue(draft());
+    renderAt("/projects/proposals/pr1");
+    await screen.findByLabelText("Title");
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(deleteProposal).toHaveBeenCalledWith("pr1"));
+  });
+
+  it("offers no Delete for an accepted proposal", async () => {
+    getProposal.mockResolvedValue(
+      proposal({ status: "accepted", project_identifier: "INN-0007" }),
+    );
+    renderAt("/projects/proposals/pr1");
+    await screen.findByRole("link", { name: "INN-0007" });
+    expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
+  });
+});
+
+describe("ProposePage showing a directly started proposal", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    getIntake.mockResolvedValue({ methods: [DIRECT] });
+    getPublishedVersion.mockRejectedValue(new Error("offline"));
+  });
+
+  it("says it was started directly, not accepted", async () => {
+    getProposal.mockResolvedValue(
+      proposal({
+        status: "accepted",
+        direct: true,
+        project_identifier: "INN-0009",
+      }),
+    );
+    renderAt("/projects/proposals/pr1");
+    expect(
+      await screen.findByRole("link", { name: "INN-0009" }),
+    ).toHaveAttribute("href", "/projects/INN-0009");
+    expect(screen.getByText("Started directly as")).toBeInTheDocument();
+    expect(screen.queryByText(/Accepted/)).toBeNull();
+    expect(screen.getByText(/Started by Pat Proposer/)).toBeInTheDocument();
   });
 });

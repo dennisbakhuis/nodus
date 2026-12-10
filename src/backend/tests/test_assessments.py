@@ -38,6 +38,7 @@ from tests.assessment_helpers import (
     SAFE,
     SW,
     Clock,
+    pass_after_step_checks,
     sa_definition,
     sa_world,
 )
@@ -92,6 +93,7 @@ def test_working_days_between_counts_weekdays_after_the_start() -> None:
 
 
 def test_safe_phase_end_assessment_passes_at_once_and_moves_the_phase(w: SW) -> None:
+    pass_after_step_checks(w)
     detail = w.fill({"data": False}, key="gate", qnr="quick")
 
     assert detail["phase_key"] == "next"
@@ -101,9 +103,9 @@ def test_safe_phase_end_assessment_passes_at_once_and_moves_the_phase(w: SW) -> 
     row = _attempt_row(w, decision["id"])
     assert row.decided_by_id is None
     assert row.submitted_by_name == "Editor Tester"
-    assert [e.summary for e in _events(w, "decision_recorded")] == [
-        f"Exit check: Go ({assessments.SYSTEM_SAFE})"
-    ]
+    assert [
+        e.summary for e in _events(w, "decision_recorded") if e.summary.startswith("Exit check")
+    ] == [f"Exit check: Go ({assessments.SYSTEM_SAFE})"]
 
 
 def test_live_evaluation_shows_who_reviews_before_submitting(w: SW) -> None:
@@ -638,8 +640,13 @@ def test_continuing_at_own_risk_on_an_after_step_review_only(w: SW) -> None:
         == 409
     )
 
-    w.fill({"data": True}, key="gate", qnr="quick")
-    assert w.checkpoint("gate")["awaiting"] == ["Security"]
+    assert w.save({"data": True}, key="gate", qnr="quick").status_code == 200
+    refused = w.submit("gate")
+    assert refused.status_code == 409
+    assert refused.json()["detail"] == (
+        "Exit check cannot go ahead yet: Architecture and security self-assessment "
+        "and Notify the board have not passed"
+    )
     assert (
         w.call("editor", "POST", w.cp("gate", "/continue-at-risk"), {"reason": "x"}).status_code
         == 409
@@ -650,6 +657,7 @@ def test_continuing_at_own_risk_on_an_after_step_review_only(w: SW) -> None:
 
 
 def test_flagged_objection_window_questionnaire_passes_by_silence(w: SW) -> None:
+    pass_after_step_checks(w)
     w.fill({"data": True}, key="gate", qnr="quick")
     attempt_id = _open_id(w, "gate")
     view = w.attempt(attempt_id)
@@ -685,6 +693,11 @@ def test_reviews_waiting_is_sorted_by_due_date(
     w = sa_world(session, client, monkeypatch)
     w.call("editor", "POST", w.cp("notify", "/submit"), {"recommendation": "Build"})
     w.fill(FLAG_BOTH)
+    w.project = svc.create_project(
+        session, w.users["owner"], svc.ProjectInput(title="Second", method_key=SA)
+    )
+    svc.add_editor(session, w.project, w.users["owner"], w.users["editor"].id)
+    pass_after_step_checks(w)
     w.fill({"data": True}, key="gate", qnr="quick")
     items = w.call("admin", "GET", "/reviews-waiting?scope=all").json()["items"]
     assert [i["checkpoint_key"] for i in items] == ["gate", "notify", "sa-check"]

@@ -25,15 +25,38 @@ import {
   stopProject,
   unarchiveProject,
 } from "../api/funnel";
+import type { ProjectDetail } from "./projectTypes";
 import styles from "./ProjectPage.module.css";
 
 type DialogKind = "hold" | "resume" | "stop" | "reopen" | "archive" | "phase";
 
-function PersonFact({ role, name }: { role: string; name: string }) {
+/**
+ * Says whether the business owner can record checkpoint decisions themselves.
+ *
+ * Only shown when a checkpoint of the method is decided by that role.
+ */
+export function ownerDecisionHint(detail: ProjectDetail): string | undefined {
+  const decision = detail.business_owner_decision;
+  if (!detail.business_owner || !decision) return undefined;
+  return decision.has_account
+    ? "Decides checkpoints for this project"
+    : "Has no Nodus account: a writer or admin records their decision";
+}
+
+function PersonFact({
+  role,
+  name,
+  hint,
+}: {
+  role: string;
+  name: string;
+  hint?: string;
+}) {
   return (
     <li className={styles.fact}>
       <span className={styles.factLabel}>{role}</span>
       <span className={styles.factValue}>{name}</span>
+      {hint && <span className={styles.factHint}>{hint}</span>}
     </li>
   );
 }
@@ -305,6 +328,7 @@ export function ProjectHeaderSection({ detail, apply }: SectionProps) {
             <PersonFact
               role="Business owner"
               name={detail.business_owner.name}
+              hint={ownerDecisionHint(detail)}
             />
           )}
           {detail.maintainer && (

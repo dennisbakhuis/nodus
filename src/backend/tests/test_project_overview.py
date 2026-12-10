@@ -18,7 +18,7 @@ from app.services import strategic_priorities as priorities
 from app.services.projects import Definitions
 from app.time_utils import now_utc
 from tests.portfolio_helpers import PW, portfolio_world
-from tests.project_helpers import new_project, publish_loop
+from tests.project_helpers import new_project, pass_check, publish_loop
 
 
 @pytest.fixture(autouse=True)
@@ -33,6 +33,7 @@ def pw(session: Session, anon_client: TestClient) -> PW:
 
 
 def _go(session: Session, project: Project, pw: PW) -> None:
+    pass_check(session, project, pw.users["writer"])
     cp.record_decision(
         session,
         project,

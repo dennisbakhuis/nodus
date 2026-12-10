@@ -16,7 +16,18 @@ vi.mock("../../src/manage/api", () => ({
   listMovements: vi.fn().mockResolvedValue([]),
 }));
 vi.mock("../../src/topic-detail/InitiativeEditor", () => ({
-  InitiativeEditor: () => <section>Initiatives block</section>,
+  InitiativeEditor: ({
+    heading,
+    leadingRows,
+  }: {
+    heading?: string;
+    leadingRows?: React.ReactNode;
+  }) => (
+    <section>
+      <h3>{heading ?? "Initiatives"}</h3>
+      <ul>{leadingRows}</ul>
+    </section>
+  ),
 }));
 
 import { LinkedProjectsList } from "../../src/funnel/LinkedProjectsList";
@@ -83,34 +94,32 @@ describe("LinkedProjectsList", () => {
 });
 
 describe("TopicView linked projects", () => {
-  it("shows Projects above Initiatives with funnel access and data", () => {
+  it("shows the projects in the combined list with funnel access", () => {
     access.canView = true;
     renderView(detail({ linked_projects: projects }));
-    const heading = screen.getByRole("heading", { name: "Projects" });
-    const initiatives = screen.getByText("Initiatives block");
     expect(
-      heading.compareDocumentPosition(initiatives) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+      screen.getByRole("heading", { name: "Projects and initiatives" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "INN-0042 Grid digital twin" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: "Projects" }),
+    ).not.toBeInTheDocument();
   });
 
-  it("shows nothing without funnel access", () => {
+  it("shows no projects and the plain heading without funnel access", () => {
     access.canView = false;
     renderView(detail({ linked_projects: projects }));
+    expect(screen.queryByRole("link", { name: /INN-0042/ })).toBeNull();
     expect(
-      screen.queryByRole("heading", { name: "Projects" }),
-    ).not.toBeInTheDocument();
+      screen.getByRole("heading", { name: "Initiatives" }),
+    ).toBeInTheDocument();
   });
 
-  it("shows nothing without data", () => {
+  it("shows no project rows without data", () => {
     access.canView = true;
     renderView(detail({ linked_projects: [] }));
-    expect(
-      screen.queryByRole("heading", { name: "Projects" }),
-    ).not.toBeInTheDocument();
-    renderView(detail());
-    expect(
-      screen.queryByRole("heading", { name: "Projects" }),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /INN-/ })).toBeNull();
   });
 });

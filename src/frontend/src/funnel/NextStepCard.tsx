@@ -14,12 +14,14 @@ import type { AuthorityState } from "./decisionTypes";
 import type { MethodDefinition } from "./methodTypes";
 import { assessPath, reviewPath } from "./paths";
 import {
+  blockersOf,
   endedText,
   holdText,
   joinNames,
   readyText,
   stepsText,
   waitingText,
+  waitsForText,
   windowText,
 } from "./projectNextStep";
 import { NextDecisionDate } from "./NextDecisionDate";
@@ -116,6 +118,10 @@ function hasAssessment(checkpoint: CheckpointView): boolean {
   return checkpoint.form.questionnaires.length > 0;
 }
 
+function isBareWindow(checkpoint: CheckpointView): boolean {
+  return checkpoint.rule === "objection_window" && !hasAssessment(checkpoint);
+}
+
 function step(
   tone: NextStepTone,
   text: string,
@@ -164,7 +170,9 @@ function openStep(checkpoint: CheckpointView, now: Date): NextStep {
       [submitted],
       {
         kind: "review",
-        label: "Review the self-assessment",
+        label: hasAssessment(checkpoint)
+          ? "Review the self-assessment"
+          : "Review the submission",
         attemptId: attempt.id,
       },
     );
@@ -253,6 +261,14 @@ function readyStep(
         )
       : step("waiting", readyText(brief, "other"));
   }
+  if (isBareWindow(checkpoint) && checkpoint.can_submit) {
+    return step(
+      notPassed ? "warning" : "action",
+      readyText(brief, "team", notPassed),
+      [],
+      { kind: "submit", label: "Submit for review", checkpoint },
+    );
+  }
   return p.can_edit
     ? step("action", readyText(brief, "team"), [], {
         kind: "checkpoint",
@@ -260,6 +276,30 @@ function readyStep(
         checkpoint,
       })
     : step("waiting", readyText(brief, "other"));
+}
+
+/**
+ * The checkpoint the team works towards next.
+ *
+ * An optional checkpoint is never the next step while a required one is left,
+ * and a phase-end checkpoint that waits for a required earlier one gives way
+ * to that checkpoint.
+ *
+ * @param detail - The project detail.
+ */
+export function upcomingCheckpoint(
+  detail: ProjectDetail,
+): CheckpointView | null {
+  const checkpoints = detail.current_phase.checkpoints;
+  let next = detail.next_checkpoint;
+  if (next && !next.required) {
+    next = checkpoints.find((c) => !c.passed && c.required) ?? next;
+  }
+  const blocker = next ? blockersOf(next)[0] : undefined;
+  if (blocker) {
+    next = checkpoints.find((c) => c.key === blocker.key) ?? next;
+  }
+  return next;
 }
 
 /**
@@ -324,7 +364,7 @@ export function nextStepFor(detail: ProjectDetail, now = new Date()): NextStep {
   }
 
   const phase = detail.current_phase;
-  const next = detail.next_checkpoint;
+  const next = upcomingCheckpoint(detail);
   const open =
     (next?.open_attempt ? next : null) ??
     phase.checkpoints.find((c) => c.open_attempt) ??
@@ -344,6 +384,9 @@ export function nextStepFor(detail: ProjectDetail, now = new Date()): NextStep {
       });
     }
     return step("waiting", text("other"));
+  }
+  if (next && blockersOf(next).length > 0) {
+    return step("waiting", `${next.label}: ${waitsForText(blockersOf(next))}.`);
   }
   if (next) return readyStep(detail, next);
 

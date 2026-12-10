@@ -61,6 +61,7 @@ from app.services.project_checkpoints import (
     authority_label,
     find_checkpoint,
     next_attempt_no,
+    require_not_blocked,
     validate_outcome,
 )
 from app.services.projects import (
@@ -155,9 +156,21 @@ def _bindings(session: Session, method_id: uuid.UUID) -> dict[str, uuid.UUID]:
     return {row.authority_key: row.team_id for row in rows}
 
 
-def _role_holders(
+def role_holders(
     session: Session, project: Project, role_key: str | None
 ) -> list[tuple[str, uuid.UUID | None]]:
+    """Return the holders of ``role_key`` on the project, earliest assigned first.
+
+    A holder named by account or by a person linked to an account carries that
+    account's id while it is an active internal account, otherwise None. A
+    business-owner role without rows falls back to the header business owner.
+
+    Returns
+    -------
+    list of tuple
+        ``(name, user_id)`` per holder; ``user_id`` is None when the holder
+        cannot decide in person.
+    """
     if role_key is None:
         return []
     rows = session.exec(
@@ -220,7 +233,7 @@ def authority_infos(
                 if not info.member_ids:
                     info.note = f"Team '{team.name}' has no members: only an admin can decide"
         else:
-            info.holders = _role_holders(session, project, info.role_key)
+            info.holders = role_holders(session, project, info.role_key)
             if not info.holders:
                 info.note = (
                     f"Nobody holds the role for '{info.label}' on this project: "
@@ -432,8 +445,15 @@ def close_attempt(
     -------
     bool
         False when the attempt was no longer open (nothing was changed).
+
+    Raises
+    ------
+    ProjectConflictError
+        The outcome passes a phase-end checkpoint while a required earlier
+        checkpoint has not passed; nothing was changed.
     """
     session.flush()
+    require_not_blocked(session, project, definition, checkpoint, closing.outcome)
     statement = (
         update(CheckpointAttempt)
         .where(col(CheckpointAttempt.id) == attempt.id)
@@ -683,6 +703,7 @@ def submit(
         The method has no such checkpoint.
     ProjectConflictError
         The checkpoint is not decided by an authority or does not apply now,
+        it ends the phase while a required earlier checkpoint has not passed,
         it already has an open attempt, or the project is ended or archived.
     ProjectInputError
         A blank recommendation, too many evidence links or a non-http(s) link.
@@ -703,6 +724,7 @@ def submit(
         raise ProjectConflictError(
             f"Checkpoint '{checkpoint.label}' does not apply to the project's current phase"
         )
+    require_not_blocked(session, project, definition, checkpoint)
     existing = open_attempt(session, project, checkpoint.key)
     if existing is not None:
         raise ProjectConflictError(
@@ -978,6 +1000,7 @@ def _decide_attempt(
         authority_key=key or None,
     )
     outcome = validate_outcome(checkpoint, checked)
+    require_not_blocked(session, project, definition, checkpoint, outcome)
     passing = outcome.effect in PASS_EFFECTS
     rationale = (data.rationale or "").strip() or None
     if not passing and rationale is None:

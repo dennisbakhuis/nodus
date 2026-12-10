@@ -6,7 +6,7 @@ Proposals shows the ideas that wait to become projects. Everyone sees **My propo
 
 ## Your own proposals
 
-The coloured line on each card gives its state: **Draft**, **Waiting for validation**, **Accepted**, **Declined** with the reason, or **Withdrawn**. An accepted card links to the project it became. Open a proposal to **Withdraw** it while it waits, or to **Revise and resubmit** it after a decline.
+The coloured line on each card gives its state: **Draft**, **Waiting for validation**, **Accepted**, **Declined** with the reason, or **Withdrawn**. An accepted card links to the project it became. Open a proposal to **Edit** or **Withdraw** it while it waits, **Delete** it, or **Revise and resubmit** it after a decline. A card edited after it was submitted says so. An accepted or declined proposal cannot be deleted. Processes that start projects directly create no proposals to validate. Their card reads **Started directly as** with the project.
 
 ## To validate a proposal
 

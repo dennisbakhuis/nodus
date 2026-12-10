@@ -26,6 +26,14 @@ type Props = {
   onChange?: () => void;
   /** Extra content under each read-only initiative (funnel links). */
   renderItemExtra?: (item: InitiativeRead) => ReactNode;
+  /** Initiatives that are not listed, e.g. because they show as a project. */
+  hiddenItemIds?: ReadonlySet<string>;
+  /** Section heading, defaults to "Initiatives". */
+  heading?: string;
+  /** Text shown when nothing is listed, defaults to "No initiatives yet.". */
+  emptyText?: string;
+  /** List items rendered before the initiatives (``<li>`` elements). */
+  leadingRows?: ReactNode;
 };
 
 type DraftInitiative = {
@@ -196,6 +204,10 @@ export function InitiativeEditor({
   editable = true,
   onChange,
   renderItemExtra,
+  hiddenItemIds,
+  heading = "Initiatives",
+  emptyText = "No initiatives yet.",
+  leadingRows,
 }: Props) {
   const [items, setItems] = useState<InitiativeRead[]>([]);
   const [loading, setLoading] = useState(false);
@@ -492,10 +504,14 @@ export function InitiativeEditor({
     );
   }
 
+  const visibleItems = hiddenItemIds
+    ? items.filter((item) => !hiddenItemIds.has(item.id))
+    : items;
+
   return (
     <section className={css.section}>
       <div className={css.headingRow}>
-        <h3 className={css.heading}>Initiatives</h3>
+        <h3 className={css.heading}>{heading}</h3>
         {editable && !draftOpen && (
           <button
             type="button"
@@ -520,13 +536,14 @@ export function InitiativeEditor({
 
       {loading && items.length === 0 && <p className={css.muted}>Loading…</p>}
 
-      {!loading && items.length === 0 && !draftOpen && (
-        <p className={css.muted}>No initiatives yet.</p>
+      {!loading && visibleItems.length === 0 && !leadingRows && !draftOpen && (
+        <p className={css.muted}>{emptyText}</p>
       )}
 
-      {items.length > 0 && (
+      {(visibleItems.length > 0 || Boolean(leadingRows)) && (
         <ul className={css.rows}>
-          {items.map((item) =>
+          {leadingRows}
+          {visibleItems.map((item) =>
             editingId === item.id ? (
               <li key={item.id} className={css.row}>
                 {initiativeForm(
@@ -547,7 +564,7 @@ export function InitiativeEditor({
                       variant="secondary"
                       size="sm"
                       onClick={() => void handleSaveEdit(item.id)}
-                      disabled={saving}
+                      disabled={saving || !editDraft.title.trim()}
                     >
                       {saving ? "Saving…" : "Save"}
                     </Button>

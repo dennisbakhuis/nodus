@@ -293,6 +293,24 @@ class SW:
 SAFE = {"new-tech": False, "integrations": 1, "hosting": "sandbox"}
 
 
+def pass_after_step_checks(w: SW) -> None:
+    """Record the two required after-step checkpoints, so the Exit check may move the project on.
+
+    An admin records them as decisions taken elsewhere; the clock does not move.
+    """
+    from app.services import project_checkpoints as cp
+
+    for key, outcome in (("sa-check", "go"), ("notify", "ok")):
+        cp.record_decision(
+            w.session,
+            w.project,
+            w.users["admin"],
+            svc.Definitions(w.session),
+            key,
+            cp.DecisionInput(outcome_key=outcome, on_behalf="Test set-up"),
+        )
+
+
 def sa_world(
     session: Session, client: TestClient, monkeypatch: pytest.MonkeyPatch, **options: Any
 ) -> SW:

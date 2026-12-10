@@ -17,6 +17,10 @@ A checkpoint is a moment where the project is looked at before it goes on. A che
 
 An objection window counts working days only. A question from a reviewer pauses it until your team answers.
 
+## Order in a phase
+
+The last checkpoint of a phase waits for every required checkpoint before it. Until then its card says **Waits for** and names them, it cannot be submitted, and only outcomes that hold, send back or stop can be recorded. An optional checkpoint never holds it up. This applies to administrators too.
+
 ## Submissions
 
 ![What happens to a submission](figure:attempt-lifecycle)

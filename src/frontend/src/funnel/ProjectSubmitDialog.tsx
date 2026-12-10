@@ -6,6 +6,7 @@ import { Textarea } from "../shared/Textarea";
 import { StepChecklist, displayValue } from "./AttemptEvidence";
 import { ErrorNote, useAction } from "./ProjectCommonSection";
 import { deciderNames } from "./CheckpointHelp";
+import { blockersOf, waitsForText } from "./projectNextStep";
 import type { EvidenceLink, SubmitBody } from "./decisionTypes";
 import {
   pluralise,
@@ -63,6 +64,8 @@ export function ProjectSubmitDialog({
   const [evidence, setEvidence] = useState<EvidenceLink[]>([]);
   const [targetDate, setTargetDate] = useState("");
   const { busy, error, run } = useAction();
+  const review = checkpoint.rule === "objection_window";
+  const verb = review ? "Submit for review" : "Submit for decision";
   const phase = detail.current_phase;
   const summary = submissionSummary(detail);
   const filledFields = detail.fields.filter(
@@ -71,7 +74,9 @@ export function ProjectSubmitDialog({
   const badLink = evidence.some(
     (e) => e.url.trim() !== "" && !/^https?:\/\//i.test(e.url.trim()),
   );
-  const valid = recommendation.trim().length > 0 && !badLink;
+  const blockers = blockersOf(checkpoint);
+  const valid =
+    recommendation.trim().length > 0 && !badLink && blockers.length === 0;
 
   function updateLink(index: number, patch: Partial<EvidenceLink>) {
     setEvidence((list) =>
@@ -93,16 +98,13 @@ export function ProjectSubmitDialog({
   }
 
   return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      title={`Submit for decision: ${checkpoint.label}`}
-    >
+    <Modal open={open} onClose={onClose} title={`${verb}: ${checkpoint.label}`}>
       <form className={styles.form} onSubmit={submit}>
         <p className={styles.note}>
-          {deciderNames(checkpoint)}{" "}
-          {checkpoint.deciders.length > 1 ? "decide" : "decides"}. They see the
-          project as it is at the moment you submit.
+          {review
+            ? `${deciderNames(checkpoint)} review${checkpoint.deciders.length > 1 ? "" : "s"} this and can object within the waiting period. `
+            : `${deciderNames(checkpoint)} ${checkpoint.deciders.length > 1 ? "decide" : "decides"}. `}
+          They see the project as it is at the moment you submit.
         </p>
         <section aria-label="What they will see" className={styles.form}>
           <strong>{phase.label} as it stands</strong>
@@ -133,7 +135,11 @@ export function ProjectSubmitDialog({
         </section>
         <div className={styles.form}>
           <Textarea
-            label="Recommendation (required)"
+            label={
+              review
+                ? "Message for the reviewers (required)"
+                : "Recommendation (required)"
+            }
             rows={4}
             value={recommendation}
             maxLength={4000}
@@ -141,7 +147,9 @@ export function ProjectSubmitDialog({
             onChange={(e) => setRecommendation(e.target.value)}
           />
           <p id="recommendation-hint" className={phaseStyles.hint}>
-            What do you ask them to decide, and why?
+            {review
+              ? "What should the reviewers look at, and why?"
+              : "What do you ask them to decide, and why?"}
           </p>
         </div>
         <div className={styles.form}>
@@ -204,13 +212,19 @@ export function ProjectSubmitDialog({
           />
         </label>
         <ChosenDate value={targetDate} />
+        {blockers.length > 0 && (
+          <p className={styles.warning}>
+            {waitsForText(blockers)}. You can submit once{" "}
+            {blockers.length > 1 ? "they have" : "it has"} passed.
+          </p>
+        )}
         <ErrorNote message={error} />
         <div className="nd-dialog__actions">
           <Button type="button" variant="secondary" onClick={onClose}>
             Cancel
           </Button>
           <Button type="submit" disabled={!valid || busy}>
-            Submit for decision
+            {verb}
           </Button>
         </div>
       </form>

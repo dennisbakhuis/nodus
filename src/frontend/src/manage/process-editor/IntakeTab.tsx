@@ -1,7 +1,9 @@
 import type {
   IntakeResult,
+  IntakeMode,
   IntakeResultKind,
   IntakeRule,
+  IntakeStarter,
   MethodDefinition,
 } from "../../funnel/methodTypes";
 import { Select } from "../../shared/Select";
@@ -9,6 +11,7 @@ import { Textarea } from "../../shared/Textarea";
 import { AddInline } from "./AddInline";
 import { useEditor } from "./context";
 import {
+  INTAKE_DEFAULTS,
   REFS,
   addIntakeQuestion,
   addIntakeRule,
@@ -16,6 +19,7 @@ import {
   getList,
   moveItem,
   renameItem,
+  setIntakeSetting,
 } from "./operations";
 import {
   EmptyHint,
@@ -58,6 +62,43 @@ const RESULT_KINDS: { value: IntakeResultKind; label: string; hint: string }[] =
       hint: "The item is declined.",
     },
   ];
+
+const MODES: { value: IntakeMode; label: string }[] = [
+  {
+    value: "direct",
+    label:
+      "Directly: submitting the intake starts the project in the first phase",
+  },
+  {
+    value: "validated",
+    label:
+      "After validation: a writer or admin accepts or declines the proposal first",
+  },
+];
+
+const STARTERS: { value: IntakeStarter; label: string }[] = [
+  { value: "reader", label: "Any signed-in reader" },
+  { value: "writer", label: "Writers and admins only" },
+];
+
+function Radio({
+  name,
+  label,
+  checked,
+  onChange,
+}: {
+  name: string;
+  label: string;
+  checked: boolean;
+  onChange: () => void;
+}) {
+  return (
+    <label className={styles.check}>
+      <input type="radio" name={name} checked={checked} onChange={onChange} />
+      <span>{label}</span>
+    </label>
+  );
+}
 
 function isDefaultRule(rule: IntakeRule): boolean {
   return (rule.conditions ?? []).length === 0 && !rule.min_yes;
@@ -307,8 +348,50 @@ export function IntakeTab() {
   const rules = getList<IntakeRule>(def, REFS.intakeRules);
   const results = def.intake?.results ?? [];
   const qref = REFS.intakeQuestions;
+  const mode = def.intake?.mode ?? INTAKE_DEFAULTS.mode;
+  const starter = def.intake?.who_may_start ?? INTAKE_DEFAULTS.who_may_start;
   return (
     <>
+      <Section
+        title="How a project starts"
+        note={
+          <Hint>
+            These settings apply with or without triage questions. With triage,
+            a result that declines the item stops a direct start and shows its
+            advice.
+          </Hint>
+        }
+      >
+        <fieldset className={styles.pick}>
+          <legend>How a project starts</legend>
+          {MODES.map((m) => (
+            <Radio
+              key={m.value}
+              name="intake-mode"
+              label={m.label}
+              checked={mode === m.value}
+              onChange={() =>
+                apply((d) => setIntakeSetting(d, "mode", m.value))
+              }
+            />
+          ))}
+        </fieldset>
+        <fieldset className={styles.pick}>
+          <legend>Who may start a project</legend>
+          {STARTERS.map((s) => (
+            <Radio
+              key={s.value}
+              name="intake-who"
+              label={s.label}
+              checked={starter === s.value}
+              onChange={() =>
+                apply((d) => setIntakeSetting(d, "who_may_start", s.value))
+              }
+            />
+          ))}
+        </fieldset>
+      </Section>
+
       <Section
         title="Triage questions"
         note={

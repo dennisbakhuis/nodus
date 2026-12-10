@@ -9,6 +9,11 @@ type MockAuth = {
   canViewList: boolean;
 };
 let mockAuth: MockAuth;
+let mockAddTarget: {
+  onClick: () => void;
+  label?: string;
+  text?: string;
+} | null = null;
 
 vi.mock("../../src/shared/AuthContext", () => ({
   useAuth: () => mockAuth,
@@ -22,7 +27,7 @@ vi.mock("../../src/shared/ExportContext", () => ({
   }),
 }));
 vi.mock("../../src/shared/AddActionContext", () => ({
-  useAddAction: () => ({ target: null }),
+  useAddAction: () => ({ target: mockAddTarget }),
 }));
 vi.mock("../../src/shared/DemoModeContext", () => ({
   useDemoMode: () => ({
@@ -52,19 +57,44 @@ function renderLayout() {
 describe("Layout header controls", () => {
   beforeEach(() => {
     mockAuth = { isWriter: false, isAuthenticated: false, canViewList: true };
+    mockAddTarget = null;
+  });
+
+  it("shows a reader the add action when the page gives it a text", () => {
+    mockAuth = { isWriter: false, isAuthenticated: true, canViewList: true };
+    mockAddTarget = {
+      onClick: vi.fn(),
+      label: "Start a project",
+      text: "Start a project",
+    };
+    renderLayout();
+    expect(
+      screen.getByRole("button", { name: "Start a project" }),
+    ).toBeInTheDocument();
+  });
+
+  it("keeps a writer-only add action away from readers", () => {
+    mockAuth = { isWriter: false, isAuthenticated: true, canViewList: true };
+    mockAddTarget = { onClick: vi.fn(), label: "Add a project" };
+    renderLayout();
+    expect(screen.queryByRole("button", { name: "Add" })).toBeNull();
   });
 
   it("hides the demo and export controls from public/anonymous viewers", () => {
     mockAuth = { isWriter: false, isAuthenticated: false, canViewList: true };
     renderLayout();
-    expect(screen.queryByRole("button", { name: /presentation mode/i })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: /presentation mode/i }),
+    ).toBeNull();
     expect(screen.queryByTestId("export-menu")).toBeNull();
   });
 
   it("shows the demo and export controls to a signed-in user", () => {
     mockAuth = { isWriter: true, isAuthenticated: true, canViewList: true };
     renderLayout();
-    expect(screen.getByRole("button", { name: /presentation mode/i })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /presentation mode/i }),
+    ).toBeInTheDocument();
     expect(screen.getByTestId("export-menu")).toBeInTheDocument();
   });
 });

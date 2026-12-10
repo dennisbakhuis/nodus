@@ -50,9 +50,13 @@ from app.services.project_checkpoints import (
     can_advance,
     decided_attempts,
     find_checkpoint,
+    passed_since_entry,
+    phase_end_blockers,
 )
 from app.services.project_decisions import (
     MODE_ADMIN,
+    MODE_MEMBER,
+    MODE_ROLE_HOLDER,
     TEAM_KIND,
     AuthorityInfo,
     DecideAs,
@@ -62,6 +66,7 @@ from app.services.project_decisions import (
     evidence_of,
     ordered_reviews,
     reviews_by_attempt,
+    role_holders,
 )
 from app.services.project_next_step import (
     DeciderNames,
@@ -71,9 +76,11 @@ from app.services.project_next_step import (
 )
 from app.services.project_pairing import pair_options
 from app.services.projects import (
+    BUSINESS_OWNER_ROLE_KEYS,
     END_STATUSES,
     STATUS_ORDER,
     Definitions,
+    authority_role_keys,
     aware,
     aware_or_none,
     can_assign_authority_roles,
@@ -799,19 +806,19 @@ def _current_phase(
                 "deliverable_values": dict(entry.get("deliverables") or {}),
             }
         )
-    entered = aware(project.phase_entered_at)
     live = [a for a in attempts if a.id not in replaced_by]
+    passed = passed_since_entry(project, attempts)
     views: list[dict[str, Any]] = []
     for checkpoint in applicable_checkpoints(definition, project):
-        own = [a for a in live if a.checkpoint_key == checkpoint.key]
-        latest = own[0] if own else None
-        passed = any(
-            a.effect in ("advance", "complete") and aware(a.decided_at or a.created_at) >= entered
-            for a in own
+        latest = next((a for a in live if a.checkpoint_key == checkpoint.key), None)
+        view = _checkpoint_view(
+            checkpoint, definition, latest, checkpoint.key in passed, replaced_by, conditions
         )
-        views.append(
-            _checkpoint_view(checkpoint, definition, latest, passed, replaced_by, conditions)
-        )
+        view["blocked_by"] = [
+            {"key": b.key, "label": b.label}
+            for b in phase_end_blockers(definition, project, checkpoint, passed)
+        ]
+        views.append(view)
     closing = next((v["key"] for v in views if v["position"] == "phase_end"), None)
     following = next_phase(definition, phase.key)
     current = {
@@ -826,7 +833,9 @@ def _current_phase(
         "phase_end_checkpoint_key": closing,
         "can_advance_without_checkpoint": closing is None and following is not None,
     }
-    upcoming = next((v for v in views if not v["passed"]), None)
+    upcoming = next((v for v in views if not v["passed"] and v["required"]), None) or next(
+        (v for v in views if not v["passed"]), None
+    )
     return current, upcoming, warnings
 
 
@@ -1031,6 +1040,30 @@ def _checkpoint_state(
     return "not_started"
 
 
+def _business_owner_decision(
+    session: Session, project: Project, definition: MethodDefinition
+) -> dict[str, bool] | None:
+    """Tell whether a business owner who decides a checkpoint can record it in person.
+
+    The holders are resolved as the deciders are (:func:`role_holders`): role
+    rows first, the header business owner when there are none.
+
+    Returns
+    -------
+    dict or None
+        ``{"has_account": bool}``, true when at least one holder has an
+        active internal account; None when the business owner decides no
+        checkpoint or nobody holds the role.
+    """
+    owner_roles = authority_role_keys(definition) & BUSINESS_OWNER_ROLE_KEYS
+    if not owner_roles:
+        return None
+    holders = [h for key in sorted(owner_roles) for h in role_holders(session, project, key)]
+    if not holders:
+        return None
+    return {"has_account": any(user_id is not None for _, user_id in holders)}
+
+
 def _augment_checkpoints(
     session: Session,
     project: Project,
@@ -1059,12 +1092,16 @@ def _augment_checkpoints(
             can_decide = opened["can_decide"]
             decide_as = opened["decide_as"]
             excluded = opened["excluded_reason"]
+            decider_after_submit = False
         else:
             opened = None
             infos = authority_infos(session, project, definition, checkpoint)
             deciders = [authority_state(info, None) for info in infos]
-            _, excluded = decide_options(session, project, definition, infos, user)
+            options, excluded = decide_options(session, project, definition, infos, user)
             decide_as = []
+            decider_after_submit = checkpoint.rule == AUTHORITY_RULE and any(
+                o.mode in (MODE_ROLE_HOLDER, MODE_MEMBER) for o in options
+            )
             if checkpoint.rule == TEAM_RULE:
                 can_decide = editor and not ended
             else:
@@ -1079,10 +1116,15 @@ def _augment_checkpoints(
                 ),
                 "open_attempt": opened,
                 "deciders": deciders,
-                "can_submit": editor and not ended and submittable and attempt is None,
+                "can_submit": editor
+                and not ended
+                and submittable
+                and attempt is None
+                and not view["blocked_by"],
                 "can_withdraw": editor and attempt is not None,
                 "can_decide": can_decide,
                 "decide_as": decide_as,
+                "decider_after_submit": decider_after_submit,
                 "excluded_reason": excluded,
                 "assessment": assessments.checkpoint_summary(
                     session, project, user, definition, checkpoint, attempt
@@ -1295,6 +1337,7 @@ def project_detail(
             "phase_entered_at": aware(project.phase_entered_at),
             "created_by_name": project.created_by_name,
             "grants": _grants(session, project),
+            "business_owner_decision": _business_owner_decision(session, project, definition),
             "roles": [
                 {
                     "id": r.id,

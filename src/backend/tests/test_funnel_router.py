@@ -28,6 +28,7 @@ from app.time_utils import now_utc
 from tests.project_helpers import (
     enable_funnel,
     new_project,
+    pass_check,
     publish_loop,
     set_capabilities,
     technology,
@@ -198,6 +199,7 @@ def _archive(session: Session, w: World) -> None:
 def _to_build_path(session: Session, w: World) -> None:
     from app.services import project_checkpoints as cp
 
+    pass_check(session, w.project, w.users["writer_owner"])
     cp.record_decision(
         session,
         w.project,
@@ -211,6 +213,7 @@ def _to_build_path(session: Session, w: World) -> None:
 def _skip_gate(session: Session, w: World) -> None:
     from app.services import project_checkpoints as cp
 
+    pass_check(session, w.project, w.users["writer_owner"])
     cp.record_decision(
         session,
         w.project,

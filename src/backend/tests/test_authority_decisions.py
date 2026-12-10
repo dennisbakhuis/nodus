@@ -188,9 +188,13 @@ def test_role_assignment_names_the_holder(dw: DW) -> None:
         role_key="business-owner",
         user_id=dw.users["outsider"].id,
     )
+    holders = dw.session.exec(
+        select(ProjectRoleAssignment).where(ProjectRoleAssignment.role_key == "business-owner")
+    ).all()
+    assert {r.name for r in holders} == {"Bea Owner", "Outsider Tester"}
     dw.to_phase("owned")
     dw.submit("owner-gate")
-    assert dw.decide("bo_user", key="owner-gate").status_code == 403
+    assert dw.decide("board_member", key="owner-gate").status_code == 403
     assert dw.decide("outsider", key="owner-gate").status_code == 201
 
 
@@ -216,7 +220,9 @@ def test_plain_editors_cannot_change_who_holds_an_authority_role(dw: DW) -> None
     assert _role(dw, "editor", "sponsor", user_id=outsider).status_code == 200
     assert _role(dw, "owner", "business-owner", user_id=outsider).status_code == 200
     assignment = dw.session.exec(
-        select(ProjectRoleAssignment).where(ProjectRoleAssignment.role_key == "business-owner")
+        select(ProjectRoleAssignment)
+        .where(ProjectRoleAssignment.role_key == "business-owner")
+        .where(ProjectRoleAssignment.user_id == dw.users["outsider"].id)
     ).one()
     path = f"/projects/{dw.project.identifier}/roles/{assignment.id}"
     assert dw.call("editor", "DELETE", path).status_code == 403

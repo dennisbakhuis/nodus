@@ -1,11 +1,14 @@
 """Project proposals: triage, the proposer's draft and submission, and validation.
 
-Any funnel reader may propose a project. A proposal is visible to its proposer
-and, once submitted, to writers and admins. A writer or admin accepts it, which
-creates the project (or two paired projects) with the proposer as owner, or
-declines it with a reason. The triage result is advice: a proposal can be
-submitted whatever the result (a "stop" needs a justification), and the
-validator may override it with a reason.
+A funnel reader may propose a project unless the method's intake lets only
+writers start one. A proposal is visible to its proposer and, once submitted,
+to writers and admins. In a method with ``validated`` intake a writer or admin
+accepts it, which creates the project (or two paired projects) with the
+proposer as owner, or declines it with a reason; the triage result is advice
+there: a proposal can be submitted whatever the result (a "stop" needs a
+justification), and the validator may override it with a reason. In a method
+with ``direct`` intake submitting creates the project(s) at once, and a "stop"
+result refuses the submission with its advice.
 """
 
 import json
@@ -14,6 +17,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from sqlalchemy import delete as sql_delete
 from sqlalchemy import or_
 from sqlalchemy import update as sql_update
 from sqlmodel import Session, col, select
@@ -50,6 +54,7 @@ from app.time_utils import now_utc
 
 UNSET: Any = object()
 OPEN_STATUSES = (ProposalStatus.Draft.value, ProposalStatus.Submitted.value)
+DELETABLE_STATUSES = (*OPEN_STATUSES, ProposalStatus.Withdrawn.value)
 
 
 @dataclass(frozen=True, slots=True)
@@ -84,6 +89,29 @@ def _published(session: Session, method: Method) -> tuple[MethodVersion, MethodD
     if version is None or method.archived_at is not None:
         raise ProjectConflictError(f"Method '{method.key}' has no published version")
     return version, stored_definition(version)
+
+
+def intake_mode(definition: MethodDefinition | None) -> str:
+    """Return ``direct`` or ``validated``; a method without intake is validated."""
+    return definition.intake.mode if definition and definition.intake else "validated"
+
+
+def who_may_start(definition: MethodDefinition | None) -> str:
+    """Return ``reader`` or ``writer``; a method without intake lets readers start."""
+    return definition.intake.who_may_start if definition and definition.intake else "reader"
+
+
+def may_start(definition: MethodDefinition | None, user: User | None) -> bool:
+    """Whether ``user`` may propose or start a project in the method."""
+    return who_may_start(definition) == "reader" or is_writer(user)
+
+
+def _require_may_start(method: Method, definition: MethodDefinition, user: User) -> None:
+    """Raise ProjectForbiddenError when ``user`` may not start a project in the method."""
+    if not may_start(definition, user):
+        raise ProjectForbiddenError(
+            f"Only writers and admins can start a project in '{method.name}'"
+        )
 
 
 def pick_method(session: Session, method_key: str | None) -> Method:
@@ -147,8 +175,12 @@ def triage(session: Session, method: Method, answers: Mapping[str, bool | None])
     }
 
 
-def intake_methods(session: Session) -> list[dict[str, Any]]:
-    """Return the published methods with their tracks and intake questions."""
+def intake_methods(session: Session, user: User | None) -> list[dict[str, Any]]:
+    """Return the published methods with their tracks, intake questions and intake settings.
+
+    ``can_start`` tells whether ``user`` may propose (validated) or start
+    (direct) a project in the method.
+    """
     rows = []
     for method, version in published_methods(session):
         definition = stored_definition(version)
@@ -157,6 +189,9 @@ def intake_methods(session: Session) -> list[dict[str, Any]]:
                 "key": method.key,
                 "name": method.name,
                 "item_word": definition.settings.item_word,
+                "mode": intake_mode(definition),
+                "who_may_start": who_may_start(definition),
+                "can_start": may_start(definition, user),
                 "tracks": [{"key": t.key, "label": t.label} for t in definition.tracks],
                 "intake": (
                     {
@@ -238,7 +273,10 @@ def _text(value: Any, *, limit: int, required: bool = False, label: str = "") ->
     return cleaned or None
 
 
-def _apply(session: Session, row: ProjectProposal, data: ProposalInput) -> None:
+def _apply(
+    session: Session, row: ProjectProposal, data: ProposalInput
+) -> tuple[Method, MethodDefinition]:
+    """Validate and copy the given fields onto ``row``; return its method and definition."""
     if data.method_key is not UNSET:
         row.method_id = pick_method(session, data.method_key).id
     method = session.get(Method, row.method_id)
@@ -291,6 +329,7 @@ def _apply(session: Session, row: ProjectProposal, data: ProposalInput) -> None:
         raise ProjectInputError("A line on relevance is required with a technology")
     if row.technology_id is None:
         row.relevance = None
+    return method, definition
 
 
 def answers_of(row: ProjectProposal) -> dict[str, bool | None]:
@@ -300,7 +339,13 @@ def answers_of(row: ProjectProposal) -> dict[str, bool | None]:
 
 
 def create(session: Session, actor: User, data: ProposalInput) -> ProjectProposal:
-    """Create a draft proposal for the caller."""
+    """Create a draft proposal for the caller.
+
+    Raises
+    ------
+    ProjectForbiddenError
+        The method lets only writers and admins start a project and the caller is a reader.
+    """
     if data.title is UNSET:
         raise ProjectInputError("A title is required")
     actor_id, actor_name = actor_snapshot(actor)
@@ -311,7 +356,8 @@ def create(session: Session, actor: User, data: ProposalInput) -> ProjectProposa
         proposer_id=actor_id,
         proposer_name=actor_name,
     )
-    _apply(session, row, data)
+    method, definition = _apply(session, row, data)
+    _require_may_start(method, definition, actor)
     session.add(row)
     session.commit()
     session.refresh(row)
@@ -327,19 +373,120 @@ def _touch(row: ProjectProposal) -> None:
     row.updated_at = now_utc()
 
 
+def _claim_status(
+    session: Session, row: ProjectProposal, allowed: Sequence[str], message: str
+) -> None:
+    """Lock ``row`` for this transaction while its stored status is still the one read.
+
+    A conditional update on the status, so a change committed meanwhile by
+    another session (submitted, accepted, declined, withdrawn) is refused
+    instead of overwritten.
+
+    Raises
+    ------
+    ProjectConflictError
+        With ``message`` when the status is not in ``allowed`` or changed underneath.
+    """
+    if row.status not in allowed:
+        raise ProjectConflictError(message)
+    claimed = session.exec(
+        sql_update(ProjectProposal)
+        .where(col(ProjectProposal.id) == row.id)
+        .where(col(ProjectProposal.status) == row.status)
+        .values(updated_at=now_utc())
+        .execution_options(synchronize_session=False)
+    )
+    if claimed.rowcount != 1:
+        session.rollback()
+        raise ProjectConflictError(f"{message}; it changed meanwhile, reload it")
+
+
+def _require_justified(result: Mapping[str, Any], justification: str | None) -> None:
+    """Raise ProjectInputError for a "stop" result without a justification."""
+    if result["kind"] == "stop" and justification is None:
+        raise ProjectInputError(
+            "The triage result is 'stop'; a justification is needed to submit anyway"
+        )
+
+
 def update(
-    session: Session, row: ProjectProposal, actor: User, data: ProposalInput
+    session: Session,
+    row: ProjectProposal,
+    actor: User,
+    data: ProposalInput,
+    *,
+    justification: Any = UNSET,
 ) -> ProjectProposal:
-    """Change the caller's own draft."""
+    """Change the caller's own draft or submitted proposal.
+
+    A submitted proposal stays submitted: its triage result is computed again,
+    ``edited_at`` is set, and a "stop" result needs a justification (the
+    stored one, or ``justification`` when given).
+
+    Raises
+    ------
+    ProjectForbiddenError
+        The caller is not the proposer, or moves the proposal to a method in
+        which they may not start a project.
+    ProjectConflictError
+        The proposal is accepted, declined or withdrawn, also when that
+        happened in another session after it was read.
+    """
     _own(row, actor)
-    if row.status != ProposalStatus.Draft.value:
-        raise ProjectConflictError("Only a draft can be edited")
-    _apply(session, row, data)
+    _claim_status(session, row, OPEN_STATUSES, "Only a draft or submitted proposal can be edited")
+    previous_method_id = row.method_id
+    method, definition = _apply(session, row, data)
+    if row.method_id != previous_method_id:
+        _require_may_start(method, definition, actor)
+    if row.status == ProposalStatus.Submitted.value:
+        if not row.title.strip():
+            raise ProjectInputError("A title is required")
+        if justification is not UNSET:
+            row.justification = _text(justification, limit=2000, label="The justification")
+        result = triage(session, method, answers_of(row))
+        _require_justified(result, row.justification)
+        row.computed_result = json.dumps(result, sort_keys=True)
+        row.edited_at = now_utc()
     _touch(row)
     session.add(row)
     session.commit()
     session.refresh(row)
     return row
+
+
+def delete(session: Session, row: ProjectProposal, actor: User) -> None:
+    """Delete the caller's own draft, submitted or withdrawn proposal.
+
+    A proposal that resubmits it forgets the link back to it.
+
+    Raises
+    ------
+    ProjectForbiddenError
+        The caller is not the proposer.
+    ProjectConflictError
+        The proposal is accepted or declined; those stay as the record. Also
+        when it was accepted or declined in another session after it was read.
+    """
+    _own(row, actor)
+    message = "An accepted or declined proposal cannot be deleted"
+    if row.status not in DELETABLE_STATUSES:
+        raise ProjectConflictError(message)
+    session.exec(
+        sql_update(ProjectProposal)
+        .where(col(ProjectProposal.previous_id) == row.id)
+        .values(previous_id=None)
+    )
+    deleted = session.exec(
+        sql_delete(ProjectProposal)
+        .where(col(ProjectProposal.id) == row.id)
+        .where(col(ProjectProposal.status).in_(DELETABLE_STATUSES))
+        .execution_options(synchronize_session=False)
+    )
+    if deleted.rowcount != 1:
+        session.rollback()
+        raise ProjectConflictError(f"{message}; it changed meanwhile, reload it")
+    session.expunge(row)
+    session.commit()
 
 
 def _method_of(session: Session, row: ProjectProposal) -> Method:
@@ -349,21 +496,104 @@ def _method_of(session: Session, row: ProjectProposal) -> Method:
     return method
 
 
+def _refuse_unanswered(result: Mapping[str, Any]) -> None:
+    """Raise ProjectInputError when intake questions are unanswered (direct intake)."""
+    missing = len(result.get("missing") or [])
+    if not missing:
+        return
+    noun = "question is" if missing == 1 else "questions are"
+    raise ProjectInputError(
+        f"{missing} intake {noun} unanswered; answer every question to start a project"
+    )
+
+
+def _refuse_stop(result: Mapping[str, Any]) -> None:
+    """Raise ProjectInputError with the result's advice for a "stop" in direct intake."""
+    if result["kind"] != "stop":
+        return
+    label = result.get("label") or "stop"
+    advice = (result.get("advice") or "").strip()
+    message = f"The triage result '{label}' does not start a project."
+    raise ProjectInputError(f"{message} {advice}" if advice else message)
+
+
+def _direct_target(
+    session: Session, row: ProjectProposal, method: Method, actor: User, result: Mapping[str, Any]
+) -> dict[str, Any] | None:
+    """Store the triage result on ``row`` and return the final result a direct start creates.
+
+    Returns
+    -------
+    dict or None
+        The final result, or None when it hands over to a method with
+        validated intake: nobody may skip that method's validation, so the
+        proposal is submitted for it instead.
+
+    Raises
+    ------
+    ProjectInputError
+        Unanswered intake questions, a "stop" result, or a result that hands
+        over to a method that is not published or is archived.
+    ProjectForbiddenError
+        The caller may not start a project in the method handed over to.
+    """
+    _refuse_unanswered(result)
+    _refuse_stop(result)
+    if result["kind"] == "method" and result["method_name"] is None:
+        raise ProjectInputError(
+            f"The triage result '{result.get('label') or result['method_key']}' hands over to "
+            f"method '{result['method_key']}', which is not published; no project can be started"
+        )
+    row.computed_result = json.dumps(dict(result), sort_keys=True)
+    final, definition = _final(session, row, method, AcceptInput())
+    if final["method_key"] != method.key:
+        if intake_mode(definition) == "validated":
+            return None
+        target = pick_method(session, final["method_key"])
+        _require_may_start(target, definition, actor)
+    final["direct"] = True
+    return final
+
+
 def submit(
     session: Session, row: ProjectProposal, actor: User, justification: str | None = None
 ) -> ProjectProposal:
-    """Submit the caller's draft; a "stop" triage result needs a justification."""
+    """Submit the caller's draft.
+
+    In a method with validated intake the proposal waits for validation and a
+    "stop" triage result needs a justification. In a method with direct
+    intake the proposal is accepted at once and its project(s) are created
+    with the caller as owner; unanswered intake questions are refused, and so
+    is a "stop" result, with its advice. A direct result that hands over to a
+    method with validated intake waits for validation like a validated submit.
+
+    Raises
+    ------
+    ProjectForbiddenError
+        The caller is not the proposer, or may not start a project in the method.
+    ProjectConflictError
+        The proposal is not a draft (also when a concurrent submit won), or its
+        method has no published version.
+    ProjectInputError
+        No title, a "stop" result without justification (validated) or at all
+        (direct), unanswered intake questions (direct), or a hand-over to a
+        method that cannot be started.
+    """
     _own(row, actor)
     if row.status != ProposalStatus.Draft.value:
         raise ProjectConflictError("Only a draft can be submitted")
     if not row.title.strip():
         raise ProjectInputError("A title is required")
-    result = triage(session, _method_of(session, row), answers_of(row))
+    method = _method_of(session, row)
+    _, definition = _published(session, method)
+    _require_may_start(method, definition, actor)
+    result = triage(session, method, answers_of(row))
     text = _text(justification, limit=2000, label="The justification")
-    if result["kind"] == "stop" and text is None:
-        raise ProjectInputError(
-            "The triage result is 'stop'; a justification is needed to submit anyway"
-        )
+    if intake_mode(definition) == "direct":
+        final = _direct_target(session, row, method, actor, result)
+        if final is not None:
+            return _start_directly(session, row, actor, final, text)
+    _require_justified(result, text)
     row.computed_result = json.dumps(result, sort_keys=True)
     row.justification = text
     row.status = ProposalStatus.Submitted.value
@@ -407,7 +637,11 @@ def resubmit(
     justification: str | None = None,
     as_draft: bool = False,
 ) -> ProjectProposal:
-    """Start a new proposal from a declined one; the declined one is kept."""
+    """Start a new proposal from a declined one; the declined one is kept.
+
+    Unless ``as_draft``, the new proposal is submitted as :func:`submit`
+    does, which in a method with direct intake starts its project(s).
+    """
     _own(row, actor)
     if row.status != ProposalStatus.Declined.value:
         raise ProjectConflictError("Only a declined proposal can be resubmitted")
@@ -429,7 +663,8 @@ def resubmit(
         proposer_name=actor_name,
         previous_id=row.id,
     )
-    _apply(session, fresh, data)
+    method, definition = _apply(session, fresh, data)
+    _require_may_start(method, definition, actor)
     session.add(fresh)
     session.flush()
     if as_draft:
@@ -572,6 +807,66 @@ def accept(
     reason = _text(data.override_reason, limit=2000, label="The override reason")
     if final["overridden"] and reason is None:
         raise ProjectInputError("Accepting a result other than the triage result needs a reason")
+    _, actor_name = actor_snapshot(actor)
+    _create_projects(
+        session,
+        row,
+        actor,
+        final,
+        claim_from=ProposalStatus.Submitted.value,
+        conflict="Only a submitted proposal can be accepted",
+        summary=f"Accepted from proposal by {actor_name}, proposed by {row.proposer_name}",
+        detail={"accepted_by": actor_name, "overridden": final["overridden"]},
+    )
+    actor_id, _ = actor_snapshot(actor)
+    row.override_reason = reason
+    row.decided_by_id = actor_id
+    row.decided_by_name = actor_name
+    _touch(row)
+    session.add(row)
+    session.commit()
+    session.refresh(row)
+    return row
+
+
+def _create_projects(
+    session: Session,
+    row: ProjectProposal,
+    actor: User,
+    final: Mapping[str, Any],
+    *,
+    claim_from: str,
+    conflict: str,
+    summary: str,
+    detail: Mapping[str, Any],
+    allow_reader: bool = False,
+) -> list[Project]:
+    """Accept ``row`` and create the project(s) of its final result; nothing is committed.
+
+    The proposal moves from ``claim_from`` to accepted through a conditional
+    update first, so of two concurrent callers only the one that moved it
+    creates projects. Each project gets the proposer as owner, the proposal's
+    division, business owner and technology link, and a "created_from_proposal"
+    event; a paired result creates two projects related as paired.
+
+    Parameters
+    ----------
+    final
+        The final result: ``kind``, ``method_key``, ``track_key`` and ``tracks``.
+    claim_from
+        The status the proposal must still have in the database.
+    conflict
+        Message of the ProjectConflictError raised when the claim fails.
+    summary, detail
+        Summary and extra detail of the "created_from_proposal" event.
+    allow_reader
+        Let a reader ``actor`` create the projects (direct intake).
+
+    Returns
+    -------
+    list[Project]
+        The created project, or the two paired ones.
+    """
     owner = _owner_account(session, row)
     tracks: list[str | None] = (
         list(final["tracks"]) if final["kind"] == "paired" else [final["track_key"]]
@@ -581,80 +876,111 @@ def accept(
         if row.technology_id is not None
         else ()
     )
-    _, actor_name = actor_snapshot(actor)
+    actor_id, actor_name = actor_snapshot(actor)
     claimed = session.exec(
         sql_update(ProjectProposal)
         .where(col(ProjectProposal.id) == row.id)
-        .where(col(ProjectProposal.status) == ProposalStatus.Submitted.value)
+        .where(col(ProjectProposal.status) == claim_from)
         .values(status=ProposalStatus.Accepted.value)
     )
     if claimed.rowcount != 1:
         session.rollback()
-        raise ProjectConflictError("Only a submitted proposal can be accepted")
+        raise ProjectConflictError(conflict)
     created: list[Project] = []
-    for track in tracks:
-        project = create_project(
-            session,
-            actor,
-            ProjectInput(
-                title=row.title,
-                summary=row.summary,
-                method_key=final["method_key"],
-                track_key=track,
-                division=row.division,
-                business_owner_person_id=row.business_owner_person_id,
-                business_owner_name=row.business_owner_name,
-                technologies=technologies,
-            ),
-            owner=owner,
-            registrant=(owner.id if owner else None, row.proposer_name),
-            commit=False,
-        )
-        add_event(
-            session,
-            project,
-            actor,
-            "created_from_proposal",
-            f"Accepted from proposal by {actor_name}, proposed by {row.proposer_name}",
-            {
-                "proposal_id": str(row.id),
-                "proposer": row.proposer_name,
-                "accepted_by": actor_name,
-                "overridden": final["overridden"],
-                "owner_granted": owner is not None,
-            },
-        )
-        created.append(project)
-    if len(created) == 2:
-        first, second = created
-        actor_id, _ = actor_snapshot(actor)
-        session.add(
-            ProjectRelation(
-                from_project_id=first.id,
-                to_project_id=second.id,
-                kind=RelationKind.Paired.value,
-                note="Created together from one proposal",
-                created_by_id=actor_id,
-                created_by_name=actor_name,
+    try:
+        for track in tracks:
+            project = create_project(
+                session,
+                actor,
+                ProjectInput(
+                    title=row.title,
+                    summary=row.summary,
+                    method_key=final["method_key"],
+                    track_key=track,
+                    division=row.division,
+                    business_owner_person_id=row.business_owner_person_id,
+                    business_owner_name=row.business_owner_name,
+                    technologies=technologies,
+                ),
+                owner=owner,
+                registrant=(owner.id if owner else None, row.proposer_name),
+                commit=False,
+                allow_reader=allow_reader,
             )
-        )
-        add_event(
-            session,
-            first,
-            actor,
-            "relation_added",
-            f"Related to {second.identifier} (paired)",
-            {"to": second.identifier, "kind": RelationKind.Paired.value},
-        )
-    actor_id, _ = actor_snapshot(actor)
+            add_event(
+                session,
+                project,
+                actor,
+                "created_from_proposal",
+                summary,
+                {
+                    "proposal_id": str(row.id),
+                    "proposer": row.proposer_name,
+                    **detail,
+                    "owner_granted": owner is not None,
+                },
+            )
+            created.append(project)
+        if len(created) == 2:
+            first, second = created
+            session.add(
+                ProjectRelation(
+                    from_project_id=first.id,
+                    to_project_id=second.id,
+                    kind=RelationKind.Paired.value,
+                    note="Created together from one proposal",
+                    created_by_id=actor_id,
+                    created_by_name=actor_name,
+                )
+            )
+            add_event(
+                session,
+                first,
+                actor,
+                "relation_added",
+                f"Related to {second.identifier} (paired)",
+                {"to": second.identifier, "kind": RelationKind.Paired.value},
+            )
+    except Exception:
+        session.rollback()
+        raise
     row.status = ProposalStatus.Accepted.value
-    row.final_result = json.dumps(final, sort_keys=True)
-    row.override_reason = reason
+    row.final_result = json.dumps(dict(final), sort_keys=True)
     row.decided_at = now_utc()
-    row.decided_by_id = actor_id
-    row.decided_by_name = actor_name
     row.project_id = created[0].id
     row.second_project_id = created[1].id if len(created) > 1 else None
+    return created
+
+
+def _start_directly(
+    session: Session,
+    row: ProjectProposal,
+    actor: User,
+    final: Mapping[str, Any],
+    justification: str | None,
+) -> ProjectProposal:
+    """Submit and accept the caller's draft at once, creating its project(s) (direct intake).
+
+    No one validates it, so the decider stays empty and ``final``, from
+    :func:`_direct_target`, carries ``direct: true``.
+    """
+    _create_projects(
+        session,
+        row,
+        actor,
+        final,
+        claim_from=ProposalStatus.Draft.value,
+        conflict="Only a draft can be submitted",
+        summary=f"Started directly from a proposal by {row.proposer_name}",
+        detail={"direct": True},
+        allow_reader=True,
+    )
+    now = now_utc()
+    row.justification = justification
+    row.submitted_at = now
+    row.decided_at = now
+    row.decided_by_id = None
+    row.decided_by_name = None
     _touch(row)
     session.add(row)
     session.commit()
@@ -728,6 +1054,7 @@ def proposal_dicts(
         writer = is_writer(user)
         status = row.status
         computed = loads(row.computed_result) or None
+        final = loads(row.final_result) or None
         if computed is None and status == ProposalStatus.Draft.value and method is not None:
             try:
                 computed = triage(session, method, answers_of(row))
@@ -752,11 +1079,13 @@ def proposal_dicts(
                 "intake_answers": answers_of(row),
                 "computed_result": computed,
                 "justification": row.justification,
-                "final_result": loads(row.final_result) or None,
+                "final_result": final,
+                "direct": bool(final and final.get("direct")),
                 "override_reason": row.override_reason,
                 "proposer": {"user_id": row.proposer_id, "name": row.proposer_name or ""},
                 "technology": technology,
                 "submitted_at": aware_or_none(row.submitted_at),
+                "edited_at": aware_or_none(row.edited_at),
                 "decided_at": aware_or_none(row.decided_at),
                 "decided_by_name": row.decided_by_name,
                 "decline_reason": row.decline_reason,
@@ -770,9 +1099,12 @@ def proposal_dicts(
                 "created_at": aware(row.created_at),
                 "updated_at": aware(row.updated_at),
                 "permissions": {
-                    "can_edit": own and status == ProposalStatus.Draft.value,
-                    "can_submit": own and status == ProposalStatus.Draft.value,
+                    "can_edit": own and status in OPEN_STATUSES,
+                    "can_submit": own
+                    and status == ProposalStatus.Draft.value
+                    and (definition is None or may_start(definition, user)),
                     "can_withdraw": own and status in OPEN_STATUSES,
+                    "can_delete": own and status in DELETABLE_STATUSES,
                     "can_resubmit": own
                     and status == ProposalStatus.Declined.value
                     and row.id not in successors,

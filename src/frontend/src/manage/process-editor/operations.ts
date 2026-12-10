@@ -11,6 +11,7 @@ import type {
   CheckpointPosition,
   MethodCheckpoint,
   MethodDefinition,
+  MethodIntake,
   MethodOutcome,
   RaciLetter,
 } from "../../funnel/methodTypes";
@@ -756,6 +757,27 @@ export function addIntakeRule(
   index?: number,
 ) {
   return addItem(def, REFS.intakeRules, text, { result: "" }, index);
+}
+
+export const INTAKE_DEFAULTS = {
+  mode: "validated",
+  who_may_start: "reader",
+} as const;
+
+/**
+ * Set how a project starts or who may start one.
+ *
+ * Returns the same definition when the value already holds, so choosing the
+ * default on a method without intake adds nothing and is not a change.
+ */
+export function setIntakeSetting<K extends keyof typeof INTAKE_DEFAULTS>(
+  def: MethodDefinition,
+  name: K,
+  value: NonNullable<MethodIntake[K]>,
+): MethodDefinition {
+  const current = def.intake?.[name] ?? INTAKE_DEFAULTS[name];
+  if (current === value) return def;
+  return { ...def, intake: { ...def.intake, [name]: value } };
 }
 
 /** Set or clear one role's RACI letter in a phase. */

@@ -895,6 +895,8 @@ class _Validator:
                     )
 
     def check_intake(self, intake: Intake) -> None:
+        if not (intake.questions or intake.rules or intake.results):
+            return
         self.unique_in(intake.questions, "intake.questions", "intake question")
         self.unique_in(intake.rules, "intake.rules", "intake rule")
         self.unique_in(intake.results, "intake.results", "intake result")

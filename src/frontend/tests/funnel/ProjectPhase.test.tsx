@@ -7,6 +7,7 @@ import {
   makeDetail,
   teamCheckpoint,
 } from "./ProjectFixtures";
+import { checkpointAttempt, openCheckpoint } from "./DecisionFixtures";
 import { ProjectPhaseSection } from "../../src/funnel/ProjectPhaseSection";
 import type { CheckpointView } from "../../src/funnel/projectTypes";
 
@@ -147,6 +148,35 @@ describe("ProjectPhaseSection blocks", () => {
     expect(
       screen.getByText(/objection window of 3 working days/),
     ).toBeInTheDocument();
+  });
+
+  it("offers Submit for review on a submittable objection window", () => {
+    const bare: CheckpointView = {
+      ...boardCheckpoint,
+      rule: "objection_window",
+      can_submit: true,
+    };
+    renderSection([bare]);
+    fireEvent.click(screen.getByRole("button", { name: "Submit for review" }));
+    expect(screen.getByRole("dialog")).toHaveTextContent(
+      "Submit for review: Board decision",
+    );
+    expect(screen.getByLabelText(/Message for the reviewers/)).toBeVisible();
+  });
+
+  it("labels the reviewer action for a window without questionnaire", () => {
+    renderSection([
+      openCheckpoint({
+        rule: "objection_window",
+        open_attempt: checkpointAttempt({
+          review_mode: "window",
+          can_review: true,
+        }),
+      }),
+    ]);
+    expect(
+      screen.getByRole("link", { name: "Review this submission" }),
+    ).toBeVisible();
   });
 
   it("shows About this step only for steps with help", () => {

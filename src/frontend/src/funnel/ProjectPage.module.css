@@ -357,6 +357,12 @@
   color: var(--neutral-ink-muted);
 }
 
+.factHint {
+  font-size: var(--font-size-sm);
+  color: var(--neutral-ink-muted);
+  max-width: 22ch;
+}
+
 .factValue {
   display: flex;
   flex-wrap: wrap;

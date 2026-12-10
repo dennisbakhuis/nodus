@@ -64,6 +64,7 @@ export function ProjectDecideDialog({
           decideAs={checkpoint.decide_as}
           submitLabel="Record decision"
           warning={warning}
+          blockedBy={checkpoint.blocked_by}
           onSubmit={onSubmit}
           onDone={onClose}
           onConflict={onConflict}

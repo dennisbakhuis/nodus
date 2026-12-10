@@ -311,6 +311,7 @@ describe("NextStepCard", () => {
     renderCard(
       withCheckpoint(
         openCheckpoint({
+          form: { fields: [], deliverables: [], questionnaires: ["q"] },
           open_attempt: checkpointAttempt({
             review_mode: "decide",
             can_review: true,
@@ -329,6 +330,37 @@ describe("NextStepCard", () => {
       screen.getByRole("button", { name: "Prepare the submission" }),
     );
     expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("submits a bare objection window for review", () => {
+    const bare: CheckpointView = {
+      ...boardCheckpoint,
+      rule: "objection_window",
+      can_submit: true,
+      deciders: [authority({ label: "Enterprise Architecture" })],
+    };
+    renderCard(withCheckpoint(bare));
+    expect(
+      screen.getByText(/submit Board decision for review by/i),
+    ).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Submit for review" }));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("calls the reviewer action a submission without questionnaire", () => {
+    const step = nextStepFor(
+      withCheckpoint(
+        openCheckpoint({
+          rule: "objection_window",
+          open_attempt: checkpointAttempt({
+            review_mode: "window",
+            can_review: true,
+          }),
+        }),
+      ),
+      NOW,
+    );
+    expect(step.action?.label).toBe("Review the submission");
   });
 
   it("moves to the next phase without a checkpoint", async () => {

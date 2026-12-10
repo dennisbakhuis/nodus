@@ -29,6 +29,7 @@ vi.mock("../../src/shared/AuthContext", () => ({
 const validatable = {
   can_edit: false,
   can_submit: false,
+  can_delete: false,
   can_withdraw: false,
   can_resubmit: false,
   can_accept: true,
@@ -53,11 +54,20 @@ const mine = proposal({
   proposer: { user_id: "me", name: "Me Myself" },
 });
 
-function renderView() {
+function renderView(state?: unknown) {
   render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[{ pathname: "/projects", state }]}>
       <ProposalsView />
     </MemoryRouter>,
+  );
+}
+
+function onlyMine(items: ReturnType<typeof proposal>[]) {
+  listProposals.mockImplementation((q: { mine?: boolean }) =>
+    Promise.resolve({
+      items: q.mine ? items : [],
+      total: q.mine ? items.length : 0,
+    }),
   );
 }
 
@@ -286,5 +296,79 @@ describe("ProposalsView", () => {
       within(card).getByText("Project on track Business services"),
     ).toBeInTheDocument();
     expect(within(card).queryByText(/biz/)).toBeNull();
+  });
+
+  it("says a directly started proposal was started, not accepted", async () => {
+    onlyMine([
+      proposal({
+        id: "d1",
+        title: "Direct idea",
+        status: "accepted",
+        direct: true,
+        project_identifier: "INN-0011",
+        second_project_identifier: "INN-0012",
+        final_result: {
+          kind: "paired",
+          method_key: "five-phase",
+          track_key: null,
+          tracks: ["tech", "biz"],
+          overridden: false,
+        },
+      }),
+    ]);
+    renderView();
+    const card = await screen.findByRole("article", {
+      name: "Proposal Direct idea",
+    });
+    expect(within(card).getByText("Started directly as")).toBeInTheDocument();
+    expect(within(card).queryByText(/Accepted/)).toBeNull();
+    expect(within(card).getByText(/Started by/)).toBeInTheDocument();
+    expect(
+      within(card).getByRole("link", { name: "INN-0011" }),
+    ).toHaveAttribute("href", "/projects/INN-0011");
+    expect(
+      within(card).getByRole("link", { name: "INN-0012" }),
+    ).toHaveAttribute("href", "/projects/INN-0012");
+  });
+
+  it("shows validators that a proposal was edited after submission", async () => {
+    listProposals.mockImplementation((q: { mine?: boolean }) =>
+      Promise.resolve(
+        q.mine
+          ? { items: [], total: 0 }
+          : {
+              items: [
+                proposal({
+                  ...others,
+                  edited_at: "2026-11-20T09:00:00Z",
+                }),
+              ],
+              total: 1,
+            },
+      ),
+    );
+    renderView();
+    const toValidate = await screen.findByRole("region", {
+      name: "To validate",
+    });
+    expect(
+      within(toValidate).getByText("Edited after submission 20 Nov 2026"),
+    ).toBeInTheDocument();
+  });
+
+  it("shows the notice it was sent to, for instance after a delete", async () => {
+    renderView({ notice: 'Deleted "Old idea".' });
+    expect(await screen.findByText('Deleted "Old idea".')).toBeInTheDocument();
+  });
+
+  it("offers to start a project when every startable method is direct", async () => {
+    onlyMine([]);
+    getIntake.mockResolvedValue({
+      methods: [{ ...INTAKE_METHODS[0]!, mode: "direct" }],
+    });
+    renderView();
+    expect(
+      await screen.findByRole("link", { name: "Start a project" }),
+    ).toHaveAttribute("href", "/projects/propose");
   });
 });

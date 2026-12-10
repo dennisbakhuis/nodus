@@ -33,7 +33,10 @@ import {
 } from "../manage/types";
 import type { TopicDetailNested } from "./types";
 import { Link, Navigate } from "react-router-dom";
-import { LinkedProjectsList } from "../funnel/LinkedProjectsList";
+import {
+  LinkedProjectRow,
+  type LinkedProjectRowData,
+} from "../funnel/LinkedProjectsList";
 import {
   ConvertInitiativeDialog,
   type ConvertibleInitiative,
@@ -42,6 +45,7 @@ import type { InitiativeProjectRef } from "../funnel/radarTypes";
 import { useAuth } from "../shared/AuthContext";
 import { useFunnelAccess } from "../shared/CapabilityRoute";
 import { projectPath, proposePath } from "../funnel/paths";
+import { useStartLabel } from "../funnel/useStartLabel";
 import { Button } from "../shared/Button";
 import { Icon } from "../shared/Icon";
 import { RingBadge } from "../shared/RingBadge";
@@ -175,11 +179,6 @@ export function TopicView({
   const [convertedTo, setConvertedTo] = useState<string | null>(null);
   const [convertTarget, setConvertTarget] =
     useState<ConvertibleInitiative | null>(null);
-  const linkedProjects = detail.linked_projects ?? [];
-  const projectsNode =
-    funnelAccess.canView && linkedProjects.length > 0 ? (
-      <LinkedProjectsList projects={linkedProjects} />
-    ) : null;
   const events = movements ?? detail.recent_events;
   const heroImageId =
     (detail.technology?.["hero_image_id"] as string | null | undefined) ?? null;
@@ -207,6 +206,9 @@ export function TopicView({
 
   const technologyId =
     (detail.technology?.["id"] as string | undefined) ?? null;
+  const entryLabel = useStartLabel(
+    funnelAccess.canView && technologyId !== null,
+  );
   const initiativeProjects = new Map<string, InitiativeProjectRef>();
   const rawInitiatives = (
     detail as {
@@ -219,30 +221,46 @@ export function TopicView({
   for (const row of rawInitiatives ?? []) {
     if (row.project) initiativeProjects.set(row.id, row.project);
   }
+  const combinedProjects: LinkedProjectRowData[] = [];
+  const hiddenInitiativeIds = new Set<string>();
+  if (funnelAccess.canView) {
+    const seen = new Set<string>();
+    for (const p of detail.linked_projects ?? []) {
+      if (seen.has(p.identifier)) continue;
+      seen.add(p.identifier);
+      combinedProjects.push(p);
+    }
+    for (const [id, project] of initiativeProjects) {
+      hiddenInitiativeIds.add(id);
+      if (seen.has(project.identifier)) continue;
+      seen.add(project.identifier);
+      combinedProjects.push(project);
+    }
+  }
   const initiativesNode = technologyId ? (
     <>
       <InitiativeEditor
         technologyId={technologyId}
         editable={Boolean(inlineEdit)}
+        heading={funnelAccess.canView ? "Projects and initiatives" : undefined}
+        emptyText={
+          funnelAccess.canView ? "No projects or initiatives yet." : undefined
+        }
+        hiddenItemIds={funnelAccess.canView ? hiddenInitiativeIds : undefined}
+        leadingRows={
+          combinedProjects.length > 0
+            ? combinedProjects.map((p) => (
+                <LinkedProjectRow
+                  key={p.identifier}
+                  project={p}
+                  className={css.row}
+                />
+              ))
+            : null
+        }
         renderItemExtra={
           funnelAccess.canView
             ? (item) => {
-                const project = initiativeProjects.get(item.id);
-                if (project) {
-                  return (
-                    <p
-                      style={{
-                        margin: "var(--space-2) 0 0 0",
-                        fontSize: "var(--font-size-sm)",
-                      }}
-                    >
-                      Project:{" "}
-                      <Link to={projectPath(project.identifier)}>
-                        {project.identifier} {project.title}
-                      </Link>
-                    </p>
-                  );
-                }
                 if (!isWriter) return null;
                 return (
                   <p style={{ margin: "var(--space-2) 0 0 0" }}>
@@ -276,7 +294,7 @@ export function TopicView({
   ) : null;
 
   const proposeNode =
-    funnelAccess.canView && technologyId ? (
+    funnelAccess.canView && technologyId && entryLabel ? (
       <div style={{ marginBottom: "var(--space-6)" }}>
         <Link
           to={`${proposePath()}?technology=${encodeURIComponent(technologyId)}&name=${encodeURIComponent(String(detail.topic["canonical_name"] ?? ""))}`}
@@ -288,7 +306,7 @@ export function TopicView({
             textDecoration: "none",
           }}
         >
-          Propose a project from this technology
+          {entryLabel} from this technology
         </Link>
       </div>
     ) : null;
@@ -296,7 +314,6 @@ export function TopicView({
   const main = (
     <>
       {factsheetNode}
-      {projectsNode}
       {proposeNode}
       {initiativesNode}
       {peerRefsNode}
@@ -413,7 +430,6 @@ export function TopicView({
                 />
               )}
           <MovementTimeline events={events} />
-          {projectsNode}
           {proposeNode}
           {initiativesNode}
           {peerRefsNode}

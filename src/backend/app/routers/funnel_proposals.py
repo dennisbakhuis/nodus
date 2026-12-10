@@ -49,6 +49,12 @@ class ProposalPatch(_ProposalFields):
     title: str | None = Field(default=None, min_length=1, max_length=200)
 
 
+class ProposalEdit(ProposalPatch):
+    """Changes to a draft or submitted proposal; ``justification`` applies once submitted."""
+
+    justification: str | None = Field(default=None, max_length=2000)
+
+
 class ProposalBody(_ProposalFields):
     """A new proposal; a title is required."""
 
@@ -116,9 +122,9 @@ def _proposal(session: SessionDep, proposal_id: uuid.UUID, user: FunnelUser) -> 
 
 
 @router.get("/intake")
-def intake(session: SessionDep, _user: FunnelUser) -> Json:
-    """Return the published methods with their tracks and intake questions."""
-    return {"methods": svc.intake_methods(session)}
+def intake(session: SessionDep, user: FunnelUser) -> Json:
+    """Return the published methods with their tracks, intake questions and intake settings."""
+    return {"methods": svc.intake_methods(session, user)}
 
 
 @router.post("/triage")
@@ -158,13 +164,22 @@ def get_proposal(proposal_id: uuid.UUID, session: SessionDep, user: FunnelUser) 
 
 @router.patch("/{proposal_id}")
 def update_proposal(
-    proposal_id: uuid.UUID, payload: ProposalPatch, session: SessionDep, user: FunnelUser
+    proposal_id: uuid.UUID, payload: ProposalEdit, session: SessionDep, user: FunnelUser
 ) -> Json:
-    """Edit the caller's own draft."""
+    """Edit the caller's own draft or submitted proposal."""
+    row = _proposal(session, proposal_id, user)
+    justification = payload.justification if "justification" in payload.model_fields_set else UNSET
+    with service_errors(session):
+        svc.update(session, row, user, _input(payload), justification=justification)
+    return svc.proposal_dict(session, row, user)
+
+
+@router.delete("/{proposal_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_proposal(proposal_id: uuid.UUID, session: SessionDep, user: FunnelUser) -> None:
+    """Delete the caller's own draft, submitted or withdrawn proposal."""
     row = _proposal(session, proposal_id, user)
     with service_errors(session):
-        svc.update(session, row, user, _input(payload))
-    return svc.proposal_dict(session, row, user)
+        svc.delete(session, row, user)
 
 
 @router.post("/{proposal_id}/submit")
@@ -174,7 +189,7 @@ def submit_proposal(
     user: FunnelUser,
     payload: SubmitBody | None = None,
 ) -> Json:
-    """Submit the caller's draft for validation."""
+    """Submit the caller's draft; with direct intake this starts its project(s)."""
     row = _proposal(session, proposal_id, user)
     with service_errors(session):
         svc.submit(session, row, user, payload.justification if payload else None)
