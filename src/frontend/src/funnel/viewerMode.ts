@@ -37,16 +37,18 @@ export function canDecideOpen(detail: ProjectDetail): boolean {
  * Returns
  * -------
  * ViewerMode
- *     `editor` for whoever can edit (also when they can decide), `decider`
- *     for whoever can decide or review an open submission without edit
- *     rights, `reader` otherwise.
+ *     `editor` for whoever can edit a project that is not archived (also
+ *     when they can decide), `decider` for whoever can decide or review an
+ *     open submission otherwise, `reader` for everyone else. The single
+ *     rule for the whole page; the phase path uses it too.
  */
 export function viewerMode(
   detail: ProjectDetail,
   user?: ViewerUser,
 ): ViewerMode {
   const p = detail.permissions;
-  if (p.can_edit || p.is_admin || user?.isAdmin) return "editor";
+  const edits = p.can_edit || p.is_admin || Boolean(user?.isAdmin);
+  if (edits && !detail.archived_at) return "editor";
   if (canDecideOpen(detail)) return "decider";
   return "reader";
 }

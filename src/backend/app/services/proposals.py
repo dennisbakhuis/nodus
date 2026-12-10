@@ -335,7 +335,10 @@ def _apply(
     if data.division is not UNSET:
         division = _text(data.division, limit=120, label="The division")
         field = division_field(definition)
-        row.division = _division_label(field, division) if field and division else division
+        keep = division is not None and division == row.division
+        row.division = (
+            _division_label(field, division) if field and division and not keep else division
+        )
     if data.business_owner_person_id is not UNSET or data.business_owner_name is not UNSET:
         person_id = (
             data.business_owner_person_id

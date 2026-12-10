@@ -314,9 +314,10 @@ def unticked_criteria(checkpoint: Checkpoint, data: DecisionInput) -> list[str]:
 def validate_outcome(checkpoint: Checkpoint, data: DecisionInput) -> Outcome:
     """Return the chosen outcome; raise ProjectInputError for invalid input.
 
-    A passing outcome recorded with criteria left unticked (``criteria_ticked``
-    sent and incomplete) needs a rationale, as an outcome with
-    ``requires_rationale`` does. Callers that send no ticks are not checked.
+    On a checkpoint the team records itself, a passing outcome recorded with
+    criteria left unticked (``criteria_ticked`` sent and incomplete) needs a
+    rationale, as an outcome with ``requires_rationale`` does. Callers that
+    send no ticks are not checked.
     """
     outcome = next((o for o in checkpoint.outcomes if o.key == data.outcome_key), None)
     if outcome is None:
@@ -325,7 +326,7 @@ def validate_outcome(checkpoint: Checkpoint, data: DecisionInput) -> Outcome:
         )
     if outcome.requires_rationale and not (data.rationale or "").strip():
         raise ProjectInputError(f"Outcome '{outcome.label}' requires a rationale")
-    unticked = unticked_criteria(checkpoint, data)
+    unticked = unticked_criteria(checkpoint, data) if checkpoint.rule == TEAM_RULE else []
     if outcome.effect in PASS_EFFECTS and unticked and not (data.rationale or "").strip():
         count = len(unticked)
         noun = "criterion is" if count == 1 else "criteria are"

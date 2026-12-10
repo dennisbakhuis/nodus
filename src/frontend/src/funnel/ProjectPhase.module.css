@@ -399,6 +399,19 @@ a.docChip:hover {
   color: var(--neutral-ink);
 }
 
+.earlier {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.earlierTitle {
+  margin: 0;
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-semibold);
+  color: var(--neutral-ink);
+}
+
 /* Buttons and menus */
 
 .linkBtn {

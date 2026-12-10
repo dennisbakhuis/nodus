@@ -219,6 +219,14 @@ def test_flagged_answer_opens_a_review_for_that_team_only(w: SW) -> None:
     assert w.checkpoint("sa-check")["state"] == "passed"
 
 
+def test_a_submitted_self_assessment_freezes_its_readiness(w: SW) -> None:
+    w.fill(FLAG_HOSTING)
+    snapshot = w.attempt(_open_id(w), who="sec_member")["snapshot"]
+    assert snapshot["readiness"]["item_count"] == 0
+    assert snapshot["readiness"]["missing_count"] == 0
+    assert snapshot["missing"] == []
+
+
 def test_approve_with_conditions_creates_condition_actions(w: SW) -> None:
     w.fill(FLAG_HOSTING)
     attempt_id = _open_id(w)

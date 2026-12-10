@@ -344,8 +344,14 @@ function ProposeForm({
   }
 
   const divisionField = method?.division_field ?? null;
+  const savedDivision = proposal?.division ?? "";
+  const keepsSaved =
+    divisionField !== null &&
+    savedDivision !== "" &&
+    !divisionField.options.some((o) => o.label === savedDivision);
   const divisionChoice =
-    divisionField?.options.find((o) => o.label === division)?.label ?? "";
+    divisionField?.options.find((o) => o.label === division)?.label ??
+    (keepsSaved && division === savedDivision ? division : "");
   const divisionValue = divisionField
     ? divisionChoice || null
     : division.trim() || null;
@@ -626,6 +632,9 @@ function ProposeForm({
                 value: o.label,
                 label: o.label,
               })),
+              ...(keepsSaved
+                ? [{ value: savedDivision, label: savedDivision }]
+                : []),
             ]}
           />
         ) : (

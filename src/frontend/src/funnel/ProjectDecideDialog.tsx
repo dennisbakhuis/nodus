@@ -1,11 +1,7 @@
 import { Button } from "../shared/Button";
 import { Modal } from "../shared/Modal";
 import { AttemptEvidence } from "./AttemptEvidence";
-import type {
-  AttemptBase,
-  CheckpointAttemptView,
-  Snapshot,
-} from "./decisionTypes";
+import type { CheckpointAttemptView } from "./decisionTypes";
 import { DecisionForm } from "./DecisionForm";
 import { describeOutcome } from "./ProjectCheckpointDialog";
 import type { MethodDefinition } from "./methodTypes";
@@ -14,7 +10,6 @@ import type {
   CheckpointView,
   ProjectDetail,
   RecordDecisionBody,
-  SnapshotFieldExtras,
 } from "./projectTypes";
 import styles from "./ProjectPage.module.css";
 
@@ -58,29 +53,6 @@ export function behalfDefault(attempt: AttemptDecideExtras): string | null {
     : null;
 }
 
-/**
- * The submission with each frozen field value replaced by its display text,
- * so choice fields read as their labels in the evidence.
- *
- * @param attempt - The submission as loaded.
- */
-export function withDisplayValues<T extends AttemptBase>(attempt: T): T {
-  const snapshot = attempt.snapshot;
-  if (!snapshot) return attempt;
-  const fields: (Snapshot["fields"][number] & SnapshotFieldExtras)[] =
-    snapshot.fields;
-  return {
-    ...attempt,
-    snapshot: {
-      ...snapshot,
-      fields: fields.map((f) => ({
-        ...f,
-        value: f.display ?? f.value,
-      })),
-    },
-  };
-}
-
 /** Record the decision of an authority on a submitted checkpoint. */
 export function ProjectDecideDialog({
   open,
@@ -108,7 +80,7 @@ export function ProjectDecideDialog({
       title={`Record decision: ${checkpoint.label}`}
     >
       <div className={styles.form}>
-        <AttemptEvidence attempt={withDisplayValues(attempt)} />
+        <AttemptEvidence attempt={attempt} />
         <hr
           style={{
             width: "100%",
@@ -127,6 +99,7 @@ export function ProjectDecideDialog({
           warning={warning}
           blockedBy={checkpoint.blocked_by}
           criteria={attempt.criteria ?? []}
+          explainUnticked={checkpoint.rule === "team_records"}
           outcomeHint={attempt.outcome_hint}
           missing={missingOf(attempt, checkpoint)}
           onBehalfDefault={behalfDefault(attempt)}

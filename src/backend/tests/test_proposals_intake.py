@@ -610,6 +610,18 @@ def test_a_division_outside_the_options_is_refused(iw: IW) -> None:
     assert response.status_code == 422, response.text
 
 
+def test_a_draft_keeps_a_division_it_already_holds(iw: IW) -> None:
+    set_intake(iw.session, "direct")
+    draft = iw.draft(division="Grid")
+    set_division_field(iw.session, "direct")
+    path = f"/{draft['id']}"
+    kept = iw.call("reader", "PATCH", path, {"title": "Better sensors", "division": "Grid"})
+    assert kept.status_code == 200, kept.text
+    assert kept.json()["division"] == "Grid"
+    other = iw.call("reader", "PATCH", path, {"division": "Moon base"})
+    assert other.status_code == 422, other.text
+
+
 def test_without_a_division_field_the_free_text_stays(iw: IW) -> None:
     set_intake(iw.session, "direct")
     body = iw.submit(iw.draft(intake_answers=TECH, division="Grid")).json()

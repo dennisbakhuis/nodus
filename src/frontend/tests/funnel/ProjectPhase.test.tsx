@@ -372,7 +372,11 @@ describe("the phase path", () => {
     const later = row("step-run-poc");
     expect(later).toHaveAttribute("data-state", "later");
     expect(within(later).getByText("after PoC self-check")).toBeVisible();
-    fireEvent.click(within(later).getByRole("button", { name: "Run the PoC" }));
+    fireEvent.click(
+      within(later).getByRole("button", {
+        name: /^Run the PoC ?\(not done\)$/,
+      }),
+    );
     expect(body("step-run-poc")).toBeVisible();
     expect(within(later).getByLabelText("PoC Results")).toBeEnabled();
   });
@@ -429,7 +433,7 @@ describe("steps complete themselves", () => {
     renderPhase();
     fireEvent.click(
       within(row("step-explore")).getByRole("button", {
-        name: "Explore the landscape",
+        name: /^Explore the landscape ?\(done\)$/,
       }),
     );
     const explore = body("step-explore");
@@ -466,7 +470,7 @@ describe("steps complete themselves", () => {
     renderPhase();
     fireEvent.click(
       within(row("step-assess")).getByRole("button", {
-        name: "Assess solutions",
+        name: /^Assess solutions ?\(done\)$/,
       }),
     );
     expect(
@@ -544,6 +548,64 @@ describe("fields on the path", () => {
     );
   });
 
+  it("saves a date when it loses focus, not while it is typed", async () => {
+    const base = phaseDetail();
+    renderPhase({
+      ...base,
+      current_phase: {
+        ...base.current_phase,
+        other_fields: ["notes", "start"],
+      },
+      fields: [
+        ...base.fields,
+        {
+          key: "start",
+          label: "Start date",
+          type: "date",
+          options: [],
+          required_from_phase: null,
+          help: "",
+          missing: false,
+        },
+      ],
+    });
+    const input = screen.getByLabelText("Start date");
+    fireEvent.change(input, { target: { value: "2026-12-20" } });
+    expect(funnel.patchProject).not.toHaveBeenCalled();
+    fireEvent.blur(input);
+    await waitFor(() =>
+      expect(funnel.patchProject).toHaveBeenCalledWith("INN-0042", {
+        field_values: { start: "2026-12-20" },
+      }),
+    );
+  });
+
+  it("sends the field saves of a project one after another", async () => {
+    let release: (detail: ProjectDetail) => void = () => {};
+    funnel.patchProject.mockImplementationOnce(
+      () => new Promise<ProjectDetail>((resolve) => (release = resolve)),
+    );
+    renderPhase();
+    fireEvent.change(screen.getByLabelText("Budget"), {
+      target: { value: "12" },
+    });
+    fireEvent.blur(screen.getByLabelText("Budget"));
+    fireEvent.change(screen.getByLabelText("Notes"), {
+      target: { value: "Call the vendor" },
+    });
+    fireEvent.blur(screen.getByLabelText("Notes"));
+    await waitFor(() => expect(funnel.patchProject).toHaveBeenCalledTimes(1));
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(funnel.patchProject).toHaveBeenCalledTimes(1);
+    await act(async () => release(phaseDetail()));
+    await waitFor(() => expect(funnel.patchProject).toHaveBeenCalledTimes(2));
+    expect(funnel.patchProject).toHaveBeenLastCalledWith("INN-0042", {
+      field_values: { notes: "Call the vendor" },
+    });
+  });
+
   it("puts field help behind the info button and links it to the input", () => {
     renderPhase();
     const input = screen.getByLabelText("Division");
@@ -570,7 +632,9 @@ describe("fields on the path", () => {
   it("renders a field once and refers to it from a later step", () => {
     renderPhase(phaseDetail({ field_values: { budget: 12 } }));
     expect(screen.getAllByLabelText("Budget")).toHaveLength(1);
-    fireEvent.click(screen.getByRole("button", { name: "Run the PoC" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /^Run the PoC ?\(not done\)$/ }),
+    );
     const run = body("step-run-poc");
     expect(within(run).getByText("Budget:")).toBeInTheDocument();
     expect(
@@ -610,7 +674,7 @@ describe("fields on the path", () => {
     const input = screen.getByLabelText("Budget");
     fireEvent.change(input, { target: { value: "7" } });
     const toggle = within(row("step-poc-proposal")).getByRole("button", {
-      name: "Self-check the PoC proposal",
+      name: /^Self-check the PoC proposal ?\(not done\)$/,
     });
     fireEvent.click(toggle);
     expect(body("step-poc-proposal")).not.toBeVisible();
@@ -658,6 +722,71 @@ describe("checkpoints on the path", () => {
     expect(
       within(line).getByRole("link", { name: "PoC Proposal" }),
     ).toHaveAttribute("href", "#deliverable-poc-proposal-proposal");
+  });
+
+  it("gives a document of an earlier phase a slot under the checkpoint", async () => {
+    const report = {
+      kind: "deliverable" as const,
+      key: "evaluation-report",
+      label: "Evaluation Report",
+      present: false,
+      reason: "form" as const,
+      phase_key: "idea",
+      step_key: "measure",
+      field_key: null,
+    };
+    const base = phaseDetail();
+    renderPhase({
+      ...base,
+      current_phase: {
+        ...base.current_phase,
+        checkpoints: [
+          selfCheck,
+          hubApproval,
+          {
+            ...wayForward,
+            readiness: {
+              ...wayForward.readiness!,
+              items: [report],
+              missing: [report],
+              missing_count: 1,
+              item_count: 1,
+            },
+          },
+        ],
+      },
+    });
+    const line = within(row("checkpoint-way-forward")).getByText(
+      /1 of 1 thing this decision rests on is missing/,
+    );
+    const link = within(line).getByRole("link", {
+      name: "Evaluation Report",
+      hidden: true,
+    });
+    expect(link).toHaveAttribute(
+      "href",
+      "#deliverable-measure-evaluation-report",
+    );
+    expect(body("checkpoint-way-forward")).not.toBeVisible();
+    fireEvent.click(link);
+    expect(body("checkpoint-way-forward")).toBeVisible();
+    const earlier = screen.getByRole("region", {
+      name: "From an earlier phase",
+    });
+    const slot = row("deliverable-measure-evaluation-report");
+    expect(earlier).toContainElement(slot);
+    expect(within(slot).getByText("Needed")).toBeVisible();
+    const input = within(slot).getByLabelText("Evaluation Report");
+    expect(input).toHaveFocus();
+    fireEvent.change(input, { target: { value: "https://example.org/r" } });
+    fireEvent.blur(input);
+    await waitFor(() =>
+      expect(funnel.updateProjectStep).toHaveBeenCalledWith(
+        "INN-0042",
+        "measure",
+        { deliverables: { "evaluation-report": "https://example.org/r" } },
+      ),
+    );
   });
 
   it("links the decide action of a waiting checkpoint to the decision page", () => {

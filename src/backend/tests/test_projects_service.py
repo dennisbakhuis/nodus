@@ -497,6 +497,23 @@ def test_archived_projects_are_read_only(
     assert project.archived_at is None
 
 
+def test_field_save_merges_into_the_values_stored_now(session: Session, writer: User) -> None:
+    project = new_project(session, writer, field_values={"size": "s"})
+    assert svc.loads(project.field_values) == {"size": "s"}
+    with Session(session.get_bind()) as other:
+        row = other.get(Project, project.id)
+        assert row is not None
+        row.field_values = svc.dumps({"size": "s", "note": "From another tab"})
+        other.add(row)
+        other.commit()
+
+    svc.update_project(
+        session, project, writer, {"field_values": {"size": "m"}}, Definitions(session)
+    )
+
+    assert svc.loads(project.field_values) == {"size": "m", "note": "From another tab"}
+
+
 def test_every_change_writes_an_event(session: Session, writer: User) -> None:
     tech = technology(session, "Edge AI")
     project = new_project(session, writer)

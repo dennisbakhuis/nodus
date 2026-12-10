@@ -66,6 +66,38 @@ function samePayload(a: unknown, b: unknown): boolean {
 
 type SaveState = "idle" | "saving" | "saved" | "error";
 
+const pendingSaves = new Map<string, Promise<unknown>>();
+
+/**
+ * Run the field saves of one project one after another, so their answers
+ * arrive in the order the saves were made.
+ *
+ * Parameters
+ * ----------
+ * identifier
+ *     The project identifier.
+ * task
+ *     Starts the save.
+ */
+export function queueFieldSave<T>(
+  identifier: string,
+  task: () => Promise<T>,
+): Promise<T> {
+  const previous = pendingSaves.get(identifier) ?? Promise.resolve();
+  const result = previous.then(task);
+  const settled = result.then(
+    () => undefined,
+    () => undefined,
+  );
+  pendingSaves.set(identifier, settled);
+  void settled.then(() => {
+    if (pendingSaves.get(identifier) === settled) {
+      pendingSaves.delete(identifier);
+    }
+  });
+  return result;
+}
+
 type FieldItemProps = SectionProps & {
   field: ProjectFieldView;
   readOnly: boolean;
@@ -74,9 +106,10 @@ type FieldItemProps = SectionProps & {
 };
 
 /**
- * One field with its label, help and input; saves on blur, and on change for
- * choices, check boxes and dates. A failed save keeps what the user typed and
- * shows the error under the input.
+ * One field with its label, help and input; saves on blur and Enter, and on
+ * change for choices and check boxes. Saves of one project run one after
+ * another. A failed save keeps what the user typed and shows the error under
+ * the input.
  */
 export function FieldItem({
   field,
@@ -105,9 +138,11 @@ export function FieldItem({
     setError(null);
     try {
       await apply(
-        patchProject(detail.identifier, {
-          field_values: { [field.key]: payload },
-        }),
+        queueFieldSave(detail.identifier, () =>
+          patchProject(detail.identifier, {
+            field_values: { [field.key]: payload },
+          }),
+        ),
       );
       setDraft((d) => (d === next ? null : d));
       setState("saved");
@@ -218,11 +253,9 @@ export function FieldItem({
           aria-describedby={describedBy}
           aria-invalid={error ? true : undefined}
           value={asText(value)}
-          onChange={(e) =>
-            type === "date" ? editAndSave(e.target.value) : edit(e.target.value)
-          }
-          onBlur={type === "date" ? undefined : onBlur}
-          onKeyDown={type === "date" ? undefined : onKeyDown}
+          onChange={(e) => edit(e.target.value)}
+          onBlur={onBlur}
+          onKeyDown={onKeyDown}
         />
       );
     }

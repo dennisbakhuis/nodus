@@ -39,12 +39,16 @@ export type DecisionFormProps = {
   blockedBy?: CheckpointRef[];
   /** Criteria to tick; their keys are sent as `criteria_ticked`. */
   criteria?: CheckpointCriterion[];
+  /** Ask a rationale for a passing outcome with criteria left unticked (self-checks). */
+  explainUnticked?: boolean;
   /** Outcome to preselect: `passing` when every criterion is ticked, `failing` otherwise. */
   outcomeHint?: OutcomeHint | null;
   /** Items the decision rests on that were not provided, shown first. */
   missing?: ReadinessItem[] | null;
   /** Prefill of "Recorded on behalf of" for someone who records for the deciders. */
   onBehalfDefault?: string | null;
+  /** Ask who it is recorded for even when no authority is chosen. */
+  requireBehalf?: boolean;
   /** Label of the on-behalf input, without "(required)". */
   behalfLabel?: string;
   behalfPlaceholder?: string;
@@ -183,9 +187,11 @@ export function DecisionForm({
   warning,
   blockedBy = [],
   criteria = [],
+  explainUnticked = true,
   outcomeHint = null,
   missing = null,
   onBehalfDefault = null,
+  requireBehalf = false,
   behalfLabel = "Recorded on behalf of",
   behalfPlaceholder = "For example: Decision board, meeting 4 Dec",
   authorityLabel = "Deciding for",
@@ -213,7 +219,8 @@ export function DecisionForm({
 
   const authority = authorities.find((a) => a.key === authorityKey) ?? null;
   const mode = decideAs.find((d) => d.authority_key === authorityKey)?.mode;
-  const needsBehalf = mode === "on_behalf" || mode === "admin_override";
+  const needsBehalf =
+    requireBehalf || mode === "on_behalf" || mode === "admin_override";
   const teamAuthority = votes && authority?.kind === "team";
   const blocked = (o: ProjectOutcome) =>
     blockedBy.length > 0 && isForward(o.effect);
@@ -223,7 +230,7 @@ export function DecisionForm({
     outcomes.find((o) => o.key === outcomeKey && !blocked(o)) ?? null;
   const passing = isForward(outcome?.effect);
   const unticked = criteria.filter((c) => !ticked[c.key]);
-  const passesAnyway = passing && unticked.length > 0;
+  const passesAnyway = explainUnticked && passing && unticked.length > 0;
   const rationaleRequired =
     outcome !== null &&
     (outcome.requires_rationale ||

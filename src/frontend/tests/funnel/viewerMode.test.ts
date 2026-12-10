@@ -6,6 +6,7 @@ import {
   readerPermissions,
 } from "./ProjectFixtures";
 import { viewerMode } from "../../src/funnel/viewerMode";
+import { defaultViewer } from "../../src/funnel/phase/pathModel";
 import type { ProjectDetail } from "../../src/funnel/projectTypes";
 
 function withOpen(
@@ -71,5 +72,32 @@ describe("viewerMode", () => {
         isAdmin: true,
       }),
     ).toBe("editor");
+  });
+
+  it("never makes an editor on an archived project", () => {
+    const archived = "2026-12-01T10:00:00Z";
+    expect(viewerMode(makeDetail({ archived_at: archived }))).toBe("reader");
+    expect(
+      viewerMode(makeDetail({ archived_at: archived }), { isAdmin: true }),
+    ).toBe("reader");
+    expect(viewerMode(withOpen({ archived_at: archived }))).toBe("decider");
+  });
+
+  it("gives the phase path the same mode as the page", () => {
+    const archived = makeDetail({
+      archived_at: "2026-12-01T10:00:00Z",
+      permissions: { ...readerPermissions, is_admin: true },
+    });
+    expect(defaultViewer(archived)).toBe(viewerMode(archived));
+    const waiting = makeDetail({ permissions: readerPermissions });
+    const asDecider = {
+      ...waiting,
+      next_step: {
+        ...waiting.next_step,
+        waiting: { caller_role: "decider" },
+      },
+    } as unknown as ProjectDetail;
+    expect(viewerMode(asDecider)).toBe("decider");
+    expect(defaultViewer(asDecider)).toBe("decider");
   });
 });

@@ -47,6 +47,7 @@ vi.mock("../../src/topic-detail/TopicDetailModal", () => ({
   TopicDetailModal: () => null,
 }));
 
+import { ProjectCheckpointDialog } from "../../src/funnel/ProjectCheckpointDialog";
 import { ProjectDecideDialog } from "../../src/funnel/ProjectDecideDialog";
 import ProjectPage from "../../src/funnel/ProjectPage";
 import type { CheckpointView } from "../../src/funnel/projectTypes";
@@ -195,6 +196,41 @@ describe("ProjectDecideDialog", () => {
     await waitFor(() => expect(onSubmit).toHaveBeenCalled());
     expect(onSubmit.mock.calls[0]?.[0]).toMatchObject({
       on_behalf: "Decision board, 4 Dec",
+    });
+  });
+});
+
+describe("ProjectCheckpointDialog", () => {
+  it("asks who took the decision on a checkpoint without authorities", async () => {
+    const checkpoint = openCheckpoint({
+      authorities: [],
+      state: "not_started",
+      open_attempt: null,
+    });
+    const onSubmit = vi.fn().mockResolvedValue(undefined);
+    render(
+      <MemoryRouter>
+        <ProjectCheckpointDialog
+          open
+          onBehalf
+          detail={detailWith(checkpoint)}
+          checkpoint={checkpoint}
+          onSubmit={onSubmit}
+          onClose={vi.fn()}
+        />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByLabelText("Business case agreed"));
+    fireEvent.click(screen.getByLabelText(/Go/));
+    const submit = screen.getByRole("button", { name: "Record the decision" });
+    expect(submit).toBeDisabled();
+    fireEvent.change(screen.getByLabelText(/Who took the decision/), {
+      target: { value: "Steering group, 4 Dec" },
+    });
+    fireEvent.click(submit);
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+    expect(onSubmit.mock.calls[0]?.[0]).toMatchObject({
+      on_behalf: "Steering group, 4 Dec",
     });
   });
 });

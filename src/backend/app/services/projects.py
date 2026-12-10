@@ -779,9 +779,12 @@ def update_project(
     Accepted keys: ``title``, ``summary``, ``ask``, ``track_key``, ``division``,
     ``business_owner_person_id``, ``business_owner_name``, ``maintainer_user_id``,
     ``next_decision_date`` (a date or None) and ``field_values`` (merged, a
-    None value removes the key).
+    None value removes the key). Field values merge into the row as stored
+    now, read under a row lock where the database has one.
     """
     require_editor(session, project, actor)
+    if changes.get("field_values"):
+        session.refresh(project, with_for_update=True)
     definition = definitions.of(project)
     changed: dict[str, Any] = {}
     for key in ("title", "summary", "ask"):

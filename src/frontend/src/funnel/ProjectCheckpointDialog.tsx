@@ -88,10 +88,12 @@ export function ProjectCheckpointDialog({
               ? "This is recorded by an administrator for a decision taken elsewhere. It is logged and marked as such in the decisions."
               : null
           }
+          requireBehalf={onBehalf}
           behalfLabel="Who took the decision"
           authorityLabel="Decision-maker"
           blockedBy={blockersOf(checkpoint)}
           criteria={checkpoint.criteria}
+          explainUnticked={checkpoint.rule === "team_records"}
           outcomeHint={checkpoint.outcome_hint}
           missing={missing}
           followUps={false}

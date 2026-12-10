@@ -59,6 +59,7 @@ from app.services.project_checkpoints import (
     applicable_checkpoints,
     apply_effect,
     authority_label,
+    criteria_record,
     find_checkpoint,
     next_attempt_no,
     require_not_blocked,
@@ -1052,6 +1053,10 @@ def _decide_attempt(
             _store_items(ds, [*_session_items(ds), attempt.id])
             session.add(ds)
         attempt.session_id = ds.id
+    if data.criteria_ticked is not None:
+        attempt.evidence = dumps(
+            evidence_of(attempt) | {"criteria": criteria_record(checkpoint, checked)}
+        )
 
     actor_id, actor_name = actor_snapshot(actor)
     decider_is_editor = (

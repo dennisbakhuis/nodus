@@ -154,6 +154,7 @@ describe("DecisionPage", () => {
   it("preselects from the criteria, asks a rationale to pass anyway and sends the ticks", async () => {
     decisions.getDecisionAttempt.mockResolvedValue(
       decisionView({
+        rule: "team_records",
         criteria: [
           { key: "c1", label: "Business case agreed" },
           { key: "c2", label: "Budget found" },
@@ -197,6 +198,49 @@ describe("DecisionPage", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Budget found is not ticked: give a rationale",
     );
+  });
+
+  it("asks no rationale for unticked criteria on a checkpoint the deciders decide", async () => {
+    decisions.getDecisionAttempt.mockResolvedValue(
+      decisionView({
+        rule: "authority_decides",
+        criteria: [
+          { key: "c1", label: "Business case agreed" },
+          { key: "c2", label: "Budget found" },
+        ],
+        outcome_hint: { passing: "go", failing: "revise" },
+      }),
+    );
+    renderPage();
+    fireEvent.click(await screen.findByLabelText("Business case agreed"));
+    fireEvent.click(screen.getByRole("radio", { name: /Go/ }));
+    expect(screen.getByLabelText("Rationale")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Record decision" }),
+    ).toBeEnabled();
+  });
+
+  it("names who decided on a 409 and reloads", async () => {
+    decisions.getDecisionAttempt.mockResolvedValue(decisionView());
+    funnel.recordCheckpointDecision.mockRejectedValue(
+      new ApiError(409, "conflict", {
+        detail: "Decision board already decided: Go by Mira Member",
+      }),
+    );
+    renderPage();
+    fireEvent.click(await screen.findByRole("radio", { name: /Go/ }));
+    funnel.getProject.mockResolvedValue(
+      detailWith({ ...openCheckpoint(), state: "passed", open_attempt: null }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Record decision" }));
+    expect(
+      await screen.findByText(/Board decision has no open submission/),
+    ).toBeVisible();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Decision board already decided: Go by Mira Member",
+    );
+    expect(funnel.getProject).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText("Project page")).toBeNull();
   });
 
   it("says so and links back when nothing is open", async () => {

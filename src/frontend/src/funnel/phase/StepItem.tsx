@@ -105,24 +105,29 @@ function DocChips({ step }: { step: CurrentStepView }) {
   );
 }
 
-function DeliverableSlot({
-  step,
+/**
+ * A document slot of a step: label, link or text input that saves on blur
+ * and Enter, and the saved value with a Change button.
+ */
+export function DeliverableSlot({
+  stepKey,
+  saved,
   deliverable,
   readOnly,
   needed,
   detail,
   apply,
 }: {
-  step: CurrentStepView;
+  stepKey: string;
+  saved: string;
   deliverable: StepDeliverable;
   readOnly: boolean;
   needed: boolean;
 } & SectionProps) {
-  const anchor = deliverableAnchor(step.key, deliverable.key);
+  const anchor = deliverableAnchor(stepKey, deliverable.key);
   const inputId = `${anchor}-input`;
   const errorId = `${anchor}-error`;
   const info = useInfo(`${anchor}-about`);
-  const saved = step.deliverable_values[deliverable.key] ?? "";
   const [draft, setDraft] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -142,7 +147,7 @@ function DeliverableSlot({
     setError(null);
     try {
       await apply(
-        updateProjectStep(detail.identifier, step.key, {
+        updateProjectStep(detail.identifier, stepKey, {
           deliverables: { [deliverable.key]: sent.trim() || null },
         }),
       );
@@ -450,6 +455,9 @@ export function StepItem(props: StepItemProps) {
           onClick={onToggle}
         >
           {step.label}
+          <span className={styles.srOnly}>
+            {step.done ? " (done)" : " (not done)"}
+          </span>
         </button>
         {step.done && <DocChips step={step} />}
         <ByLine step={step} />
@@ -489,7 +497,8 @@ export function StepItem(props: StepItemProps) {
         {step.deliverables.map((d) => (
           <DeliverableSlot
             key={d.key}
-            step={step}
+            stepKey={step.key}
+            saved={step.deliverable_values[d.key] ?? ""}
             deliverable={d}
             readOnly={readOnly}
             needed={needed.deliverables.has(`${step.key}:${d.key}`)}

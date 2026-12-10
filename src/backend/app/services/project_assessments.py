@@ -884,7 +884,10 @@ def submit_assessment(
     draft.checkpoint_label = checkpoint.label
     draft.recommendation = (recommendation or "").strip()[:4000] or None
     draft.evidence = dumps(
-        {"links": links, "snapshot": decisions.evidence_snapshot(session, project, definition)}
+        {
+            "links": links,
+            "snapshot": decisions.evidence_snapshot(session, project, definition, checkpoint),
+        }
     )
     draft.submitted_at = moment
     draft.submitted_by_id = actor_id

@@ -358,7 +358,8 @@ export function checkpointElementId(checkpointKey: string): string {
 
 /**
  * Where a missing item lives on the project page: its step, else its field,
- * else the phase.
+ * else the phase. A document of a step in another phase has its slot under
+ * the checkpoint that rests on it, with the same id.
  *
  * @param item - The readiness item.
  */

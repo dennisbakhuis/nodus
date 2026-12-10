@@ -5,13 +5,15 @@ import type {
   PathItem,
   ProjectDetail,
   ProjectFieldView,
+  ReadinessItem,
 } from "../projectTypes";
+import { viewerMode, type ViewerMode, type ViewerUser } from "../viewerMode";
 
 /**
  * Who looks at the phase path: `editor` works on it, `decider` decides on a
  * checkpoint and sees evidence, `reader` sees status only.
  */
-export type PhaseViewer = "editor" | "decider" | "reader";
+export type PhaseViewer = ViewerMode;
 
 /** Event that asks the phase path to open the item holding an element and scroll to it. */
 export const REVEAL_EVENT = "nodus:path-reveal";
@@ -62,26 +64,26 @@ export function revealPathItem(id: string): void {
 }
 
 /**
- * The viewer mode from the permission flags.
+ * The viewer mode from the permission flags, as `viewerMode` decides it.
  *
  * Parameters
  * ----------
  * detail
  *     The project detail.
+ * user
+ *     The signed-in user, when known; an administrator counts as an editor.
  *
  * Returns
  * -------
  * PhaseViewer
- *     `editor` for whoever can edit a live project, `decider` for whoever can
- *     decide or review an open submission, `reader` otherwise.
+ *     `editor` for whoever can edit a project that is not archived, `decider`
+ *     for whoever can decide or review an open submission, `reader` otherwise.
  */
-export function defaultViewer(detail: ProjectDetail): PhaseViewer {
-  if (detail.permissions.can_edit && !detail.archived_at) return "editor";
-  const decides = detail.current_phase.checkpoints.some(
-    (c) =>
-      Boolean(c.open_attempt) && (c.can_decide || c.open_attempt?.can_review),
-  );
-  return decides ? "decider" : "reader";
+export function defaultViewer(
+  detail: ProjectDetail,
+  user?: ViewerUser,
+): PhaseViewer {
+  return viewerMode(detail, user);
 }
 
 function checkpointsAfter(
@@ -369,4 +371,41 @@ export function initialsOf(name: string): string {
   const words = name.trim().split(/\s+/).filter(Boolean);
   if (words.length < 2) return (words[0] ?? "").charAt(0).toUpperCase();
   return `${words[0]!.charAt(0)}${words.at(-1)!.charAt(0)}`.toUpperCase();
+}
+
+/**
+ * Documents an unpassed checkpoint rests on that a step of another phase owns.
+ *
+ * The page shows only the current phase's steps, so such a document gets its
+ * slot in the body of the first checkpoint that lists it.
+ *
+ * Parameters
+ * ----------
+ * detail
+ *     The project detail.
+ *
+ * Returns
+ * -------
+ * Map
+ *     Checkpoint key to its readiness items of kind deliverable owned by a
+ *     step outside the current phase; each document under one checkpoint.
+ */
+export function earlierDeliverables(
+  detail: ProjectDetail,
+): Map<string, ReadinessItem[]> {
+  const phase = detail.current_phase;
+  const result = new Map<string, ReadinessItem[]>();
+  const seen = new Set<string>();
+  for (const checkpoint of phase.checkpoints) {
+    if (checkpoint.passed) continue;
+    for (const item of checkpoint.readiness?.items ?? []) {
+      if (item.kind !== "deliverable" || !item.step_key) continue;
+      if (item.phase_key === phase.key) continue;
+      const anchor = deliverableAnchor(item.step_key, item.key);
+      if (seen.has(anchor)) continue;
+      seen.add(anchor);
+      result.set(checkpoint.key, [...(result.get(checkpoint.key) ?? []), item]);
+    }
+  }
+  return result;
 }

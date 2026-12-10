@@ -10,11 +10,7 @@ import { AttemptEvidence } from "./AttemptEvidence";
 import { DecisionForm } from "./DecisionForm";
 import { describeOutcome } from "./ProjectCheckpointDialog";
 import { errorText } from "./ProjectCommonSection";
-import {
-  behalfDefault,
-  missingOf,
-  withDisplayValues,
-} from "./ProjectDecideDialog";
+import { behalfDefault, missingOf } from "./ProjectDecideDialog";
 import type { MethodDefinition } from "./methodTypes";
 import { deciderText } from "./projectNextStep";
 import type {
@@ -182,7 +178,7 @@ export function DecisionPage() {
         {back}
       </header>
       <section className={styles.panel} aria-label="Submission">
-        <AttemptEvidence attempt={withDisplayValues(attempt)} />
+        <AttemptEvidence attempt={attempt} />
       </section>
       <section
         className={`${styles.panel} ${styles.response}`}
@@ -218,6 +214,9 @@ export function DecisionPage() {
             }
             blockedBy={attempt.blocked_by ?? checkpoint.blocked_by}
             criteria={attempt.criteria ?? []}
+            explainUnticked={
+              (attempt.rule ?? checkpoint.rule) === "team_records"
+            }
             outcomeHint={attempt.outcome_hint}
             missing={missingOf(attempt, checkpoint)}
             onBehalfDefault={behalfDefault(attempt)}

@@ -15,12 +15,14 @@ import type {
   CheckpointView,
   PathItem,
   ReadinessItem,
+  StepDeliverable,
 } from "../projectTypes";
 import { submitCheckpoint } from "../../api/decisions";
 import { recordCheckpointDecision } from "../../api/funnel";
 import { assessPath, decidePath, reviewPath } from "../paths";
 import { blockersOf, waitsForText } from "../projectNextStep";
 import { checkpointAnchor, type PhaseViewer } from "./pathModel";
+import { DeliverableSlot } from "./StepItem";
 import styles from "../ProjectPhase.module.css";
 
 type Props = SectionProps & {
@@ -31,6 +33,10 @@ type Props = SectionProps & {
   viewer: PhaseViewer;
   definition?: MethodDefinition | null;
   isAdmin: boolean;
+  /** Whether the project can be changed by the caller. */
+  readOnly: boolean;
+  /** Documents the checkpoint rests on that a step of another phase owns. */
+  earlier: ReadinessItem[];
   /** Element id of where a readiness item lives; null when not on the page. */
   targetOf: (item: ReadinessItem) => string | null;
   onReveal: (id: string) => void;
@@ -184,6 +190,61 @@ function ReadinessLine({
   );
 }
 
+function methodDeliverable(
+  definition: MethodDefinition | null | undefined,
+  item: ReadinessItem,
+): StepDeliverable {
+  const found = definition?.phases
+    .find((p) => p.key === item.phase_key)
+    ?.steps?.find((s) => s.key === item.step_key)
+    ?.deliverables?.find((d) => d.key === item.key);
+  return {
+    key: item.key,
+    label: item.label,
+    kind: found?.kind ?? "link",
+    description: found?.description,
+    template_url: found?.template_url ?? null,
+  };
+}
+
+/** Slots for the documents a step of another phase owns, saved to that step. */
+function EarlierDocuments({
+  checkpoint,
+  items,
+  definition,
+  readOnly,
+  detail,
+  apply,
+}: SectionProps & {
+  checkpoint: CheckpointView;
+  items: ReadinessItem[];
+  definition?: MethodDefinition | null;
+  readOnly: boolean;
+}) {
+  const headingId = `${checkpointAnchor(checkpoint.key)}-earlier`;
+  return (
+    <section className={styles.earlier} aria-labelledby={headingId}>
+      <h4 id={headingId} className={styles.earlierTitle}>
+        From an earlier phase
+      </h4>
+      {items.map((item) => (
+        <DeliverableSlot
+          key={`${item.step_key}-${item.key}`}
+          stepKey={item.step_key!}
+          saved={
+            detail.progress[item.step_key!]?.deliverables?.[item.key] ?? ""
+          }
+          deliverable={methodDeliverable(definition, item)}
+          readOnly={readOnly}
+          needed={!item.present}
+          detail={detail}
+          apply={apply}
+        />
+      ))}
+    </section>
+  );
+}
+
 /**
  * A checkpoint at its place in the phase path: one line with glyph, label,
  * status, who decides and the action; below it, when open, what the decision
@@ -201,6 +262,8 @@ export function CheckpointItem({
   apply,
   definition,
   isAdmin,
+  readOnly,
+  earlier,
   targetOf,
   onReveal,
 }: Props) {
@@ -420,6 +483,16 @@ export function CheckpointItem({
               checkpoint={checkpoint}
               targetOf={targetOf}
               onReveal={onReveal}
+            />
+          )}
+          {earlier.length > 0 && (
+            <EarlierDocuments
+              checkpoint={checkpoint}
+              items={earlier}
+              definition={definition}
+              readOnly={readOnly}
+              detail={detail}
+              apply={apply}
             />
           )}
           {latest && !checkpoint.passed && (

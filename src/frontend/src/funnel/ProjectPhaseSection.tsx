@@ -19,6 +19,7 @@ import {
   checkpointAnchor,
   defaultViewer,
   deliverableAnchor,
+  earlierDeliverables,
   fieldAnchor,
   fieldHomes,
   isFilled,
@@ -37,9 +38,9 @@ export { revealPathItem, type PhaseViewer } from "./phase/pathModel";
 type Props = SectionProps & {
   definition?: MethodDefinition | null;
   /**
-   * Who looks at the path. Defaults from the permission flags: `editor` when
-   * the project can be edited, `decider` when an open submission waits for
-   * the caller, `reader` otherwise.
+   * Who looks at the path. Defaults to `viewerMode`: `editor` when the
+   * project can be edited and is not archived, `decider` when an open
+   * submission waits for the caller, `reader` otherwise.
    */
   viewer?: PhaseViewer;
 };
@@ -59,9 +60,9 @@ export function ProjectPhaseSection({
   viewer: viewerProp,
 }: Props) {
   const phase = detail.current_phase;
-  const viewer = viewerProp ?? defaultViewer(detail);
   const auth = useAuth();
   const isAdmin = auth.isAdmin || detail.permissions.is_admin;
+  const viewer = viewerProp ?? defaultViewer(detail, { isAdmin });
   const { busy, error, run } = useAction();
   const sectionRef = useRef<HTMLDivElement>(null);
   const archived = Boolean(detail.archived_at);
@@ -72,6 +73,11 @@ export function ProjectPhaseSection({
   const homes = useMemo(() => fieldHomes(path, phase.steps), [path, phase]);
   const others = otherFieldKeys(detail, homes);
   const needed = neededItems(detail);
+  const earlier = useMemo(
+    () =>
+      editor ? earlierDeliverables(detail) : new Map<string, ReadinessItem[]>(),
+    [detail, editor],
+  );
   const stepsByKey = new Map(phase.steps.map((s) => [s.key, s]));
   const checkpointsByKey = new Map(phase.checkpoints.map((c) => [c.key, c]));
   const stepLabels = new Map(phase.steps.map((s) => [s.key, s.label]));
@@ -83,6 +89,9 @@ export function ProjectPhaseSection({
       const key = itemKey(item);
       if (item.kind === "checkpoint") {
         map.set(checkpointAnchor(item.key), key);
+        for (const d of earlier.get(item.key) ?? []) {
+          map.set(deliverableAnchor(d.step_key!, d.key), key);
+        }
         continue;
       }
       map.set(stepAnchor(item.key), key);
@@ -95,7 +104,7 @@ export function ProjectPhaseSection({
       map.set(fieldAnchor(field), itemKey({ kind: "step", key: step }));
     }
     return map;
-  }, [path, phase, homes]);
+  }, [path, phase, homes, earlier]);
 
   const opened = usePathOpen(
     current ? itemKey(current) : null,
@@ -112,8 +121,9 @@ export function ProjectPhaseSection({
         : null;
     }
     if (item.kind === "deliverable" && item.step_key) {
-      return stepsByKey.has(item.step_key)
-        ? deliverableAnchor(item.step_key, item.key)
+      const anchor = deliverableAnchor(item.step_key, item.key);
+      return stepsByKey.has(item.step_key) || owners.has(anchor)
+        ? anchor
         : null;
     }
     return null;
@@ -197,6 +207,8 @@ export function ProjectPhaseSection({
                   viewer={viewer}
                   definition={definition}
                   isAdmin={isAdmin}
+                  readOnly={readOnly}
+                  earlier={earlier.get(item.key) ?? []}
                   targetOf={targetOf}
                   onReveal={opened.reveal}
                   detail={detail}

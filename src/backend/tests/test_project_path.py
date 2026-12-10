@@ -20,6 +20,7 @@ from app.services import project_checkpoints as cp
 from app.services import projects as svc
 from app.services.project_views import project_detail
 from app.services.projects import Definitions
+from tests.assessment_helpers import SAFE, sa_definition, sa_world
 from tests.decision_helpers import bind, fast_user, headers, team_with
 from tests.project_helpers import enable_funnel, new_project, pass_check, publish_loop
 
@@ -503,6 +504,33 @@ def test_ticked_criteria_or_no_ticks_need_no_rationale(pw: PW, session: Session)
     assert response.status_code == 201
 
 
+def test_criteria_of_a_submitted_decision_are_stored_and_need_no_rationale(
+    pw: PW, session: Session
+) -> None:
+    data = path_definition()
+    gate = next(c for c in data["phases"][0]["checkpoints"] if c["key"] == "gate")
+    gate["form"]["criteria"] = [
+        {"key": "value", "label": "Clear value"},
+        {"key": "team", "label": "Receiving team"},
+    ]
+    method_service.import_definition(session, method_service.parse_document(data), publish=True)
+    bind(session, pw.method, "hub", pw.hub)
+    other = svc.create_project(
+        session, pw.users["owner"], svc.ProjectInput(title="Other", method_key=KEY)
+    )
+    base = f"/projects/{other.identifier}/checkpoints"
+    passed = pw.call("owner", "POST", f"{base}/self-check/decisions", {"outcome_key": "met"})
+    assert passed.status_code == 201, passed.text
+    submitted = pw.call("owner", "POST", f"{base}/gate/submit", {"recommendation": "Go"})
+    assert submitted.status_code == 201, submitted.text
+    body = {"outcome_key": "go", "criteria_ticked": ["value"]}
+    response = pw.call("hub_member", "POST", f"{base}/gate/decisions", body)
+    assert response.status_code == 201, response.text
+    decision = next(d for d in response.json()["decisions"] if d["checkpoint_key"] == "gate")
+    assert decision["criteria"] == {"ticked": ["value"], "unticked": ["team"]}
+    assert decision["rationale"] is None
+
+
 def test_meanwhile_during_a_waiting_period(pw: PW) -> None:
     bind(pw.session, pw.method, "hub", pw.hub)
     detail = pw.detail()
@@ -521,6 +549,39 @@ def test_meanwhile_during_a_waiting_period(pw: PW) -> None:
         ("step", "plain", "step"),
         ("step", "proposal", "step"),
         ("checkpoint", "self-check", "record"),
+    ]
+
+
+def test_meanwhile_skips_optional_checkpoints_and_follows_continuing_at_risk(
+    session: Session, client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    w = sa_world(session, client, monkeypatch)
+    data = sa_definition(second_assessment=True)
+    checkpoints = data["phases"][0]["checkpoints"]
+    pilot = checkpoints.pop()
+    pilot["position"] = {"after_step": "s1"}
+    checkpoints.insert(0, pilot)
+    method_service.import_definition(session, method_service.parse_document(data), publish=True)
+    owner = w.users["owner"]
+    w.project = svc.create_project(session, owner, svc.ProjectInput(title="Pilot", method_key="sa"))
+    svc.add_editor(session, w.project, owner, w.users["editor"].id)
+    path = [(i["key"], i["optional"]) for i in w.detail()["current_phase"]["path"]]
+    assert path[:3] == [("s1", False), ("sa-pilot", True), ("sa-check", False)]
+
+    w.fill(SAFE | {"hosting": "supplier"})
+    facts = w.detail()["next_step"]
+    assert facts["waiting"]["checkpoint_key"] == "sa-check"
+    assert [(m["key"], m["action"]) for m in facts["meanwhile"]] == [("s1", "step")]
+
+    response = w.call(
+        "editor", "POST", w.cp("sa-check", "/continue-at-risk"), {"reason": "Pilot date fixed"}
+    )
+    assert response.status_code == 200, response.text
+    meanwhile = w.detail()["next_step"]["meanwhile"]
+    assert [(m["key"], m["action"]) for m in meanwhile] == [
+        ("s1", "step"),
+        ("s2", "step"),
+        ("notify", "submit"),
     ]
 
 

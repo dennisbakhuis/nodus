@@ -324,6 +324,39 @@ describe("ProposePage", () => {
     expect(await screen.findByText("Draft saved")).toBeInTheDocument();
   });
 
+  it("keeps a division saved earlier that is not one of the options", async () => {
+    getIntake.mockResolvedValue({
+      methods: [
+        {
+          ...INTAKE_METHODS[0]!,
+          division_field: {
+            label: "Division",
+            help: "",
+            options: [{ key: "onshore", label: "Onshore" }],
+          },
+        },
+      ],
+    });
+    getProposal.mockResolvedValue(draft({ division: "Grid Ops" }));
+    renderAt("/projects/proposals/pr1");
+    const title = await screen.findByLabelText("Title");
+    const select = screen.getByLabelText("Division");
+    expect(select).toHaveValue("Grid Ops");
+    expect(
+      within(select as HTMLElement)
+        .getAllByRole("option")
+        .map((o) => o.textContent),
+    ).toEqual(["Not chosen yet", "Onshore", "Grid Ops"]);
+    fireEvent.change(title, { target: { value: "Renamed" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    await waitFor(() =>
+      expect(patchProposal).toHaveBeenCalledWith(
+        "pr1",
+        expect.objectContaining({ title: "Renamed", division: "Grid Ops" }),
+      ),
+    );
+  });
+
   it("never moves a draft whose process is no longer published", async () => {
     getProposal.mockResolvedValue(
       draft({ method_key: "gone", method_name: "Old funnel" }),
