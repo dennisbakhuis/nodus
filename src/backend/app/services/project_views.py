@@ -16,8 +16,10 @@ from typing import Any
 from sqlalchemy import false, func, or_
 from sqlmodel import Session, col, select
 
+from app.auth import is_internal_user
 from app.models.decision import CheckpointReview, ReviewStatus
 from app.models.method import Method
+from app.models.person import Person
 from app.models.project import (
     PROJECT_RECORD_TYPE,
     ActionStatus,
@@ -53,6 +55,8 @@ from app.services.project_checkpoints import (
 )
 from app.services.project_decisions import (
     MODE_ADMIN,
+    MODE_MEMBER,
+    MODE_ROLE_HOLDER,
     TEAM_KIND,
     AuthorityInfo,
     DecideAs,
@@ -71,9 +75,11 @@ from app.services.project_next_step import (
 )
 from app.services.project_pairing import pair_options
 from app.services.projects import (
+    BUSINESS_OWNER_ROLE_KEYS,
     END_STATUSES,
     STATUS_ORDER,
     Definitions,
+    authority_role_keys,
     aware,
     aware_or_none,
     can_assign_authority_roles,
@@ -1031,6 +1037,20 @@ def _checkpoint_state(
     return "not_started"
 
 
+def _business_owner_decision(
+    session: Session, project: Project, definition: MethodDefinition
+) -> dict[str, bool] | None:
+    owner_roles = authority_role_keys(definition) & BUSINESS_OWNER_ROLE_KEYS
+    if not owner_roles or not project.business_owner_name:
+        return None
+    user_id = None
+    if project.business_owner_person_id is not None:
+        person = session.get(Person, project.business_owner_person_id)
+        user_id = person.user_id if person is not None else None
+    account = session.get(User, user_id) if user_id is not None else None
+    return {"has_account": account is not None and is_internal_user(account)}
+
+
 def _augment_checkpoints(
     session: Session,
     project: Project,
@@ -1059,12 +1079,16 @@ def _augment_checkpoints(
             can_decide = opened["can_decide"]
             decide_as = opened["decide_as"]
             excluded = opened["excluded_reason"]
+            decider_after_submit = False
         else:
             opened = None
             infos = authority_infos(session, project, definition, checkpoint)
             deciders = [authority_state(info, None) for info in infos]
-            _, excluded = decide_options(session, project, definition, infos, user)
+            options, excluded = decide_options(session, project, definition, infos, user)
             decide_as = []
+            decider_after_submit = checkpoint.rule == AUTHORITY_RULE and any(
+                o.mode in (MODE_ROLE_HOLDER, MODE_MEMBER) for o in options
+            )
             if checkpoint.rule == TEAM_RULE:
                 can_decide = editor and not ended
             else:
@@ -1083,6 +1107,7 @@ def _augment_checkpoints(
                 "can_withdraw": editor and attempt is not None,
                 "can_decide": can_decide,
                 "decide_as": decide_as,
+                "decider_after_submit": decider_after_submit,
                 "excluded_reason": excluded,
                 "assessment": assessments.checkpoint_summary(
                     session, project, user, definition, checkpoint, attempt
@@ -1295,6 +1320,7 @@ def project_detail(
             "phase_entered_at": aware(project.phase_entered_at),
             "created_by_name": project.created_by_name,
             "grants": _grants(session, project),
+            "business_owner_decision": _business_owner_decision(session, project, definition),
             "roles": [
                 {
                     "id": r.id,

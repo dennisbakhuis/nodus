@@ -6,7 +6,12 @@ import {
   type SectionProps,
 } from "./ProjectCommonSection";
 import { outcomeSignal, type OutcomeTone } from "./outcomeText";
-import type { CheckpointAttempt, ProjectEvent } from "./projectTypes";
+import { deciderNames } from "./methodProse";
+import type {
+  CheckpointAttempt,
+  CheckpointView,
+  ProjectEvent,
+} from "./projectTypes";
 import { isFolded } from "./useProjectEvents";
 import lower from "./ProjectLower.module.css";
 
@@ -39,6 +44,40 @@ export function TimelineStep({ date, tone, children }: StepProps) {
       <div className={lower.stepBody}>{children}</div>
     </li>
   );
+}
+
+/**
+ * Explains an authority checkpoint that has no open attempt yet.
+ *
+ * A decider who cannot decide yet hears it must first be submitted by an
+ * editor; an editor who can submit hears who will decide afterwards.
+ */
+export function SubmitFirstNote({
+  checkpoint,
+  className,
+}: {
+  checkpoint: CheckpointView;
+  className?: string;
+}) {
+  if (checkpoint.rule !== "authority_decides" || checkpoint.open_attempt) {
+    return null;
+  }
+  if (checkpoint.can_submit) {
+    return (
+      <p className={className}>
+        After you submit, {deciderNames(checkpoint)} will decide.
+      </p>
+    );
+  }
+  if (checkpoint.decider_after_submit && !checkpoint.can_decide) {
+    return (
+      <p className={className}>
+        This checkpoint must first be submitted for decision by an editor of the
+        project. After that you can record the decision.
+      </p>
+    );
+  }
+  return null;
 }
 
 function recordedLine(decision: CheckpointAttempt): string | null {

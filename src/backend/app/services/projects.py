@@ -640,6 +640,18 @@ def _insert_project(
     return project
 
 
+def _refuse_naming_self(
+    session: Session, definition: MethodDefinition, actor: User, person_id: uuid.UUID | None
+) -> None:
+    """Refuse a reader naming themselves business owner when that role decides a checkpoint."""
+    if authority_role_keys(definition).isdisjoint(BUSINESS_OWNER_ROLE_KEYS):
+        return
+    if actor.id == _person_account(session, person_id):
+        raise ProjectForbiddenError(
+            "You cannot name yourself for a role that decides a checkpoint; ask an admin"
+        )
+
+
 def create_project(
     session: Session,
     actor: User,
@@ -648,6 +660,7 @@ def create_project(
     owner: User | None | Literal["actor"] = "actor",
     registrant: tuple[uuid.UUID | None, str | None] | None = None,
     commit: bool = True,
+    allow_reader: bool = False,
 ) -> Project:
     """Create a project in the first phase of a published method, status active.
 
@@ -666,17 +679,22 @@ def create_project(
     commit
         Commit at the end; with False the project is only flushed and an
         identifier clash raises instead of being retried.
+    allow_reader
+        Internal: let a reader create the project (a proposal started in a
+        method with direct intake). Such a reader may name a business owner
+        but not themselves.
 
     Raises
     ------
     ProjectForbiddenError
-        When ``actor`` is not a writer or admin.
+        When ``actor`` is not a writer or admin (unless ``allow_reader``), or
+        names someone for a deciding role they may not name.
     ProjectInputError
         For an unknown method, track, person, account, field or technology input.
     ProjectConflictError
         When no method is published, or an identifier could not be allocated.
     """
-    if not is_writer(actor):
+    if not is_writer(actor) and not allow_reader:
         raise ProjectForbiddenError("Only writers and admins can create projects")
     if not data.title.strip():
         raise ProjectInputError("A title is required")
@@ -686,13 +704,16 @@ def create_project(
     definition = stored_definition(version)
     if not definition.phases:
         raise ProjectConflictError(f"Method '{method.key}' has no phases")
-    check_authority_assignment(
-        session,
-        definition,
-        actor,
-        BUSINESS_OWNER_ROLE_KEYS,
-        person_id=data.business_owner_person_id,
-    )
+    if is_writer(actor):
+        check_authority_assignment(
+            session,
+            definition,
+            actor,
+            BUSINESS_OWNER_ROLE_KEYS,
+            person_id=data.business_owner_person_id,
+        )
+    else:
+        _refuse_naming_self(session, definition, actor, data.business_owner_person_id)
     method_id, version_id = method.id, version.id
     for _ in range(IDENTIFIER_ATTEMPTS if commit else 1):
         try:
@@ -796,6 +817,7 @@ def update_project(
             project.business_owner_person_id = person_id
             project.business_owner_name = name
             changed["business_owner"] = name
+            _replace_owner_roles(session, project, definition)
     if "maintainer_user_id" in changes:
         maintainer_id = changes["maintainer_user_id"]
         maintainer_name = (
@@ -965,6 +987,59 @@ def transfer_owner(session: Session, project: Project, actor: User, user_id: uui
     session.commit()
 
 
+def _owner_role_keys(definition: MethodDefinition) -> frozenset[str]:
+    return frozenset(r.key for r in definition.roles) & BUSINESS_OWNER_ROLE_KEYS
+
+
+def _replace_owner_roles(session: Session, project: Project, definition: MethodDefinition) -> None:
+    """Make the business-owner role rows match the header business owner.
+
+    The header is the source of truth when it is edited: every row of the
+    method's business-owner role keys is replaced by one row for the header
+    owner, or removed when the header is cleared. Methods without such a role
+    are left alone.
+    """
+    keys = _owner_role_keys(definition)
+    if not keys:
+        return
+    rows = session.exec(
+        select(ProjectRoleAssignment)
+        .where(ProjectRoleAssignment.project_id == project.id)
+        .where(col(ProjectRoleAssignment.role_key).in_(keys))
+    ).all()
+    for row in rows:
+        session.delete(row)
+    if project.business_owner_name:
+        for key in sorted(keys):
+            session.add(
+                ProjectRoleAssignment(
+                    project_id=project.id,
+                    role_key=key,
+                    person_id=project.business_owner_person_id,
+                    name=project.business_owner_name,
+                )
+            )
+
+
+def _sync_owner_header(session: Session, project: Project, role_key: str) -> None:
+    """Point the header business owner at the earliest remaining holder of ``role_key``.
+
+    With several holders the header shows the one assigned first; with none
+    the header is cleared. Call after the role rows changed and were flushed.
+    """
+    if role_key not in BUSINESS_OWNER_ROLE_KEYS:
+        return
+    rows = session.exec(
+        select(ProjectRoleAssignment)
+        .where(ProjectRoleAssignment.project_id == project.id)
+        .where(ProjectRoleAssignment.role_key == role_key)
+    ).all()
+    first = min(rows, key=lambda r: aware(r.created_at), default=None)
+    project.business_owner_person_id = first.person_id if first else None
+    project.business_owner_name = first.name if first else None
+    session.add(project)
+
+
 def add_role(
     session: Session,
     project: Project,
@@ -1005,6 +1080,8 @@ def add_role(
         name=resolved,
     )
     session.add(row)
+    session.flush()
+    _sync_owner_header(session, project, role_key)
     add_event(
         session,
         project,
@@ -1025,6 +1102,8 @@ def remove_role(session: Session, project: Project, actor: User, assignment_id: 
         raise ProjectNotFoundError("Role assignment not found")
     check_authority_assignment(session, Definitions(session).of(project), actor, (row.role_key,))
     session.delete(row)
+    session.flush()
+    _sync_owner_header(session, project, row.role_key)
     add_event(
         session,
         project,

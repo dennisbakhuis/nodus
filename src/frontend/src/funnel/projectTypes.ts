@@ -82,6 +82,8 @@ export type Person = { user_id: string | null; name: string };
 
 export type BusinessOwner = { person_id: string | null; name: string };
 
+export type BusinessOwnerDecision = { has_account: boolean };
+
 export type TechnologyChip = {
   link_id: string;
   technology_id: string;
@@ -270,6 +272,7 @@ export type CheckpointView = {
   can_withdraw: boolean;
   can_decide: boolean;
   decide_as: DecideAs[];
+  decider_after_submit?: boolean;
   excluded_reason: string | null;
   assessment?: CheckpointAssessment | null;
   due_at?: string | null;
@@ -457,6 +460,7 @@ export type ProjectDetail = Omit<ProjectListItem, "strategic_priorities"> & {
   phase_entered_at: string;
   created_by_name: string | null;
   grants: ProjectGrants;
+  business_owner_decision?: BusinessOwnerDecision | null;
   roles: ProjectRole[];
   links: ProjectLink[];
   relations: ProjectRelation[];

@@ -11,6 +11,7 @@ import {
 } from "./ProjectCommonSection";
 import { ProjectCheckpointDialog } from "./ProjectCheckpointDialog";
 import { ProjectFieldsSection, countFields } from "./ProjectFieldsSection";
+import { SubmitFirstNote } from "./ProjectDecisionsSection";
 import { CheckpointStateBanner } from "./CheckpointStateBanner";
 import { DeciderList } from "./DeciderList";
 import { Chip } from "./Chip";
@@ -385,6 +386,7 @@ function CheckpointBlock({
         </p>
       )}
       {excluded && <p className={styles.note}>{checkpoint.excluded_reason}</p>}
+      <SubmitFirstNote checkpoint={checkpoint} className={styles.note} />
       {latest && !checkpoint.passed && (
         <p className={styles.note}>
           Latest result: {latest.outcome_label ?? "recorded"} on{" "}
