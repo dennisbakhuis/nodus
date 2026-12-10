@@ -353,12 +353,22 @@ export function AssessmentPage() {
     groupBySection(qn).map((group) => ({
       anchor: sectionAnchor(qn.key, group.key),
       label: group.label || qn.label,
-      answered: group.questions.filter((q) => isAnswered(q.answer)).length,
-      total: group.questions.length,
+      answered: group.questions.filter(
+        (q) => q.required && isAnswered(q.answer),
+      ).length,
+      total: group.questions.filter((q) => q.required).length,
       flagged: group.questions.some((q) => q.evaluation === "flagged"),
     })),
   );
   const showRail = railEntries.length > 1;
+  const earlier =
+    view.previous_checkpoint_key &&
+    view.previous_checkpoint_key !== view.checkpoint_key
+      ? (view.previous_checkpoint_label ?? view.previous_checkpoint_key)
+      : null;
+  const changedLabel = earlier
+    ? `Changed since the ${earlier}`
+    : "Changed since last time";
 
   return (
     <div className={`${styles.page} ${showRail ? styles.pageWide : ""}`}>
@@ -370,6 +380,14 @@ export function AssessmentPage() {
         each answer straight away and nothing is sent until you submit.
         {submission ? ` This is your ${submission}.` : ""}
       </p>
+      {view.prefilled && (
+        <p className={styles.groupIntro}>
+          {earlier
+            ? `Filled in from your ${earlier}.`
+            : "Filled in from your earlier answers."}{" "}
+          Nothing is sent until you submit.
+        </p>
+      )}
       {questionnaires.map((qn) =>
         qn.help ? (
           <div key={qn.key} className={styles.help}>
@@ -472,6 +490,7 @@ export function AssessmentPage() {
                       questionnaireKey={qn.key}
                       question={q}
                       readOnly={readOnly}
+                      changedLabel={changedLabel}
                       onAnswer={(value) =>
                         change(qn.key, q.key, "answers", value)
                       }

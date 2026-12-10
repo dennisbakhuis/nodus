@@ -14,6 +14,8 @@ type Props = {
   readOnly?: boolean;
   onAnswer?: (value: AnswerValue) => void;
   onNote?: (note: string | null) => void;
+  /** Text of the mark on a changed answer; defaults to "Changed since last time". */
+  changedLabel?: string;
 };
 
 function Control({
@@ -137,6 +139,7 @@ export function AssessmentQuestion({
   readOnly = false,
   onAnswer,
   onNote,
+  changedLabel = "Changed since last time",
 }: Props) {
   const [noteOpen, setNoteOpen] = useState(Boolean(question.note));
   const [noteDraft, setNoteDraft] = useState(question.note ?? "");
@@ -175,7 +178,7 @@ export function AssessmentQuestion({
       {question.changed && (
         <>
           <span className={`nd-status ${styles.changed}`} data-tone="info">
-            Changed since last time
+            {changedLabel}
           </span>
           <p className={styles.previous}>
             Previously: {formatAnswer(question, question.previous_answer)}

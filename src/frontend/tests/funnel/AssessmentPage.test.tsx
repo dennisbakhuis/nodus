@@ -116,6 +116,111 @@ describe("AssessmentPage", () => {
     ).toBeVisible();
   });
 
+  it("says when the answers come from another checkpoint and marks changes against it", async () => {
+    api.getAssessment.mockResolvedValue(
+      assessmentView({
+        prefilled: true,
+        previous_checkpoint_key: "poc-check",
+        previous_checkpoint_label: "PoC self-assessment",
+        questionnaires: [
+          questionnaire([
+            question({
+              answer: false,
+              evaluation: "safe",
+              previous_answer: true,
+              changed: true,
+            }),
+          ]),
+        ],
+      }),
+    );
+    renderPage();
+    expect(
+      await screen.findByText(
+        "Filled in from your PoC self-assessment. Nothing is sent until you submit.",
+      ),
+    ).toBeVisible();
+    expect(
+      screen.getByText("Changed since the PoC self-assessment"),
+    ).toBeVisible();
+    expect(screen.queryByText("Changed since last time")).toBeNull();
+  });
+
+  it("keeps the old wording when the earlier answers are from the same checkpoint", async () => {
+    api.getAssessment.mockResolvedValue(
+      assessmentView({
+        prefilled: true,
+        previous_checkpoint_key: "pilot-check",
+        previous_checkpoint_label: "Pilot check",
+        questionnaires: [
+          questionnaire([
+            question({ answer: false, previous_answer: true, changed: true }),
+          ]),
+        ],
+      }),
+    );
+    renderPage();
+    expect(
+      await screen.findByText(
+        "Filled in from your earlier answers. Nothing is sent until you submit.",
+      ),
+    ).toBeVisible();
+    expect(screen.getByText("Changed since last time")).toBeVisible();
+  });
+
+  it("says nothing about earlier answers when the form starts empty", async () => {
+    api.getAssessment.mockResolvedValue(assessmentView());
+    renderPage();
+    await screen.findByText("Pilot check");
+    expect(screen.queryByText(/Filled in from/)).toBeNull();
+  });
+
+  it("counts only required questions in the section list", async () => {
+    api.getAssessment.mockResolvedValue(
+      assessmentView({
+        answered: 1,
+        total: 2,
+        questionnaires: [
+          questionnaire(
+            [
+              question({
+                key: "a",
+                section: "one",
+                answer: true,
+                evaluation: "safe",
+                safe: true,
+              }),
+              question({
+                key: "b",
+                section: "one",
+                required: false,
+                answer: null,
+                evaluation: "unanswered",
+              }),
+              question({
+                key: "c",
+                section: "two",
+                answer: null,
+                evaluation: "missing",
+              }),
+            ],
+            {
+              sections: [
+                { key: "one", label: "First", description: "" },
+                { key: "two", label: "Second", description: "" },
+              ],
+            },
+          ),
+        ],
+      }),
+    );
+    renderPage();
+    const rail = await screen.findByRole("navigation", { name: "Sections" });
+    expect(within(rail).getByText("1/1")).toBeVisible();
+    expect(within(rail).getByText("0/1")).toBeVisible();
+    expect(screen.getByText("1 of 2 answered")).toBeVisible();
+  });
+
   it("saves after a pause in typing and shows Saved", async () => {
     api.getAssessment.mockResolvedValue(
       assessmentView({ questionnaires: [questionnaire([question()])] }),

@@ -88,6 +88,10 @@ export type AssessmentView = {
   outcome_preview: OutcomePreview;
   wait_days: number | null;
   previous_attempt_id: string | null;
+  previous_checkpoint_key?: string | null;
+  previous_checkpoint_label?: string | null;
+  /** True when a new or draft assessment started from earlier answers. */
+  prefilled?: boolean;
   changed_questions: { questionnaire_key: string; question_key: string }[];
   snapshot_taken_at: string | null;
   updated_at: string | null;

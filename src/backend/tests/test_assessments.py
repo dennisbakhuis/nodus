@@ -130,7 +130,7 @@ def test_live_evaluation_shows_who_reviews_before_submitting(w: SW) -> None:
     assert questions["setup"]["reviewer"] is None
     assert [r["team_name"] for r in view["would_send_to"]] == ["Security"]
     assert view["outcome_preview"] == "decide"
-    assert (view["answered"], view["total"], view["flagged"], view["missing"]) == (2, 4, 1, 1)
+    assert (view["answered"], view["total"], view["flagged"], view["missing"]) == (2, 3, 1, 1)
     assert view["can_edit"] is True and view["can_submit"] is False
 
 

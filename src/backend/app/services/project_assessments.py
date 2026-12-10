@@ -484,23 +484,27 @@ def _questionnaire_dict(
         "on_flagged": questionnaire.on_flagged,
         "wait_days": questionnaire.wait_days,
         "questions": questions,
-        "answered": sum(1 for q in questions if not _blank(q["answer"])),
-        "total": len(questions),
+        "answered": sum(1 for q in questions if q["required"] and not _blank(q["answer"])),
+        "total": sum(1 for q in questions if q["required"]),
         "flagged": sum(1 for q in questions if q["evaluation"] == "flagged"),
         "missing": sum(1 for q in questions if q["evaluation"] == "missing"),
     }
 
 
 def progress_of(questionnaires: Sequence[Questionnaire], doc: Mapping[str, Any]) -> dict[str, int]:
-    """Return answered, total, flagged and missing counts over all questionnaires."""
+    """Return answered, total, flagged and missing counts over all questionnaires.
+
+    Only required questions count towards ``answered`` and ``total``.
+    """
     answers = _answers(doc)
     counts = {"answered": 0, "total": 0, "flagged": 0, "missing": 0}
     for questionnaire in questionnaires:
         given = answers.get(questionnaire.key) or {}
         for question in questionnaire.questions:
             state = _evaluation(question, given.get(question.key))
-            counts["total"] += 1
-            counts["answered"] += 0 if _blank(given.get(question.key)) else 1
+            if question.required:
+                counts["total"] += 1
+                counts["answered"] += 0 if _blank(given.get(question.key)) else 1
             counts["flagged"] += 1 if state == "flagged" else 0
             counts["missing"] += 1 if state == "missing" else 0
     return counts
@@ -575,6 +579,39 @@ def _latest_with_answers(
     return rows[-1] if rows else None
 
 
+def _prefill_source(
+    session: Session,
+    project: Project,
+    checkpoint_key: str,
+    questionnaires: Sequence[Questionnaire],
+) -> CheckpointAttempt | None:
+    """Return the attempt whose answers prefill a new assessment, or None.
+
+    The latest submitted attempt at the same checkpoint wins. Without one, the
+    latest submitted attempt of the project at another checkpoint that asked
+    one of the same questionnaires is used.
+    """
+    same = _latest_with_answers(session, project, checkpoint_key)
+    if same is not None:
+        return same
+    wanted = {q.key for q in questionnaires}
+    rows = session.exec(
+        select(CheckpointAttempt)
+        .where(CheckpointAttempt.project_id == project.id)
+        .where(CheckpointAttempt.status != AttemptStatus.Draft.value)
+        .where(col(CheckpointAttempt.checkpoint_key).is_not(None))
+    ).all()
+    candidates = [
+        a
+        for a in rows
+        if a.checkpoint_key != checkpoint_key
+        and a.questions_snapshot is not None
+        and _answers(doc_of(a))
+        and wanted & {q.key for q in snapshot_of(a)}
+    ]
+    return max(candidates, key=lambda a: aware(a.created_at), default=None)
+
+
 def find_draft(session: Session, project: Project, checkpoint_key: str) -> CheckpointAttempt | None:
     """Return the draft attempt at a checkpoint, or None."""
     rows = [
@@ -646,6 +683,14 @@ def _new_doc(
     return doc
 
 
+def _attempt_label(attempt: CheckpointAttempt | None, definition: MethodDefinition) -> str | None:
+    """Return the label of the checkpoint an attempt was made at, or None."""
+    if attempt is None:
+        return None
+    found = find_checkpoint(definition, attempt.checkpoint_key) if attempt.checkpoint_key else None
+    return found[1].label if found else attempt.checkpoint_label
+
+
 def _snapshot(questionnaires: Sequence[Questionnaire]) -> str:
     return dumps(
         {
@@ -681,7 +726,7 @@ def ensure_draft(
     if draft is not None:
         return draft
     questionnaires = checkpoint_questionnaires(definition, checkpoint)
-    previous = _latest_with_answers(session, project, checkpoint.key)
+    previous = _prefill_source(session, project, checkpoint.key, questionnaires)
     actor_id, actor_name = actor_snapshot(actor)
     draft = CheckpointAttempt(
         project_id=project.id,
@@ -1740,7 +1785,7 @@ def assessment_view(
         taken = loads(attempt.questions_snapshot).get("taken_at")
     else:
         questionnaires = checkpoint_questionnaires(definition, checkpoint)
-        previous = _latest_with_answers(session, project, checkpoint.key)
+        previous = _prefill_source(session, project, checkpoint.key, questionnaires)
         doc = _new_doc(previous, questionnaires)
         status = "new"
         taken = None
@@ -1774,6 +1819,9 @@ def assessment_view(
         "outcome_preview": plan.mode,
         "wait_days": plan.wait_days,
         "previous_attempt_id": previous.id if previous is not None else None,
+        "previous_checkpoint_key": previous.checkpoint_key if previous is not None else None,
+        "previous_checkpoint_label": _attempt_label(previous, definition),
+        "prefilled": status in ("new", AttemptStatus.Draft.value) and previous is not None,
         "changed_questions": [
             {"questionnaire_key": d["questionnaire_key"], "question_key": d["question_key"]}
             for d in _diff(questionnaires, answers, previous_answers)
@@ -1801,8 +1849,8 @@ def checkpoint_summary(
     if attempt is not None:
         counts = progress_of(snapshot_of(attempt), doc_of(attempt))
     else:
-        previous = _latest_with_answers(session, project, checkpoint.key)
         questionnaires = checkpoint_questionnaires(definition, checkpoint)
+        previous = _prefill_source(session, project, checkpoint.key, questionnaires)
         counts = progress_of(questionnaires, _new_doc(previous, questionnaires))
     blocked = _edit_block(session, project, definition, checkpoint)
     return {
