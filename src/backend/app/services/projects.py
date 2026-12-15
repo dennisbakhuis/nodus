@@ -18,7 +18,7 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Any, Literal
 from urllib.parse import urlsplit
 
-from sqlalchemy import func
+from sqlalchemy import func, update
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, select
 
@@ -1000,6 +1000,24 @@ def can_transfer_owner(session: Session, project: Project, user: User | None) ->
     return is_writer(user) and owner_grant(session, project) is None
 
 
+def _claim_project(session: Session, project: Project) -> None:
+    """Touch the project only while it is as this request read it.
+
+    A conditional update on ``updated_at``, so of two concurrent claims or
+    hand-overs only one goes on; the other is rolled back with a conflict.
+    """
+    changed = session.exec(
+        update(Project)
+        .where(col(Project.id) == project.id)
+        .where(col(Project.updated_at) == project.updated_at)
+        .values(updated_at=now_utc())
+    )
+    if changed.rowcount != 1:
+        session.rollback()
+        raise ProjectConflictError("The project changed while it was handed over; try again")
+    session.refresh(project)
+
+
 def transfer_owner(session: Session, project: Project, actor: User, user_id: uuid.UUID) -> None:
     """Make an internal account the owner; the previous owner stays as editor."""
     if not can_transfer_owner(session, project, actor):
@@ -1009,6 +1027,7 @@ def transfer_owner(session: Session, project: Project, actor: User, user_id: uui
     previous = owner_grant(session, project)
     if previous is not None and previous.user_id == target.id:
         raise ProjectConflictError("This account is already the project lead")
+    _claim_project(session, project)
     if previous is not None:
         previous.level = GrantLevel.Editor.value
         session.add(previous)
@@ -1460,6 +1479,8 @@ def remove_relation(
     if not allowed:
         raise ProjectForbiddenError("You do not have edit rights on either project")
     _not_archived(project)
+    if other is not None:
+        _not_archived(other)
     session.delete(row)
     add_event(
         session,
@@ -1650,10 +1671,15 @@ def void_open_attempts(
             "at": now_utc().isoformat(),
             "voided": True,
         }
-        row.evidence = dumps(evidence)
-        row.status = AttemptStatus.Withdrawn.value
-        session.add(row)
-        count += 1
+        changed = session.exec(
+            update(CheckpointAttempt)
+            .where(col(CheckpointAttempt.id) == row.id)
+            .where(col(CheckpointAttempt.status) == AttemptStatus.Open.value)
+            .values(status=AttemptStatus.Withdrawn.value, evidence=dumps(evidence))
+        )
+        session.refresh(row)
+        if changed.rowcount == 1:
+            count += 1
     if count:
         add_event(
             session,

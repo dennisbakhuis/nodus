@@ -875,9 +875,17 @@ def withdraw(
         "at": now_utc().isoformat(),
         "voided": False,
     }
-    attempt.evidence = dumps(evidence)
-    attempt.status = AttemptStatus.Withdrawn.value
-    session.add(attempt)
+    session.flush()
+    changed = session.exec(
+        update(CheckpointAttempt)
+        .where(col(CheckpointAttempt.id) == attempt.id)
+        .where(col(CheckpointAttempt.status) == AttemptStatus.Open.value)
+        .values(status=AttemptStatus.Withdrawn.value, evidence=dumps(evidence))
+    )
+    if changed.rowcount != 1:
+        session.rollback()
+        raise ProjectConflictError(f"'{checkpoint.label}' was decided while you withdrew it")
+    session.refresh(attempt)
     add_event(
         session,
         project,

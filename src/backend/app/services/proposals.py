@@ -663,8 +663,9 @@ def withdraw(
 ) -> ProjectProposal:
     """Withdraw the caller's draft or submitted proposal."""
     _own(row, actor)
-    if row.status not in OPEN_STATUSES:
-        raise ProjectConflictError("Only a draft or submitted proposal can be withdrawn")
+    _claim_status(
+        session, row, OPEN_STATUSES, "Only a draft or submitted proposal can be withdrawn"
+    )
     row.status = ProposalStatus.Withdrawn.value
     row.withdraw_reason = _text(reason, limit=2000, label="The reason")
     _touch(row)
@@ -1053,9 +1054,13 @@ def decline(session: Session, row: ProjectProposal, actor: User, reason: str) ->
     """Decline a submitted proposal with a required reason (writers and admins)."""
     if not is_writer(actor):
         raise ProjectForbiddenError("Only writers and admins can decline proposals")
-    if row.status != ProposalStatus.Submitted.value:
-        raise ProjectConflictError("Only a submitted proposal can be declined")
     text = _text(reason, limit=2000, required=True, label="A reason")
+    _claim_status(
+        session,
+        row,
+        (ProposalStatus.Submitted.value,),
+        "Only a submitted proposal can be declined",
+    )
     actor_id, actor_name = actor_snapshot(actor)
     row.status = ProposalStatus.Declined.value
     row.decline_reason = text
