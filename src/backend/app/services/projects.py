@@ -1039,6 +1039,10 @@ def transfer_owner(session: Session, project: Project, actor: User, user_id: uui
         raise ProjectForbiddenError("Only the project lead or an admin can hand the project over")
     _not_archived(project)
     target = _internal_user(session, user_id)
+    if not is_admin(actor) and _reviews_open_attempt(session, project, target.id):
+        raise ProjectForbiddenError(
+            "This account reviews an open checkpoint of this project; ask an admin"
+        )
     previous = owner_grant(session, project)
     if previous is not None and previous.user_id == target.id:
         raise ProjectConflictError("This account is already the project lead")

@@ -1117,7 +1117,8 @@ def _decide_attempt(
     add_decision_actions(session, project, actor, data, attempt.id)
     for row in reviews:
         session.refresh(row)
-    closed = not passing or all(r.status != ReviewStatus.Pending.value for r in reviews)
+    open_statuses = (ReviewStatus.Pending.value, ReviewStatus.MoreInfo.value)
+    closed = not passing or all(r.status not in open_statuses for r in reviews)
     if not closed:
         add_event(
             session,

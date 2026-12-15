@@ -975,17 +975,26 @@ def _open_assessment(
 
 
 def _reviews_of_changed_answers(
+    checkpoint: Checkpoint,
     questionnaires: Sequence[Questionnaire],
     changed: Sequence[tuple[str, str]],
     reviews: Sequence[CheckpointReview],
 ) -> list[CheckpointReview]:
-    """Return the decided reviews of the authorities that own a changed answer."""
+    """Return the decided reviews of the authorities an answer change puts in doubt.
+
+    These are the authorities that own a changed answer, the ``always_review``
+    authorities of a changed questionnaire and, on any change, the checkpoint's
+    own authorities.
+    """
+    if not changed:
+        return []
     by_key = {q.key: q for q in questionnaires}
-    owners: set[str] = set()
+    owners: set[str] = set(checkpoint.authorities)
     for qnr_key, q_key in changed:
         questionnaire = by_key.get(qnr_key)
         if questionnaire is None:
             continue
+        owners.update(questionnaire.always_review)
         for question in questionnaire.questions:
             authority = question_authority(questionnaire, question)
             if question.key == q_key and authority:
@@ -1053,7 +1062,7 @@ def reply(
             "flagged": [list(f) for f in plan.flagged],
             "authorities": _unique([*(r.authority_key for r in reviews), *added]),
         }
-    reopened = _reviews_of_changed_answers(questionnaires, changed, reviews)
+    reopened = _reviews_of_changed_answers(checkpoint, questionnaires, changed, reviews)
     for review in [*asking, *reopened]:
         review.status = ReviewStatus.Pending.value
         review.decided_at = None

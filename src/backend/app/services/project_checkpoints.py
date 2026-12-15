@@ -460,7 +460,7 @@ def _claim_state(session: Session, project: Project) -> None:
     if changed.rowcount != 1:
         session.rollback()
         raise ProjectConflictError(
-            "The project changed while this decision was recorded; reload and try again"
+            "The project changed while this request was handled; reload and try again"
         )
     session.refresh(project)
 
@@ -623,8 +623,8 @@ def advance(
     Raises
     ------
     ProjectConflictError
-        A phase-end checkpoint applies, the phase is the final one, or the
-        project is not active or on hold.
+        A phase-end checkpoint applies, the phase is the final one, the
+        project is not active or on hold, or it changed concurrently.
     """
     require_editor(session, project, actor)
     definition = definitions.of(project)
@@ -640,6 +640,7 @@ def advance(
     following = next_phase(definition, project.phase_key)
     if following is None:
         raise ProjectConflictError("This is the final phase")
+    _claim_state(session, project)
     before = project.phase_key
     project.phase_key = following.key
     project.phase_entered_at = now_utc()
