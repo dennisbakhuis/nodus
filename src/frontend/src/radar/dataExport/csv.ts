@@ -1,4 +1,5 @@
 import type { RadarData, RadarEntry } from "../types";
+import { csvField } from "../../shared/csvSafety";
 
 export const CSV_COLUMNS = [
   "canonical_name",
@@ -21,17 +22,7 @@ export const CSV_COLUMNS = [
 export type CsvColumn = (typeof CSV_COLUMNS)[number];
 
 function escapeField(raw: unknown): string {
-  if (raw == null) return "";
-  const s = String(raw);
-  if (
-    s.includes('"') ||
-    s.includes(",") ||
-    s.includes("\n") ||
-    s.includes("\r")
-  ) {
-    return `"${s.replace(/"/g, '""')}"`;
-  }
-  return s;
+  return raw == null ? "" : csvField(String(raw));
 }
 
 function formatPersons(entry: RadarEntry): string {

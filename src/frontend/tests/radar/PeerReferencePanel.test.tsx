@@ -93,6 +93,41 @@ describe("PeerReferencePanel", () => {
     expect(screen.getByTestId("peer-party-name")).toHaveTextContent("Unknown peer");
   });
 
+  it("renders non-http(s) URLs as plain text, not links", () => {
+    render(
+      <PeerReferencePanel
+        references={[
+          {
+            ...sampleRef,
+            urls: [
+              {
+                id: "url-1",
+                url: "javascript:alert(1)",
+                label: null,
+                display_order: 1,
+              },
+              {
+                id: "url-2",
+                url: "data:text/html,x",
+                label: "Project page",
+                display_order: 2,
+              },
+            ],
+          },
+        ]}
+      />,
+    );
+    expect(screen.queryByTestId("peer-primary-url")).toBeNull();
+    expect(screen.queryByTestId("peer-secondary-url")).toBeNull();
+    expect(screen.getByTestId("peer-primary-url-text")).toHaveTextContent(
+      "javascript:alert(1)",
+    );
+    expect(screen.getByTestId("peer-secondary-url-text")).toHaveTextContent(
+      "Project page",
+    );
+    expect(document.querySelector("a[href^='javascript:']")).toBeNull();
+  });
+
   it("opens all links in new tabs", () => {
     render(<PeerReferencePanel references={[sampleRef]} />);
     const primaryBtn = screen.getByTestId("peer-primary-url");

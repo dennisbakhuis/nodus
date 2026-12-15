@@ -32,7 +32,7 @@ export async function fetchHistoricalRadar(
   cycleId: string,
 ): Promise<RadarData> {
   const raw = await request<unknown>(
-    `/cycles/${cycleId}/deliverables/radar.json`,
+    `/cycles/${encodeURIComponent(cycleId)}/deliverables/radar.json`,
   );
   return parseRadarSnapshotResponse(raw) as RadarData;
 }

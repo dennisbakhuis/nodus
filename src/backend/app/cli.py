@@ -488,14 +488,16 @@ def _db_path() -> str:
     """Human-readable description of where the database lives.
 
     Returns the absolute SQLite file path when running on SQLite, or the
-    raw ``DATABASE_URL`` otherwise (Postgres etc.). Used only for log
-    messages; do not parse this value.
+    ``DATABASE_URL`` with its password masked otherwise (Postgres etc.).
+    Used only for log messages; do not parse this value.
     """
+    from sqlalchemy.engine import make_url
+
     from app.db import DATABASE_URL, DB_FILE
 
     if DB_FILE:
         return os.path.abspath(DB_FILE)
-    return DATABASE_URL
+    return make_url(DATABASE_URL).render_as_string(hide_password=True)
 
 
 def _build_parser() -> argparse.ArgumentParser:

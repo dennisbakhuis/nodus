@@ -1,7 +1,9 @@
 import uuid
 from datetime import datetime
 
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
+
+from app.schemas.http_url import require_http_url
 
 
 class PeerReferenceUrlCreate(BaseModel):
@@ -10,6 +12,11 @@ class PeerReferenceUrlCreate(BaseModel):
     url: str
     label: str | None = None
     display_order: int = 0
+
+    @field_validator("url")
+    @classmethod
+    def _http_only(cls, v: str) -> str:
+        return require_http_url(v)
 
 
 class PeerReferenceUrlRead(BaseModel):

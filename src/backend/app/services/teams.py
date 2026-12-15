@@ -102,14 +102,13 @@ UNNAMED_USER = "Unnamed user"
 def user_display_name(user: User, person: Person | None = None) -> str:
     """Return the name shown for an account, never an e-mail address.
 
-    Tries the linked profile's name, then first and last name, then the
-    username; a candidate containing "@" is skipped. Falls back to
-    ``UNNAMED_USER``.
+    Tries the linked profile's name, then first and last name; a candidate
+    containing "@" is skipped. The login username is never used. Falls back
+    to ``UNNAMED_USER``.
     """
     candidates = [
         person.full_name if person is not None else "",
         f"{user.first_name or ''} {user.last_name or ''}",
-        user.username,
     ]
     for candidate in candidates:
         cleaned = " ".join((candidate or "").split())
