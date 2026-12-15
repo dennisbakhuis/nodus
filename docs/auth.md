@@ -79,6 +79,9 @@ walkthrough in **§ Enabling Entra SSO** below).
 | `NODUS_AUTH_ENTRA_REDIRECT_URI`       | —        | —     | required | Must match the redirect URI registered in Entra. |
 | `NODUS_AUTH_ENTRA_GROUP_{ROLE}`       | —        | —     | optional | Fallback only, used when the token carries no app role. One per role (admin, writer, reader); unmatched users default to Reader. |
 | `NODUS_API_KEY_MAX_DAYS`              | —        | optional | optional | Longest lifetime of a new API key in days. Default `365`. |
+| `NODUS_ENTRA_ACCESS_SYNC`             | —        | —     | optional | When `1`, check Entra accounts against Microsoft Graph on a schedule. See "Removal in Entra and the access sync". |
+| `NODUS_ENTRA_ACCESS_SYNC_HOURS`       | —        | —     | optional | Hours between two checks. Default `24`. |
+| `NODUS_AUTH_ENTRA_SERVICE_PRINCIPAL_ID` | —      | —     | optional | Also treat an account without an app role assignment as removed. |
 
 ## Permission enforcement
 
@@ -387,6 +390,9 @@ No further permissions are needed. In particular `Group.Read.All` is
 membership, and app roles (step 4) make the overage problem it would work
 around go away entirely.
 
+The one exception is the optional access sync (see "Removal in Entra and the
+access sync"), which needs the application permissions listed there.
+
 ### Step 7 — Set the backend env vars
 
 In the production environment (Azure Container App, Kubernetes secret,
@@ -494,9 +500,40 @@ this order, stopping at the first step that yields one:
    indistinguishable from a correctly-configured user with no membership.
 
 On every Entra login the role is re-derived and the local `user.role` row
-is updated, so demotions/promotions in Entra propagate within one
-round-trip without manual intervention. Local-only accounts (those with
-`user.entra_oid IS NULL`) are never touched by this sync.
+is updated. A demotion in Entra therefore takes effect at the user's next
+Entra sign-in, not before: an existing session (at most 14 days) and the
+user's API keys keep the stored role until then. Local-only accounts (those
+with `user.entra_oid IS NULL`) are never touched by this sync.
+
+### Removal in Entra and the access sync
+
+An account that is deleted or disabled in Entra cannot sign in again, but
+Nodus does not see that by itself. Either deactivate the user in Nodus as part
+of offboarding (that ends the sessions and suspends the API keys at once), or
+turn on the access sync:
+
+```bash
+NODUS_ENTRA_ACCESS_SYNC=1
+NODUS_ENTRA_ACCESS_SYNC_HOURS=24                     # optional, default 24
+NODUS_AUTH_ENTRA_SERVICE_PRINCIPAL_ID=<object-id>    # optional, see below
+```
+
+At start-up and then every `NODUS_ENTRA_ACCESS_SYNC_HOURS` the backend asks
+Microsoft Graph, with the app's client credentials, whether each active
+Entra-linked account still exists and is enabled. For an account that does
+not, it ends the sessions and suspends the API keys (and the keys that account
+minted for others). When the account is back, or the user signs in through
+Entra again, the keys are restored. A Graph error changes nothing. Run one
+check by hand with `python -m app.cli entra-sync`.
+
+With `NODUS_AUTH_ENTRA_SERVICE_PRINCIPAL_ID` (the object id of the app's
+enterprise application) set, an account without any app role assignment on it
+counts as removed too, which fits a registration with "Assignment required".
+
+The sync needs **application** permissions on Microsoft Graph, granted with
+admin consent: `User.Read.All` for the account lookup, and `Directory.Read.All`
+when the service principal id is set (the least privileged permission for
+listing a user's app role assignments).
 
 ### Group overage
 

@@ -37,6 +37,11 @@ Commands
     Create a local admin user, prompting for the password via ``getpass``.
     Refuses to clobber an existing user unless ``--force`` is passed. Use this
     as the first-deploy bootstrap step (e.g. via ``az containerapp exec``).
+    ``--force`` is a recovery: it also turns MFA off, ends the account's
+    sessions and revokes its API keys.
+``entra-sync``
+    Ask Microsoft Graph which Entra-linked accounts were deleted or disabled,
+    suspend their sessions and API keys, and restore those whose access returned.
 ``restore --backup-path <path> [--mode fresh|addon] [--password <pw>] [--resolutions <json>]``
     Restore a Nodus backup (zip or encrypted envelope) from disk. Reuses the
     same code path as ``POST /api/admin/backup/restore`` — runs against the
@@ -202,6 +207,34 @@ def _cmd_create_admin(args: argparse.Namespace) -> int:
         return int(exc.code or 2)
 
     logger.info("Created admin user %r at %s.", user.username, _db_path())
+    return 0
+
+
+def _cmd_entra_sync(args: argparse.Namespace) -> int:
+    del args
+    from sqlmodel import Session
+
+    from app import config
+    from app.auth_entra import EntraConfigError
+    from app.db import engine
+    from app.services.entra_access import sync_entra_access
+
+    if not config.auth_entra_enabled():
+        logger.error("Entra is not enabled (NODUS_AUTH_ENTRA_ENABLED).")
+        return 2
+    try:
+        with Session(engine) as session:
+            result = sync_entra_access(session)
+    except EntraConfigError as exc:
+        logger.error("%s", exc)
+        return 2
+    logger.info(
+        "Checked %d Entra accounts: %d suspended, %d restored, %d without an answer.",
+        result.checked,
+        len(result.suspended),
+        len(result.restored),
+        result.unknown,
+    )
     return 0
 
 
@@ -527,6 +560,12 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Overwrite the user if it already exists",
     )
     admin.set_defaults(func=_cmd_create_admin)
+
+    entra_sync = sub.add_parser(
+        "entra-sync",
+        help="Suspend the credentials of accounts deleted or disabled in Entra",
+    )
+    entra_sync.set_defaults(func=_cmd_entra_sync)
 
     restore = sub.add_parser(
         "restore",

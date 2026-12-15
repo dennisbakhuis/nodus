@@ -47,6 +47,7 @@ from app.auth_entra import (
 from app.db import SessionDep
 from app.models.auth_session import AuthSession
 from app.models.user import User, UserRole
+from app.services.entra_access import restore_entra_access
 from app.services.persons import ensure_person_for_user
 from app.time_utils import now_utc
 
@@ -242,6 +243,7 @@ def entra_callback(
         ) from exc
 
     user = _resolve_or_provision_user(session, claims)
+    restore_entra_access(session, user)
 
     token = generate_token()
     session.add(

@@ -40,11 +40,15 @@ AUTH_ENTRA_CLIENT_SECRET_VAR = "NODUS_AUTH_ENTRA_CLIENT_SECRET"
 AUTH_ENTRA_REDIRECT_URI_VAR = "NODUS_AUTH_ENTRA_REDIRECT_URI"
 
 API_KEY_MAX_DAYS_VAR = "NODUS_API_KEY_MAX_DAYS"
+ENTRA_ACCESS_SYNC_VAR = "NODUS_ENTRA_ACCESS_SYNC"
+ENTRA_ACCESS_SYNC_HOURS_VAR = "NODUS_ENTRA_ACCESS_SYNC_HOURS"
+AUTH_ENTRA_SERVICE_PRINCIPAL_ID_VAR = "NODUS_AUTH_ENTRA_SERVICE_PRINCIPAL_ID"
 
 # --- defaults exposed for documentation/tests -----------------------------
 
 DEFAULT_CORS_ORIGINS: tuple[str, ...] = ("http://localhost:5173",)
 DEFAULT_API_KEY_MAX_DAYS = 365
+DEFAULT_ENTRA_ACCESS_SYNC_HOURS = 24
 DEFAULT_DOCS_USERNAME = "admin"
 DEFAULT_SWAGGER_JS_URL = "https://cdn.jsdelivr.net/npm/swagger-ui-dist@5/swagger-ui-bundle.js"
 DEFAULT_SWAGGER_CSS_URL = "https://cdn.jsdelivr.net/npm/swagger-ui-dist@5/swagger-ui.css"
@@ -229,6 +233,26 @@ def entra_group_for_role(role: str) -> str:
     return _env_str(f"NODUS_AUTH_ENTRA_GROUP_{suffix}", "")
 
 
+def entra_service_principal_id() -> str:
+    """Object id of the app's service principal, for the optional assignment check."""
+    return _env_str(AUTH_ENTRA_SERVICE_PRINCIPAL_ID_VAR, "").strip()
+
+
+def entra_access_sync_enabled() -> bool:
+    """Whether the scheduled Entra access check runs (NODUS_ENTRA_ACCESS_SYNC, needs Entra)."""
+    return _env_truthy(ENTRA_ACCESS_SYNC_VAR) and auth_entra_enabled()
+
+
+def entra_access_sync_hours() -> int:
+    """Hours between two Entra access checks; ``DEFAULT_ENTRA_ACCESS_SYNC_HOURS`` when unset."""
+    raw = os.getenv(ENTRA_ACCESS_SYNC_HOURS_VAR, "").strip()
+    try:
+        hours = int(raw)
+    except ValueError:
+        return DEFAULT_ENTRA_ACCESS_SYNC_HOURS
+    return hours if hours >= 1 else DEFAULT_ENTRA_ACCESS_SYNC_HOURS
+
+
 # --- aggregate summary ---------------------------------------------------
 
 
@@ -273,6 +297,9 @@ def iter_active_flags() -> Iterable[tuple[str, str]]:
         AUTH_ENTRA_CLIENT_SECRET_VAR,
         AUTH_ENTRA_REDIRECT_URI_VAR,
         API_KEY_MAX_DAYS_VAR,
+        ENTRA_ACCESS_SYNC_VAR,
+        ENTRA_ACCESS_SYNC_HOURS_VAR,
+        AUTH_ENTRA_SERVICE_PRINCIPAL_ID_VAR,
     ):
         raw = os.getenv(name)
         if raw is None or raw == "":

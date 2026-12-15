@@ -1,3 +1,5 @@
+import asyncio
+import contextlib
 import logging
 import os
 import secrets
@@ -230,15 +232,34 @@ def seed_bundled_method_safely(session: Session) -> None:
         _log.exception("Could not install the bundled method; continuing without it.")
 
 
+def _run_entra_access_sync() -> None:
+    """One Entra access check in its own database session; a failure is logged, not raised."""
+    from app.services.entra_access import sync_entra_access
+
+    try:
+        with Session(engine) as session:
+            sync_entra_access(session)
+    except Exception:
+        _log.exception("Entra access sync failed; the next run tries again.")
+
+
+async def _entra_access_sync_loop() -> None:
+    """Run the Entra access check at start-up and then every configured interval."""
+    while True:
+        await asyncio.to_thread(_run_entra_access_sync)
+        await asyncio.sleep(config.entra_access_sync_hours() * 3600)
+
+
 @asynccontextmanager
 async def lifespan(fastapi_app: FastAPI) -> AsyncGenerator[None]:
     """Bootstrap on startup.
 
     Creates tables, writes default settings rows, seeds demo users in dev,
     creates a local admin from env vars if configured, and installs the
-    bundled method when no method exists yet. Segments are
-    intentionally left empty — operators add them via the management UI
-    or by running ``make seed-dummy``.
+    bundled method when no method exists yet. With
+    ``NODUS_ENTRA_ACCESS_SYNC`` it also starts the scheduled Entra access
+    check. Segments are intentionally left empty — operators add them via the
+    management UI or by running ``make seed-dummy``.
     """
     import app.models as _models  # noqa: F401 — ensure all SQLModel tables are registered
 
@@ -249,7 +270,16 @@ async def lifespan(fastapi_app: FastAPI) -> AsyncGenerator[None]:
         seed_demo_users(session)
         seed_bootstrap_admin(session)
         seed_bundled_method_safely(session)
+    sync_task = (
+        asyncio.create_task(_entra_access_sync_loop())
+        if config.entra_access_sync_enabled()
+        else None
+    )
     yield
+    if sync_task is not None:
+        sync_task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await sync_task
 
 
 # ---------------------------------------------------------------------------
