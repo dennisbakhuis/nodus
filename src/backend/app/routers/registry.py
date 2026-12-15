@@ -4,6 +4,7 @@ import json
 import uuid
 
 from fastapi import APIRouter, HTTPException, Query
+from fastapi.responses import JSONResponse
 from sqlalchemy import asc, exists, or_
 from sqlmodel import col, select
 
@@ -55,7 +56,11 @@ from app.services.project_radar import initiative_projects
 from app.services.project_views import topic_linked_projects
 from app.services.slugs import ensure_unique_topic_slug as _ensure_unique_slug
 from app.services.slugs import slugify as _slugify
-from app.services.visibility import apply_field_visibility
+from app.services.visibility import (
+    apply_field_visibility,
+    load_visibility_config,
+    strip_factsheet_fields,
+)
 from app.time_utils import now_utc
 
 router = APIRouter(tags=["registry"])
@@ -996,9 +1001,32 @@ def create_factsheet(
     return FactsheetRead.model_validate(fs)
 
 
+def _require_visible_technology(session: SessionDep, tech_id: uuid.UUID, user: User | None) -> None:
+    """Raise 404 when the technology is missing or its topic is hidden from ``user``."""
+    tech = session.get(Technology, tech_id)
+    if tech is None:
+        raise HTTPException(status_code=404, detail="Technology not found")
+    if is_public_only(user):
+        topic = session.get(Topic, tech.topic_id)
+        if topic is None or topic.not_for_external_publication:
+            raise HTTPException(status_code=404, detail="Technology not found")
+
+
+def _factsheet_visible_to(
+    fs: Factsheet, user: User | None, config: dict[str, list[str]]
+) -> dict[str, object]:
+    """Serialise a factsheet without the fields ``user`` may not see."""
+    return strip_factsheet_fields(
+        FactsheetRead.model_validate(fs).model_dump(mode="json"), user, config
+    )
+
+
 @router.get("/technologies/{tech_id}/factsheets", response_model=list[FactsheetRead])
-def list_factsheets(tech_id: uuid.UUID, session: SessionDep) -> list[FactsheetRead]:
+def list_factsheets(tech_id: uuid.UUID, session: SessionDep, user: OptionalUserDep) -> JSONResponse:
     """List all factsheet versions for a Technology.
+
+    Non-public topics are a 404 for public-only callers. Factsheet fields
+    the caller's role may not see are left out of every version.
 
     Parameters
     ----------
@@ -1009,17 +1037,16 @@ def list_factsheets(tech_id: uuid.UUID, session: SessionDep) -> list[FactsheetRe
 
     Returns
     -------
-    list[FactsheetRead]
-        All versions, ordered by version ascending.
+    JSONResponse
+        All versions as ``FactsheetRead`` objects, ordered by version ascending.
     """
-    tech = session.get(Technology, tech_id)
-    if tech is None:
-        raise HTTPException(status_code=404, detail="Technology not found")
+    _require_visible_technology(session, tech_id, user)
 
     factsheets = session.exec(
         select(Factsheet).where(Factsheet.technology_id == tech_id).order_by(asc(Factsheet.version))  # type: ignore[arg-type]
     ).all()
-    return [FactsheetRead.model_validate(fs) for fs in factsheets]
+    config = load_visibility_config(session)
+    return JSONResponse([_factsheet_visible_to(fs, user, config) for fs in factsheets])
 
 
 @router.get("/technologies/{tech_id}/factsheets/{version}", response_model=FactsheetRead)
@@ -1027,8 +1054,12 @@ def get_factsheet_version(
     tech_id: uuid.UUID,
     version: int,
     session: SessionDep,
-) -> FactsheetRead:
+    user: OptionalUserDep,
+) -> JSONResponse:
     """Retrieve a specific factsheet version.
+
+    Non-public topics are a 404 for public-only callers. Factsheet fields
+    the caller's role may not see are left out.
 
     Parameters
     ----------
@@ -1041,12 +1072,10 @@ def get_factsheet_version(
 
     Returns
     -------
-    FactsheetRead
-        The requested factsheet version.
+    JSONResponse
+        The requested factsheet version as a ``FactsheetRead`` object.
     """
-    tech = session.get(Technology, tech_id)
-    if tech is None:
-        raise HTTPException(status_code=404, detail="Technology not found")
+    _require_visible_technology(session, tech_id, user)
 
     fs = session.exec(
         select(Factsheet)
@@ -1055,4 +1084,4 @@ def get_factsheet_version(
     ).first()
     if fs is None:
         raise HTTPException(status_code=404, detail="Factsheet version not found")
-    return FactsheetRead.model_validate(fs)
+    return JSONResponse(_factsheet_visible_to(fs, user, load_visibility_config(session)))

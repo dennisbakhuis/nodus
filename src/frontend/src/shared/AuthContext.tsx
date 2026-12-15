@@ -14,6 +14,7 @@ import {
   roleHasCapability,
   type CapabilityConfig,
 } from "../api/capabilities";
+import { invalidateHelpPage } from "../help/loadHelpContent";
 import { clearToken, getToken, setToken } from "./tokenStore";
 
 export type UserRole = "public_reader" | "reader" | "writer" | "admin";
@@ -110,6 +111,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [capabilities, setCapabilities] =
     useState<CapabilityConfig>(DEFAULT_CAPABILITIES);
   const [capsReady, setCapsReady] = useState<boolean>(false);
+
+  const userId = user?.id ?? null;
+  useEffect(() => {
+    invalidateHelpPage();
+  }, [userId]);
 
   useEffect(() => {
     let cancelled = false;

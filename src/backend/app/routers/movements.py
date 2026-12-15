@@ -6,6 +6,7 @@ from app.auth import OptionalUserDep, is_public_only
 from app.db import SessionDep
 from app.schemas.movement_event import MovementEventRead
 from app.services.movements import get_history
+from app.services.visibility import field_visible, load_visibility_config
 
 router = APIRouter(prefix="/technologies", tags=["movements"])
 
@@ -20,7 +21,8 @@ def list_movements(
 
     For private topics (`not_for_external_publication=True`) anonymous callers
     receive a 404 — same code as a missing technology — so they cannot deduce
-    a private topic's existence from this endpoint.
+    a private topic's existence from this endpoint. Callers whose role may not
+    see ``recent_events`` get an empty list.
     """
     from app.models.technology import Technology
     from app.models.topic import Topic
@@ -33,6 +35,9 @@ def list_movements(
         topic = session.get(Topic, tech.topic_id)
         if topic is None or topic.not_for_external_publication:
             raise HTTPException(status_code=404, detail="Technology not found")
+
+    if not field_visible(user, "recent_events", load_visibility_config(session)):
+        return []
 
     events = get_history(session, technology_id)
     return [MovementEventRead.model_validate(e) for e in events]

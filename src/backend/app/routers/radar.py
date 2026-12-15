@@ -26,7 +26,7 @@ from app.services.grouping import ancestor_path as group_ancestor_path
 from app.services.grouping import build_parent_map
 from app.services.project_radar import active_project_counts
 from app.services.ring_movement import RingMovement
-from app.services.visibility import apply_field_visibility, load_visibility_config
+from app.services.visibility import apply_field_visibility, field_visible, load_visibility_config
 from app.time_utils import now_utc
 
 logger = logging.getLogger(__name__)
@@ -89,6 +89,25 @@ def _is_admin(user: Any) -> bool:
     from app.models.user import UserRole
 
     return user is not None and getattr(user, "role", None) == UserRole.Admin.value
+
+
+_ASSESSMENT_ENTRY_KEYS: tuple[str, ...] = ("trl", "strategic_relevance", "time_to_mainstream")
+
+
+def _apply_entry_visibility(
+    entry: dict[str, Any],
+    session: SessionDep,
+    user: Any,
+    config: dict[str, list[str]] | None,
+) -> dict[str, Any]:
+    """Strip an entry per the visibility config, including the flat assessment scores.
+
+    The scores are nulled rather than removed because the response schema requires the keys.
+    """
+    if not field_visible(user, "assessment", config):
+        for key in _ASSESSMENT_ENTRY_KEYS:
+            entry[key] = None
+    return apply_field_visibility(entry, session, user, config=config)
 
 
 @router.get("/radar/current", response_model=RadarSnapshotResponse)
@@ -381,7 +400,7 @@ def radar_current(
         entry["parent_topic_id"] = group_parent
         entry["ancestor_path"] = group_path
         entry["root_group_id"] = group_root
-        entries.append(apply_field_visibility(entry, session, user, config=visibility_config))
+        entries.append(_apply_entry_visibility(entry, session, user, visibility_config))
 
     # Candidate topics: topics that exist in the registry but have no
     # Technology row yet. Skipped entirely for anonymous / PublicReader since
@@ -427,7 +446,7 @@ def radar_current(
             entry["parent_topic_id"] = group_parent
             entry["ancestor_path"] = group_path
             entry["root_group_id"] = group_root
-            entries.append(apply_field_visibility(entry, session, user, config=visibility_config))
+            entries.append(_apply_entry_visibility(entry, session, user, visibility_config))
 
     segments_list = [
         {

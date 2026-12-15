@@ -22,6 +22,7 @@ from app.services.visibility import FUNNEL_ENABLED_SETTING_KEY
 MakeUser = Callable[..., tuple[User, str]]
 
 CALLERS = ["anonymous", "public_reader", "reader_funnel_off", "reader", "writer", "admin"]
+PUBLIC_CALLERS = {"anonymous", "public_reader"}
 SLUGS = {"public": "radar", "internal": "manage-users", "projects": "projects-board"}
 
 VISIBLE = {
@@ -115,8 +116,11 @@ def test_read_matrix(
     if caller in VISIBLE[kind]:
         assert body["markdown"] == f"# Custom {kind}"
         assert body["base_hash"] == "h1"
-        assert body["updated_by_name"] == "Local Admin"
         assert body["updated_at"] is not None
+        if caller in PUBLIC_CALLERS:
+            assert body["updated_by_name"] is None
+        else:
+            assert body["updated_by_name"] == "Local Admin"
     else:
         assert body == {
             "slug": slug,

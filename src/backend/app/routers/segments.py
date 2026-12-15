@@ -6,10 +6,11 @@ from fastapi import APIRouter, HTTPException, Query
 from sqlalchemy import func
 from sqlmodel import select
 
-from app.auth import AdminDep
+from app.auth import AdminDep, OptionalUserDep, is_public_only
 from app.db import SessionDep
 from app.models.segment import Segment
 from app.models.technology import Technology
+from app.models.topic import Topic
 from app.schemas.segment import (
     SegmentCreate,
     SegmentReadAdmin,
@@ -20,13 +21,22 @@ from app.schemas.segment import (
 router = APIRouter(prefix="/segments", tags=["segments"])
 
 
-def _usage_count(session: SessionDep, segment_id: uuid.UUID) -> int:
-    """Count Technology rows whose current_segment_id points at this segment."""
-    result = session.exec(
+def _usage_count(session: SessionDep, segment_id: uuid.UUID, *, public_only: bool = False) -> int:
+    """Count Technology rows whose current_segment_id points at this segment.
+
+    With ``public_only``, technologies of topics flagged ``not_for_external_publication``
+    are left out.
+    """
+    stmt = (
         select(func.count())
         .select_from(Technology)
         .where(Technology.current_segment_id == segment_id)
-    ).one()
+    )
+    if public_only:
+        stmt = stmt.join(Topic, Topic.id == Technology.topic_id).where(  # type: ignore[arg-type]
+            Topic.not_for_external_publication == False  # noqa: E712
+        )
+    result = session.exec(stmt).one()
     if isinstance(result, tuple):
         return int(result[0])
     return int(result)
@@ -47,9 +57,13 @@ def _to_admin(segment: Segment, usage: int) -> SegmentReadAdmin:
 @router.get("", response_model=list[SegmentReadAdmin])
 def list_segments(
     session: SessionDep,
+    user: OptionalUserDep,
     include_inactive: bool = Query(default=False),
 ) -> list[SegmentReadAdmin]:
     """List segments with usage counts.
+
+    Public-only callers only get active segments, and their usage counts
+    leave out technologies of non-public topics.
 
     Parameters
     ----------
@@ -63,12 +77,15 @@ def list_segments(
     list[SegmentReadAdmin]
         Segments ordered by display_order, with usage_count attached.
     """
+    public_only = is_public_only(user)
     stmt = select(Segment)
-    if not include_inactive:
+    if public_only or not include_inactive:
         stmt = stmt.where(Segment.is_active == True)  # noqa: E712
     segments = session.exec(stmt).all()
     segments_sorted = sorted(segments, key=lambda s: s.display_order)
-    return [_to_admin(s, _usage_count(session, s.id)) for s in segments_sorted]
+    return [
+        _to_admin(s, _usage_count(session, s.id, public_only=public_only)) for s in segments_sorted
+    ]
 
 
 @router.post("", response_model=SegmentReadAdmin, status_code=201)

@@ -6,10 +6,13 @@ from datetime import datetime
 from fastapi import APIRouter, HTTPException, UploadFile
 from fastapi.responses import Response
 from pydantic import BaseModel
+from sqlmodel import select
 
-from app.auth import WriterDep
+from app.auth import OptionalUserDep, WriterDep, is_public_only
 from app.db import SessionDep
 from app.models.media_asset import MediaAsset
+from app.models.technology import Technology
+from app.models.topic import Topic
 from app.services.media import ALLOWED_CONTENT_TYPES, MAX_BYTES, upload_media_asset
 
 
@@ -88,11 +91,26 @@ async def upload_media(
     return MediaAssetRead.model_validate(asset)
 
 
+def _used_by_public_topic(session: SessionDep, asset_id: uuid.UUID) -> bool:
+    """Whether a technology of an externally publishable topic uses the asset as hero image."""
+    return (
+        session.exec(
+            select(Technology.id)
+            .join(Topic, Topic.id == Technology.topic_id)  # type: ignore[arg-type]
+            .where(Technology.hero_image_id == asset_id)
+            .where(Topic.not_for_external_publication == False)  # noqa: E712
+        ).first()
+        is not None
+    )
+
+
 @router.get("/media/{asset_id}")
-def get_media(asset_id: uuid.UUID, session: SessionDep) -> Response:
+def get_media(asset_id: uuid.UUID, session: SessionDep, user: OptionalUserDep) -> Response:
     """Return image bytes for a MediaAsset with correct Content-Type.
 
-    Public endpoint — radar visualization uses this to render hero images.
+    Radar visualization uses this to render hero images. Public-only callers only get
+    assets that a public topic uses as hero image; others are a 404. Assets that
+    no public topic uses are cached privately.
 
     Parameters
     ----------
@@ -109,16 +127,21 @@ def get_media(asset_id: uuid.UUID, session: SessionDep) -> Response:
     Raises
     ------
     HTTPException
-        404 if asset not found.
+        404 if asset not found, or hidden from the caller.
     """
     asset = session.get(MediaAsset, asset_id)
     if asset is None:
         raise HTTPException(status_code=404, detail="Media asset not found")
 
+    public_asset = _used_by_public_topic(session, asset_id)
+    if is_public_only(user) and not public_asset:
+        raise HTTPException(status_code=404, detail="Media asset not found")
+
+    scope = "public" if public_asset else "private"
     return Response(
         content=asset.data,
         media_type=asset.content_type,
         headers={
-            "Cache-Control": "public, max-age=31536000, immutable",
+            "Cache-Control": f"{scope}, max-age=31536000, immutable",
         },
     )

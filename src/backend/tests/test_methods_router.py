@@ -429,4 +429,12 @@ def test_reader_sees_published_and_retired_versions_but_not_the_draft(
     assert statuses == {1: 200, 2: 200, 3: 404}
     assert anon_client.get(f"{BASE}/versions/3/export", headers=headers).status_code == 404
     detail = anon_client.get(BASE, headers=headers).json()
-    assert detail["draft_version"]["version"] == 3
+    assert detail["draft_version"] is None
+    assert [v["version"] for v in detail["versions"]] == [2, 1]
+    summary = next(m for m in anon_client.get("/api/methods", headers=headers).json())
+    assert summary["draft_version"] is None
+    assert summary["version_count"] == 2
+    admin_headers = _headers("admin", session, make_user)
+    admin_detail = anon_client.get(BASE, headers=admin_headers).json()
+    assert admin_detail["draft_version"]["version"] == 3
+    assert [v["version"] for v in admin_detail["versions"]] == [3, 2, 1]

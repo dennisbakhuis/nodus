@@ -16,6 +16,7 @@ from app.models.setting import Setting
 from app.models.user import User, UserRole
 
 VISIBILITY_SETTING_KEY = "visibility.field_roles"
+FACTSHEET_PATH_PREFIX = "factsheet."
 
 ALL_ROLES: list[str] = [
     UserRole.PublicReader.value,
@@ -156,6 +157,38 @@ def _strip_path(payload: dict[str, Any], path: str) -> None:
         cursor.pop(parts[-1], None)
 
 
+def field_visible(user: User | None, path: str, config: dict[str, list[str]] | None = None) -> bool:
+    """Whether ``user`` may see the field at ``path``; admins always may.
+
+    ``config`` is the merged map from ``load_visibility_config``; paths missing
+    from it fall back to the default role list, and unknown paths are visible.
+    """
+    role = _user_role(user)
+    if role == UserRole.Admin.value:
+        return True
+    roles = (config or {}).get(path, DEFAULT_FIELD_ROLES.get(path))
+    return roles is None or role in roles
+
+
+def hidden_field_paths(session: Session, user: User | None) -> frozenset[str]:
+    """Return the configured field paths ``user`` may not see; empty for admins."""
+    if _user_role(user) == UserRole.Admin.value:
+        return frozenset()
+    config = load_visibility_config(session)
+    return frozenset(path for path in config if not field_visible(user, path, config))
+
+
+def strip_factsheet_fields(
+    factsheet: dict[str, Any], user: User | None, config: dict[str, list[str]]
+) -> dict[str, Any]:
+    """Remove from a factsheet dict the ``factsheet.*`` fields ``user`` may not see."""
+    for path in config:
+        field = path.removeprefix(FACTSHEET_PATH_PREFIX)
+        if field != path and not field_visible(user, path, config):
+            factsheet.pop(field, None)
+    return factsheet
+
+
 def apply_field_visibility(
     payload: dict[str, Any],
     session: Session,
@@ -172,12 +205,11 @@ def apply_field_visibility(
     row (e.g. `/radar/current`); when omitted, the config is loaded from the
     DB on every call.
     """
-    role = _user_role(user)
-    if role == UserRole.Admin.value:
+    if _user_role(user) == UserRole.Admin.value:
         return payload
     if config is None:
         config = load_visibility_config(session)
-    for path, roles in config.items():
-        if role not in roles:
+    for path in config:
+        if not field_visible(user, path, config):
             _strip_path(payload, path)
     return payload
