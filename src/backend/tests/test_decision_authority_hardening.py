@@ -158,3 +158,16 @@ def test_method_upgrade_unlinks_self_named_holders_of_a_new_deciding_role(dw: DW
         select(ProjectEvent).where(ProjectEvent.kind == method_migration.HOLDER_RELEASED_EVENT)
     ).all()
     assert len(events) == 1
+
+
+def test_writer_cannot_merge_their_person_into_a_role_holder(dw: DW) -> None:
+    _unlink(dw)
+    own = Person(full_name="Wendy Writer", company="Org", user_id=dw.users["writer"].id)
+    dw.session.add(own)
+    dw.session.commit()
+    response = dw.client.post(
+        f"/api/manage/persons/{own.id}/merge",
+        json={"target_id": str(dw.person.id)},
+        headers=headers(dw.tokens["writer"]),
+    )
+    assert response.status_code == 403

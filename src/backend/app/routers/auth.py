@@ -4,7 +4,9 @@ from datetime import UTC
 from typing import Annotated
 
 from fastapi import APIRouter, Header, HTTPException, Request, Response, status
-from sqlmodel import Session, select
+from sqlalchemy import or_
+from sqlalchemy import update as sql_update
+from sqlmodel import Session, col, select
 
 from app import config
 from app.auth import (
@@ -44,9 +46,11 @@ from app.schemas.user import SelfProfileLink, SelfProfileUpdate, UserMe
 from app.services.credentials import end_sessions
 from app.services.login_throttle import (
     check_login_allowed,
+    check_mfa_allowed,
     record_login_failure,
     record_login_success,
     record_mfa_failure,
+    record_mfa_success,
 )
 from app.services.persons import (
     count_topic_links_for_person,
@@ -224,7 +228,10 @@ def login_mfa(payload: MfaLoginRequest, session: SessionDep, request: Request) -
             detail="Public-reader access is disabled on this deployment",
         )
 
+    check_mfa_allowed(user.id, _client_address(request))
     step = match_totp_step(user.totp_secret, payload.code, after_step=user.totp_last_step)
+    if step is not None and not _claim_totp_step(session, user, step):
+        step = None
     if step is None:
         if record_mfa_failure(challenge_hash, user.id, _client_address(request)):
             session.delete(challenge)
@@ -234,11 +241,26 @@ def login_mfa(payload: MfaLoginRequest, session: SessionDep, request: Request) -
             detail="Invalid authenticator code",
         )
 
-    user.totp_last_step = step
-    session.add(user)
+    record_mfa_success(user.id)
     session.delete(challenge)
     token = _issue_session(session, user)
     return LoginResponse(token=token, user=_user_me(session, user))
+
+
+def _claim_totp_step(session: SessionDep, user: User, step: int) -> bool:
+    """Store ``step`` as the last accepted TOTP step, unless a parallel login already used it.
+
+    A conditional update, so of two requests with the same code only one succeeds.
+    """
+    claimed = session.exec(
+        sql_update(User)
+        .where(col(User.id) == user.id)
+        .where(or_(col(User.totp_last_step).is_(None), col(User.totp_last_step) < step))
+        .values(totp_last_step=step)
+    )
+    session.commit()
+    session.refresh(user)
+    return claimed.rowcount == 1
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)

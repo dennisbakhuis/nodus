@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "./AuthContext";
 
@@ -12,26 +12,32 @@ import { useAuth } from "./AuthContext";
  * back to the radar. The token is never read from the URL, so a link cannot
  * sign the browser in to someone else's account.
  */
+async function collectToken(): Promise<string | null> {
+  try {
+    const res = await fetch("/api/auth/entra/complete", {
+      method: "POST",
+      credentials: "same-origin",
+    });
+    if (!res.ok) return null;
+    return ((await res.json()) as { token?: string }).token ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export function AuthCallbackPage() {
   const navigate = useNavigate();
   const { adoptToken } = useAuth();
   const [status, setStatus] = useState<"working" | "error">("working");
+  // The token can be collected once; a second run of the effect (StrictMode)
+  // must reuse the same request instead of getting a 401.
+  const collected = useRef<Promise<string | null> | null>(null);
 
   useEffect(() => {
     let cancelled = false;
+    collected.current ??= collectToken();
     (async () => {
-      let token: string | null = null;
-      try {
-        const res = await fetch("/api/auth/entra/complete", {
-          method: "POST",
-          credentials: "same-origin",
-        });
-        if (res.ok) {
-          token = ((await res.json()) as { token?: string }).token ?? null;
-        }
-      } catch {
-        token = null;
-      }
+      const token = await collected.current;
       if (cancelled) return;
       if (!token) {
         setStatus("error");

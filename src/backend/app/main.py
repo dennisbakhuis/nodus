@@ -234,7 +234,7 @@ def seed_bootstrap_admin(session: Session) -> None:
 
     Reads ``NODUS_BOOTSTRAP_ADMIN_USERNAME`` and
     ``NODUS_BOOTSTRAP_ADMIN_PASSWORD``. No-op if either is unset/empty, or
-    once any admin account exists: the bootstrap only creates the first
+    once any active admin account exists: the bootstrap only creates the first
     admin, so deleting or renaming that account later does not bring it back
     on the next restart. Intended for environments where the interactive
     ``python -m app.cli create-admin`` bootstrap is not reachable (e.g. Azure
@@ -244,7 +244,9 @@ def seed_bootstrap_admin(session: Session) -> None:
     password = os.environ.get(BOOTSTRAP_ADMIN_PASSWORD_VAR, "")
     if not username or not password:
         return
-    any_admin = session.exec(select(User).where(User.role == UserRole.Admin.value)).first()
+    any_admin = session.exec(
+        select(User).where(User.role == UserRole.Admin.value).where(User.is_active == True)  # noqa: E712
+    ).first()
     if any_admin is not None:
         _log.info(
             "An admin account exists; skipping the bootstrap admin. %s and %s can be removed.",

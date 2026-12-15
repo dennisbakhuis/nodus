@@ -1,11 +1,14 @@
 """In-process throttle for password and MFA attempts, with log events.
 
-After a few free failures, each further failure pushes the earliest next attempt
-back, doubling up to ``MAX_DELAY``; an attempt before that time gets 429 with
+Counters are kept per typed username and, for MFA codes, per account. After a
+few free failures, each further failure pushes the earliest next attempt back,
+doubling up to ``MAX_DELAY_SECONDS``; an attempt before that time gets 429 with
 ``Retry-After``. There is no lockout: waiting always works, so an attacker
-cannot lock a real user out for long. A success clears the counter of the
-account. State lives in this process only, which fits a single-container
-deployment; with several replicas each counts on its own.
+cannot lock a real user out for long. A password success clears the username
+counter, an MFA success the account's MFA counter. There is no counter per
+client address: behind a proxy every request has the proxy's address, so it
+would throttle everyone at once. State lives in this process only, which fits a
+single-container deployment; with several replicas each counts on its own.
 
 Every failure and every refused attempt is logged on ``app.auth.throttle`` with
 the account id (never the typed username) and a hash of the client address.
@@ -26,8 +29,8 @@ from fastapi import HTTPException, status
 _log = logging.getLogger("app.auth.throttle")
 
 FREE_ACCOUNT_FAILURES = 5
-FREE_ADDRESS_FAILURES = 50
-MAX_DELAY_SECONDS = 15 * 60
+FREE_MFA_FAILURES_PER_ACCOUNT = 10
+MAX_DELAY_SECONDS = 5 * 60
 FORGET_AFTER_SECONDS = 60 * 60
 MFA_ATTEMPTS_PER_CHALLENGE = 5
 
@@ -113,14 +116,22 @@ def account_key(username: str) -> str:
     return "account:" + username.strip().lower()
 
 
-def address_key(address: str | None) -> str:
-    """Throttle key of a client address."""
-    return "address:" + (address or "-")
+def mfa_key(user_id: object) -> str:
+    """Throttle key of the MFA codes of one account, across challenges."""
+    return f"mfa-account:{user_id}"
+
+
+def _refuse(wait: int) -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+        detail="Too many failed attempts. Try again later.",
+        headers={"Retry-After": str(wait)},
+    )
 
 
 def check_login_allowed(username: str, address: str | None, user_id: object | None) -> None:
-    """Refuse with 429 while the account or the address must wait."""
-    wait = throttle.retry_after([account_key(username), address_key(address)])
+    """Refuse with 429 while the account must wait."""
+    wait = throttle.retry_after([account_key(username)])
     if wait > 0:
         _log.warning(
             "login.throttled user_id=%s address=%s retry_after=%d",
@@ -128,11 +139,20 @@ def check_login_allowed(username: str, address: str | None, user_id: object | No
             address_tag(address),
             wait,
         )
-        raise HTTPException(
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail="Too many failed attempts. Try again later.",
-            headers={"Retry-After": str(wait)},
+        raise _refuse(wait)
+
+
+def check_mfa_allowed(user_id: object, address: str | None) -> None:
+    """Refuse with 429 while the account must wait after wrong MFA codes."""
+    wait = throttle.retry_after([mfa_key(user_id)])
+    if wait > 0:
+        _log.warning(
+            "login.mfa_throttled user_id=%s address=%s retry_after=%d",
+            user_id,
+            address_tag(address),
+            wait,
         )
+        raise _refuse(wait)
 
 
 def record_login_failure(
@@ -140,7 +160,6 @@ def record_login_failure(
 ) -> None:
     """Count a failed password login and log it."""
     count = throttle.fail(account_key(username), FREE_ACCOUNT_FAILURES)
-    throttle.fail(address_key(address), FREE_ADDRESS_FAILURES)
     _log.warning(
         "login.failed reason=%s user_id=%s address=%s failures=%d",
         reason,
@@ -156,7 +175,7 @@ def record_login_success(username: str) -> None:
 
 
 def record_mfa_failure(challenge_hash: str, user_id: object, address: str | None) -> bool:
-    """Count a wrong TOTP code for one challenge and log it.
+    """Count a wrong TOTP code for one challenge and for the account, and log it.
 
     Returns
     -------
@@ -164,6 +183,7 @@ def record_mfa_failure(challenge_hash: str, user_id: object, address: str | None
         True when the challenge has used up its attempts and must be dropped.
     """
     count = throttle.fail("mfa:" + challenge_hash, MFA_ATTEMPTS_PER_CHALLENGE)
+    throttle.fail(mfa_key(user_id), FREE_MFA_FAILURES_PER_ACCOUNT)
     _log.warning(
         "login.mfa_failed user_id=%s address=%s attempts=%d",
         user_id,
@@ -174,3 +194,8 @@ def record_mfa_failure(challenge_hash: str, user_id: object, address: str | None
         throttle.clear("mfa:" + challenge_hash)
         return True
     return False
+
+
+def record_mfa_success(user_id: object) -> None:
+    """Clear the account's MFA counter after a correct code."""
+    throttle.clear(mfa_key(user_id))

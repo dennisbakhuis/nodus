@@ -170,3 +170,27 @@ def test_admin_can_reset_mfa(
     assert resp.json()["mfa_enabled"] is False
     after = _login(anon_client, "mfa", "pw1234").json()
     assert after["requires_mfa"] is False and after["token"]
+
+
+def test_mfa_guesses_are_limited_across_challenges(
+    anon_client: TestClient, make_user: Callable[..., tuple[User, str]], session: Session
+) -> None:
+    _mfa_user(session, make_user)
+    refused = None
+    for _ in range(login_throttle.FREE_MFA_FAILURES_PER_ACCOUNT + 2):
+        mfa_token = _login(anon_client, "mfa", "pw1234").json()["mfa_token"]
+        refused = anon_client.post(
+            "/api/auth/login/mfa", json={"mfa_token": mfa_token, "code": "000000"}
+        )
+        if refused.status_code == 429:
+            break
+    assert refused is not None and refused.status_code == 429
+
+
+def test_failures_of_one_account_do_not_slow_down_another(
+    anon_client: TestClient, make_user: Callable[..., tuple[User, str]]
+) -> None:
+    make_user(role=UserRole.Reader, username="other", password="right-pw")
+    for i in range(60):
+        _login(anon_client, f"nobody-{i}", "wrong")
+    assert _login(anon_client, "other", "right-pw").status_code == 200

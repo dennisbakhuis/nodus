@@ -251,17 +251,18 @@ admin always wins.
   and the variables can be removed.
 - Server-side session tokens have a 14-day sliding TTL (`SESSION_TTL` in
   `auth.py`). Logout invalidates the row immediately.
-- Password logins are throttled per account and per client address: after 5
-  failures for an account (50 for an address) each further failure doubles the
-  wait before the next attempt, up to 15 minutes, and an early attempt gets
-  `429` with `Retry-After`. There is no lockout. The counters live in the
-  process, which fits one container; behind a proxy every request has the
-  proxy's address, which is why the address limit is high. Failures and refused
-  attempts are logged on the `app.auth.throttle` logger as `login.failed`,
-  `login.throttled` and `login.mfa_failed`, with the account id and a hash of
-  the address, never the typed username or the password.
+- Password logins are throttled per username: after 5 failures each further
+  failure doubles the wait before the next attempt, up to 5 minutes, and an
+  early attempt gets `429` with `Retry-After`. There is no lockout. Wrong MFA
+  codes have their own counter per account (10 free failures). There is no
+  counter per client address, because behind a proxy every request has the
+  proxy's address. The counters live in the process, which fits one container.
+  Failures and refused attempts are logged on the `app.auth.throttle` logger as
+  `login.failed`, `login.throttled`, `login.mfa_failed` and
+  `login.mfa_throttled`, with the account id and a hash of the address, never
+  the typed username or the password.
 - An MFA challenge accepts 5 wrong codes, then the password is needed again. A
-  TOTP code is accepted once. Setting up MFA needs the current password; Entra
+  TOTP code is accepted once, also when two logins send it at the same time. Setting up MFA needs the current password; Entra
   accounts manage their second factor in Entra. An admin can turn MFA off for a
   user who lost their authenticator (Users page, Reset MFA), which also ends
   that user's sessions.

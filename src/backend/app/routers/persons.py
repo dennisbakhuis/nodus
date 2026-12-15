@@ -247,19 +247,33 @@ def merge_person_endpoint(
     source_id: uuid.UUID,
     payload: PersonMerge,
     session: SessionDep,
-    _user: WriterDep,
+    user: WriterDep,
 ) -> PersonReadManagement:
     """Merge `source_id` into `payload.target_id`, returning the surviving Person.
 
     Moves the source's topic links and account onto the target, then deletes the
-    source. Refuses (409) when the two are linked to different accounts.
+    source. Refuses (409) when the two are linked to different accounts, and (403)
+    for a non-admin when the account would land on a person who holds a project
+    role, which would hand over that role's right to decide.
     """
     if source_id == payload.target_id:
         raise HTTPException(status_code=400, detail="Cannot merge a person into itself")
-    if session.get(Person, source_id) is None:
+    source = session.get(Person, source_id)
+    target = session.get(Person, payload.target_id)
+    if source is None:
         raise HTTPException(status_code=404, detail="Source person not found")
-    if session.get(Person, payload.target_id) is None:
+    if target is None:
         raise HTTPException(status_code=404, detail="Target person not found")
+    moves_account = source.user_id is not None and target.user_id is None
+    if (
+        moves_account
+        and user.role != UserRole.Admin.value
+        and person_holds_project_role(session, target.id)
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only an admin can merge an account into a person who holds a project role",
+        )
     try:
         merged = merge_persons(session, source_id, payload.target_id)
     except ValueError as exc:

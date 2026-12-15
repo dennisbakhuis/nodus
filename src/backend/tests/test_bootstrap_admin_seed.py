@@ -93,3 +93,23 @@ def test_not_recreated_after_rename_while_another_admin_exists(
     assert session.exec(select(User).where(User.username == "bootstrap")).first() is None
     admins = session.exec(select(User).where(User.role == UserRole.Admin.value)).all()
     assert len(admins) == 1
+
+
+def test_inactive_admins_do_not_block_the_bootstrap(
+    session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    session.add(
+        User(
+            username="demo_admin",
+            first_name="D",
+            last_name="A",
+            role=UserRole.Admin.value,
+            password_hash="x",
+            is_active=False,
+        )
+    )
+    session.commit()
+    monkeypatch.setenv(BOOTSTRAP_ADMIN_USERNAME_VAR, "bootstrap")
+    monkeypatch.setenv(BOOTSTRAP_ADMIN_PASSWORD_VAR, "s3cret-pw")
+    seed_bootstrap_admin(session)
+    assert session.exec(select(User).where(User.username == "bootstrap")).first() is not None

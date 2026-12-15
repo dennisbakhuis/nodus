@@ -113,16 +113,17 @@ def filter_stored_snapshot(
 
     With ``public_only``, entries of topics flagged ``not_for_external_publication``
     are dropped, whether the flag was set when the snapshot was frozen or has been
-    set since. The count fields of hidden visibility paths are removed.
+    set since, and so are entries without a readable topic id. The count fields of
+    hidden visibility paths are removed. A snapshot that cannot be read is withheld.
     """
     if not snapshot_json or not (public_only or hidden_fields):
         return snapshot_json
     try:
         data = json.loads(snapshot_json)
     except json.JSONDecodeError:
-        return snapshot_json
+        return None
     if not isinstance(data, dict) or not isinstance(data.get("entries"), list):
-        return snapshot_json
+        return None
 
     entries = [e for e in data["entries"] if isinstance(e, dict)]
     topic_ids: set[uuid.UUID] = set()
@@ -144,9 +145,12 @@ def filter_stored_snapshot(
         else set()
     )
 
+    readable_ids = {str(topic_id) for topic_id in topic_ids}
     kept: list[dict[str, Any]] = []
     for entry in entries:
         if public_only and entry.get("not_for_external_publication"):
+            continue
+        if public_only and str(entry.get("topic_id")) not in readable_ids:
             continue
         if str(entry.get("topic_id")) in hidden_topic_ids:
             continue

@@ -522,3 +522,18 @@ def test_media_of_non_public_topic_is_served_privately_to_internal(
     assert response.status_code == 200
     assert response.content == b"image-bytes"
     assert response.headers["cache-control"].startswith("private")
+
+
+def test_unreadable_snapshot_is_withheld_from_public_callers(session) -> None:  # type: ignore[no-untyped-def]
+    from app.services.deliverables import filter_stored_snapshot
+
+    assert (
+        filter_stored_snapshot(session, "not json", public_only=True, hidden_fields=frozenset())
+        is None
+    )
+    assert (
+        filter_stored_snapshot(
+            session, '{"entries": "x"}', public_only=True, hidden_fields=frozenset()
+        )
+        is None
+    )
