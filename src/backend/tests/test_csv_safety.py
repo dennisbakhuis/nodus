@@ -41,5 +41,5 @@ def test_csv_text_quotes_every_cell_and_round_trips() -> None:
     rows = list(csv.reader(io.StringIO(document)))
     assert rows[0] == ["id", "title"]
     assert rows[1] == ["P-1", "x;'=cmd"]
-    assert rows[2] == ["P-2", 'say "hi"\n=later']
+    assert rows[2] == ["P-2", 'say "hi"\n\'=later']
     assert document.splitlines()[1] == '"P-1","x;\'=cmd"'

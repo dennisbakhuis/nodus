@@ -102,11 +102,14 @@ def _apply_entry_visibility(
 ) -> dict[str, Any]:
     """Strip an entry per the visibility config, including the flat assessment scores.
 
-    The scores are nulled rather than removed because the response schema requires the keys.
+    The scores are nulled and the peer-reference count zeroed, rather than removed,
+    because the response schema requires the keys.
     """
     if not field_visible(user, "assessment", config):
         for key in _ASSESSMENT_ENTRY_KEYS:
             entry[key] = None
+    if not field_visible(user, "peer_references", config):
+        entry["peer_reference_count"] = 0
     return apply_field_visibility(entry, session, user, config=config)
 
 

@@ -19,6 +19,7 @@ from importlib.metadata import PackageNotFoundError
 from importlib.metadata import version as package_version
 from typing import Literal
 
+from fastapi import HTTPException
 from sqlmodel import Session, col, select
 
 from app.models.alias import Alias
@@ -61,7 +62,7 @@ from app.schemas.technology_share import (
     TechnologyShareEnvelope,
     is_web_url,
 )
-from app.services.media import build_media_asset, decode_image
+from app.services.media import encode_hero_image, open_image, store_hero_asset, to_rgb
 from app.services.movements import record_event
 from app.services.normalize import normalize_alias
 from app.services.slugs import ensure_unique_topic_slug, slugify
@@ -71,6 +72,7 @@ from app.time_utils import now_utc
 logger = logging.getLogger(__name__)
 
 DEFAULT_THEME_KEY = "dark-blue"
+MAX_TOTAL_IMAGE_PIXELS = 400_000_000
 
 _GROUP_VISIBILITY_PATH: dict[ContentGroup, str] = {
     ContentGroup.Links: "factsheet.publication_links",
@@ -417,6 +419,7 @@ class _SegmentPlan:
 class _PlannedTechnology:
     shared: ShareTechnology
     row: ImportRow
+    hero_encoded: bytes | None = None
 
 
 class _LocalIndex:
@@ -566,16 +569,47 @@ def _image_bytes(image: ShareImage) -> bytes:
     return base64.b64decode(image.data_base64, validate=True)
 
 
-def _image_readable(image: ShareImage) -> bool:
+@dataclass
+class _PixelBudget:
+    remaining: int
+
+    def spend(self, pixels: int) -> None:
+        self.remaining -= pixels
+        if self.remaining < 0:
+            raise HTTPException(
+                status_code=422,
+                detail=(
+                    "The images in this share hold more than "
+                    f"{MAX_TOTAL_IMAGE_PIXELS:,} pixels in total. "
+                    "Import fewer technologies or leave out images."
+                ),
+            )
+
+
+def _process_image(image: ShareImage, pixel_budget: _PixelBudget, encode: bool) -> bytes | None:
+    """Decode a share image once; return its hero AVIF bytes if ``encode``, else ``b""``.
+
+    Returns ``None`` when the image is unreadable. Raises ``HTTPException`` (422)
+    when the pixels of all images together pass the budget; the size is read
+    from the header before any pixel is decoded.
+    """
     try:
-        decode_image(_image_bytes(image), image.content_type)
+        opened = open_image(_image_bytes(image), image.content_type)
     except Exception:
-        return False
-    return True
+        return None
+    pixel_budget.spend(opened.width * opened.height)
+    try:
+        decoded = to_rgb(opened)
+        return encode_hero_image(decoded) if encode else b""
+    except Exception:
+        return None
 
 
 def plan_import(
-    session: Session, payload: TechnologyShareEnvelope, options: ShareImportOptions
+    session: Session,
+    payload: TechnologyShareEnvelope,
+    options: ShareImportOptions,
+    encode_images: bool = False,
 ) -> tuple[TechnologyImportReport, list[_PlannedTechnology], dict[str, _SegmentPlan]]:
     """Work out what an import would do, without writing anything.
 
@@ -588,6 +622,10 @@ def plan_import(
     options : ShareImportOptions
         Which technologies and content to take, and where to place them.
 
+    encode_images : bool
+        When true, each readable image is also resized and encoded during the
+        plan, so ``apply_import`` does not decode it a second time.
+
     Returns
     -------
     tuple[TechnologyImportReport, list[_PlannedTechnology], dict[str, _SegmentPlan]]
@@ -599,6 +637,9 @@ def plan_import(
     ValueError
         If the envelope has the wrong format or major version, or an option
         names a local segment that cannot be used.
+    HTTPException
+        With status 422 if the images to import hold more than
+        ``MAX_TOTAL_IMAGE_PIXELS`` pixels in total.
     """
     validate_envelope(payload)
     take = set(options.take) if options.take is not None else set(ContentGroup)
@@ -611,6 +652,7 @@ def plan_import(
     rows: list[ImportRow] = []
     planned: list[_PlannedTechnology] = []
     unreadable = 0
+    pixel_budget = _PixelBudget(MAX_TOTAL_IMAGE_PIXELS)
 
     for shared in payload.technologies:
         row = ImportRow(slug=shared.slug, canonical_name=shared.canonical_name, status="new")
@@ -633,13 +675,16 @@ def plan_import(
             continue
 
         _place(shared, row, options, take, segments)
+        hero_encoded: bytes | None = None
         if ContentGroup.Images in take and shared.hero_image is not None:
-            if _image_readable(shared.hero_image):
+            processed = _process_image(shared.hero_image, pixel_budget, encode_images)
+            if processed is not None:
                 row.image = "ok"
+                hero_encoded = processed or None
             else:
                 row.image = "unreadable"
                 unreadable += 1
-        planned.append(_PlannedTechnology(shared=shared, row=row))
+        planned.append(_PlannedTechnology(shared=shared, row=row, hero_encoded=hero_encoded))
 
     to_radar = sum(1 for p in planned if p.row.outcome == "radar")
     warnings: list[str] = []
@@ -694,6 +739,7 @@ def _create_technology(
     segment_id: uuid.UUID | None,
     source_name: str,
     user_id: uuid.UUID | None,
+    hero_encoded: bytes | None = None,
 ) -> None:
     name = shared.canonical_name.strip()
     topic = Topic(
@@ -715,11 +761,10 @@ def _create_technology(
         )
 
     hero_image_id: uuid.UUID | None = None
-    if row.image == "ok" and shared.hero_image is not None:
-        asset = build_media_asset(
+    if row.image == "ok" and shared.hero_image is not None and hero_encoded is not None:
+        asset = store_hero_asset(
             session=session,
-            raw_bytes=_image_bytes(shared.hero_image),
-            content_type=shared.hero_image.content_type,
+            encoded_bytes=hero_encoded,
             original_filename=f"{topic.slug}.avif",
             alt_text=shared.hero_image.alt_text,
         )
@@ -825,7 +870,7 @@ def apply_import(
     ValueError
         If the envelope or the options are rejected by ``plan_import``.
     """
-    report, planned, segments = plan_import(session, payload, options)
+    report, planned, segments = plan_import(session, payload, options, encode_images=True)
     report.dry_run = False
     take = set(options.take) if options.take is not None else set(ContentGroup)
 
@@ -852,6 +897,7 @@ def apply_import(
                 target.local_id if target is not None else None,
                 payload.source.name,
                 user_id,
+                item.hero_encoded,
             )
             session.commit()
         except Exception:

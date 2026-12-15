@@ -23,7 +23,31 @@ describe("neutraliseCell", () => {
   });
 });
 
+describe("neutraliseCell line breaks", () => {
+  it.each(["\n", "\r", "\r\n"])("guards a formula after %j", (separator) => {
+    expect(neutraliseCell(`x${separator}=cmd`)).toBe(`x${separator}'=cmd`);
+  });
+
+  it("guards every line and combines with ;", () => {
+    expect(neutraliseCell("x\n=a\n@b\n ok\n+c")).toBe("x\n'=a\n'@b\n ok\n'+c");
+    expect(neutraliseCell("x;y\n=a;-b")).toBe("x;y\n'=a;'-b");
+  });
+
+  it("still guards a leading carriage return and leaves plain lines alone", () => {
+    expect(neutraliseCell("\r=a")).toBe("'\r'=a");
+    expect(neutraliseCell("line one\nline two\r\nline three")).toBe(
+      "line one\nline two\r\nline three",
+    );
+  });
+});
+
 describe("csvField", () => {
+  it("guards a formula line inside a quoted multi-line field", () => {
+    expect(csvField("x\n=cmd|' /C calc'!A0\nz")).toBe(
+      "\"x\n'=cmd|' /C calc'!A0\nz\"",
+    );
+  });
+
   it("quotes fields holding a semicolon, comma, quote or line break", () => {
     expect(csvField("a;b")).toBe('"a;b"');
     expect(csvField("a,b")).toBe('"a,b"');

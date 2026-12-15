@@ -58,6 +58,7 @@ from app.services.slugs import ensure_unique_topic_slug as _ensure_unique_slug
 from app.services.slugs import slugify as _slugify
 from app.services.visibility import (
     apply_field_visibility,
+    field_visible,
     load_visibility_config,
     strip_factsheet_fields,
 )
@@ -142,7 +143,8 @@ def list_topics(
     registry_status : str | None
         Filter by Technology registry status.
     has_party : uuid.UUID | None
-        Filter to Topics that have a PeerReference for this party.
+        Filter to Topics that have a PeerReference for this party. Ignored when the
+        caller's role may not see ``peer_references``.
     search : str | None
         Substring search on canonical_name.
     offset : int
@@ -183,7 +185,9 @@ def list_topics(
     if is_public_only(user):
         stmt = stmt.where(Topic.not_for_external_publication == False)  # noqa: E712
 
-    if has_party is not None:
+    if has_party is not None and field_visible(
+        user, "peer_references", load_visibility_config(session)
+    ):
         stmt = stmt.where(
             exists().where(
                 PeerReference.topic_id == Topic.id,  # type: ignore[arg-type]
@@ -444,7 +448,10 @@ def get_topic(slug: str, session: SessionDep, user: OptionalUserDep) -> dict[str
         ),
     }
 
-    return apply_field_visibility(payload, session, user)
+    config = load_visibility_config(session)
+    if not field_visible(user, "peer_references", config):
+        payload["peer_reference_count"] = 0
+    return apply_field_visibility(payload, session, user, config=config)
 
 
 @router.post("/topics", response_model=TopicCreateResponse, status_code=201)

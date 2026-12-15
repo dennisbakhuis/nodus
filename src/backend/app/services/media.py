@@ -18,6 +18,7 @@ MAX_IMAGE_PIXELS = 40_000_000
 HERO_WIDTH = 1200
 HERO_HEIGHT = 630
 AVIF_QUALITY = 70
+_IMAGE_ERRORS = (UnidentifiedImageError, Image.DecompressionBombError, OSError, SyntaxError)
 
 
 def upload_media_asset(
@@ -88,6 +89,33 @@ def decode_image(raw_bytes: bytes, content_type: str) -> Image.Image:
         If content_type is not whitelisted, raw_bytes exceeds 10 MB, the data is
         not a readable JPEG, PNG, WebP or AVIF image, or it has too many pixels.
     """
+    return to_rgb(open_image(raw_bytes, content_type))
+
+
+def open_image(raw_bytes: bytes, content_type: str) -> Image.Image:
+    """Open uploaded bytes lazily, enforcing type, format and size limits.
+
+    The dimensions are read and checked against ``MAX_IMAGE_PIXELS``, but the
+    pixels are not decoded until ``to_rgb`` is called.
+
+    Parameters
+    ----------
+    raw_bytes : bytes
+        Raw image bytes.
+    content_type : str
+        Declared MIME type.
+
+    Returns
+    -------
+    Image.Image
+        Lazily loaded image.
+
+    Raises
+    ------
+    ValueError
+        If content_type is not whitelisted, raw_bytes exceeds 10 MB, the data is
+        not a readable JPEG, PNG, WebP or AVIF image, or it has too many pixels.
+    """
     if content_type not in ALLOWED_CONTENT_TYPES:
         raise ValueError(
             f"content_type {content_type!r} not allowed; "
@@ -98,16 +126,41 @@ def decode_image(raw_bytes: bytes, content_type: str) -> Image.Image:
     try:
         image = Image.open(io.BytesIO(raw_bytes), formats=ALLOWED_IMAGE_FORMATS)
         width, height = image.size
-        if width * height > MAX_IMAGE_PIXELS:
-            raise ValueError(
-                f"Image is {width}x{height} pixels; "
-                f"the maximum is {MAX_IMAGE_PIXELS:,} pixels in total"
-            )
-        return image.convert("RGB")
-    except (UnidentifiedImageError, Image.DecompressionBombError, OSError, SyntaxError) as exc:
+    except _IMAGE_ERRORS as exc:
+        raise _unreadable(exc) from exc
+    if width * height > MAX_IMAGE_PIXELS:
         raise ValueError(
-            f"Image could not be read; use a JPEG, PNG, WebP or AVIF file ({type(exc).__name__})"
-        ) from exc
+            f"Image is {width}x{height} pixels; the maximum is {MAX_IMAGE_PIXELS:,} pixels in total"
+        )
+    return image
+
+
+def to_rgb(image: Image.Image) -> Image.Image:
+    """Decode the pixels of an image from ``open_image`` into RGB.
+
+    Raises
+    ------
+    ValueError
+        If the pixel data is corrupt or truncated.
+    """
+    try:
+        return image.convert("RGB")
+    except _IMAGE_ERRORS as exc:
+        raise _unreadable(exc) from exc
+
+
+def encode_hero_image(image: Image.Image) -> bytes:
+    """Resize a decoded image to the hero size (fit-cover) and encode it as AVIF."""
+    resized = _fit_cover_crop(image, HERO_WIDTH, HERO_HEIGHT)
+    output = io.BytesIO()
+    resized.save(output, format="AVIF", quality=AVIF_QUALITY)
+    return output.getvalue()
+
+
+def _unreadable(exc: Exception) -> ValueError:
+    return ValueError(
+        f"Image could not be read; use a JPEG, PNG, WebP or AVIF file ({type(exc).__name__})"
+    )
 
 
 def build_media_asset(
@@ -146,13 +199,17 @@ def build_media_asset(
         If content_type is not whitelisted, raw_bytes exceeds 10 MB, or the data is
         not a readable image within the pixel limit.
     """
-    image = decode_image(raw_bytes, content_type)
-    resized = _fit_cover_crop(image, HERO_WIDTH, HERO_HEIGHT)
+    encoded_bytes = encode_hero_image(decode_image(raw_bytes, content_type))
+    return store_hero_asset(session, encoded_bytes, original_filename, alt_text)
 
-    output = io.BytesIO()
-    resized.save(output, format="AVIF", quality=AVIF_QUALITY)
-    encoded_bytes = output.getvalue()
 
+def store_hero_asset(
+    session: Session,
+    encoded_bytes: bytes,
+    original_filename: str | None = None,
+    alt_text: str | None = None,
+) -> MediaAsset:
+    """Add an already encoded hero image to the session and flush it, without committing."""
     asset = MediaAsset(
         id=uuid.uuid4(),
         content_type="image/avif",
