@@ -1699,8 +1699,10 @@ def manual_override(entry: Mapping[str, Any]) -> str | None:
     counts as marked done by hand, an unticked one has no override.
     """
     manual = entry.get("manual")
-    if manual in (MANUAL_DONE, MANUAL_NOT_DONE):
-        return manual
+    if manual == MANUAL_DONE:
+        return MANUAL_DONE
+    if manual == MANUAL_NOT_DONE:
+        return MANUAL_NOT_DONE
     return MANUAL_DONE if entry.get("done") else None
 
 
