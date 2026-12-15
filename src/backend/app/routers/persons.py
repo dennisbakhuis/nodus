@@ -2,7 +2,7 @@
 
 import uuid
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, status
 from sqlmodel import select
 
 from app.auth import WriterDep
@@ -10,7 +10,7 @@ from app.db import SessionDep
 from app.models.person import Person
 from app.models.topic import Topic
 from app.models.topic_person_link import TopicPersonLink
-from app.models.user import User
+from app.models.user import User, UserRole
 from app.schemas.person import (
     PersonCreate,
     PersonMerge,
@@ -25,6 +25,7 @@ from app.services.persons import (
     get_persons_for_topic,
     link_person_to_topic,
     merge_persons,
+    person_holds_project_role,
     update_person,
 )
 
@@ -132,9 +133,13 @@ def update_person_endpoint(
     person_id: uuid.UUID,
     payload: PersonUpdate,
     session: SessionDep,
-    _user: WriterDep,
+    user: WriterDep,
 ) -> PersonReadManagement:
     """Update a Person's mutable fields.
+
+    Changing the linked account of a Person who is already linked, or who is
+    named in a project role or as business owner, is for admins only: the link
+    decides who may record that role's checkpoint decisions.
 
     Parameters
     ----------
@@ -156,6 +161,16 @@ def update_person_endpoint(
 
     link_kwargs: dict[str, object] = {}
     if "user_id" in payload.model_fields_set:
+        relinks = payload.user_id != person.user_id
+        guarded = person.user_id is not None or person_holds_project_role(session, person.id)
+        if relinks and guarded and user.role != UserRole.Admin.value:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=(
+                    "Only an admin can change the account of a person who is already "
+                    "linked or holds a project role"
+                ),
+            )
         if payload.user_id is not None:
             target = session.get(User, payload.user_id)
             if target is None:

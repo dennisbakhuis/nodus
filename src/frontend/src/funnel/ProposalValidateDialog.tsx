@@ -136,6 +136,7 @@ function AcceptForm({
       track_key: choice.kind === "paired" ? null : choice.trackKey || null,
       ...(choice.kind === "paired" ? { tracks: [...choice.tracks] } : {}),
       ...(needsReason ? { override_reason: reason.trim() } : {}),
+      seen_updated_at: proposal.updated_at,
     };
     setBusy(true);
     setError(null);

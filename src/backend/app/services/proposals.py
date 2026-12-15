@@ -15,6 +15,7 @@ import json
 import uuid
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 
 from sqlalchemy import delete as sql_delete
@@ -49,6 +50,7 @@ from app.services.projects import (
     is_writer,
     loads,
     published_methods,
+    refuse_naming_self,
 )
 from app.time_utils import now_utc
 
@@ -83,6 +85,7 @@ class AcceptInput:
     track_key: Any = UNSET
     tracks: Sequence[str] | None = None
     override_reason: str | None = None
+    seen_updated_at: datetime | None = None
 
 
 def _published(session: Session, method: Method) -> tuple[MethodVersion, MethodDefinition]:
@@ -841,7 +844,8 @@ def accept(
     ProjectForbiddenError
         The caller is not a writer or admin, or is the proposer and not an admin.
     ProjectConflictError
-        The proposal is not submitted.
+        The proposal is not submitted, or changed after the caller saw it
+        (``data.seen_updated_at``).
     ProjectInputError
         A stop result without a chosen kind, an override without a reason,
         an unknown method or track, or a paired result without two tracks.
@@ -852,6 +856,8 @@ def accept(
         raise ProjectForbiddenError("You cannot accept your own proposal")
     if row.status != ProposalStatus.Submitted.value:
         raise ProjectConflictError("Only a submitted proposal can be accepted")
+    if data.seen_updated_at is not None and aware(data.seen_updated_at) != aware(row.updated_at):
+        raise ProjectConflictError("The proposal changed since you opened it; review it again")
     method = _method_of(session, row)
     final, _ = _final(session, row, method, data)
     reason = _text(data.override_reason, limit=2000, label="The override reason")
@@ -919,6 +925,8 @@ def _create_projects(
     """
     owner = _owner_account(session, row)
     _, target_definition = _published(session, pick_method(session, final["method_key"]))
+    if owner is not None and not is_admin(owner):
+        refuse_naming_self(session, target_definition, owner, row.business_owner_person_id)
     division_values = _division_values(target_definition, row.division)
     tracks: list[str | None] = (
         list(final["tracks"]) if final["kind"] == "paired" else [final["track_key"]]

@@ -25,9 +25,18 @@ from typing import Any
 from sqlmodel import Session, col, select
 
 from app.models.method import Method, MethodVersion, MethodVersionStatus
-from app.models.project import AttemptStatus, CheckpointAttempt, Project, ProjectEvent
+from app.models.person import Person
+from app.models.project import (
+    PROJECT_RECORD_TYPE,
+    AttemptStatus,
+    CheckpointAttempt,
+    Project,
+    ProjectEvent,
+    ProjectRoleAssignment,
+)
 from app.models.user import User
 from app.schemas.method import MethodDefinition
+from app.services import grants
 from app.services.method_logic import (
     DefinitionChange,
     DefinitionComparison,
@@ -45,13 +54,16 @@ from app.services.methods import (
 from app.services.projects import (
     ProjectInputError,
     add_event,
+    authority_role_keys,
     dumps,
+    is_admin,
     loads,
     merge_field_values,
     phase_label,
 )
 
 UPGRADED_EVENT = "method_upgraded"
+HOLDER_RELEASED_EVENT = "role_holder_released"
 MIGRATED_EVENT = "method_migrated"
 PENDING_EVENT = "method_upgrade_pending"
 WAITING_ATTEMPT_STATUSES = (AttemptStatus.Open.value, AttemptStatus.Draft.value)
@@ -539,6 +551,52 @@ def _change_text(comparison: DefinitionComparison, summary: str | None) -> str:
     return f"{count} change{'s' if count != 1 else ''}" if count else "no changes"
 
 
+def _release_self_named_holders(
+    session: Session,
+    project: Project,
+    from_definition: MethodDefinition,
+    to_definition: MethodDefinition,
+    actor: User | None,
+) -> None:
+    """Unlink the account of holders who could not have named themselves for a deciding role.
+
+    A role that only becomes an authority in ``to_definition`` was filled without
+    the check that only an admin names themselves. A holder whose account is a
+    lead or editor of the project, and not an admin, keeps the name but loses the
+    account link, so a writer or admin records that decision on their behalf.
+    """
+    new_roles = authority_role_keys(to_definition) - authority_role_keys(from_definition)
+    if not new_roles:
+        return
+    rows = session.exec(
+        select(ProjectRoleAssignment)
+        .where(ProjectRoleAssignment.project_id == project.id)
+        .where(col(ProjectRoleAssignment.role_key).in_(sorted(new_roles)))
+    ).all()
+    for row in rows:
+        account_id = row.user_id
+        if account_id is None and row.person_id is not None:
+            person = session.get(Person, row.person_id)
+            account_id = person.user_id if person is not None else None
+        account = session.get(User, account_id) if account_id is not None else None
+        if account is None or is_admin(account):
+            continue
+        if grants.user_level(session, PROJECT_RECORD_TYPE, project.id, account) is None:
+            continue
+        row.user_id = None
+        row.person_id = None
+        session.add(row)
+        add_event(
+            session,
+            project,
+            actor,
+            HOLDER_RELEASED_EVENT,
+            f"{row.name} now decides '{row.role_key}' through a writer or admin, "
+            "because they work on this project",
+            {"role_key": row.role_key, "user_id": str(account.id)},
+        )
+
+
 def _apply(
     session: Session,
     project: Project,
@@ -552,6 +610,7 @@ def _apply(
     actor: User | None,
 ) -> None:
     """Move one project to ``to_version``; ``mapping`` None means a compatible upgrade."""
+    _release_self_named_holders(session, project, from_definition, to_definition, actor)
     needs = project_needs(project, from_definition, to_definition)
     group_of = path_group_map(to_definition)
     method = session.get(Method, project.method_id)

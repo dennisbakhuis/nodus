@@ -18,6 +18,7 @@ from app.auth import (
     generate_totp_secret,
     hash_password,
     hash_token,
+    is_internal_user,
     match_totp_step,
     totp_provisioning_uri,
     totp_qr_data_url,
@@ -52,6 +53,7 @@ from app.services.persons import (
     ensure_person_for_user,
     find_unlinked_person_candidates,
     get_person_for_user,
+    person_holds_project_role,
     update_person,
     user_profile_incomplete,
 )
@@ -300,15 +302,23 @@ def get_my_profile_candidates(
 def link_my_profile(payload: SelfProfileLink, user: SessionUserDep, session: SessionDep) -> UserMe:
     """Link the caller's account to an existing account-less People record.
 
+    Only an internal account may claim a record, only one whose name matches the
+    account's own name (the candidates of ``/me/profile/candidates``), and never a
+    record named in a project role or as business owner: linking that one is for
+    an admin, because the link carries the right to decide checkpoints.
+
     Discards the caller's current linked Person when it's an empty auto-created stub
     (blank company, no topic links); otherwise just unlinks it to avoid data loss.
     """
-    if user is None:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Not authenticated")
     if auth_disabled():
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="No profile when authentication is disabled",
+        )
+    if not is_internal_user(user):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only internal accounts can claim a People record",
         )
     chosen = session.get(Person, payload.person_id)
     if chosen is None:
@@ -318,6 +328,20 @@ def link_my_profile(payload: SelfProfileLink, user: SessionUserDep, session: Ses
             status_code=status.HTTP_409_CONFLICT,
             detail="That person is already linked to another account",
         )
+    if chosen.user_id is None:
+        candidates = find_unlinked_person_candidates(
+            session, f"{user.first_name} {user.last_name}".strip()
+        )
+        if chosen.id not in {p.id for p in candidates}:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You can only claim a People record with your own name",
+            )
+        if person_holds_project_role(session, chosen.id):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="This person holds a project role; ask an admin to link it",
+            )
 
     current = get_person_for_user(session, user.id)
     if current is not None and current.id != chosen.id:

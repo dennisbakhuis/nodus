@@ -93,6 +93,25 @@ def find_unlinked_person_candidates(session: Session, full_name: str) -> list[Pe
     return [p for p in rows if p.full_name.strip().lower() == name]
 
 
+def person_holds_project_role(session: Session, person_id: uuid.UUID) -> bool:
+    """Whether the Person is named in a project role or as a project's business owner.
+
+    Such a Person can decide checkpoints once an account is linked to it, so only
+    an admin may change that link.
+    """
+    from app.models.project import Project, ProjectRoleAssignment
+
+    named = session.exec(
+        select(ProjectRoleAssignment.id).where(ProjectRoleAssignment.person_id == person_id)
+    ).first()
+    if named is not None:
+        return True
+    owner = session.exec(
+        select(Project.id).where(Project.business_owner_person_id == person_id)
+    ).first()
+    return owner is not None
+
+
 def count_topic_links_for_person(session: Session, person_id: uuid.UUID) -> int:
     """Number of TopicPersonLink rows referencing this Person."""
     rows = session.exec(select(TopicPersonLink).where(TopicPersonLink.person_id == person_id)).all()
