@@ -24,6 +24,7 @@ from starlette.types import Scope
 
 from app import config
 from app.auth import current_user_optional, hash_password, verify_password
+from app.body_limit import BodySizeLimitMiddleware
 from app.db import create_db_and_tables, engine
 from app.models import Setting
 from app.models.user import User, UserRole
@@ -424,6 +425,7 @@ if not _DOCS_DISABLED:
         )
 
 
+application.add_middleware(BodySizeLimitMiddleware)
 application.add_middleware(
     CORSMiddleware,
     allow_origins=config.cors_origins(),

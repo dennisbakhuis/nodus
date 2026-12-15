@@ -27,6 +27,8 @@ The backend hosts the API and the OpenAPI/Swagger UI under `/api/*`. The fronten
 - [ ] A managed database, unless using SQLite for a small/internal deployment.
 - [ ] TLS in front of both backend and frontend (Let's Encrypt, managed cert, or load-balancer-issued).
 
+The backend limits request bodies itself (see `NODUS_MAX_BODY_MB` under environment variables), but the reverse proxy or ingress should cap them as well, so an oversized upload is refused before it reaches the container. Use at least the larger of the two limits for the backup and import routes, for example `client_max_body_size` in nginx.
+
 ### 2. Database
 
 - [ ] Pick the engine: SQLite (single-file, no extra infra), PostgreSQL (recommended), or MySQL.
@@ -53,6 +55,7 @@ Configure all `NODUS_`-prefixed variables. The complete reference with defaults 
 Key variables, grouped:
 
 - **App**: `NODUS_ENV`, `NODUS_ROOT_PATH`, `NODUS_CORS_ORIGINS`.
+- **Request size**: `NODUS_MAX_BODY_MB` (default `12`, a little above the 10 MB image limit) caps every request body; larger bodies get a `413`. Backup restore and inspect and the technology import use `NODUS_MAX_LARGE_BODY_MB` instead (default `256`).
 - **Auth**: `NODUS_AUTH_DISABLED`, `NODUS_AUTH_ENTRA_ENABLED`, secrets — see [`auth.md`](auth.md) for full details.
 - **Database**: `NODUS_DATABASE_URL`.
 - **API docs**: docs exposure posture — see [`api-docs-deployment.md`](api-docs-deployment.md).

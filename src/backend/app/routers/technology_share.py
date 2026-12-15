@@ -3,6 +3,7 @@
 import logging
 
 from fastapi import APIRouter, HTTPException, Query, Response
+from pydantic import ValidationError
 
 from app.auth import AdminDep, WriterDep, is_synthetic_admin
 from app.db import SessionDep
@@ -66,7 +67,15 @@ def export_technologies(
     internal, unavailable = group_availability(session, user)
     content = resolve_content(request.include, internal, unavailable)
     selection, excluded, requested = resolve_selection(session, request.slugs)
-    envelope = build_export(session, selection, content, request.source or default_source(session))
+    try:
+        envelope = build_export(
+            session, selection, content, request.source or default_source(session)
+        )
+    except ValidationError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Select fewer technologies or leave out images. {exc.errors()[0]['msg']}",
+        ) from exc
 
     if dry_run:
         return preview_export(envelope, requested, excluded, content, internal, unavailable)

@@ -13,7 +13,7 @@ import enum
 from datetime import date, datetime
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.models.assessment import (
     CollaborationPotential,
@@ -39,6 +39,8 @@ MAX_ALIASES = 50
 MAX_LINKS = 50
 MAX_URL = 2000
 MAX_IMAGE_BASE64 = (MAX_BYTES // 3 + 1) * 4
+MAX_IMAGES = 500
+MAX_TOTAL_IMAGE_BYTES = 100 * 1024 * 1024
 
 Name = Annotated[str, Field(min_length=1, max_length=MAX_NAME)]
 
@@ -180,6 +182,21 @@ class TechnologyShareEnvelope(BaseModel):
     content: list[str] = Field(default=[], max_length=50)
     segments: list[ShareSegment] = Field(default=[], max_length=MAX_SEGMENTS)
     technologies: list[ShareTechnology] = Field(max_length=MAX_TECHNOLOGIES)
+
+    @model_validator(mode="after")
+    def _images_within_limits(self) -> TechnologyShareEnvelope:
+        images = [t.hero_image for t in self.technologies if t.hero_image is not None]
+        if len(images) > MAX_IMAGES:
+            raise ValueError(
+                f"share has {len(images)} images; at most {MAX_IMAGES} can be imported at once"
+            )
+        decoded_bytes = sum(len(image.data_base64) * 3 // 4 for image in images)
+        if decoded_bytes > MAX_TOTAL_IMAGE_BYTES:
+            raise ValueError(
+                f"share images total {decoded_bytes // (1024 * 1024)} MB; "
+                f"at most {MAX_TOTAL_IMAGE_BYTES // (1024 * 1024)} MB can be imported at once"
+            )
+        return self
 
 
 class ShareExportRequest(BaseModel):

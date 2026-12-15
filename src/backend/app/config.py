@@ -44,11 +44,16 @@ ENTRA_ACCESS_SYNC_VAR = "NODUS_ENTRA_ACCESS_SYNC"
 ENTRA_ACCESS_SYNC_HOURS_VAR = "NODUS_ENTRA_ACCESS_SYNC_HOURS"
 AUTH_ENTRA_SERVICE_PRINCIPAL_ID_VAR = "NODUS_AUTH_ENTRA_SERVICE_PRINCIPAL_ID"
 
+MAX_BODY_MB_VAR = "NODUS_MAX_BODY_MB"
+MAX_LARGE_BODY_MB_VAR = "NODUS_MAX_LARGE_BODY_MB"
+
 # --- defaults exposed for documentation/tests -----------------------------
 
 DEFAULT_CORS_ORIGINS: tuple[str, ...] = ("http://localhost:5173",)
 DEFAULT_API_KEY_MAX_DAYS = 365
 DEFAULT_ENTRA_ACCESS_SYNC_HOURS = 24
+DEFAULT_MAX_BODY_MB = 12
+DEFAULT_MAX_LARGE_BODY_MB = 256
 DEFAULT_DOCS_USERNAME = "admin"
 DEFAULT_SWAGGER_JS_URL = "https://cdn.jsdelivr.net/npm/swagger-ui-dist@5/swagger-ui-bundle.js"
 DEFAULT_SWAGGER_CSS_URL = "https://cdn.jsdelivr.net/npm/swagger-ui-dist@5/swagger-ui.css"
@@ -111,6 +116,34 @@ def api_key_max_days() -> int:
     except ValueError:
         return DEFAULT_API_KEY_MAX_DAYS
     return days if days >= 1 else DEFAULT_API_KEY_MAX_DAYS
+
+
+def _env_positive_int(name: str, default: int) -> int:
+    raw = os.getenv(name, "").strip()
+    try:
+        value = int(raw)
+    except ValueError:
+        return default
+    return value if value >= 1 else default
+
+
+def max_body_bytes() -> int:
+    """Largest request body in bytes, from NODUS_MAX_BODY_MB (megabytes).
+
+    Falls back to ``DEFAULT_MAX_BODY_MB`` when unset, not a whole number, or
+    below 1. The default sits just above the 10 MB media upload limit.
+    """
+    return _env_positive_int(MAX_BODY_MB_VAR, DEFAULT_MAX_BODY_MB) * 1024 * 1024
+
+
+def max_large_body_bytes() -> int:
+    """Largest request body in bytes for backup restore and technology import.
+
+    Read from NODUS_MAX_LARGE_BODY_MB (megabytes), default
+    ``DEFAULT_MAX_LARGE_BODY_MB``. Never below :func:`max_body_bytes`.
+    """
+    large = _env_positive_int(MAX_LARGE_BODY_MB_VAR, DEFAULT_MAX_LARGE_BODY_MB) * 1024 * 1024
+    return max(large, max_body_bytes())
 
 
 def env_allows_demo_seeding() -> bool:
@@ -300,6 +333,8 @@ def iter_active_flags() -> Iterable[tuple[str, str]]:
         ENTRA_ACCESS_SYNC_VAR,
         ENTRA_ACCESS_SYNC_HOURS_VAR,
         AUTH_ENTRA_SERVICE_PRINCIPAL_ID_VAR,
+        MAX_BODY_MB_VAR,
+        MAX_LARGE_BODY_MB_VAR,
     ):
         raw = os.getenv(name)
         if raw is None or raw == "":

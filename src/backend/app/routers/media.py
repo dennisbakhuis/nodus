@@ -3,10 +3,11 @@
 import uuid
 from datetime import datetime
 
-from fastapi import APIRouter, HTTPException, UploadFile
+from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
 from pydantic import BaseModel
 from sqlmodel import select
+from starlette.datastructures import UploadFile as StarletteUploadFile
 
 from app.auth import OptionalUserDep, WriterDep, is_public_only
 from app.db import SessionDep
@@ -34,9 +35,27 @@ class MediaAssetRead(BaseModel):
 router = APIRouter(tags=["media"])
 
 
-@router.post("/manage/media", response_model=MediaAssetRead, status_code=201)
+@router.post(
+    "/manage/media",
+    response_model=MediaAssetRead,
+    status_code=201,
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "content": {
+                "multipart/form-data": {
+                    "schema": {
+                        "type": "object",
+                        "required": ["file"],
+                        "properties": {"file": {"type": "string", "format": "binary"}},
+                    }
+                }
+            },
+        }
+    },
+)
 async def upload_media(
-    file: UploadFile,
+    request: Request,
     session: SessionDep,
     _user: WriterDep,
 ) -> MediaAssetRead:
@@ -44,12 +63,13 @@ async def upload_media(
 
     Accepts image/jpeg, image/png, image/webp, image/avif up to 10 MB. Resizes
     server-side to 1200x630 (fit-cover, centre-crop) and encodes as AVIF
-    quality 70.
+    quality 70. The multipart body is parsed here, after the Writer check, so
+    that an unauthenticated caller's upload is never read or spooled.
 
     Parameters
     ----------
-    file : UploadFile
-        Uploaded image file.
+    request : Request
+        Multipart request with one ``file`` part.
     session : SessionDep
         Database session.
 
@@ -61,32 +81,38 @@ async def upload_media(
     Raises
     ------
     HTTPException
-        422 if content type is not allowed or file exceeds size limit.
+        422 if the file is missing, the content type is not allowed, the file
+        exceeds the size limit, or the image cannot be decoded.
     """
-    content_type = file.content_type or ""
-    if content_type not in ALLOWED_CONTENT_TYPES:
-        raise HTTPException(
-            status_code=422,
-            detail=f"Unsupported content type '{content_type}'. "
-            f"Allowed: {', '.join(sorted(ALLOWED_CONTENT_TYPES))}",
-        )
+    async with request.form(max_files=1, max_fields=10) as form:
+        file = form.get("file")
+        if not isinstance(file, StarletteUploadFile):
+            raise HTTPException(status_code=422, detail="Multipart field 'file' is required")
 
-    raw_bytes = await file.read()
-    if len(raw_bytes) > MAX_BYTES:
-        raise HTTPException(
-            status_code=422,
-            detail=f"File exceeds maximum size of {MAX_BYTES // (1024 * 1024)} MB",
-        )
+        content_type = file.content_type or ""
+        if content_type not in ALLOWED_CONTENT_TYPES:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Unsupported content type '{content_type}'. "
+                f"Allowed: {', '.join(sorted(ALLOWED_CONTENT_TYPES))}",
+            )
 
-    try:
-        asset = upload_media_asset(
-            session=session,
-            raw_bytes=raw_bytes,
-            content_type=content_type,
-            original_filename=file.filename,
-        )
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+        raw_bytes = await file.read(MAX_BYTES + 1)
+        if len(raw_bytes) > MAX_BYTES:
+            raise HTTPException(
+                status_code=422,
+                detail=f"File exceeds maximum size of {MAX_BYTES // (1024 * 1024)} MB",
+            )
+
+        try:
+            asset = upload_media_asset(
+                session=session,
+                raw_bytes=raw_bytes,
+                content_type=content_type,
+                original_filename=file.filename,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     return MediaAssetRead.model_validate(asset)
 
