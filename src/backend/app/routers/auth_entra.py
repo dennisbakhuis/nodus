@@ -47,6 +47,7 @@ from app.auth_entra import (
 from app.db import SessionDep
 from app.models.auth_session import AuthSession
 from app.models.user import User, UserRole
+from app.services.credentials import apply_access_change
 from app.services.entra_access import restore_entra_access
 from app.services.persons import ensure_person_for_user
 from app.time_utils import now_utc
@@ -335,8 +336,10 @@ def _resolve_or_provision_user(
                 existing.role,
                 role.value,
             )
+            previous_role = existing.role
             existing.role = role.value
             session.add(existing)
+            apply_access_change(session, existing, existing.is_active, previous_role)
             session.commit()
             session.refresh(existing)
         if not existing.is_active:

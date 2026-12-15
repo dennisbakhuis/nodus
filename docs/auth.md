@@ -251,10 +251,14 @@ admin always wins.
   and the variables can be removed.
 - Server-side session tokens have a 14-day sliding TTL (`SESSION_TTL` in
   `auth.py`). Logout invalidates the row immediately.
-- Password logins are throttled per username: after 5 failures each further
-  failure doubles the wait before the next attempt, up to 5 minutes, and an
-  early attempt gets `429` with `Retry-After`. There is no lockout. Wrong MFA
-  codes have their own counter per account (10 free failures). There is no
+- Password logins are throttled per username: after 5 attempts without a
+  success each further one doubles the wait before the next attempt, up to 5
+  minutes, and an early attempt gets `429` with `Retry-After`. Attempts are
+  counted before the password is checked, so parallel requests do not get
+  extra guesses. A browser that signed in to the account before carries the
+  HttpOnly `nodus_device` cookie and is counted on its own, so someone who
+  hammers a username cannot keep its owner out. There is no lockout. MFA codes
+  have their own counter per account (10 free attempts). There is no
   counter per client address, because behind a proxy every request has the
   proxy's address. The counters live in the process, which fits one container.
   Failures and refused attempts are logged on the `app.auth.throttle` logger as

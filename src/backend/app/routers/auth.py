@@ -3,7 +3,7 @@
 from datetime import UTC
 from typing import Annotated
 
-from fastapi import APIRouter, Header, HTTPException, Request, Response, status
+from fastapi import APIRouter, Cookie, Header, HTTPException, Request, Response, status
 from sqlalchemy import or_
 from sqlalchemy import update as sql_update
 from sqlmodel import Session, col, select
@@ -45,8 +45,11 @@ from app.schemas.person import PersonReadManagement
 from app.schemas.user import SelfProfileLink, SelfProfileUpdate, UserMe
 from app.services.credentials import end_sessions
 from app.services.login_throttle import (
-    check_login_allowed,
-    check_mfa_allowed,
+    DEVICE_COOKIE_MAX_AGE_SECONDS,
+    DEVICE_COOKIE_NAME,
+    admit_login,
+    admit_mfa,
+    new_device_token,
     record_login_failure,
     record_login_success,
     record_mfa_failure,
@@ -139,27 +142,47 @@ def _invalid_login() -> HTTPException:
     )
 
 
+def _set_device_cookie(response: Response, username: str) -> None:
+    """Mark this browser as a known device of the account for the login throttle."""
+    response.set_cookie(
+        key=DEVICE_COOKIE_NAME,
+        value=new_device_token(username),
+        max_age=DEVICE_COOKIE_MAX_AGE_SECONDS,
+        httponly=True,
+        secure=True,
+        samesite="strict",
+        path="/api/auth",
+    )
+
+
 @router.post("/login", response_model=LoginResponse)
-def login(payload: LoginRequest, session: SessionDep, request: Request) -> LoginResponse:
+def login(
+    payload: LoginRequest,
+    session: SessionDep,
+    request: Request,
+    response: Response,
+    device: Annotated[str | None, Cookie(alias=DEVICE_COOKIE_NAME)] = None,
+) -> LoginResponse:
     """Step 1 of login. Returns a session token directly when MFA is off,
     otherwise issues a short-lived `mfa_token` to be exchanged via /login/mfa.
 
-    Repeated failures for one account or one address are throttled (429), see
+    Repeated attempts are throttled (429), per username or, from a browser that
+    signed in to the account before, per device; see
     :mod:`app.services.login_throttle`. Every failure costs one bcrypt check,
     whatever the reason, so the response time does not tell which accounts exist.
     """
     address = _client_address(request)
     user = session.exec(select(User).where(User.username == payload.username)).first()
-    check_login_allowed(payload.username, address, user.id if user else None)
+    throttle_key = admit_login(payload.username, address, user.id if user else None, device)
 
     usable = user is not None and user.is_active and bool(user.password_hash)
     checked_hash = user.password_hash if user is not None and usable else _DUMMY_PASSWORD_HASH
     password_ok = verify_password(payload.password, checked_hash)
     if user is None or not usable or not password_ok:
         reason = "unknown_user" if user is None else ("unusable" if not usable else "password")
-        record_login_failure(payload.username, address, user.id if user else None, reason)
+        record_login_failure(throttle_key, address, user.id if user else None, reason)
         raise _invalid_login()
-    record_login_success(payload.username)
+    record_login_success(throttle_key)
 
     if config.public_reader_disabled() and user.role == UserRole.PublicReader.value:
         raise HTTPException(
@@ -169,6 +192,7 @@ def login(payload: LoginRequest, session: SessionDep, request: Request) -> Login
 
     if not user.mfa_enabled:
         token = _issue_session(session, user)
+        _set_device_cookie(response, user.username)
         return LoginResponse(token=token, user=_user_me(session, user))
 
     challenge_token = generate_token()
@@ -184,7 +208,9 @@ def login(payload: LoginRequest, session: SessionDep, request: Request) -> Login
 
 
 @router.post("/login/mfa", response_model=LoginResponse)
-def login_mfa(payload: MfaLoginRequest, session: SessionDep, request: Request) -> LoginResponse:
+def login_mfa(
+    payload: MfaLoginRequest, session: SessionDep, request: Request, response: Response
+) -> LoginResponse:
     """Step 2 of MFA login. Verify the TOTP code and exchange the challenge
     token for a real session token.
 
@@ -228,7 +254,7 @@ def login_mfa(payload: MfaLoginRequest, session: SessionDep, request: Request) -
             detail="Public-reader access is disabled on this deployment",
         )
 
-    check_mfa_allowed(user.id, _client_address(request))
+    admit_mfa(user.id, _client_address(request))
     step = match_totp_step(user.totp_secret, payload.code, after_step=user.totp_last_step)
     if step is not None and not _claim_totp_step(session, user, step):
         step = None
@@ -244,6 +270,7 @@ def login_mfa(payload: MfaLoginRequest, session: SessionDep, request: Request) -
     record_mfa_success(user.id)
     session.delete(challenge)
     token = _issue_session(session, user)
+    _set_device_cookie(response, user.username)
     return LoginResponse(token=token, user=_user_me(session, user))
 
 

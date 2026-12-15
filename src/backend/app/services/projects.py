@@ -897,18 +897,25 @@ def clear_next_decision_date(project: Project) -> None:
     project.next_decision_date = None
 
 
+def _has_open_attempt(session: Session, project: Project) -> bool:
+    """Whether a checkpoint attempt of the project is open."""
+    return (
+        session.exec(
+            select(CheckpointAttempt.id)
+            .where(CheckpointAttempt.project_id == project.id)
+            .where(CheckpointAttempt.status == AttemptStatus.Open.value)
+        ).first()
+        is not None
+    )
+
+
 def _reviews_open_attempt(session: Session, project: Project, user_id: uuid.UUID) -> bool:
     """Whether the account is in a team bound to the method while a checkpoint is open.
 
     An editor grant excludes a team member from deciding for the team, so the
     project's lead must not hand one to a reviewer while a decision is pending.
     """
-    open_attempt = session.exec(
-        select(CheckpointAttempt.id)
-        .where(CheckpointAttempt.project_id == project.id)
-        .where(CheckpointAttempt.status == AttemptStatus.Open.value)
-    ).first()
-    if open_attempt is None:
+    if not _has_open_attempt(session, project):
         return False
     team_ids = session.exec(
         select(AuthorityBinding.team_id).where(AuthorityBinding.method_id == project.method_id)
@@ -964,10 +971,18 @@ def add_editor(session: Session, project: Project, actor: User, user_id: uuid.UU
 def remove_editor(session: Session, project: Project, actor: User, user_id: uuid.UUID) -> None:
     """Remove an editor grant (owner or admin, or the editor themselves).
 
-    The owner cannot be removed here.
+    The owner cannot be removed here. An editor cannot step down while a
+    checkpoint of the project is open, because dropping the grant would let them
+    decide for it; an admin can still remove them.
     """
     if actor.id != user_id:
         require_owner(session, project, actor)
+    else:
+        _not_archived(project)
+        if not is_admin(actor) and _has_open_attempt(session, project):
+            raise ProjectForbiddenError(
+                "You cannot step down as editor while a checkpoint is open; ask the project lead"
+            )
     target = session.get(User, user_id)
     if target is None:
         raise ProjectNotFoundError("Account not found")

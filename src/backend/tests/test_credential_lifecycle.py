@@ -255,3 +255,26 @@ def test_create_admin_force_is_a_full_recovery() -> None:
             is None
         )
         assert session.exec(select(ApiKey)).one().revoked_at is not None
+
+
+def test_entra_demotion_at_sign_in_suspends_keys_minted_for_others(
+    anon_client: TestClient,
+    make_user: Callable[..., tuple[User, str]],
+    session: Session,
+) -> None:
+    from app.routers.auth_entra import _resolve_or_provision_user
+
+    minter, minter_token = make_user(role=UserRole.Admin)
+    minter.entra_oid = "oid-minter"
+    session.add(minter)
+    session.commit()
+    service, _ = make_user(role=UserRole.Writer)
+    key = anon_client.post(
+        "/api/manage/api-keys",
+        json={"name": "svc", "user_id": str(service.id), "level": "writer"},
+        headers=_bearer(minter_token),
+    ).json()["token"]
+    assert _me(anon_client, key) == 200
+
+    _resolve_or_provision_user(session, {"oid": "oid-minter", "roles": ["writer"]})
+    assert _me(anon_client, key) == 401

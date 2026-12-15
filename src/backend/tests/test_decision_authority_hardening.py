@@ -171,3 +171,11 @@ def test_writer_cannot_merge_their_person_into_a_role_holder(dw: DW) -> None:
         headers=headers(dw.tokens["writer"]),
     )
     assert response.status_code == 403
+
+
+def test_editor_cannot_step_down_while_a_checkpoint_is_open(dw: DW) -> None:
+    dw.submit()
+    with pytest.raises(ProjectForbiddenError):
+        svc.remove_editor(
+            dw.session, dw.project, dw.users["board_editor"], dw.users["board_editor"].id
+        )

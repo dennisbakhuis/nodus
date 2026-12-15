@@ -194,3 +194,33 @@ def test_failures_of_one_account_do_not_slow_down_another(
     for i in range(60):
         _login(anon_client, f"nobody-{i}", "wrong")
     assert _login(anon_client, "other", "right-pw").status_code == 200
+
+
+def test_a_known_device_is_not_locked_out_by_someone_else(
+    anon_client: TestClient, make_user: Callable[..., tuple[User, str]]
+) -> None:
+    from fastapi.testclient import TestClient as Client
+
+    from app.main import application
+
+    make_user(role=UserRole.Reader, username="target", password="right-pw")
+    first = _login(anon_client, "target", "right-pw")
+    device = first.cookies.get("nodus_device")
+    assert device
+
+    attacker = Client(application)
+    for _ in range(FREE_ACCOUNT_FAILURES + 3):
+        attacker.post("/api/auth/login", json={"username": "target", "password": "wrong"})
+    assert _login(attacker, "target", "right-pw").status_code == 429
+
+    anon_client.cookies.set("nodus_device", device)
+    assert _login(anon_client, "target", "right-pw").status_code == 200
+
+
+def test_attempts_are_counted_before_the_password_is_checked() -> None:
+    from app.services.login_throttle import LoginThrottle
+
+    throttle = LoginThrottle(clock=lambda: 1000.0)
+    admitted = [throttle.admit("k", 2) for _ in range(4)]
+    assert admitted[:3] == [0, 0, 0]
+    assert admitted[3] > 0
