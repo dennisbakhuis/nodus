@@ -11,6 +11,7 @@ from app.auth import (
     MFA_CHALLENGE_TTL,
     SESSION_TTL,
     OptionalUserDep,
+    SessionUserDep,
     auth_disabled,
     generate_token,
     generate_totp_secret,
@@ -230,7 +231,7 @@ def me(user: OptionalUserDep, session: SessionDep) -> UserMe:
 
 
 @router.get("/me/profile", response_model=PersonReadManagement)
-def get_my_profile(user: OptionalUserDep, session: SessionDep) -> PersonReadManagement:
+def get_my_profile(user: SessionUserDep, session: SessionDep) -> PersonReadManagement:
     """Return the caller's own People profile, adopting/creating a linked one if missing."""
     if user is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Not authenticated")
@@ -260,7 +261,7 @@ def get_my_profile_candidates(
 
 
 @router.post("/me/profile/link", response_model=UserMe)
-def link_my_profile(payload: SelfProfileLink, user: OptionalUserDep, session: SessionDep) -> UserMe:
+def link_my_profile(payload: SelfProfileLink, user: SessionUserDep, session: SessionDep) -> UserMe:
     """Link the caller's account to an existing account-less People record.
 
     Discards the caller's current linked Person when it's an empty auto-created stub
@@ -304,7 +305,7 @@ def link_my_profile(payload: SelfProfileLink, user: OptionalUserDep, session: Se
 
 @router.patch("/me/profile", response_model=UserMe)
 def update_my_profile(
-    payload: SelfProfileUpdate, user: OptionalUserDep, session: SessionDep
+    payload: SelfProfileUpdate, user: SessionUserDep, session: SessionDep
 ) -> UserMe:
     """Update the caller's own People profile (used by the first-login completion popup)."""
     if user is None:
@@ -329,7 +330,7 @@ def update_my_profile(
 
 
 @router.post("/mfa/setup", response_model=MfaSetupResponse)
-def mfa_setup(user: OptionalUserDep, session: SessionDep) -> MfaSetupResponse:
+def mfa_setup(user: SessionUserDep, session: SessionDep) -> MfaSetupResponse:
     """Generate a fresh TOTP secret for the authenticated user.
 
     The new secret is stored on the user row but `mfa_enabled` remains False
@@ -359,7 +360,7 @@ def mfa_setup(user: OptionalUserDep, session: SessionDep) -> MfaSetupResponse:
 
 
 @router.post("/mfa/enable", response_model=UserMe)
-def mfa_enable(payload: MfaCodeRequest, user: OptionalUserDep, session: SessionDep) -> UserMe:
+def mfa_enable(payload: MfaCodeRequest, user: SessionUserDep, session: SessionDep) -> UserMe:
     """Confirm the pending TOTP secret and enable MFA for this user."""
     if user is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Not authenticated")
@@ -386,7 +387,7 @@ def mfa_enable(payload: MfaCodeRequest, user: OptionalUserDep, session: SessionD
 
 @router.post("/change-password", response_model=UserMe)
 def change_password(
-    payload: ChangePasswordRequest, user: OptionalUserDep, session: SessionDep
+    payload: ChangePasswordRequest, user: SessionUserDep, session: SessionDep
 ) -> UserMe:
     """Self-service password change. Clears must_change_password on success."""
     if user is None:
@@ -410,7 +411,7 @@ def change_password(
 
 
 @router.post("/mfa/disable", response_model=UserMe)
-def mfa_disable(payload: MfaDisableRequest, user: OptionalUserDep, session: SessionDep) -> UserMe:
+def mfa_disable(payload: MfaDisableRequest, user: SessionUserDep, session: SessionDep) -> UserMe:
     """Disable MFA after the user re-enters their password."""
     if user is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Not authenticated")

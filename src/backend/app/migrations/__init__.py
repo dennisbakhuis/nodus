@@ -54,6 +54,15 @@ BASELINE_TABLES: frozenset[str] = frozenset(
     }
 )
 
+POST_BASELINE_COLUMNS: frozenset[tuple[str, str]] = frozenset(
+    {
+        ("api_key", "level"),
+        ("api_key", "suspended_at"),
+        ("api_key", "suspended_reason"),
+    }
+)
+"""Columns that later revisions add to baseline tables; the baseline does not create them."""
+
 UNMANAGED_INDEXES: frozenset[str] = frozenset({"uq_person_user_id"})
 
 UNMANAGED_COLUMNS: frozenset[tuple[str, str]] = frozenset({("technology", "movement")})

@@ -184,7 +184,9 @@ def test_head_has_no_autogenerate_differences() -> None:
     engine.dispose()
 
 
-def _postgres_statements(sql: str) -> set[str]:
+def _postgres_statements(
+    sql: str, drop_columns: frozenset[tuple[str, str]] = frozenset()
+) -> set[str]:
     statements = set()
     for raw in sql.split(";"):
         statement = _normalise(re.sub(r"--[^\n]*", "", raw))
@@ -192,8 +194,14 @@ def _postgres_statements(sql: str) -> set[str]:
             continue
         if statement.startswith("CREATE TABLE"):
             head, body = statement.split("(", 1)
-            parts = re.split(r",\s(?![^()]*\))", body.rsplit(")", 1)[0])
-            statement = head + "(" + ", ".join(sorted(p.strip() for p in parts)) + ")"
+            table = head.removeprefix("CREATE TABLE").strip().strip('"')
+            dropped = {column for owner, column in drop_columns if owner == table}
+            parts = [
+                p.strip()
+                for p in re.split(r",\s(?![^()]*\))", body.rsplit(")", 1)[0])
+                if p.strip().split(" ", 1)[0] not in dropped
+            ]
+            statement = head + "(" + ", ".join(sorted(parts)) + ")"
         statements.add(statement)
     return statements
 
@@ -222,7 +230,7 @@ def test_baseline_renders_the_create_all_ddl_on_postgres() -> None:
 
     assert "PRAGMA" not in migration_sql.upper()
     assert "CREATE TYPE registrystatus AS ENUM" in migration_sql
-    expected = _postgres_statements("\n".join(reference))
+    expected = _postgres_statements("\n".join(reference), migrations.POST_BASELINE_COLUMNS)
     expected.add("CREATE UNIQUE INDEX uq_person_user_id ON person (user_id)")
     assert _postgres_statements(migration_sql) == expected
 
@@ -339,3 +347,41 @@ def test_cli_db_migrate_refuses_a_pre_v2_database(app_db: Path) -> None:
 
     assert cli.main(["db", "migrate"]) == 2
     assert migrations.current_revision(db_module.engine) is None
+
+
+def test_api_key_level_revision_keeps_existing_keys_working(tmp_path: Path) -> None:
+    """0010 gives old keys their owner's level and an expiry, so they keep working."""
+    engine = _file_engine(tmp_path / "keys.db")
+    migrations.upgrade(engine, "0009_proposal_edited_at")
+    writer_id, public_id = uuid.uuid4(), uuid.uuid4()
+    with engine.begin() as conn:
+        for user_id, role in ((writer_id, "writer"), (public_id, "public_reader")):
+            conn.execute(
+                text(
+                    'INSERT INTO "user" (id, username, first_name, last_name, password_hash, '
+                    "role, is_active, mfa_enabled, must_change_password, created_at, updated_at) "
+                    "VALUES (:id, :u, 'A', 'B', 'x', :role, 1, 0, 0, :now, :now)"
+                ),
+                {"id": user_id.hex, "u": role, "role": role, "now": "2026-01-01 00:00:00"},
+            )
+            conn.execute(
+                text(
+                    "INSERT INTO api_key (id, token_hash, token_prefix, user_id, name, "
+                    "created_at, created_by_user_id) "
+                    "VALUES (:id, :h, 'ntr_', :uid, 'k', :now, :uid)"
+                ),
+                {
+                    "id": uuid.uuid4().hex,
+                    "h": role,
+                    "uid": user_id.hex,
+                    "now": "2026-01-01 00:00:00",
+                },
+            )
+
+    migrations.upgrade(engine)
+
+    with engine.connect() as conn:
+        rows = conn.execute(text("SELECT user_id, level, expires_at FROM api_key")).all()
+    levels = {uuid.UUID(str(row[0])): row[1] for row in rows}
+    assert levels == {writer_id: "writer", public_id: "reader"}
+    assert all(row[2] is not None for row in rows)

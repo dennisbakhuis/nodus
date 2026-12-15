@@ -1,5 +1,7 @@
 import { request } from "./client";
 
+export type ApiKeyLevel = "reader" | "writer" | "admin";
+
 export type ApiKeyRead = {
   id: string;
   name: string;
@@ -7,16 +9,20 @@ export type ApiKeyRead = {
   token_prefix: string;
   user_id: string;
   owner_username: string;
+  level: ApiKeyLevel;
   created_at: string;
   last_used_at: string | null;
   expires_at: string | null;
   revoked_at: string | null;
+  suspended_at: string | null;
+  suspended_reason: string | null;
 };
 
 export type ApiKeyCreatePayload = {
   name: string;
   description?: string | null;
   user_id?: string | null;
+  level?: ApiKeyLevel;
   expires_at?: string | null;
 };
 

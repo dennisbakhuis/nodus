@@ -4,6 +4,7 @@ import {
   listApiKeys,
   revokeApiKey,
   type ApiKeyCreatePayload,
+  type ApiKeyLevel,
   type ApiKeyRead,
 } from "../api/api-keys";
 import { listUsers, type UserAdminRead } from "../api/users";
@@ -20,6 +21,21 @@ import styles from "./ApiPage.module.css";
 import pageStyles from "./ManagePage.module.css";
 
 const API_BASE = "/api";
+
+const KEY_LEVELS: ApiKeyLevel[] = ["reader", "writer", "admin"];
+
+function levelsUpTo(...roles: (string | undefined)[]): ApiKeyLevel[] {
+  const ceiling = Math.min(
+    ...roles.map((r) => KEY_LEVELS.indexOf((r ?? "reader") as ApiKeyLevel)),
+  );
+  return KEY_LEVELS.slice(0, Math.max(ceiling, 0) + 1);
+}
+
+const SUSPENSION_LABELS: Record<string, string> = {
+  owner_inactive: "the account is deactivated",
+  creator_lost_admin: "the admin who created it lost the admin role",
+  entra_access_lost: "the owner no longer has access in Entra",
+};
 
 function formatTs(value: string | null): string {
   if (!value) return "";
@@ -227,6 +243,7 @@ function emptyForm(defaultUserId: string): ApiKeyCreatePayload {
     name: "",
     description: "",
     user_id: defaultUserId,
+    level: "reader",
     expires_at: null,
   };
 }
@@ -250,7 +267,10 @@ export function ApiPage() {
     setLoading(true);
     setError(null);
     try {
-      const [k, u] = await Promise.all([listApiKeys(), listUsers()]);
+      const [k, u] = await Promise.all([
+        listApiKeys(),
+        listUsers().catch(() => [] as UserAdminRead[]),
+      ]);
       setKeys(k);
       setUsers(u);
     } catch (e) {
@@ -268,6 +288,10 @@ export function ApiPage() {
     () => (showRevoked ? keys : keys.filter((k) => k.revoked_at === null)),
     [keys, showRevoked],
   );
+
+  const ownerRole =
+    users.find((u) => u.id === form.user_id)?.role ?? user?.role ?? "reader";
+  const allowedLevels = levelsUpTo(user?.role, ownerRole);
 
   const origin =
     typeof window !== "undefined" ? window.location.origin : "https://…";
@@ -295,6 +319,9 @@ export function ApiPage() {
         name: form.name.trim(),
         description: form.description?.trim() ? form.description.trim() : null,
         user_id: form.user_id ?? null,
+        level: allowedLevels.includes(form.level ?? "reader")
+          ? form.level
+          : "reader",
         expires_at: form.expires_at ?? null,
       });
       setModal({ kind: "revealed", token: body.token, key: body.api_key });
@@ -394,7 +421,8 @@ export function ApiPage() {
         <p className={pageStyles.sectionDesc}>
           Pass an API key as a bearer token. Keys begin with{" "}
           <code className={styles.mono}>ntr_</code> and are tied to a specific
-          user, so they inherit that user's role at request time. Tokens are
+          user. A key acts with its level (reader, writer or admin), and never
+          with more than that user's current role. Tokens are
           shown <em>once</em> at creation and never displayed again; if you lose
           one, revoke it and mint a new key. MFA does not apply to API keys.
           Anchor below:{" "}
@@ -478,6 +506,11 @@ resp.raise_for_status()`}
                 ),
               },
               {
+                key: "level",
+                header: "Level",
+                render: (k) => k.level,
+              },
+              {
                 key: "prefix",
                 header: "Prefix",
                 render: (k) => (
@@ -506,6 +539,17 @@ resp.raise_for_status()`}
                   k.revoked_at ? (
                     <span className="nd-status" data-tone="quiet">
                       Revoked
+                    </span>
+                  ) : k.suspended_at ? (
+                    <span
+                      className="nd-status"
+                      data-tone="warning"
+                      title={`Suspended because ${
+                        SUSPENSION_LABELS[k.suspended_reason ?? ""] ??
+                        "access was removed"
+                      }`}
+                    >
+                      Suspended
                     </span>
                   ) : (
                     <span className="nd-status" data-tone="success">
@@ -565,8 +609,10 @@ resp.raise_for_status()`}
         <h2 className={pageStyles.sectionTitle}>Notes</h2>
         <ul className={styles.notes}>
           <li>
-            An API key inherits the role of the user it was minted for. A key
-            for a reader can read; a key for a writer can also create/update.
+            An API key acts with its level, capped by the current role of the
+            user it was minted for. A reader-level key can only read, even when
+            its user is an admin. When the user is deactivated or loses access,
+            the key is suspended until access returns.
           </li>
           <li>
             There is no formal rate limit yet, so be reasonable. Cache
@@ -668,6 +714,11 @@ resp.raise_for_status()`}
                   setForm((f) => ({ ...f, user_id: e.target.value }))
                 }
               >
+                {users.length === 0 && user ? (
+                  <option value={user.id}>
+                    {user.username} ({user.role})
+                  </option>
+                ) : null}
                 {users
                   .filter((u) => u.is_active)
                   .map((u) => (
@@ -678,8 +729,34 @@ resp.raise_for_status()`}
               </select>
             </div>
             <div className={styles.field}>
+              <label className={styles.label} htmlFor="api-key-level">
+                Level
+              </label>
+              <select
+                id="api-key-level"
+                className={styles.control}
+                value={
+                  allowedLevels.includes(form.level ?? "reader")
+                    ? (form.level ?? "reader")
+                    : "reader"
+                }
+                onChange={(e) =>
+                  setForm((f) => ({
+                    ...f,
+                    level: e.target.value as ApiKeyLevel,
+                  }))
+                }
+              >
+                {allowedLevels.map((level) => (
+                  <option key={level} value={level}>
+                    {level}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className={styles.field}>
               <label className={styles.label} htmlFor="api-key-exp">
-                Expires (optional)
+                Expires (optional; empty means the longest allowed lifetime)
               </label>
               <input
                 id="api-key-exp"

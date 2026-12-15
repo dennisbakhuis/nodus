@@ -78,6 +78,7 @@ walkthrough in **§ Enabling Entra SSO** below).
 | `NODUS_AUTH_ENTRA_CLIENT_SECRET`      | —        | —     | required | A client secret from the app registration. |
 | `NODUS_AUTH_ENTRA_REDIRECT_URI`       | —        | —     | required | Must match the redirect URI registered in Entra. |
 | `NODUS_AUTH_ENTRA_GROUP_{ROLE}`       | —        | —     | optional | Fallback only, used when the token carries no app role. One per role (admin, writer, reader); unmatched users default to Reader. |
+| `NODUS_API_KEY_MAX_DAYS`              | —        | optional | optional | Longest lifetime of a new API key in days. Default `365`. |
 
 ## Permission enforcement
 
@@ -92,8 +93,15 @@ Every router uses one of four FastAPI dependencies (defined in `auth.py`):
 - `WriterDep` — requires Writer or Admin. Anonymous → 401, Reader → 403.
 - `AdminDep` — requires Admin. Anonymous → 401, anyone else → 403.
 
-API keys (prefix `ntr_`) resolve to the owning user with that user's role and
-are accepted on any endpoint that accepts a bearer token.
+API keys (prefix `ntr_`) resolve to the owning user and are accepted on any
+endpoint that accepts a bearer token. Each key has a level (`reader`, `writer`
+or `admin`, default `reader`) and acts with the lower of that level and the
+owner's current role, so demoting the owner also lowers the key. Writers mint
+keys for themselves; only admins mint keys for another account, and no key gets
+a level above the creator's or the owner's role. Every key expires, at most
+`NODUS_API_KEY_MAX_DAYS` days (default 365) after it is created. Keys are
+managed through a login session only: a key cannot mint or revoke keys, or
+change its owner's password, MFA or profile.
 
 ### Teams
 

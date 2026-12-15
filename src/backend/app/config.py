@@ -39,9 +39,12 @@ AUTH_ENTRA_CLIENT_ID_VAR = "NODUS_AUTH_ENTRA_CLIENT_ID"
 AUTH_ENTRA_CLIENT_SECRET_VAR = "NODUS_AUTH_ENTRA_CLIENT_SECRET"
 AUTH_ENTRA_REDIRECT_URI_VAR = "NODUS_AUTH_ENTRA_REDIRECT_URI"
 
+API_KEY_MAX_DAYS_VAR = "NODUS_API_KEY_MAX_DAYS"
+
 # --- defaults exposed for documentation/tests -----------------------------
 
 DEFAULT_CORS_ORIGINS: tuple[str, ...] = ("http://localhost:5173",)
+DEFAULT_API_KEY_MAX_DAYS = 365
 DEFAULT_DOCS_USERNAME = "admin"
 DEFAULT_SWAGGER_JS_URL = "https://cdn.jsdelivr.net/npm/swagger-ui-dist@5/swagger-ui-bundle.js"
 DEFAULT_SWAGGER_CSS_URL = "https://cdn.jsdelivr.net/npm/swagger-ui-dist@5/swagger-ui.css"
@@ -90,6 +93,20 @@ def public_reader_disabled() -> bool:
 def auth_entra_enabled() -> bool:
     """Whether Entra (Azure AD) SSO is enabled via NODUS_AUTH_ENTRA_ENABLED."""
     return _env_truthy(AUTH_ENTRA_ENABLED_VAR)
+
+
+def api_key_max_days() -> int:
+    """Longest lifetime in days of a new API key, from NODUS_API_KEY_MAX_DAYS.
+
+    Falls back to ``DEFAULT_API_KEY_MAX_DAYS`` when unset, not a whole number,
+    or below 1.
+    """
+    raw = os.getenv(API_KEY_MAX_DAYS_VAR, "").strip()
+    try:
+        days = int(raw)
+    except ValueError:
+        return DEFAULT_API_KEY_MAX_DAYS
+    return days if days >= 1 else DEFAULT_API_KEY_MAX_DAYS
 
 
 def env_allows_demo_seeding() -> bool:
@@ -255,6 +272,7 @@ def iter_active_flags() -> Iterable[tuple[str, str]]:
         AUTH_ENTRA_CLIENT_ID_VAR,
         AUTH_ENTRA_CLIENT_SECRET_VAR,
         AUTH_ENTRA_REDIRECT_URI_VAR,
+        API_KEY_MAX_DAYS_VAR,
     ):
         raw = os.getenv(name)
         if raw is None or raw == "":
