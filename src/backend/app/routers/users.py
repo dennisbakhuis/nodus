@@ -301,6 +301,26 @@ def reset_password(
     return _read_one(session, user)
 
 
+@router.post("/{user_id}/reset-mfa", response_model=UserAdminRead)
+def reset_mfa(user_id: uuid.UUID, session: SessionDep, _admin: AdminDep) -> UserAdminRead:
+    """Turn MFA off for a user who lost their authenticator, and end their sessions.
+
+    The user can enroll a new authenticator after their next password login.
+    """
+    user = session.get(User, user_id)
+    if user is None:
+        raise HTTPException(status_code=404, detail="User not found")
+    user.mfa_enabled = False
+    user.totp_secret = None
+    user.totp_last_step = None
+    user.updated_at = now_utc()
+    session.add(user)
+    end_sessions(session, user.id)
+    session.commit()
+    session.refresh(user)
+    return _read_one(session, user)
+
+
 @router.delete("/{user_id}", response_model=UserAdminRead)
 def delete_user(
     user_id: uuid.UUID,

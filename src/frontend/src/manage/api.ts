@@ -74,6 +74,7 @@ export {
   getPersonCandidates,
   getUserLinkedPerson,
   listUsers,
+  resetUserMfa,
   resetUserPassword,
   updateUser,
 } from "../api/users";

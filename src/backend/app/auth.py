@@ -20,10 +20,11 @@ still wins (synthetic admin short-circuits the check).
 
 import base64
 import hashlib
+import hmac
 import io
 import secrets
 import uuid
-from datetime import UTC, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Annotated, Protocol
 
 import bcrypt
@@ -139,12 +140,28 @@ def totp_provisioning_uri(secret: str, account_name: str) -> str:
 
 def verify_totp(secret: str, code: str) -> bool:
     """Return True if `code` matches the current TOTP for `secret` (±1 window)."""
+    return match_totp_step(secret, code) is not None
+
+
+def match_totp_step(secret: str, code: str, after_step: int | None = None) -> int | None:
+    """Return the time step that ``code`` matches (±1 window), or None.
+
+    Steps at or before ``after_step`` are refused, so a code that was used once
+    cannot be used again while it is still inside the window.
+    """
     if not secret or not code:
-        return False
+        return None
     cleaned = code.replace(" ", "").strip()
     if not cleaned.isdigit() or len(cleaned) != 6:
-        return False
-    return pyotp.totp.TOTP(secret).verify(cleaned, valid_window=1)
+        return None
+    totp = pyotp.totp.TOTP(secret)
+    current = totp.timecode(datetime.now(UTC))
+    for step in (current - 1, current, current + 1):
+        if after_step is not None and step <= after_step:
+            continue
+        if hmac.compare_digest(cleaned, totp.generate_otp(step)):
+            return step
+    return None
 
 
 def totp_qr_data_url(provisioning_uri: str) -> str:

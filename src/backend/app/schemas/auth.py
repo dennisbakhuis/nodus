@@ -43,6 +43,12 @@ class MfaSetupResponse(BaseModel):
     qr_data_url: str
 
 
+class MfaSetupRequest(BaseModel):
+    """Body of `/auth/mfa/setup` — requires the current password."""
+
+    password: str
+
+
 class MfaCodeRequest(BaseModel):
     """Body of `/auth/mfa/enable`."""
 

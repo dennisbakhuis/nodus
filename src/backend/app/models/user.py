@@ -46,6 +46,8 @@ class User(SQLModel, table=True):
     is_active: bool = Field(default=True)
     mfa_enabled: bool = Field(default=False)
     totp_secret: str | None = Field(default=None)
+    # Last TOTP time step accepted, so a code cannot be replayed inside its window.
+    totp_last_step: int | None = Field(default=None)
     must_change_password: bool = Field(default=False)
     # Microsoft Entra (Azure AD) object ID — set on first SSO login (JIT).
     # NULL for local-only users. Indexed because the OIDC callback looks

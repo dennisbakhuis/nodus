@@ -19,12 +19,14 @@ const getEntraConfig = vi.fn();
 const getSetting = vi.fn();
 const getPersonCandidates = vi.fn();
 const getUserLinkedPerson = vi.fn();
+const resetUserMfa = vi.fn();
 
 vi.mock("../../src/manage/api", () => ({
   listUsers: (...a: unknown[]) => listUsers(...a),
   createUser: (...a: unknown[]) => createUser(...a),
   updateUser: (...a: unknown[]) => updateUser(...a),
   resetUserPassword: vi.fn(),
+  resetUserMfa: (...a: unknown[]) => resetUserMfa(...a),
   deleteUser: (...a: unknown[]) => deleteUser(...a),
   getEntraConfig: (...a: unknown[]) => getEntraConfig(...a),
   getPersonCandidates: (...a: unknown[]) => getPersonCandidates(...a),
@@ -202,6 +204,42 @@ describe("UsersPage", () => {
     expect(within(row).queryByRole("combobox")).toBeNull(); // no role <select>
     expect(within(row).getByText("Entra")).toBeInTheDocument();
     expect(within(row).getByText("Reader")).toBeInTheDocument();
+  });
+
+  it("lets an admin deactivate an Entra user for offboarding", async () => {
+    listUsers.mockResolvedValue([entraUser()]);
+    mockAuth = { authEnabled: true, providers: ["local", "entra"] };
+    renderPage();
+
+    const cell = await screen.findByText("bob");
+    const row = cell.closest("tr") as HTMLElement;
+    fireEvent.click(within(row).getByRole("button", { name: "Deactivate" }));
+    await waitFor(() =>
+      expect(updateUser).toHaveBeenCalledWith("u-entra", { is_active: false }),
+    );
+  });
+
+  it("offers Reset MFA only for a local user with MFA on", async () => {
+    resetUserMfa.mockResolvedValue(localUser());
+    listUsers.mockResolvedValue([
+      localUser({ mfa_enabled: true }),
+      localUser({ id: "u-2", username: "carol" }),
+    ]);
+    renderPage();
+
+    const alice = (await screen.findByText("alice")).closest(
+      "tr",
+    ) as HTMLElement;
+    const carol = screen.getByText("carol").closest("tr") as HTMLElement;
+    expect(
+      within(carol).queryByRole("button", { name: "Reset MFA" }),
+    ).toBeNull();
+    fireEvent.click(within(alice).getByRole("button", { name: "Reset MFA" }));
+    const dialog = (await screen.findByText("Reset MFA for alice?")).closest(
+      "dialog",
+    ) as HTMLElement;
+    fireEvent.click(within(dialog).getByRole("button", { name: "Reset MFA" }));
+    await waitFor(() => expect(resetUserMfa).toHaveBeenCalledWith("u-local"));
   });
 
   it("shows the Entra role mapping only when Entra is enabled", async () => {

@@ -8,6 +8,7 @@ import {
   getSetting,
   getUserLinkedPerson,
   listUsers,
+  resetUserMfa,
   resetUserPassword,
   updateUser,
   upsertSetting,
@@ -23,6 +24,7 @@ import { LoadingState } from "../shared/LoadingState";
 import { Modal } from "../shared/Modal";
 import { StatusBanner } from "../shared/StatusBanner";
 import { useAuth } from "../shared/AuthContext";
+import { useConfirm } from "../shared/ConfirmDialog";
 import styles from "./ManagePage.module.css";
 
 const HIDE_LOCAL_ADMIN_BADGE_KEY = "auth.hide_local_admin_badge";
@@ -73,6 +75,7 @@ type DeleteState = {
 
 export function UsersPage() {
   const { authEnabled, providers } = useAuth();
+  const confirm = useConfirm();
   const entraEnabled = providers.includes("entra");
   const [users, setUsers] = useState<UserAdminRead[]>([]);
   const [loading, setLoading] = useState(true);
@@ -258,6 +261,28 @@ export function UsersPage() {
       await load();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to update user");
+    }
+  }
+
+  async function handleResetMfa(user: UserAdminRead) {
+    const ok = await confirm({
+      title: `Reset MFA for ${user.username}?`,
+      body: (
+        <p>
+          This turns two-factor authentication off and ends their sessions. They
+          sign in with their password and can set up a new authenticator.
+        </p>
+      ),
+      danger: true,
+      confirmLabel: "Reset MFA",
+    });
+    if (!ok) return;
+    setError(null);
+    try {
+      await resetUserMfa(user.id);
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Failed to reset MFA");
     }
   }
 
@@ -609,6 +634,13 @@ export function UsersPage() {
                       {isEntra ? (
                         <div className={styles.rowActions}>
                           <span className={styles.muted}>Managed in Entra</span>
+                          <button
+                            type="button"
+                            className={styles.rowAction}
+                            onClick={() => void handleToggleActive(u)}
+                          >
+                            {u.is_active ? "Deactivate" : "Reactivate"}
+                          </button>
                         </div>
                       ) : (
                         <div className={styles.rowActions}>
@@ -629,6 +661,15 @@ export function UsersPage() {
                           >
                             Reset password
                           </button>
+                          {u.mfa_enabled && (
+                            <button
+                              type="button"
+                              className={styles.rowAction}
+                              onClick={() => void handleResetMfa(u)}
+                            >
+                              Reset MFA
+                            </button>
+                          )}
                           <button
                             type="button"
                             className={styles.rowAction}

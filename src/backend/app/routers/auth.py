@@ -3,7 +3,7 @@
 from datetime import UTC
 from typing import Annotated
 
-from fastapi import APIRouter, Header, HTTPException, Response, status
+from fastapi import APIRouter, Header, HTTPException, Request, Response, status
 from sqlmodel import Session, select
 
 from app import config
@@ -18,10 +18,10 @@ from app.auth import (
     generate_totp_secret,
     hash_password,
     hash_token,
+    match_totp_step,
     totp_provisioning_uri,
     totp_qr_data_url,
     verify_password,
-    verify_totp,
 )
 from app.db import SessionDep
 from app.models.auth_session import AuthSession
@@ -35,11 +35,18 @@ from app.schemas.auth import (
     MfaCodeRequest,
     MfaDisableRequest,
     MfaLoginRequest,
+    MfaSetupRequest,
     MfaSetupResponse,
 )
 from app.schemas.person import PersonReadManagement
 from app.schemas.user import SelfProfileLink, SelfProfileUpdate, UserMe
 from app.services.credentials import end_sessions
+from app.services.login_throttle import (
+    check_login_allowed,
+    record_login_failure,
+    record_login_success,
+    record_mfa_failure,
+)
 from app.services.persons import (
     count_topic_links_for_person,
     ensure_person_for_user,
@@ -109,34 +116,44 @@ def _issue_session(session: SessionDep, user: User) -> str:
     return token
 
 
-# Dummy bcrypt hash — verify_password against this takes the same wall-time
-# as a real comparison, so missing-username and wrong-password cases respond
-# in indistinguishable time.
-_DUMMY_PASSWORD_HASH = "$2b$12$abcdefghijklmnopqrstuuVgL5vQqQYyqQqQyqQyqQyqQyqQyqQyq"
+# A real bcrypt hash of a random password, made with the same cost as real
+# hashes: comparing against it takes the same time as a real comparison, so
+# unknown, inactive and SSO-only accounts answer as slowly as a wrong password.
+_DUMMY_PASSWORD_HASH = hash_password(generate_token())
+
+
+def _client_address(request: Request) -> str | None:
+    return request.client.host if request.client else None
+
+
+def _invalid_login() -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Invalid username or password",
+    )
 
 
 @router.post("/login", response_model=LoginResponse)
-def login(payload: LoginRequest, session: SessionDep) -> LoginResponse:
+def login(payload: LoginRequest, session: SessionDep, request: Request) -> LoginResponse:
     """Step 1 of login. Returns a session token directly when MFA is off,
     otherwise issues a short-lived `mfa_token` to be exchanged via /login/mfa.
+
+    Repeated failures for one account or one address are throttled (429), see
+    :mod:`app.services.login_throttle`. Every failure costs one bcrypt check,
+    whatever the reason, so the response time does not tell which accounts exist.
     """
+    address = _client_address(request)
     user = session.exec(select(User).where(User.username == payload.username)).first()
+    check_login_allowed(payload.username, address, user.id if user else None)
 
-    # Always run verify_password — even if the user is missing — so the
-    # response time doesn't leak whether a username exists. Fall through to
-    # the same generic 401 either way.
-    if user is None:
-        verify_password(payload.password, _DUMMY_PASSWORD_HASH)
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid username or password",
-        )
-
-    if not user.is_active or not verify_password(payload.password, user.password_hash):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid username or password",
-        )
+    usable = user is not None and user.is_active and bool(user.password_hash)
+    checked_hash = user.password_hash if user is not None and usable else _DUMMY_PASSWORD_HASH
+    password_ok = verify_password(payload.password, checked_hash)
+    if user is None or not usable or not password_ok:
+        reason = "unknown_user" if user is None else ("unusable" if not usable else "password")
+        record_login_failure(payload.username, address, user.id if user else None, reason)
+        raise _invalid_login()
+    record_login_success(payload.username)
 
     if config.public_reader_disabled() and user.role == UserRole.PublicReader.value:
         raise HTTPException(
@@ -161,11 +178,16 @@ def login(payload: LoginRequest, session: SessionDep) -> LoginResponse:
 
 
 @router.post("/login/mfa", response_model=LoginResponse)
-def login_mfa(payload: MfaLoginRequest, session: SessionDep) -> LoginResponse:
+def login_mfa(payload: MfaLoginRequest, session: SessionDep, request: Request) -> LoginResponse:
     """Step 2 of MFA login. Verify the TOTP code and exchange the challenge
-    token for a real session token."""
+    token for a real session token.
+
+    A challenge allows a few wrong codes and is then dropped, so the next try
+    needs the password again. A code that was accepted once is refused after that.
+    """
+    challenge_hash = hash_token(payload.mfa_token)
     challenge = session.exec(
-        select(MfaChallenge).where(MfaChallenge.challenge_hash == hash_token(payload.mfa_token))
+        select(MfaChallenge).where(MfaChallenge.challenge_hash == challenge_hash)
     ).first()
     if challenge is None:
         raise HTTPException(
@@ -200,12 +222,18 @@ def login_mfa(payload: MfaLoginRequest, session: SessionDep) -> LoginResponse:
             detail="Public-reader access is disabled on this deployment",
         )
 
-    if not verify_totp(user.totp_secret, payload.code):
+    step = match_totp_step(user.totp_secret, payload.code, after_step=user.totp_last_step)
+    if step is None:
+        if record_mfa_failure(challenge_hash, user.id, _client_address(request)):
+            session.delete(challenge)
+            session.commit()
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid authenticator code",
         )
 
+    user.totp_last_step = step
+    session.add(user)
     session.delete(challenge)
     token = _issue_session(session, user)
     return LoginResponse(token=token, user=_user_me(session, user))
@@ -338,15 +366,24 @@ def update_my_profile(
 
 
 @router.post("/mfa/setup", response_model=MfaSetupResponse)
-def mfa_setup(user: SessionUserDep, session: SessionDep) -> MfaSetupResponse:
+def mfa_setup(
+    payload: MfaSetupRequest, user: SessionUserDep, session: SessionDep
+) -> MfaSetupResponse:
     """Generate a fresh TOTP secret for the authenticated user.
 
-    The new secret is stored on the user row but `mfa_enabled` remains False
-    until /auth/mfa/enable is called with a valid code. Calling this again
-    overwrites any pending (un-confirmed) secret.
+    Needs the current password, so a stolen session cannot enroll an
+    authenticator of its own. Accounts without a local password (Entra SSO)
+    manage their second factor in Entra. The new secret is stored on the user
+    row but `mfa_enabled` remains False until /auth/mfa/enable is called with a
+    valid code. Calling this again overwrites any pending (un-confirmed) secret.
     """
-    if user is None:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Not authenticated")
+    if not user.password_hash:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This account signs in through Entra; manage MFA there.",
+        )
+    if not verify_password(payload.password, user.password_hash):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid password")
     if user.mfa_enabled:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -355,6 +392,7 @@ def mfa_setup(user: SessionUserDep, session: SessionDep) -> MfaSetupResponse:
 
     secret = generate_totp_secret()
     user.totp_secret = secret
+    user.totp_last_step = None
     user.updated_at = now_utc()
     session.add(user)
     session.commit()
@@ -379,13 +417,15 @@ def mfa_enable(payload: MfaCodeRequest, user: SessionUserDep, session: SessionDe
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="No pending MFA secret — call /auth/mfa/setup first.",
         )
-    if not verify_totp(user.totp_secret, payload.code):
+    step = match_totp_step(user.totp_secret, payload.code)
+    if step is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid authenticator code",
         )
 
     user.mfa_enabled = True
+    user.totp_last_step = step
     user.updated_at = now_utc()
     session.add(user)
     session.commit()
@@ -437,6 +477,7 @@ def mfa_disable(
 
     user.mfa_enabled = False
     user.totp_secret = None
+    user.totp_last_step = None
     user.updated_at = now_utc()
     session.add(user)
     end_sessions(session, user.id, keep_token_hash=_current_token_hash(authorization))

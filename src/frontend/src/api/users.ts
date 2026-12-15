@@ -98,6 +98,13 @@ export async function resetUserPassword(
   });
 }
 
+/** Turn MFA off for a user who lost their authenticator; ends their sessions. */
+export async function resetUserMfa(userId: string): Promise<UserAdminRead> {
+  return request<UserAdminRead>(`/admin/users/${userId}/reset-mfa`, {
+    method: "POST",
+  });
+}
+
 /** Permanently delete a user. `options` controls how the linked Person is handled. */
 export async function deleteUser(
   userId: string,
