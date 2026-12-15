@@ -1,5 +1,6 @@
 """Tests for the auth router and role-based endpoint guards."""
 
+import time
 from collections.abc import Callable
 
 import pyotp
@@ -183,7 +184,9 @@ def test_mfa_setup_returns_qr_and_secret(
 ) -> None:
     """/auth/mfa/setup returns a base32 secret + provisioning URI + QR data URL."""
     _, token = make_user(role=UserRole.Writer, username="mfauser")
-    res = anon_client.post("/api/auth/mfa/setup", headers=auth_header(token))
+    res = anon_client.post(
+        "/api/auth/mfa/setup", json={"password": "secret123"}, headers=auth_header(token)
+    )
     assert res.status_code == 200
     body = res.json()
     assert body["secret"]
@@ -200,7 +203,9 @@ def test_mfa_enable_then_login_requires_code(
     """End-to-end: enroll TOTP, log in with code, log in fails with bad code."""
     user, token = make_user(role=UserRole.Writer, username="mfauser", password="pw1234")
 
-    setup = anon_client.post("/api/auth/mfa/setup", headers=auth_header(token))
+    setup = anon_client.post(
+        "/api/auth/mfa/setup", json={"password": "pw1234"}, headers=auth_header(token)
+    )
     secret = setup.json()["secret"]
     code = pyotp.totp.TOTP(secret).now()
 
@@ -229,7 +234,8 @@ def test_mfa_enable_then_login_requires_code(
     # Refresh user to get the persisted secret in case pyotp moved windows.
     refreshed = session.exec(select(User).where(User.username == "mfauser")).first()
     assert refreshed is not None
-    fresh_code = pyotp.totp.TOTP(refreshed.totp_secret or "").now()
+    # The enable code is spent, so log in with the code of the next time step.
+    fresh_code = pyotp.totp.TOTP(refreshed.totp_secret or "").at(time.time() + 30)
 
     # The bad attempt consumed the challenge token only on success — re-login.
     step1b = anon_client.post("/api/auth/login", json={"username": "mfauser", "password": "pw1234"})
@@ -251,7 +257,9 @@ def test_mfa_disable_requires_password(
 ) -> None:
     """Disabling MFA requires the user's current password."""
     _, token = make_user(role=UserRole.Writer, username="mfauser2", password="pw1234")
-    setup = anon_client.post("/api/auth/mfa/setup", headers=auth_header(token))
+    setup = anon_client.post(
+        "/api/auth/mfa/setup", json={"password": "pw1234"}, headers=auth_header(token)
+    )
     secret = setup.json()["secret"]
     anon_client.post(
         "/api/auth/mfa/enable",

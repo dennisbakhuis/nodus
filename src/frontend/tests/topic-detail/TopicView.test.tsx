@@ -146,6 +146,34 @@ describe("TopicView assessment notes", () => {
 });
 
 describe("TopicView factsheet text", () => {
+  it("links only http(s) publication links and shows other values as text", () => {
+    render(
+      <MemoryRouter>
+        <TopicView
+          detail={makeDetail({
+            factsheet: {
+              summary: "s",
+              description: "d",
+              last_updated: "2026-01-01",
+              publication_links: JSON.stringify([
+                { url: "https://example.com/paper", description: "Paper" },
+                { url: "javascript:alert(1)", description: "Click me" },
+              ]),
+            },
+          })}
+        />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByRole("link", { name: "Paper" })).toHaveAttribute(
+      "href",
+      "https://example.com/paper",
+    );
+    expect(screen.queryByRole("link", { name: "Click me" })).toBeNull();
+    expect(screen.getByText("Click me")).toBeInTheDocument();
+    expect(document.querySelector("a[href^='javascript:']")).toBeNull();
+  });
+
   it("renders markdown bullets as a real list", () => {
     render(
       <MemoryRouter>

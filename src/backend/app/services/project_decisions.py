@@ -263,6 +263,10 @@ def decide_options(
 ) -> tuple[list[DecideAs], str | None]:
     """Return how ``user`` may record for each (pending) authority, and why they are excluded.
 
+    An owner or editor of the project may not decide for a team they belong to,
+    nor record a decision on behalf of a role holder without an account, unless
+    the method's ``allow_editor_approval`` is set; an admin still may.
+
     Parameters
     ----------
     pending
@@ -271,8 +275,8 @@ def decide_options(
     Returns
     -------
     tuple[list[DecideAs], str | None]
-        The ways the caller may record, and the reason a team member is
-        excluded (an owner or editor of the project), if any.
+        The ways the caller may record, and the reason an owner or editor of
+        the project is excluded, if any.
     """
     if user is None or not user.is_active:
         return [], None
@@ -297,7 +301,14 @@ def decide_options(
         elif user.id in info.holder_ids:
             mode = MODE_ROLE_HOLDER
         elif info.holders and not info.holder_ids and is_writer(user):
-            mode = MODE_ON_BEHALF
+            if level is not None and not allow:
+                word = "the project lead" if level == "owner" else "an editor"
+                excluded = (
+                    f"You are {word} of this project, so you may not record "
+                    f"'{info.label}' on behalf of its holder"
+                )
+            else:
+                mode = MODE_ON_BEHALF
         if mode is None and is_admin(user):
             mode = MODE_ADMIN
         if mode is not None:
@@ -864,9 +875,17 @@ def withdraw(
         "at": now_utc().isoformat(),
         "voided": False,
     }
-    attempt.evidence = dumps(evidence)
-    attempt.status = AttemptStatus.Withdrawn.value
-    session.add(attempt)
+    session.flush()
+    changed = session.exec(
+        update(CheckpointAttempt)
+        .where(col(CheckpointAttempt.id) == attempt.id)
+        .where(col(CheckpointAttempt.status) == AttemptStatus.Open.value)
+        .values(status=AttemptStatus.Withdrawn.value, evidence=dumps(evidence))
+    )
+    if changed.rowcount != 1:
+        session.rollback()
+        raise ProjectConflictError(f"'{checkpoint.label}' was decided while you withdrew it")
+    session.refresh(attempt)
     add_event(
         session,
         project,
@@ -1098,7 +1117,8 @@ def _decide_attempt(
     add_decision_actions(session, project, actor, data, attempt.id)
     for row in reviews:
         session.refresh(row)
-    closed = not passing or all(r.status != ReviewStatus.Pending.value for r in reviews)
+    open_statuses = (ReviewStatus.Pending.value, ReviewStatus.MoreInfo.value)
+    closed = not passing or all(r.status not in open_statuses for r in reviews)
     if not closed:
         add_event(
             session,

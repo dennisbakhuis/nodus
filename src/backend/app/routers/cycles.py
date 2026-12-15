@@ -12,27 +12,47 @@ from sqlmodel import select
 from app.auth import AdminDep, OptionalUserDep, WriterDep, is_public_only
 from app.db import SessionDep
 from app.models.cycle import Cycle
-from app.models.user import UserRole
+from app.models.user import User, UserRole
 from app.schemas.cycle import CycleCreate, CycleRead, CycleUpdate
 from app.services import project_radar
 from app.services.deliverables import (
     delta_document_markdown,
     detailed_report_markdown,
+    filter_stored_snapshot,
     radar_snapshot_json,
     summary_brief_markdown,
 )
 from app.services.projects import funnel_viewer
+from app.services.visibility import hidden_field_paths
 
 router = APIRouter(tags=["cycles"])
 
 
-def _read(cycle: Cycle, *, funnel: bool) -> CycleRead:
-    """Return a cycle for the API; stored project data is only shown to funnel viewers."""
+def _read(
+    session: SessionDep,
+    cycle: Cycle,
+    user: User | None,
+    *,
+    funnel: bool,
+    hidden_fields: frozenset[str] | None = None,
+) -> CycleRead:
+    """Return a cycle for the API, its stored snapshot reduced to what the caller may see.
+
+    Stored project data is only shown to funnel viewers. Public-only callers do not get
+    the entries of non-public topics, and hidden visibility paths lose their count fields.
+    """
     read = CycleRead.model_validate(cycle)
-    if funnel:
-        return read
-    stripped = project_radar.strip_projects(read.snapshot_json)
-    return read.model_copy(update={"snapshot_json": stripped})
+    if hidden_fields is None:
+        hidden_fields = hidden_field_paths(session, user)
+    snapshot = filter_stored_snapshot(
+        session,
+        read.snapshot_json,
+        public_only=is_public_only(user),
+        hidden_fields=hidden_fields,
+    )
+    if not funnel:
+        snapshot = project_radar.strip_projects(snapshot)
+    return read.model_copy(update={"snapshot_json": snapshot})
 
 
 class CycleCloseRequest(BaseModel):
@@ -51,7 +71,8 @@ def list_cycles(session: SessionDep, user: OptionalUserDep) -> list[CycleRead]:
     """List all cycles ordered by start date descending."""
     cycles = session.exec(select(Cycle).order_by(Cycle.start_date.desc())).all()  # type: ignore[attr-defined]
     funnel = funnel_viewer(session, user)
-    return [_read(c, funnel=funnel) for c in cycles]
+    hidden_fields = hidden_field_paths(session, user)
+    return [_read(session, c, user, funnel=funnel, hidden_fields=hidden_fields) for c in cycles]
 
 
 @router.post("/cycles", response_model=CycleRead, status_code=201)
@@ -137,7 +158,7 @@ def update_cycle(
 
     funnel = funnel_viewer(session, user)
     if body.name is None and body.color is None:
-        return _read(cycle, funnel=funnel)
+        return _read(session, cycle, user, funnel=funnel)
 
     if body.name is not None and body.name != cycle.name:
         clash = session.exec(
@@ -159,7 +180,7 @@ def update_cycle(
             status_code=409, detail="A cycle with this name already exists"
         ) from exc
     session.refresh(cycle)
-    return _read(cycle, funnel=funnel)
+    return _read(session, cycle, user, funnel=funnel)
 
 
 @router.get("/cycles/{cycle_id}", response_model=CycleRead)
@@ -186,7 +207,7 @@ def get_cycle(cycle_id: uuid.UUID, session: SessionDep, user: OptionalUserDep) -
     cycle = session.get(Cycle, cycle_id)
     if cycle is None:
         raise HTTPException(status_code=404, detail="Cycle not found")
-    return _read(cycle, funnel=funnel_viewer(session, user))
+    return _read(session, cycle, user, funnel=funnel_viewer(session, user))
 
 
 @router.post("/cycles/{cycle_id}/close", response_model=CycleRead)
@@ -235,7 +256,7 @@ def close_cycle(
     session.add(cycle)
     session.commit()
     session.refresh(cycle)
-    return _read(cycle, funnel=funnel_viewer(session, user))
+    return _read(session, cycle, user, funnel=funnel_viewer(session, user))
 
 
 # ---------------------------------------------------------------------------
@@ -255,7 +276,12 @@ def deliverable_radar_json(
     cycle = session.get(Cycle, cycle_id)
     if cycle is None:
         raise HTTPException(status_code=404, detail="Cycle not found")
-    return radar_snapshot_json(session, cycle_id, public_only=is_public_only(user))
+    return radar_snapshot_json(
+        session,
+        cycle_id,
+        public_only=is_public_only(user),
+        hidden_fields=hidden_field_paths(session, user),
+    )
 
 
 @router.get(
@@ -281,7 +307,12 @@ def deliverable_detailed_md(cycle_id: uuid.UUID, session: SessionDep, user: Opti
     cycle = session.get(Cycle, cycle_id)
     if cycle is None:
         raise HTTPException(status_code=404, detail="Cycle not found")
-    return detailed_report_markdown(session, cycle_id, public_only=is_public_only(user))
+    return detailed_report_markdown(
+        session,
+        cycle_id,
+        public_only=is_public_only(user),
+        hidden_fields=hidden_field_paths(session, user),
+    )
 
 
 @router.get(
@@ -294,7 +325,12 @@ def deliverable_delta_md(cycle_id: uuid.UUID, session: SessionDep, user: Optiona
     cycle = session.get(Cycle, cycle_id)
     if cycle is None:
         raise HTTPException(status_code=404, detail="Cycle not found")
-    document = delta_document_markdown(session, cycle_id, public_only=is_public_only(user))
+    document = delta_document_markdown(
+        session,
+        cycle_id,
+        public_only=is_public_only(user),
+        hidden_fields=hidden_field_paths(session, user),
+    )
     if funnel_viewer(session, user):
         document += project_radar.project_activity_markdown(session, cycle)
     return document

@@ -9,8 +9,10 @@ identity platform v2.0 endpoint. The flow:
    ``GET /api/auth/entra/callback?code=…&state=…``.
 3. Callback exchanges the code for an ID token, validates it against the
    tenant's JWKS, looks up or JIT-provisions the User row by ``oid``,
-   recomputes role from group membership, issues a local session token,
-   and redirects to the SPA's ``/auth/callback?token=…`` route.
+   recomputes role from group membership, issues a local session token in
+   a short-lived HttpOnly cookie, and redirects to the SPA's
+   ``/auth/callback`` route, which collects the token with
+   ``POST /api/auth/entra/complete``.
 
 After step 3 the user is identified by the same bearer protocol as a
 local login — the Entra layer is only relevant during the OIDC dance.
@@ -202,6 +204,10 @@ def fetch_jwks(jwks_uri: str, *, client: httpx.Client | None = None) -> KeySet:
             c.close()
 
 
+ID_TOKEN_ALGORITHMS = ["RS256"]
+ID_TOKEN_CLOCK_LEEWAY_SECONDS = 120
+
+
 def validate_id_token(
     id_token: str,
     *,
@@ -209,17 +215,25 @@ def validate_id_token(
     settings: EntraSettings,
     expected_nonce: str,
 ) -> dict[str, Any]:
-    """Verify the ID token's signature, issuer, audience, and nonce.
+    """Verify the ID token's signature, lifetime, issuer, audience, and nonce.
 
-    Returns the decoded claims on success. Raises
-    :class:`EntraValidationError` with a short reason on any failure.
+    ``jwt.decode`` checks only the signature, so ``exp``, ``nbf`` and ``iat``
+    are checked with a ``JWTClaimsRegistry``; ``exp`` is required. Returns the
+    decoded claims on success. Raises :class:`EntraValidationError` with a
+    short reason on any failure.
     """
     try:
-        decoded = jwt.decode(id_token, jwks)
+        decoded = jwt.decode(id_token, jwks, algorithms=ID_TOKEN_ALGORITHMS)
     except Exception as exc:  # noqa: BLE001 — wrap any joserfc error
         raise EntraValidationError(f"ID token signature/decoding failed: {exc}") from exc
 
     claims = decoded.claims
+    try:
+        jwt.JWTClaimsRegistry(
+            leeway=ID_TOKEN_CLOCK_LEEWAY_SECONDS, exp={"essential": True}
+        ).validate(claims)
+    except Exception as exc:  # noqa: BLE001 — wrap any joserfc claim error
+        raise EntraValidationError(f"ID token lifetime check failed: {exc}") from exc
     if claims.get("iss") != settings.issuer:
         raise EntraValidationError(
             f"Unexpected issuer {claims.get('iss')!r}, want {settings.issuer!r}"
@@ -334,9 +348,10 @@ def fetch_group_ids_from_graph(
 def pack_oidc_state(state: str, nonce: str, code_verifier: str) -> str:
     """Bundle the short-lived OIDC parameters into a single opaque string.
 
-    The result is stored in a signed, HttpOnly cookie for the duration of
-    the OIDC round-trip (≤5 min). Tests can decode it independently via
-    :func:`unpack_oidc_state`.
+    The result is stored in an HttpOnly cookie for the duration of the OIDC
+    round-trip (≤5 min). It is not signed: it holds no secret the browser may
+    not see, and the callback only compares its ``state`` with the query.
+    Tests can decode it independently via :func:`unpack_oidc_state`.
     """
     return json.dumps(
         {"state": state, "nonce": nonce, "code_verifier": code_verifier},

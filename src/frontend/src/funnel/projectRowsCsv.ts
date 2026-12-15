@@ -1,5 +1,7 @@
 /** Client-side CSV of the project rows a funnel view has published. */
 
+import { csvField } from "../shared/csvSafety";
+
 const HEADERS = [
   "identifier",
   "title",
@@ -34,11 +36,6 @@ function text(value: unknown): string {
   return value === null || value === undefined ? "" : String(value);
 }
 
-function escapeCell(raw: string): string {
-  const safe = /^[=+\-@]/.test(raw) ? `'${raw}` : raw;
-  return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
-}
-
 /** Serialise published project rows to CSV text with the server's columns. */
 export function projectRowsToCsv(rows: Record<string, unknown>[]): string {
   const lines = rows.map((row) =>
@@ -67,7 +64,7 @@ export function projectRowsToCsv(rows: Record<string, unknown>[]): string {
       text(row.created_at),
       text(row.updated_at),
     ]
-      .map(escapeCell)
+      .map(csvField)
       .join(","),
   );
   return [HEADERS.join(","), ...lines].join("\r\n") + "\r\n";

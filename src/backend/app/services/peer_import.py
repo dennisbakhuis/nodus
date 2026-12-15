@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import re
 import uuid
+from dataclasses import dataclass
 from typing import Any
 
 from sqlmodel import Session, select
@@ -58,8 +59,50 @@ def _find_party(session: Session, src: PeerImportSource) -> Party | None:
     return session.exec(select(Party).where(Party.name == src.party_name)).first()
 
 
+def _owns_party(session: Session, party: Party, src: PeerImportSource) -> bool:
+    """Whether an earlier import of this same source already created or fed ``party``.
+
+    A party with no peer references has nothing to overwrite, so any payload may
+    take it over.
+    """
+    has_references = (
+        session.exec(select(PeerReference.id).where(PeerReference.party_id == party.id)).first()
+        is not None
+    )
+    if not has_references:
+        return True
+    return any(
+        known.source_url == src.source_url
+        for known in session.exec(
+            select(Source)
+            .where(Source.party_id == party.id)
+            .where(Source.source_name == src.source_name)
+        )
+    )
+
+
+def _resolve_party(session: Session, src: PeerImportSource) -> Party | None:
+    """Find the existing party the payload refers to, or None when it is new.
+
+    Raises
+    ------
+    ValueError
+        If the slug or name matches a party that already holds peer references
+        from a different source, which the payload must not overwrite.
+    """
+    party = _find_party(session, src)
+    if party is not None and not _owns_party(session, party, src):
+        raise ValueError(
+            f"Party {party.name!r} (slug {party.slug!r}) already exists with peer references "
+            f"from another source than {src.source_name!r} ({src.source_url or 'no url'}). "
+            "Change party_name and party_slug in the file, or import it with the same "
+            "source name and source url as before."
+        )
+    return party
+
+
 def _ensure_party(session: Session, src: PeerImportSource) -> tuple[Party, bool]:
-    existing = _find_party(session, src)
+    existing = _resolve_party(session, src)
     if existing is not None:
         return existing, False
     slug = src.party_slug or _slugify(src.party_name)
@@ -98,16 +141,32 @@ def _ensure_source(
     return source, True
 
 
-def _match_topic(session: Session, t: PeerImportTopic) -> Topic | None:
-    by_slug = session.exec(select(Topic).where(Topic.slug == t.slug)).first()
-    if by_slug is not None:
-        return by_slug
-    candidates = session.exec(select(Topic)).all()
-    needle = t.canonical_name.strip().lower()
-    for candidate in candidates:
-        if candidate.canonical_name.strip().lower() == needle:
-            return candidate
-    return None
+@dataclass(frozen=True)
+class _TopicRef:
+    id: uuid.UUID
+    not_for_external_publication: bool
+
+
+class _TopicIndex:
+    """Every local topic, loaded once and looked up by slug or normalised name."""
+
+    def __init__(self, session: Session) -> None:
+        self._by_slug: dict[str, _TopicRef] = {}
+        self._by_name: dict[str, _TopicRef] = {}
+        rows = session.exec(
+            select(Topic.id, Topic.slug, Topic.canonical_name, Topic.not_for_external_publication)
+        )
+        for topic_id, slug, canonical_name, private in rows:
+            ref = _TopicRef(id=topic_id, not_for_external_publication=private)
+            self._by_slug.setdefault(slug, ref)
+            self._by_name.setdefault(canonical_name.strip().lower(), ref)
+
+    def match(self, t: PeerImportTopic) -> _TopicRef | None:
+        """Return the topic with the same slug, else the one with the same name."""
+        by_slug = self._by_slug.get(t.slug)
+        if by_slug is not None:
+            return by_slug
+        return self._by_name.get(t.canonical_name.strip().lower())
 
 
 def _existing_peer_ref(
@@ -139,8 +198,9 @@ def preview_import(session: Session, payload: PeerImportPayload) -> ImportSummar
     """
     validate_payload(payload)
 
-    party = _find_party(session, payload.source)
+    party = _resolve_party(session, payload.source)
     party_created = party is None
+    topics = _TopicIndex(session)
 
     if party is not None:
         source = _find_source(session, party.id, payload.source.source_name)
@@ -156,7 +216,7 @@ def preview_import(session: Session, payload: PeerImportPayload) -> ImportSummar
     urls_skipped = 0
 
     for t in payload.topics:
-        topic = _match_topic(session, t)
+        topic = topics.match(t)
         if topic is None:
             unmatched.append(UnmatchedTopic(canonical_name=t.canonical_name, slug=t.slug))
             continue
@@ -179,7 +239,7 @@ def preview_import(session: Session, payload: PeerImportPayload) -> ImportSummar
 
     return ImportSummary(
         dry_run=True,
-        party_resolved=payload.source.party_name,
+        party_resolved=party.name if party is not None else payload.source.party_name,
         party_created=party_created,
         source_resolved=payload.source.source_name,
         source_created=source_created,
@@ -199,6 +259,7 @@ def run_import(session: Session, payload: PeerImportPayload) -> ImportSummary:
 
     party, party_created = _ensure_party(session, payload.source)
     source, source_created = _ensure_source(session, party.id, payload.source)
+    topics = _TopicIndex(session)
 
     matched = 0
     unmatched: list[UnmatchedTopic] = []
@@ -208,7 +269,7 @@ def run_import(session: Session, payload: PeerImportPayload) -> ImportSummary:
     urls_skipped = 0
 
     for t in payload.topics:
-        topic = _match_topic(session, t)
+        topic = topics.match(t)
         if topic is None:
             unmatched.append(UnmatchedTopic(canonical_name=t.canonical_name, slug=t.slug))
             continue

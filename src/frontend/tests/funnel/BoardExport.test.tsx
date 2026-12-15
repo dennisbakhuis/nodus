@@ -74,6 +74,6 @@ describe("projects export in the header", () => {
     ]);
     const [head, row] = csv.split("\r\n");
     expect(head).toContain("strategic_priorities,next_decision_date");
-    expect(row).toContain("Net zero; Resilience,2026-12-20");
+    expect(row).toContain('"Net zero; Resilience",2026-12-20');
   });
 });

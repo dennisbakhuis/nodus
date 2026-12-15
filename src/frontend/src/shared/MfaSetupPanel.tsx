@@ -40,16 +40,20 @@ export function MfaSetupPanel({ open, onClose }: Props) {
 
   const enrolled = user?.mfa_enabled ?? false;
 
-  async function startSetup() {
+  async function startSetup(e: React.FormEvent) {
+    e.preventDefault();
     setBusy(true);
     setError(null);
     try {
       const res = await fetch("/api/auth/mfa/setup", {
         method: "POST",
         headers: { "Content-Type": "application/json", ...authHeader() },
+        body: JSON.stringify({ password }),
       });
+      if (res.status === 401) throw new Error("Wrong password.");
       if (!res.ok) throw new Error(await res.text());
       const body = (await res.json()) as SetupResponse;
+      setPassword("");
       setSetup(body);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to start MFA setup");
@@ -160,7 +164,14 @@ export function MfaSetupPanel({ open, onClose }: Props) {
             </div>
           </form>
         ) : !setup ? (
-          <>
+          <form
+            onSubmit={startSetup}
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              gap: "var(--space-3)",
+            }}
+          >
             <p
               style={{
                 margin: 0,
@@ -170,8 +181,16 @@ export function MfaSetupPanel({ open, onClose }: Props) {
             >
               Add a time-based one-time-password (TOTP) authenticator to your
               account. You'll be asked for a 6-digit code in addition to your
-              password when signing in.
+              password when signing in. Confirm your password to start.
             </p>
+            <Input
+              label="Password"
+              type="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+            />
             {error && <span className="nd-field__error">{error}</span>}
             <div
               style={{
@@ -188,11 +207,15 @@ export function MfaSetupPanel({ open, onClose }: Props) {
               >
                 Cancel
               </Button>
-              <Button variant="primary" onClick={startSetup} disabled={busy}>
+              <Button
+                variant="primary"
+                type="submit"
+                disabled={busy || !password}
+              >
                 {busy ? "Generating…" : "Generate secret"}
               </Button>
             </div>
-          </>
+          </form>
         ) : (
           <form
             onSubmit={confirmEnable}

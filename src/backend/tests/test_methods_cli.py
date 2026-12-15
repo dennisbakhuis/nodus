@@ -120,6 +120,7 @@ def script_fixture(
             token_prefix=prefix,
             user_id=admin.id,
             name="import script",
+            level="admin",
             created_by_user_id=admin.id,
         )
     )

@@ -1,4 +1,4 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.schemas.user import UserMe
 
@@ -6,8 +6,8 @@ from app.schemas.user import UserMe
 class LoginRequest(BaseModel):
     """Credentials submitted to POST /auth/login."""
 
-    username: str
-    password: str
+    username: str = Field(max_length=255)
+    password: str = Field(max_length=1024)
 
 
 class LoginResponse(BaseModel):
@@ -41,6 +41,12 @@ class MfaSetupResponse(BaseModel):
     secret: str
     provisioning_uri: str
     qr_data_url: str
+
+
+class MfaSetupRequest(BaseModel):
+    """Body of `/auth/mfa/setup` — requires the current password."""
+
+    password: str
 
 
 class MfaCodeRequest(BaseModel):

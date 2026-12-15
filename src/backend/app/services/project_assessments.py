@@ -974,6 +974,35 @@ def _open_assessment(
     return attempt
 
 
+def _reviews_of_changed_answers(
+    checkpoint: Checkpoint,
+    questionnaires: Sequence[Questionnaire],
+    changed: Sequence[tuple[str, str]],
+    reviews: Sequence[CheckpointReview],
+) -> list[CheckpointReview]:
+    """Return the decided reviews of the authorities an answer change puts in doubt.
+
+    These are the authorities that own a changed answer, the ``always_review``
+    authorities of a changed questionnaire and, on any change, the checkpoint's
+    own authorities.
+    """
+    if not changed:
+        return []
+    by_key = {q.key: q for q in questionnaires}
+    owners: set[str] = set(checkpoint.authorities)
+    for qnr_key, q_key in changed:
+        questionnaire = by_key.get(qnr_key)
+        if questionnaire is None:
+            continue
+        owners.update(questionnaire.always_review)
+        for question in questionnaire.questions:
+            authority = question_authority(questionnaire, question)
+            if question.key == q_key and authority:
+                owners.add(authority)
+    decided = (ReviewStatus.Passed.value, ReviewStatus.NotPassed.value)
+    return [r for r in reviews if r.authority_key in owners and r.status in decided]
+
+
 def reply(
     session: Session,
     project: Project,
@@ -1033,7 +1062,8 @@ def reply(
             "flagged": [list(f) for f in plan.flagged],
             "authorities": _unique([*(r.authority_key for r in reviews), *added]),
         }
-    for review in asking:
+    reopened = _reviews_of_changed_answers(checkpoint, questionnaires, changed, reviews)
+    for review in [*asking, *reopened]:
         review.status = ReviewStatus.Pending.value
         review.decided_at = None
         review.decided_by_id = None
@@ -1043,11 +1073,12 @@ def reply(
         review.on_behalf = None
         review.admin_override = False
         session.add(review)
-    if attempt.paused_at is not None:
-        if attempt.due_at is not None:
-            remaining = max(1, int(doc.get("remaining_days") or 1))
-            attempt.due_at = add_working_days(moment, remaining)
-        attempt.paused_at = None
+    if doc.get("mode") == MODE_DECIDE:
+        attempt.due_at = None
+    elif attempt.paused_at is not None and attempt.due_at is not None:
+        remaining = max(1, int(doc.get("remaining_days") or 1))
+        attempt.due_at = add_working_days(moment, remaining)
+    attempt.paused_at = None
     doc.pop("remaining_days", None)
     _, actor_name = actor_snapshot(actor)
     replies = list(doc.get("replies") or [])
@@ -1495,6 +1526,8 @@ def _expire(
     phase, checkpoint = found
     outcome = pass_outcome(checkpoint)
     if outcome is None or attempt.due_at is None:
+        return False
+    if review_mode(attempt, checkpoint) != MODE_WINDOW:
         return False
     days = doc_of(attempt).get("wait_days") or checkpoint.wait_days or decisions.DEFAULT_WAIT_DAYS
     name = f"Passed: no objection within {days} working days"

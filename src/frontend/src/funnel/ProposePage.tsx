@@ -8,6 +8,7 @@ import {
 } from "react-router-dom";
 import { ApiError } from "../api/client";
 import { searchPersonOptions } from "../api/funnel";
+import { getTechnologyEvidence } from "../api/funnelRadar";
 import {
   createProposal,
   deleteProposal,
@@ -919,7 +920,22 @@ type Loaded = {
   methods: IntakeMethod[];
   processInfo: Record<string, ProcessInfo>;
   proposal: Proposal | null;
+  technology: TechnologyRef | "missing" | null;
 };
+
+async function loadLinkedTechnology(
+  technologyId: string,
+): Promise<TechnologyRef | "missing"> {
+  try {
+    const evidence = await getTechnologyEvidence(technologyId);
+    return { id: evidence.technology_id, name: evidence.name };
+  } catch (e) {
+    if (e instanceof ApiError && (e.status === 404 || e.status === 422)) {
+      return "missing";
+    }
+    throw e;
+  }
+}
 
 async function loadProcessInfo(
   methods: IntakeMethod[],
@@ -961,15 +977,26 @@ export function ProposePage() {
   const [data, setData] = useState<Loaded | null>(null);
   const [failure, setFailure] = useState<"not_found" | "error" | null>(null);
 
+  const technologyId = id ? null : searchParams.get("technology");
+
   useEffect(() => {
     let cancelled = false;
     setData(null);
     setFailure(null);
-    Promise.all([getIntake(), id ? getProposal(id) : Promise.resolve(null)])
-      .then(async ([intake, proposal]) => {
+    Promise.all([
+      getIntake(),
+      id ? getProposal(id) : Promise.resolve(null),
+      technologyId ? loadLinkedTechnology(technologyId) : Promise.resolve(null),
+    ])
+      .then(async ([intake, proposal, technology]) => {
         const processInfo = await loadProcessInfo(intake.methods);
         if (!cancelled) {
-          setData({ methods: intake.methods, processInfo, proposal });
+          setData({
+            methods: intake.methods,
+            processInfo,
+            proposal,
+            technology,
+          });
         }
       })
       .catch((e: unknown) => {
@@ -983,16 +1010,8 @@ export function ProposePage() {
     return () => {
       cancelled = true;
     };
-  }, [id]);
+  }, [id, technologyId]);
 
-  const technologyId = searchParams.get("technology");
-  const technology: TechnologyRef | null =
-    !id && technologyId
-      ? {
-          id: technologyId,
-          name: searchParams.get("name") || "The linked technology",
-        }
-      : null;
   const notice = (location.state as { notice?: string } | null)?.notice ?? null;
   const proposal = data?.proposal ?? null;
   const isDraftForm = Boolean(
@@ -1017,6 +1036,10 @@ export function ProposePage() {
     );
   } else if (!data) {
     body = <LoadingState block />;
+  } else if (data.technology === "missing") {
+    body = (
+      <EmptyState>The technology in this link could not be found.</EmptyState>
+    );
   } else if (proposal && !isDraftForm) {
     body = (
       <ProposalDetail
@@ -1037,7 +1060,7 @@ export function ProposePage() {
         methods={offered}
         processInfo={data.processInfo}
         proposal={proposal}
-        technology={technology}
+        technology={data.technology}
         notice={notice}
       />
     );

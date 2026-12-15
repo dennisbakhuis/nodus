@@ -4,8 +4,6 @@ Everything here returns plain JSON-ready dicts. Names are snapshots or display
 names; no payload carries an e-mail address.
 """
 
-import csv
-import io
 import uuid
 from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
@@ -41,6 +39,7 @@ from app.schemas.method import Checkpoint, MethodDefinition, Role, Step
 from app.services import project_assessments as assessments
 from app.services import proposals as proposal_service
 from app.services import strategic_priorities as priority_service
+from app.services.csv_safety import csv_text
 from app.services.method_logic import PASS_EFFECTS, checkpoints_for, next_phase, steps_for
 from app.services.methods import published_of
 from app.services.project_checkpoints import (
@@ -2190,48 +2189,34 @@ CSV_COLUMNS = (
 )
 
 
-def _cell(value: Any) -> str:
-    if value is None:
-        return ""
-    if isinstance(value, datetime):
-        text = value.isoformat()
-    elif isinstance(value, bool):
-        text = "yes" if value else "no"
-    else:
-        text = str(value)
-    if text and text[0] in "=+-@\t\r":
-        return "'" + text
-    return text
-
-
 def csv_document(items: Sequence[dict[str, Any]]) -> str:
     """Return list rows as CSV, guarding against spreadsheet formula injection."""
-    buffer = io.StringIO()
-    writer = csv.writer(buffer)
-    writer.writerow(CSV_COLUMNS)
-    for item in items:
-        values = [
-            item["identifier"],
-            item["title"],
-            item["summary"],
-            item["method_name"],
-            item["method_version"],
-            item["track_label"],
-            item["phase_label"],
-            item["status"],
-            item["end_state_label"],
-            item["division"],
-            (item["business_owner"] or {}).get("name"),
-            (item["maintainer"] or {}).get("name"),
-            (item["owner"] or {}).get("name"),
-            item["last_reviewed_at"],
-            item["is_stale"],
-            "; ".join(t["name"] for t in item["technologies"]),
-            item["open_action_count"],
-            item["created_at"],
-            item["updated_at"],
-            "; ".join(p["name"] for p in item["strategic_priorities"]),
-            item["next_decision_date"],
-        ]
-        writer.writerow([_cell(v) for v in values])
-    return buffer.getvalue()
+    return csv_text(
+        CSV_COLUMNS,
+        (
+            [
+                item["identifier"],
+                item["title"],
+                item["summary"],
+                item["method_name"],
+                item["method_version"],
+                item["track_label"],
+                item["phase_label"],
+                item["status"],
+                item["end_state_label"],
+                item["division"],
+                (item["business_owner"] or {}).get("name"),
+                (item["maintainer"] or {}).get("name"),
+                (item["owner"] or {}).get("name"),
+                item["last_reviewed_at"],
+                item["is_stale"],
+                "; ".join(t["name"] for t in item["technologies"]),
+                item["open_action_count"],
+                item["created_at"],
+                item["updated_at"],
+                "; ".join(p["name"] for p in item["strategic_priorities"]),
+                item["next_decision_date"],
+            ]
+            for item in items
+        ),
+    )

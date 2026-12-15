@@ -147,6 +147,8 @@ export type AcceptBody = {
   track_key?: string | null;
   tracks?: string[];
   override_reason?: string | null;
+  /** The proposal's updated_at as shown; accepting fails when it changed since. */
+  seen_updated_at?: string;
 };
 
 export type ProposalListQuery = {

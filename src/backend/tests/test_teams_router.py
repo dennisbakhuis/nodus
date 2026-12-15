@@ -16,9 +16,11 @@ from app.models.team import Team, TeamMember
 from app.models.user import User, UserRole
 from app.services import grants
 from app.services.teams import (
+    UNNAMED_USER,
     create_team,
     register_team_usage_check,
     unregister_team_usage_check,
+    user_display_name,
 )
 
 MakeUser = Callable[..., tuple[User, str]]
@@ -416,3 +418,8 @@ class TestMemberOptions:
         client = self._reader_client(anon_client, make_user)
         assert client.get("/api/teams/member-options?q=%25").json() == []
         assert client.get("/api/teams/member-options?q=_").json() == []
+
+
+def test_user_display_name_never_falls_back_to_the_username() -> None:
+    nameless = User(username="local.admin", password_hash="x", role=UserRole.Admin)
+    assert user_display_name(nameless) == UNNAMED_USER

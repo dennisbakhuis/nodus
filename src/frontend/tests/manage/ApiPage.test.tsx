@@ -28,17 +28,20 @@ vi.mock("../../src/shared/AuthContext", () => ({
   }),
 }));
 
-const ACTIVE_KEY = {
+const ACTIVE_KEY: apiKeysModule.ApiKeyRead = {
   id: "key-1",
   name: "weekly-digest",
   description: "agent that posts to slack",
   token_prefix: "ntr_aBcDe123", // gitleaks:allow
   user_id: "u-admin",
   owner_username: "admin",
+  level: "reader",
   created_at: "2026-05-10T12:00:00Z",
   last_used_at: null,
   expires_at: null,
   revoked_at: null,
+  suspended_at: null,
+  suspended_reason: null,
 };
 
 const ADMIN_USER = {
@@ -136,5 +139,40 @@ describe("ApiPage", () => {
     expect(screen.queryByText("old-agent")).not.toBeInTheDocument();
     fireEvent.click(screen.getByLabelText(/Show revoked/i));
     expect(screen.getByText("old-agent")).toBeInTheDocument();
+  });
+
+  it("creates a reader-level key unless another level is chosen", async () => {
+    const createSpy = vi
+      .spyOn(apiKeysModule, "createApiKey")
+      .mockResolvedValue({ api_key: ACTIVE_KEY, token: "ntr_X" });
+    renderPage();
+    await waitFor(() => screen.getByText("weekly-digest"));
+
+    fireEvent.click(screen.getByRole("button", { name: /Create new key/i }));
+    fireEvent.change(screen.getByLabelText(/^Name$/i), {
+      target: { value: "k" },
+    });
+    expect(screen.getByLabelText(/^Level$/i)).toHaveValue("reader");
+    fireEvent.change(screen.getByLabelText(/^Level$/i), {
+      target: { value: "writer" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /^Create$/ }));
+
+    await waitFor(() => expect(createSpy).toHaveBeenCalled());
+    expect(createSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ level: "writer" }),
+    );
+  });
+
+  it("marks a suspended key", async () => {
+    vi.spyOn(apiKeysModule, "listApiKeys").mockResolvedValue([
+      {
+        ...ACTIVE_KEY,
+        suspended_at: "2026-05-01T00:00:00Z",
+        suspended_reason: "owner_inactive",
+      },
+    ]);
+    renderPage();
+    await waitFor(() => screen.getByText("Suspended"));
   });
 });

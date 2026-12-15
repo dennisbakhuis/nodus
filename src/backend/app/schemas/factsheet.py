@@ -6,6 +6,7 @@ from pydantic import BaseModel, field_validator
 
 from app.models.factsheet import TaxCreditCandidate
 from app.schemas.assessment import AssessmentCreate
+from app.schemas.http_url import require_http_url
 
 
 class PublicationLink(BaseModel):
@@ -13,6 +14,15 @@ class PublicationLink(BaseModel):
 
     url: str
     description: str | None = None
+
+
+class PublicationLinkCreate(PublicationLink):
+    """A publication link accepted on write; the URL must be http or https."""
+
+    @field_validator("url")
+    @classmethod
+    def _http_only(cls, v: str) -> str:
+        return require_http_url(v)
 
 
 class FactsheetCreate(BaseModel):
@@ -28,7 +38,7 @@ class FactsheetCreate(BaseModel):
     tax_credit_candidate: TaxCreditCandidate = TaxCreditCandidate.No
     recommended_next_steps: str = ""
     current_challenges: str = ""
-    publication_links: list[PublicationLink] = []
+    publication_links: list[PublicationLinkCreate] = []
     strategic_innovation_field_id: uuid.UUID | None = None
     last_updated: date = date.today()
     assessment: AssessmentCreate | None = None

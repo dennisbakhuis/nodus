@@ -78,6 +78,10 @@ walkthrough in **§ Enabling Entra SSO** below).
 | `NODUS_AUTH_ENTRA_CLIENT_SECRET`      | —        | —     | required | A client secret from the app registration. |
 | `NODUS_AUTH_ENTRA_REDIRECT_URI`       | —        | —     | required | Must match the redirect URI registered in Entra. |
 | `NODUS_AUTH_ENTRA_GROUP_{ROLE}`       | —        | —     | optional | Fallback only, used when the token carries no app role. One per role (admin, writer, reader); unmatched users default to Reader. |
+| `NODUS_API_KEY_MAX_DAYS`              | —        | optional | optional | Longest lifetime of a new API key in days. Default `365`. |
+| `NODUS_ENTRA_ACCESS_SYNC`             | —        | —     | optional | When `1`, check Entra accounts against Microsoft Graph on a schedule. See "Removal in Entra and the access sync". |
+| `NODUS_ENTRA_ACCESS_SYNC_HOURS`       | —        | —     | optional | Hours between two checks. Default `24`. |
+| `NODUS_AUTH_ENTRA_SERVICE_PRINCIPAL_ID` | —      | —     | optional | Also treat an account without an app role assignment as removed. |
 
 ## Permission enforcement
 
@@ -92,8 +96,28 @@ Every router uses one of four FastAPI dependencies (defined in `auth.py`):
 - `WriterDep` — requires Writer or Admin. Anonymous → 401, Reader → 403.
 - `AdminDep` — requires Admin. Anonymous → 401, anyone else → 403.
 
-API keys (prefix `ntr_`) resolve to the owning user with that user's role and
-are accepted on any endpoint that accepts a bearer token.
+API keys (prefix `ntr_`) resolve to the owning user and are accepted on any
+endpoint that accepts a bearer token. Each key has a level (`reader`, `writer`
+or `admin`, default `reader`) and acts with the lower of that level and the
+owner's current role, so demoting the owner also lowers the key. Writers mint
+keys for themselves; only admins mint keys for another account, and no key gets
+a level above the creator's or the owner's role. Every key expires, at most
+`NODUS_API_KEY_MAX_DAYS` days (default 365) after it is created. Keys are
+managed through a login session only: a key cannot mint or revoke keys, or
+change its owner's password, MFA or profile.
+
+Credentials follow the account:
+
+- Changing your own password or turning MFA off ends your other sessions.
+- An admin password reset ends every session of the account and revokes its
+  API keys (send `revoke_api_keys: false` to keep them).
+- Deactivating an account ends its sessions and suspends its API keys and the
+  keys it minted for others; reactivating it restores those keys, but not the
+  sessions. A revoked key stays revoked.
+- An admin who loses the admin role has the keys they minted for other accounts
+  suspended until they regain it.
+- `python -m app.cli create-admin --force` is a recovery: it also turns MFA
+  off, ends the sessions and revokes the API keys of that account.
 
 ### Teams
 
@@ -218,9 +242,34 @@ admin always wins.
 
 - Demo users (`demo_public`, `demo_reader`, `demo_writer`, `demo_admin`,
   password `demo`) only get seeded when `NODUS_ENV ∈ {dev, test}`. Production
-  containers should leave `NODUS_ENV` unset.
+  containers should leave `NODUS_ENV` unset. When a container starts outside
+  dev and test, any demo account that still has the password `demo` is
+  deactivated, so switching `NODUS_ENV` back after a debugging session closes
+  those accounts again.
+- `NODUS_BOOTSTRAP_ADMIN_USERNAME` and `NODUS_BOOTSTRAP_ADMIN_PASSWORD` only
+  create the first admin: once any admin account exists the step is skipped,
+  and the variables can be removed.
 - Server-side session tokens have a 14-day sliding TTL (`SESSION_TTL` in
   `auth.py`). Logout invalidates the row immediately.
+- Password logins are throttled per username: after 5 attempts without a
+  success each further one doubles the wait before the next attempt, up to 5
+  minutes, and an early attempt gets `429` with `Retry-After`. Attempts are
+  counted before the password is checked, so parallel requests do not get
+  extra guesses. A browser that signed in to the account before carries the
+  HttpOnly `nodus_device` cookie and is counted on its own, so someone who
+  hammers a username cannot keep its owner out. There is no lockout. MFA codes
+  have their own counter per account (10 free attempts). There is no
+  counter per client address, because behind a proxy every request has the
+  proxy's address. The counters live in the process, which fits one container.
+  Failures and refused attempts are logged on the `app.auth.throttle` logger as
+  `login.failed`, `login.throttled`, `login.mfa_failed` and
+  `login.mfa_throttled`, with the account id and a hash of the address, never
+  the typed username or the password.
+- An MFA challenge accepts 5 wrong codes, then the password is needed again. A
+  TOTP code is accepted once, also when two logins send it at the same time. Setting up MFA needs the current password; Entra
+  accounts manage their second factor in Entra. An admin can turn MFA off for a
+  user who lost their authenticator (Users page, Reset MFA), which also ends
+  that user's sessions.
 - `NODUS_DOCS_DISABLED=1` (or `NODUS_DOCS_PASSWORD=...`) protects the
   OpenAPI surface — it does NOT gate `/api/*` endpoints.
 
@@ -366,6 +415,9 @@ No further permissions are needed. In particular `Group.Read.All` is
 membership, and app roles (step 4) make the overage problem it would work
 around go away entirely.
 
+The one exception is the optional access sync (see "Removal in Entra and the
+access sync"), which needs the application permissions listed there.
+
 ### Step 7 — Set the backend env vars
 
 In the production environment (Azure Container App, Kubernetes secret,
@@ -405,7 +457,9 @@ Quick smoke checks (browser):
 2. The "Sign in" popover now shows a "Sign in with Microsoft" button above
    the local username/password form.
 3. Clicking that button redirects to `login.microsoftonline.com`, you
-   consent, and land back on `/auth/callback?token=…`.
+   consent, and land back on `/auth/callback`. That page collects the session
+   token with `POST /api/auth/entra/complete` from a short-lived HttpOnly
+   cookie, so the token never appears in a URL or a proxy log.
 4. Within a beat, the radar reloads and the account avatar in the header
    shows your role badge derived from your group membership.
 
@@ -471,9 +525,40 @@ this order, stopping at the first step that yields one:
    indistinguishable from a correctly-configured user with no membership.
 
 On every Entra login the role is re-derived and the local `user.role` row
-is updated, so demotions/promotions in Entra propagate within one
-round-trip without manual intervention. Local-only accounts (those with
-`user.entra_oid IS NULL`) are never touched by this sync.
+is updated. A demotion in Entra therefore takes effect at the user's next
+Entra sign-in, not before: an existing session (at most 14 days) and the
+user's API keys keep the stored role until then. Local-only accounts (those
+with `user.entra_oid IS NULL`) are never touched by this sync.
+
+### Removal in Entra and the access sync
+
+An account that is deleted or disabled in Entra cannot sign in again, but
+Nodus does not see that by itself. Either deactivate the user in Nodus as part
+of offboarding (that ends the sessions and suspends the API keys at once), or
+turn on the access sync:
+
+```bash
+NODUS_ENTRA_ACCESS_SYNC=1
+NODUS_ENTRA_ACCESS_SYNC_HOURS=24                     # optional, default 24
+NODUS_AUTH_ENTRA_SERVICE_PRINCIPAL_ID=<object-id>    # optional, see below
+```
+
+At start-up and then every `NODUS_ENTRA_ACCESS_SYNC_HOURS` the backend asks
+Microsoft Graph, with the app's client credentials, whether each active
+Entra-linked account still exists and is enabled. For an account that does
+not, it ends the sessions and suspends the API keys (and the keys that account
+minted for others). When the account is back, or the user signs in through
+Entra again, the keys are restored. A Graph error changes nothing. Run one
+check by hand with `python -m app.cli entra-sync`.
+
+With `NODUS_AUTH_ENTRA_SERVICE_PRINCIPAL_ID` (the object id of the app's
+enterprise application) set, an account without any app role assignment on it
+counts as removed too, which fits a registration with "Assignment required".
+
+The sync needs **application** permissions on Microsoft Graph, granted with
+admin consent: `User.Read.All` for the account lookup, and `Directory.Read.All`
+when the service principal id is set (the least privileged permission for
+listing a user's app role assignments).
 
 ### Group overage
 

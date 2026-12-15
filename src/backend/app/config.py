@@ -39,9 +39,21 @@ AUTH_ENTRA_CLIENT_ID_VAR = "NODUS_AUTH_ENTRA_CLIENT_ID"
 AUTH_ENTRA_CLIENT_SECRET_VAR = "NODUS_AUTH_ENTRA_CLIENT_SECRET"
 AUTH_ENTRA_REDIRECT_URI_VAR = "NODUS_AUTH_ENTRA_REDIRECT_URI"
 
+API_KEY_MAX_DAYS_VAR = "NODUS_API_KEY_MAX_DAYS"
+ENTRA_ACCESS_SYNC_VAR = "NODUS_ENTRA_ACCESS_SYNC"
+ENTRA_ACCESS_SYNC_HOURS_VAR = "NODUS_ENTRA_ACCESS_SYNC_HOURS"
+AUTH_ENTRA_SERVICE_PRINCIPAL_ID_VAR = "NODUS_AUTH_ENTRA_SERVICE_PRINCIPAL_ID"
+
+MAX_BODY_MB_VAR = "NODUS_MAX_BODY_MB"
+MAX_LARGE_BODY_MB_VAR = "NODUS_MAX_LARGE_BODY_MB"
+
 # --- defaults exposed for documentation/tests -----------------------------
 
 DEFAULT_CORS_ORIGINS: tuple[str, ...] = ("http://localhost:5173",)
+DEFAULT_API_KEY_MAX_DAYS = 365
+DEFAULT_ENTRA_ACCESS_SYNC_HOURS = 24
+DEFAULT_MAX_BODY_MB = 12
+DEFAULT_MAX_LARGE_BODY_MB = 256
 DEFAULT_DOCS_USERNAME = "admin"
 DEFAULT_SWAGGER_JS_URL = "https://cdn.jsdelivr.net/npm/swagger-ui-dist@5/swagger-ui-bundle.js"
 DEFAULT_SWAGGER_CSS_URL = "https://cdn.jsdelivr.net/npm/swagger-ui-dist@5/swagger-ui.css"
@@ -90,6 +102,48 @@ def public_reader_disabled() -> bool:
 def auth_entra_enabled() -> bool:
     """Whether Entra (Azure AD) SSO is enabled via NODUS_AUTH_ENTRA_ENABLED."""
     return _env_truthy(AUTH_ENTRA_ENABLED_VAR)
+
+
+def api_key_max_days() -> int:
+    """Longest lifetime in days of a new API key, from NODUS_API_KEY_MAX_DAYS.
+
+    Falls back to ``DEFAULT_API_KEY_MAX_DAYS`` when unset, not a whole number,
+    or below 1.
+    """
+    raw = os.getenv(API_KEY_MAX_DAYS_VAR, "").strip()
+    try:
+        days = int(raw)
+    except ValueError:
+        return DEFAULT_API_KEY_MAX_DAYS
+    return days if days >= 1 else DEFAULT_API_KEY_MAX_DAYS
+
+
+def _env_positive_int(name: str, default: int) -> int:
+    raw = os.getenv(name, "").strip()
+    try:
+        value = int(raw)
+    except ValueError:
+        return default
+    return value if value >= 1 else default
+
+
+def max_body_bytes() -> int:
+    """Largest request body in bytes, from NODUS_MAX_BODY_MB (megabytes).
+
+    Falls back to ``DEFAULT_MAX_BODY_MB`` when unset, not a whole number, or
+    below 1. The default sits just above the 10 MB media upload limit.
+    """
+    return _env_positive_int(MAX_BODY_MB_VAR, DEFAULT_MAX_BODY_MB) * 1024 * 1024
+
+
+def max_large_body_bytes() -> int:
+    """Largest request body in bytes for backup restore and technology import.
+
+    Read from NODUS_MAX_LARGE_BODY_MB (megabytes), default
+    ``DEFAULT_MAX_LARGE_BODY_MB``. Never below :func:`max_body_bytes`.
+    """
+    large = _env_positive_int(MAX_LARGE_BODY_MB_VAR, DEFAULT_MAX_LARGE_BODY_MB) * 1024 * 1024
+    return max(large, max_body_bytes())
 
 
 def env_allows_demo_seeding() -> bool:
@@ -212,6 +266,26 @@ def entra_group_for_role(role: str) -> str:
     return _env_str(f"NODUS_AUTH_ENTRA_GROUP_{suffix}", "")
 
 
+def entra_service_principal_id() -> str:
+    """Object id of the app's service principal, for the optional assignment check."""
+    return _env_str(AUTH_ENTRA_SERVICE_PRINCIPAL_ID_VAR, "").strip()
+
+
+def entra_access_sync_enabled() -> bool:
+    """Whether the scheduled Entra access check runs (NODUS_ENTRA_ACCESS_SYNC, needs Entra)."""
+    return _env_truthy(ENTRA_ACCESS_SYNC_VAR) and auth_entra_enabled()
+
+
+def entra_access_sync_hours() -> int:
+    """Hours between two Entra access checks; ``DEFAULT_ENTRA_ACCESS_SYNC_HOURS`` when unset."""
+    raw = os.getenv(ENTRA_ACCESS_SYNC_HOURS_VAR, "").strip()
+    try:
+        hours = int(raw)
+    except ValueError:
+        return DEFAULT_ENTRA_ACCESS_SYNC_HOURS
+    return hours if hours >= 1 else DEFAULT_ENTRA_ACCESS_SYNC_HOURS
+
+
 # --- aggregate summary ---------------------------------------------------
 
 
@@ -255,6 +329,12 @@ def iter_active_flags() -> Iterable[tuple[str, str]]:
         AUTH_ENTRA_CLIENT_ID_VAR,
         AUTH_ENTRA_CLIENT_SECRET_VAR,
         AUTH_ENTRA_REDIRECT_URI_VAR,
+        API_KEY_MAX_DAYS_VAR,
+        ENTRA_ACCESS_SYNC_VAR,
+        ENTRA_ACCESS_SYNC_HOURS_VAR,
+        AUTH_ENTRA_SERVICE_PRINCIPAL_ID_VAR,
+        MAX_BODY_MB_VAR,
+        MAX_LARGE_BODY_MB_VAR,
     ):
         raw = os.getenv(name)
         if raw is None or raw == "":

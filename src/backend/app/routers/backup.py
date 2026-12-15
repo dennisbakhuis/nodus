@@ -6,11 +6,13 @@ import contextlib
 import json
 import os
 import tempfile
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import APIRouter, BackgroundTasks, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, Form, HTTPException, Request
 from fastapi.responses import FileResponse
+from starlette.datastructures import UploadFile
 
 from app.auth import AdminDep
 from app.db import SessionDep
@@ -90,15 +92,56 @@ async def download_backup_encrypted(
     return _stream_response(session, background, password=password)
 
 
-@router.post("/inspect")
+@dataclass(frozen=True)
+class _BackupUpload:
+    payload: bytes
+    fields: dict[str, str]
+
+
+async def _backup_after_admin(request: Request, _admin: AdminDep) -> _BackupUpload:
+    """Read the multipart backup upload only once the caller is known to be an admin.
+
+    Form parameters would be parsed before the admin check, so an anonymous
+    caller could make the server spool a body up to the large limit.
+    """
+    async with request.form(max_files=1, max_fields=10) as form:
+        file = form.get("file")
+        if not isinstance(file, UploadFile):
+            raise HTTPException(status_code=422, detail="Multipart field 'file' is required")
+        payload = await file.read()
+        fields = {k: v for k, v in form.items() if isinstance(v, str)}
+    return _BackupUpload(payload, fields)
+
+
+_MULTIPART_BODY = {
+    "requestBody": {
+        "required": True,
+        "content": {
+            "multipart/form-data": {
+                "schema": {
+                    "type": "object",
+                    "required": ["file"],
+                    "properties": {
+                        "file": {"type": "string", "format": "binary"},
+                        "password": {"type": "string"},
+                        "mode": {"type": "string", "enum": ["fresh", "addon"]},
+                        "resolutions_json": {"type": "string"},
+                    },
+                }
+            }
+        },
+    }
+}
+
+
+@router.post("/inspect", openapi_extra=_MULTIPART_BODY)
 async def inspect_uploaded(
     session: SessionDep,
-    _admin: AdminDep,
-    file: Annotated[UploadFile, File(...)],
-    password: Annotated[str | None, Form()] = None,
+    upload: Annotated[_BackupUpload, Depends(_backup_after_admin)],
 ) -> dict[str, object]:
     """Read the manifest + identify which rows would conflict on add-on import."""
-    payload = await file.read()
+    payload = upload.payload
+    password = upload.fields.get("password")
     try:
         report = inspect_backup(session, payload, password=password or None)
     except BackupAuthError as exc:
@@ -123,14 +166,10 @@ async def inspect_uploaded(
     }
 
 
-@router.post("/restore")
+@router.post("/restore", openapi_extra=_MULTIPART_BODY)
 async def restore_uploaded(
     session: SessionDep,
-    _admin: AdminDep,
-    file: Annotated[UploadFile, File(...)],
-    mode: Annotated[str, Form(...)] = "addon",
-    password: Annotated[str | None, Form()] = None,
-    resolutions_json: Annotated[str | None, Form()] = None,
+    upload: Annotated[_BackupUpload, Depends(_backup_after_admin)],
 ) -> dict[str, int]:
     """Apply the backup. `mode` = "fresh" wipes existing rows first; "addon" merges.
 
@@ -138,9 +177,12 @@ async def restore_uploaded(
     with values "skip" | "overwrite" — drives per-row conflict handling in
     addon mode. Anything missing defaults to "skip".
     """
+    mode = upload.fields.get("mode", "addon")
+    password = upload.fields.get("password")
+    resolutions_json = upload.fields.get("resolutions_json")
     if mode not in {"fresh", "addon"}:
         raise HTTPException(status_code=400, detail="mode must be 'fresh' or 'addon'")
-    payload = await file.read()
+    payload = upload.payload
     resolutions: dict[str, str] = {}
     if resolutions_json:
         try:

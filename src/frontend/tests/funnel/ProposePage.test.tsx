@@ -8,6 +8,7 @@ import {
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ProposePage } from "../../src/funnel/ProposePage";
+import { ApiError } from "../../src/api/client";
 import { ConfirmProvider } from "../../src/shared/ConfirmDialog";
 import { INTAKE_METHODS, proposal, triage } from "./ProposalFixtures";
 
@@ -21,6 +22,7 @@ const withdrawProposal = vi.fn();
 const resubmitProposal = vi.fn();
 const deleteProposal = vi.fn();
 const searchPersonOptions = vi.fn();
+const getTechnologyEvidence = vi.fn();
 const auth = vi.hoisted(() => ({ isAdmin: false }));
 
 vi.mock("../../src/api/proposals", () => ({
@@ -43,6 +45,10 @@ vi.mock("../../src/api/methods", () => ({
 }));
 vi.mock("../../src/api/funnel", () => ({
   searchPersonOptions: (q: string) => searchPersonOptions(q),
+}));
+
+vi.mock("../../src/api/funnelRadar", () => ({
+  getTechnologyEvidence: (id: string) => getTechnologyEvidence(id),
 }));
 
 function Where() {
@@ -281,6 +287,10 @@ describe("ProposePage", () => {
   });
 
   it("requires a relevance line when proposing from a technology", async () => {
+    getTechnologyEvidence.mockResolvedValue({
+      technology_id: "tech-1",
+      name: "Graph database",
+    });
     renderAt("/projects/propose?technology=tech-1&name=Graph%20database");
     fireEvent.change(await screen.findByLabelText("Title"), {
       target: { value: "Twin" },
@@ -305,6 +315,28 @@ describe("ProposePage", () => {
         }),
       ),
     );
+  });
+
+  it("shows the technology name from the API, not from the URL", async () => {
+    getTechnologyEvidence.mockResolvedValue({
+      technology_id: "tech-1",
+      name: "Graph database",
+    });
+    renderAt("/projects/propose?technology=tech-1&name=Something%20else");
+    expect(await screen.findByText("Graph database")).toBeInTheDocument();
+    expect(screen.queryByText("Something else")).toBeNull();
+    expect(getTechnologyEvidence).toHaveBeenCalledWith("tech-1");
+  });
+
+  it("refuses a technology id that does not resolve", async () => {
+    getTechnologyEvidence.mockRejectedValue(new ApiError(404, "not found"));
+    renderAt("/projects/propose?technology=nope&name=Graph%20database");
+    expect(
+      await screen.findByText(
+        "The technology in this link could not be found.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText("Title")).toBeNull();
   });
 
   it("edits an existing draft with a patch", async () => {

@@ -1,40 +1,56 @@
-import { useEffect, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { useAuth } from "./AuthContext";
 
 /**
  * Landing page for the Entra OIDC redirect.
  *
- * The backend ``/api/auth/entra/callback`` validates the ID token,
- * issues a local session, and 302s the browser to
- * ``/auth/callback?token=<bearer>``. This component reads the token from
- * the URL, hands it to AuthContext, scrubs it from history, and navigates
- * back to the radar.
+ * The backend ``/api/auth/entra/callback`` validates the ID token, issues a
+ * local session, keeps its token in a short-lived HttpOnly cookie, and 302s
+ * the browser here. This component collects the token once with
+ * ``POST /api/auth/entra/complete``, hands it to AuthContext, and navigates
+ * back to the radar. The token is never read from the URL, so a link cannot
+ * sign the browser in to someone else's account.
  */
+async function collectToken(): Promise<string | null> {
+  try {
+    const res = await fetch("/api/auth/entra/complete", {
+      method: "POST",
+      credentials: "same-origin",
+    });
+    if (!res.ok) return null;
+    return ((await res.json()) as { token?: string }).token ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export function AuthCallbackPage() {
   const navigate = useNavigate();
-  const [params] = useSearchParams();
   const { adoptToken } = useAuth();
   const [status, setStatus] = useState<"working" | "error">("working");
+  // The token can be collected once; a second run of the effect (StrictMode)
+  // must reuse the same request instead of getting a 401.
+  const collected = useRef<Promise<string | null> | null>(null);
 
   useEffect(() => {
-    const token = params.get("token");
-    if (!token) {
-      setStatus("error");
-      return;
-    }
     let cancelled = false;
+    collected.current ??= collectToken();
     (async () => {
+      const token = await collected.current;
+      if (cancelled) return;
+      if (!token) {
+        setStatus("error");
+        return;
+      }
       await adoptToken(token);
       if (cancelled) return;
-      // Replace history so the bearer never lives in the back button.
-      window.history.replaceState({}, "", "/radar");
       navigate("/radar", { replace: true });
     })();
     return () => {
       cancelled = true;
     };
-  }, [params, adoptToken, navigate]);
+  }, [adoptToken, navigate]);
 
   return (
     <div

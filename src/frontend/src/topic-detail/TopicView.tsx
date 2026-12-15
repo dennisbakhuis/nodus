@@ -43,6 +43,7 @@ import {
 } from "../funnel/ConvertInitiativeDialog";
 import type { InitiativeProjectRef } from "../funnel/radarTypes";
 import { useAuth } from "../shared/AuthContext";
+import { isHttpUrl } from "../shared/safeUrl";
 import { useFunnelAccess } from "../shared/CapabilityRoute";
 import { projectPath, proposePath } from "../funnel/paths";
 import { useStartLabel } from "../funnel/useStartLabel";
@@ -297,7 +298,7 @@ export function TopicView({
     funnelAccess.canView && technologyId && entryLabel ? (
       <div style={{ marginBottom: "var(--space-6)" }}>
         <Link
-          to={`${proposePath()}?technology=${encodeURIComponent(technologyId)}&name=${encodeURIComponent(String(detail.topic["canonical_name"] ?? ""))}`}
+          to={`${proposePath()}?technology=${encodeURIComponent(technologyId)}`}
           className="nd-btn nd-btn--secondary"
           style={{
             height: "var(--control-sm)",
@@ -589,14 +590,18 @@ function FactsheetContent({
           <ul className={css.linkList}>
             {links.map((l, i) => (
               <li key={i}>
-                <a
-                  href={l.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={css.textLink}
-                >
-                  {l.description?.trim() ? l.description : l.url}
-                </a>
+                {isHttpUrl(l.url) ? (
+                  <a
+                    href={l.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={css.textLink}
+                  >
+                    {l.description?.trim() ? l.description : l.url}
+                  </a>
+                ) : (
+                  <span>{l.description?.trim() ? l.description : l.url}</span>
+                )}
                 {l.description?.trim() && (
                   <span
                     className={css.rowMeta}

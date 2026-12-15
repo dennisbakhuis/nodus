@@ -53,6 +53,20 @@ describe("CSV serializer", () => {
     expect(csv).toContain('"Line one\nLine two"');
   });
 
+  it("neutralises spreadsheet formulas, including after a semicolon", () => {
+    const csv = entriesToCsv([
+      entry({
+        canonical_name: '=HYPERLINK("http://evil.example")',
+        summary: "ok;@SUM(A1)",
+        segment_name: "\t=cmd",
+      }),
+    ]);
+    const line = csv.split("\r\n")[1] ?? "";
+    expect(line).toContain(`"'=HYPERLINK(""http://evil.example"")"`);
+    expect(line).toContain(`"ok;'@SUM(A1)"`);
+    expect(line).toContain("'\t=cmd");
+  });
+
   it("joins multiple persons with semicolons and roles", () => {
     const row = buildRow(
       entry({

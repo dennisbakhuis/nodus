@@ -47,7 +47,7 @@ class TestGetDownload:
         # Mint an API key via the admin client, then pull with the key alone.
         create_resp = client.post(
             "/api/manage/api-keys",
-            json={"name": "backup-puller"},
+            json={"name": "backup-puller", "level": "admin"},
         )
         assert create_resp.status_code == 201
         token = create_resp.json()["token"]

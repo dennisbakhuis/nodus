@@ -323,15 +323,18 @@ def _summary(version: MethodVersion | None) -> VersionSummary | None:
     )
 
 
-def _method_summary(session: SessionDep, method: Method) -> MethodSummary:
+def _method_summary(session: SessionDep, method: Method, *, admin: bool) -> MethodSummary:
+    """Summarise a method; the draft and its count are left out unless ``admin``."""
+    draft = method_service.draft_of(session, method)
+    hidden_drafts = 1 if draft is not None and not admin else 0
     return MethodSummary(
         id=method.id,
         key=method.key,
         name=method.name,
         description=method.description,
         published_version=_summary(method_service.published_of(session, method)),
-        draft_version=_summary(method_service.draft_of(session, method)),
-        version_count=method_service.version_count(session, method),
+        draft_version=_summary(draft if admin else None),
+        version_count=method_service.version_count(session, method) - hidden_drafts,
         project_count=method_service.project_count(session, method),
         proposal_count=method_service.proposal_count(session, method),
         archived_at=method.archived_at,
@@ -342,9 +345,13 @@ def _method_summary(session: SessionDep, method: Method) -> MethodSummary:
     )
 
 
-def _method_detail(session: SessionDep, method: Method) -> MethodDetail:
-    summary = _method_summary(session, method)
-    versions = [_summary(v) for v in method_service.versions_of(session, method)]
+def _method_detail(session: SessionDep, method: Method, *, admin: bool) -> MethodDetail:
+    summary = _method_summary(session, method, admin=admin)
+    versions = [
+        _summary(v)
+        for v in method_service.versions_of(session, method)
+        if admin or v.status != MethodVersionStatus.Draft.value
+    ]
     return MethodDetail(**summary.model_dump(), versions=[v for v in versions if v is not None])
 
 
@@ -527,7 +534,7 @@ def list_methods(
     rows = method_service.list_methods(
         session, include_archived=include_archived and _is_admin(user)
     )
-    return [_method_summary(session, m) for m in rows]
+    return [_method_summary(session, m, admin=_is_admin(user)) for m in rows]
 
 
 @router.post("/validate", response_model=ValidateResult)
@@ -579,9 +586,9 @@ def import_method(
 
 
 @router.get("/{key}", response_model=MethodDetail)
-def get_method(key: str, session: SessionDep, _user: MethodReaderDep) -> MethodDetail:
-    """Return a method with every version, newest first."""
-    return _method_detail(session, _method_or_404(session, key))
+def get_method(key: str, session: SessionDep, user: MethodReaderDep) -> MethodDetail:
+    """Return a method with its versions, newest first; a draft is shown to admins only."""
+    return _method_detail(session, _method_or_404(session, key), admin=_is_admin(user))
 
 
 @router.delete("/{key}", status_code=status.HTTP_204_NO_CONTENT)
@@ -603,7 +610,7 @@ def archive_method(key: str, session: SessionDep, _admin: AdminDep) -> MethodDet
         method_service.archive_method(session, method)
     except MethodConflictError as exc:
         raise _conflict(exc) from exc
-    return _method_detail(session, method)
+    return _method_detail(session, method, admin=True)
 
 
 @router.post("/{key}/restore", response_model=MethodDetail)
@@ -614,7 +621,7 @@ def restore_method(key: str, session: SessionDep, _admin: AdminDep) -> MethodDet
         method_service.restore_method(session, method)
     except MethodConflictError as exc:
         raise _conflict(exc) from exc
-    return _method_detail(session, method)
+    return _method_detail(session, method, admin=True)
 
 
 @router.get("/{key}/published", response_model=VersionDetail)

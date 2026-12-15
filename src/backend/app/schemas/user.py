@@ -77,10 +77,14 @@ class UserAdminUpdate(BaseModel):
 
 
 class UserPasswordReset(BaseModel):
-    """Admin-set new password; user is forced to change on next login by default."""
+    """Admin-set new password; user is forced to change on next login by default.
+
+    ``revoke_api_keys`` (default true) revokes the account's API keys with the reset.
+    """
 
     new_password: str
     must_change_password: bool = True
+    revoke_api_keys: bool = True
 
 
 class UserDeleteOptions(BaseModel):

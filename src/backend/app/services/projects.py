@@ -18,12 +18,12 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Any, Literal
 from urllib.parse import urlsplit
 
-from sqlalchemy import func
+from sqlalchemy import func, update
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, select
 
 from app.auth import is_internal_user, is_synthetic_admin
-from app.models.method import Method, MethodVersion
+from app.models.method import AuthorityBinding, Method, MethodVersion
 from app.models.person import Person
 from app.models.project import (
     PROJECT_RECORD_TYPE,
@@ -43,6 +43,7 @@ from app.models.project import (
     RelationKind,
 )
 from app.models.record_grant import GrantLevel, RecordGrant
+from app.models.team import TeamMember
 from app.models.technology import Technology
 from app.models.user import User, UserRole
 from app.schemas.method import MethodDefinition, MethodField, Phase, Step
@@ -642,10 +643,14 @@ def _insert_project(
     return project
 
 
-def _refuse_naming_self(
+def refuse_naming_self(
     session: Session, definition: MethodDefinition, actor: User, person_id: uuid.UUID | None
 ) -> None:
-    """Refuse a reader naming themselves business owner when that role decides a checkpoint."""
+    """Refuse an account naming itself business owner when that role decides a checkpoint.
+
+    Used for a reader's direct intake and, on acceptance, for the proposer who
+    becomes the project's owner.
+    """
     if authority_role_keys(definition).isdisjoint(BUSINESS_OWNER_ROLE_KEYS):
         return
     if actor.id == _person_account(session, person_id):
@@ -715,7 +720,7 @@ def create_project(
             person_id=data.business_owner_person_id,
         )
     else:
-        _refuse_naming_self(session, definition, actor, data.business_owner_person_id)
+        refuse_naming_self(session, definition, actor, data.business_owner_person_id)
     method_id, version_id = method.id, version.id
     for _ in range(IDENTIFIER_ATTEMPTS if commit else 1):
         try:
@@ -892,10 +897,52 @@ def clear_next_decision_date(project: Project) -> None:
     project.next_decision_date = None
 
 
+def _has_open_attempt(session: Session, project: Project) -> bool:
+    """Whether a checkpoint attempt of the project is open."""
+    return (
+        session.exec(
+            select(CheckpointAttempt.id)
+            .where(CheckpointAttempt.project_id == project.id)
+            .where(CheckpointAttempt.status == AttemptStatus.Open.value)
+        ).first()
+        is not None
+    )
+
+
+def _reviews_open_attempt(session: Session, project: Project, user_id: uuid.UUID) -> bool:
+    """Whether the account is in a team bound to the method while a checkpoint is open.
+
+    An editor grant excludes a team member from deciding for the team, so the
+    project's lead must not hand one to a reviewer while a decision is pending.
+    """
+    if not _has_open_attempt(session, project):
+        return False
+    team_ids = session.exec(
+        select(AuthorityBinding.team_id).where(AuthorityBinding.method_id == project.method_id)
+    ).all()
+    if not team_ids:
+        return False
+    member = session.exec(
+        select(TeamMember.user_id)
+        .where(col(TeamMember.team_id).in_(list(team_ids)))
+        .where(TeamMember.user_id == user_id)
+    ).first()
+    return member is not None
+
+
 def add_editor(session: Session, project: Project, actor: User, user_id: uuid.UUID) -> None:
-    """Give an internal account the editor grant (owner or admin only)."""
+    """Give an internal account the editor grant (owner or admin only).
+
+    While a checkpoint decision is open, a member of a team that decides for the
+    method can only be made an editor by an admin: the grant would exclude them
+    from that team's decision.
+    """
     require_owner(session, project, actor)
     target = _internal_user(session, user_id)
+    if not is_admin(actor) and _reviews_open_attempt(session, project, target.id):
+        raise ProjectForbiddenError(
+            "This account reviews an open checkpoint of this project; ask an admin"
+        )
     level = grants.user_level(session, PROJECT_RECORD_TYPE, project.id, target)
     if level == GrantLevel.Owner.value:
         raise ProjectConflictError("This account is the project lead")
@@ -922,8 +969,20 @@ def add_editor(session: Session, project: Project, actor: User, user_id: uuid.UU
 
 
 def remove_editor(session: Session, project: Project, actor: User, user_id: uuid.UUID) -> None:
-    """Remove an editor grant (owner or admin only); the owner cannot be removed here."""
-    require_owner(session, project, actor)
+    """Remove an editor grant (owner or admin, or the editor themselves).
+
+    The owner cannot be removed here. An editor cannot step down while a
+    checkpoint of the project is open, because dropping the grant would let them
+    decide for it; an admin can still remove them.
+    """
+    if actor.id != user_id:
+        require_owner(session, project, actor)
+    else:
+        _not_archived(project)
+        if not is_admin(actor) and _has_open_attempt(session, project):
+            raise ProjectForbiddenError(
+                "You cannot step down as editor while a checkpoint is open; ask the project lead"
+            )
     target = session.get(User, user_id)
     if target is None:
         raise ProjectNotFoundError("Account not found")
@@ -956,15 +1015,38 @@ def can_transfer_owner(session: Session, project: Project, user: User | None) ->
     return is_writer(user) and owner_grant(session, project) is None
 
 
+def _claim_project(session: Session, project: Project) -> None:
+    """Touch the project only while it is as this request read it.
+
+    A conditional update on ``updated_at``, so of two concurrent claims or
+    hand-overs only one goes on; the other is rolled back with a conflict.
+    """
+    changed = session.exec(
+        update(Project)
+        .where(col(Project.id) == project.id)
+        .where(col(Project.updated_at) == project.updated_at)
+        .values(updated_at=now_utc())
+    )
+    if changed.rowcount != 1:
+        session.rollback()
+        raise ProjectConflictError("The project changed while it was handed over; try again")
+    session.refresh(project)
+
+
 def transfer_owner(session: Session, project: Project, actor: User, user_id: uuid.UUID) -> None:
     """Make an internal account the owner; the previous owner stays as editor."""
     if not can_transfer_owner(session, project, actor):
         raise ProjectForbiddenError("Only the project lead or an admin can hand the project over")
     _not_archived(project)
     target = _internal_user(session, user_id)
+    if not is_admin(actor) and _reviews_open_attempt(session, project, target.id):
+        raise ProjectForbiddenError(
+            "This account reviews an open checkpoint of this project; ask an admin"
+        )
     previous = owner_grant(session, project)
     if previous is not None and previous.user_id == target.id:
         raise ProjectConflictError("This account is already the project lead")
+    _claim_project(session, project)
     if previous is not None:
         previous.level = GrantLevel.Editor.value
         session.add(previous)
@@ -1416,6 +1498,8 @@ def remove_relation(
     if not allowed:
         raise ProjectForbiddenError("You do not have edit rights on either project")
     _not_archived(project)
+    if other is not None:
+        _not_archived(other)
     session.delete(row)
     add_event(
         session,
@@ -1606,10 +1690,15 @@ def void_open_attempts(
             "at": now_utc().isoformat(),
             "voided": True,
         }
-        row.evidence = dumps(evidence)
-        row.status = AttemptStatus.Withdrawn.value
-        session.add(row)
-        count += 1
+        changed = session.exec(
+            update(CheckpointAttempt)
+            .where(col(CheckpointAttempt.id) == row.id)
+            .where(col(CheckpointAttempt.status) == AttemptStatus.Open.value)
+            .values(status=AttemptStatus.Withdrawn.value, evidence=dumps(evidence))
+        )
+        session.refresh(row)
+        if changed.rowcount == 1:
+            count += 1
     if count:
         add_event(
             session,
@@ -1699,8 +1788,10 @@ def manual_override(entry: Mapping[str, Any]) -> str | None:
     counts as marked done by hand, an unticked one has no override.
     """
     manual = entry.get("manual")
-    if manual in (MANUAL_DONE, MANUAL_NOT_DONE):
-        return manual
+    if manual == MANUAL_DONE:
+        return MANUAL_DONE
+    if manual == MANUAL_NOT_DONE:
+        return MANUAL_NOT_DONE
     return MANUAL_DONE if entry.get("done") else None
 
 

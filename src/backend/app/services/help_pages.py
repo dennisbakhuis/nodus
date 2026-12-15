@@ -13,7 +13,7 @@ account, and every other page is readable by anyone who may read the app.
 import enum
 import re
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 
 from sqlalchemy import func
@@ -135,10 +135,16 @@ def view_of(slug: str, page: HelpPage | None) -> PageView:
 
 
 def read_page(session: Session, user: User | None, slug: str) -> PageView:
-    """Return the override the caller may read, or an empty view."""
+    """Return the override the caller may read, or an empty view.
+
+    The name of the last editor is only given to internal accounts.
+    """
     if not may_read(session, user, slug):
         return view_of(slug, None)
-    return view_of(slug, find_page(session, slug))
+    view = view_of(slug, find_page(session, slug))
+    if is_internal_user(user):
+        return view
+    return replace(view, updated_by_name=None)
 
 
 def list_pages(session: Session) -> list[HelpPage]:

@@ -1,3 +1,4 @@
+import json
 import uuid
 from datetime import UTC, datetime
 from typing import Any
@@ -14,6 +15,11 @@ from app.models.setting import Setting
 from app.models.technology import RegistryStatus, Technology
 from app.models.topic import Topic
 from app.models.topic_person_link import TopicPersonLink
+
+_SNAPSHOT_COUNT_FIELDS: dict[str, str] = {
+    "persons": "person_count",
+    "peer_references": "peer_reference_count",
+}
 
 
 def _radar_title(session: Session) -> str:
@@ -89,8 +95,77 @@ def _person_link_count(session: Session, topic_id: uuid.UUID) -> int:
     return len(links)
 
 
+def _redact_snapshot_entry(entry: dict[str, Any], hidden_fields: frozenset[str]) -> None:
+    """Drop the derived count fields whose source field the caller may not see."""
+    for path, key in _SNAPSHOT_COUNT_FIELDS.items():
+        if path in hidden_fields:
+            entry.pop(key, None)
+
+
+def filter_stored_snapshot(
+    session: Session,
+    snapshot_json: str | None,
+    *,
+    public_only: bool,
+    hidden_fields: frozenset[str],
+) -> str | None:
+    """Return a stored snapshot reduced to what the caller may see.
+
+    With ``public_only``, entries of topics flagged ``not_for_external_publication``
+    are dropped, whether the flag was set when the snapshot was frozen or has been
+    set since, and so are entries without a readable topic id. The count fields of
+    hidden visibility paths are removed. A snapshot that cannot be read is withheld.
+    """
+    if not snapshot_json or not (public_only or hidden_fields):
+        return snapshot_json
+    try:
+        data = json.loads(snapshot_json)
+    except json.JSONDecodeError:
+        return None
+    if not isinstance(data, dict) or not isinstance(data.get("entries"), list):
+        return None
+
+    entries = [e for e in data["entries"] if isinstance(e, dict)]
+    topic_ids: set[uuid.UUID] = set()
+    for entry in entries:
+        try:
+            topic_ids.add(uuid.UUID(str(entry.get("topic_id"))))
+        except ValueError:
+            continue
+    hidden_topic_ids = (
+        {
+            str(topic_id)
+            for topic_id in session.exec(
+                select(Topic.id)
+                .where(Topic.id.in_(topic_ids))  # type: ignore[attr-defined]
+                .where(Topic.not_for_external_publication == True)  # noqa: E712
+            ).all()
+        }
+        if public_only and topic_ids
+        else set()
+    )
+
+    readable_ids = {str(topic_id) for topic_id in topic_ids}
+    kept: list[dict[str, Any]] = []
+    for entry in entries:
+        if public_only and entry.get("not_for_external_publication"):
+            continue
+        if public_only and str(entry.get("topic_id")) not in readable_ids:
+            continue
+        if str(entry.get("topic_id")) in hidden_topic_ids:
+            continue
+        _redact_snapshot_entry(entry, hidden_fields)
+        kept.append(entry)
+    data["entries"] = kept
+    return json.dumps(data)
+
+
 def radar_snapshot_json(
-    session: Session, cycle_id: uuid.UUID, *, public_only: bool = False
+    session: Session,
+    cycle_id: uuid.UUID,
+    *,
+    public_only: bool = False,
+    hidden_fields: frozenset[str] = frozenset(),
 ) -> dict[str, Any]:
     """Build the full radar state dict for the given cycle (Technology only).
 
@@ -105,6 +180,9 @@ def radar_snapshot_json(
         Anonymous and PublicReader callers must pass True so deliverables
         honour the same visibility perimeter as the live
         ``/radar/current`` endpoint.
+    hidden_fields : frozenset[str]
+        Visibility paths the caller may not see (``hidden_field_paths``). The
+        person and peer reference counts are left out when their path is hidden.
 
     Returns
     -------
@@ -130,26 +208,26 @@ def radar_snapshot_json(
         peer_count = _peer_reference_count(session, tech.topic_id)
         person_count = _person_link_count(session, tech.topic_id)
 
-        entries.append(
-            {
-                "topic_id": str(tech.topic_id),
-                "technology_id": str(tech.id),
-                "canonical_name": topic.canonical_name if topic else str(tech.topic_id),
-                "slug": topic.slug if topic else "",
-                "not_for_external_publication": (
-                    topic.not_for_external_publication if topic else False
-                ),
-                "segment_id": (str(tech.current_segment_id) if tech.current_segment_id else None),
-                "ring": tech.current_ring,
-                "ring_id": ring_order.get(tech.current_ring or "", -1) + 1,
-                "movement": movement,
-                "summary": factsheet.summary if factsheet else None,
-                "last_updated": factsheet.last_updated.isoformat() if factsheet else None,
-                "peer_reference_count": peer_count,
-                "person_count": person_count,
-                "hero_image_id": str(tech.hero_image_id) if tech.hero_image_id else None,
-            }
-        )
+        entry = {
+            "topic_id": str(tech.topic_id),
+            "technology_id": str(tech.id),
+            "canonical_name": topic.canonical_name if topic else str(tech.topic_id),
+            "slug": topic.slug if topic else "",
+            "not_for_external_publication": (
+                topic.not_for_external_publication if topic else False
+            ),
+            "segment_id": (str(tech.current_segment_id) if tech.current_segment_id else None),
+            "ring": tech.current_ring,
+            "ring_id": ring_order.get(tech.current_ring or "", -1) + 1,
+            "movement": movement,
+            "summary": factsheet.summary if factsheet else None,
+            "last_updated": factsheet.last_updated.isoformat() if factsheet else None,
+            "peer_reference_count": peer_count,
+            "person_count": person_count,
+            "hero_image_id": str(tech.hero_image_id) if tech.hero_image_id else None,
+        }
+        _redact_snapshot_entry(entry, hidden_fields)
+        entries.append(entry)
 
     segments_list = [
         {
@@ -380,7 +458,11 @@ def summary_brief_markdown(
 
 
 def detailed_report_markdown(
-    session: Session, cycle_id: uuid.UUID, *, public_only: bool = False
+    session: Session,
+    cycle_id: uuid.UUID,
+    *,
+    public_only: bool = False,
+    hidden_fields: frozenset[str] = frozenset(),
 ) -> str:
     """Generate a Detailed Report with factsheets for new/changed technologies.
 
@@ -390,6 +472,13 @@ def detailed_report_markdown(
         Active database session.
     cycle_id : uuid.UUID
         ID of the cycle.
+    public_only : bool
+        When True, exclude technologies whose topic is flagged
+        ``not_for_external_publication``.
+    hidden_fields : frozenset[str]
+        Visibility paths the caller may not see (``hidden_field_paths``). The
+        factsheet sections and the peer reference count of a hidden path are
+        left out.
 
     Returns
     -------
@@ -428,7 +517,7 @@ def detailed_report_markdown(
         lines.append("")
         lines.append(f"**Registry Status:** {tech.registry_status}  ")
         lines.append(f"**Ring:** {tech.current_ring or 'N/A'}  ")
-        if peer_count > 0:
+        if peer_count > 0 and "peer_references" not in hidden_fields:
             lines.append(f"**Peer References:** {peer_count} organisation(s)  ")
         if factsheet:
             if factsheet.summary:
@@ -453,17 +542,20 @@ def detailed_report_markdown(
                         lines.append("")
                         lines.append(f"  {init.description}")
                 lines.append("")
-            if factsheet.key_players:
+            if factsheet.key_players and "factsheet.key_players" not in hidden_fields:
                 lines.append("### Key Players")
                 lines.append("")
                 lines.append(factsheet.key_players)
                 lines.append("")
-            if factsheet.recommended_next_steps:
+            if (
+                factsheet.recommended_next_steps
+                and "factsheet.recommended_next_steps" not in hidden_fields
+            ):
                 lines.append("### Recommended Next Steps")
                 lines.append("")
                 lines.append(factsheet.recommended_next_steps)
                 lines.append("")
-            if factsheet.current_challenges:
+            if factsheet.current_challenges and "factsheet.current_challenges" not in hidden_fields:
                 lines.append("### Current Challenges")
                 lines.append("")
                 lines.append(factsheet.current_challenges)
@@ -483,7 +575,11 @@ _DELTA_EVENT_HEADINGS: dict[str, str] = {
 
 
 def delta_document_markdown(
-    session: Session, cycle_id: uuid.UUID, *, public_only: bool = False
+    session: Session,
+    cycle_id: uuid.UUID,
+    *,
+    public_only: bool = False,
+    hidden_fields: frozenset[str] = frozenset(),
 ) -> str:
     """Generate a Delta Document from MovementEvents in the cycle.
 
@@ -502,6 +598,9 @@ def delta_document_markdown(
     public_only : bool
         When True, exclude events whose technology's topic is flagged
         ``not_for_external_publication``.
+    hidden_fields : frozenset[str]
+        Visibility paths the caller may not see (``hidden_field_paths``). The
+        rationale is left out when ``recent_events`` is hidden.
 
     Returns
     -------
@@ -558,9 +657,10 @@ def delta_document_markdown(
                 "",
                 f"- **Timestamp:** {timestamp}",
                 f"- **Change:** {from_str} → {to_str}",
-                f"- **Rationale:** {event.rationale}",
-                "",
             ]
         )
+        if "recent_events" not in hidden_fields:
+            lines.append(f"- **Rationale:** {event.rationale}")
+        lines.append("")
 
     return "\n".join(lines)

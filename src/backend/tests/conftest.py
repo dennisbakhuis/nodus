@@ -21,6 +21,16 @@ _TEST_SEGMENTS = (
 )
 
 
+@pytest.fixture(autouse=True)
+def _reset_login_throttle() -> Generator[None]:
+    """Start every test with empty login throttle counters; they live in the process."""
+    from app.services.login_throttle import throttle
+
+    throttle.reset()
+    yield
+    throttle.reset()
+
+
 def _seed_test_segments(session: Session) -> None:
     """Insert generic test segments. App lifespan no longer seeds these."""
     for seg in _TEST_SEGMENTS:

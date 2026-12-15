@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "../shared/Button";
 import { Icon } from "../shared/Icon";
+import { isHttpUrl } from "../shared/safeUrl";
 
 type PeerReferenceUrl = {
   id: string;
@@ -111,28 +112,40 @@ function PeerReferenceCard({ reference }: { reference: PeerReferenceSummary }) {
             gap: "var(--space-1) var(--space-4)",
           }}
         >
-          <a
-            href={primaryUrl.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="nd-action"
-            data-testid="peer-primary-url"
-          >
-            {primaryUrl.label ?? `View on ${partyName}`}
-            <Icon name="external-link" size={12} />
-          </a>
-          {secondaryUrls.map((u) => (
+          {isHttpUrl(primaryUrl.url) ? (
             <a
-              key={u.id}
-              href={u.url}
+              href={primaryUrl.url}
               target="_blank"
               rel="noopener noreferrer"
               className="nd-action"
-              data-testid="peer-secondary-url"
+              data-testid="peer-primary-url"
             >
-              {u.label ?? u.url}
+              {primaryUrl.label ?? `View on ${partyName}`}
+              <Icon name="external-link" size={12} />
             </a>
-          ))}
+          ) : (
+            <span data-testid="peer-primary-url-text">
+              {primaryUrl.label ?? primaryUrl.url}
+            </span>
+          )}
+          {secondaryUrls.map((u) =>
+            isHttpUrl(u.url) ? (
+              <a
+                key={u.id}
+                href={u.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="nd-action"
+                data-testid="peer-secondary-url"
+              >
+                {u.label ?? u.url}
+              </a>
+            ) : (
+              <span key={u.id} data-testid="peer-secondary-url-text">
+                {u.label ?? u.url}
+              </span>
+            ),
+          )}
         </div>
       )}
     </article>

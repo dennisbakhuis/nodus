@@ -8,7 +8,7 @@ from sqlmodel import Session, select
 
 from app.models.person import Person
 from app.models.topic_person_link import PersonLinkRole, TopicPersonLink
-from app.models.user import User
+from app.models.user import User, UserRole
 
 # Sentinel so callers can distinguish "leave user_id untouched" from
 # "set user_id to None" (unlink) when updating a Person.
@@ -35,14 +35,23 @@ def ensure_person_for_user(
     With 0 or >1 matches (or `adopt_match` off) a fresh stub is created: `full_name`
     from the user's names, blank `company` (satisfies NOT NULL), completed at first
     login. Idempotent: a second call returns the existing linked Person untouched.
+
+    A match is adopted only by an internal account, and a match that holds a
+    project role only by an admin, the same rules as the explicit claim route:
+    the link carries the right to decide that role's checkpoints.
     """
+    from app.auth import is_internal_user
+
     existing = session.exec(select(Person).where(Person.user_id == user.id)).first()
     if existing is not None:
         return existing
     full_name = f"{user.first_name} {user.last_name}".strip() or user.username
-    if adopt_match:
+    if adopt_match and is_internal_user(user):
         candidates = find_unlinked_person_candidates(session, full_name)
-        if len(candidates) == 1:
+        if len(candidates) == 1 and (
+            user.role == UserRole.Admin.value
+            or not person_holds_project_role(session, candidates[0].id)
+        ):
             match = candidates[0]
             match.user_id = user.id
             session.add(match)
@@ -91,6 +100,25 @@ def find_unlinked_person_candidates(session: Session, full_name: str) -> list[Pe
         return []
     rows = session.exec(select(Person).where(Person.user_id == None)).all()  # noqa: E711
     return [p for p in rows if p.full_name.strip().lower() == name]
+
+
+def person_holds_project_role(session: Session, person_id: uuid.UUID) -> bool:
+    """Whether the Person is named in a project role or as a project's business owner.
+
+    Such a Person can decide checkpoints once an account is linked to it, so only
+    an admin may change that link.
+    """
+    from app.models.project import Project, ProjectRoleAssignment
+
+    named = session.exec(
+        select(ProjectRoleAssignment.id).where(ProjectRoleAssignment.person_id == person_id)
+    ).first()
+    if named is not None:
+        return True
+    owner = session.exec(
+        select(Project.id).where(Project.business_owner_person_id == person_id)
+    ).first()
+    return owner is not None
 
 
 def count_topic_links_for_person(session: Session, person_id: uuid.UUID) -> int:

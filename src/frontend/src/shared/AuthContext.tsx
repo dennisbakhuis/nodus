@@ -14,6 +14,7 @@ import {
   roleHasCapability,
   type CapabilityConfig,
 } from "../api/capabilities";
+import { invalidateHelpPage } from "../help/loadHelpContent";
 import { clearToken, getToken, setToken } from "./tokenStore";
 
 export type UserRole = "public_reader" | "reader" | "writer" | "admin";
@@ -110,6 +111,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [capabilities, setCapabilities] =
     useState<CapabilityConfig>(DEFAULT_CAPABILITIES);
   const [capsReady, setCapsReady] = useState<boolean>(false);
+
+  const userId = user?.id ?? null;
+  useEffect(() => {
+    invalidateHelpPage();
+  }, [userId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -242,9 +248,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const adoptToken = useCallback(async (token: string) => {
-    // Used by the Entra OIDC callback page after the backend redirects to
-    // /auth/callback?token=… — the bearer protocol downstream is identical
-    // to a local-login session token.
+    // Used by the Entra OIDC callback page with the token it collected from
+    // POST /api/auth/entra/complete; the bearer protocol downstream is
+    // identical to a local-login session token.
     if (!token) return;
     writeToken(token);
     const profile = await fetchMe(token).catch(() => null);

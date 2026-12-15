@@ -1,13 +1,19 @@
 """Entra (Azure AD) OIDC endpoints.
 
-Two routes:
+Three routes:
 
 - ``GET /api/auth/entra/start`` — issues PKCE/state/nonce, stores them in a
-  short-lived signed cookie, and redirects the browser to Microsoft.
+  short-lived HttpOnly cookie, and returns Microsoft's authorization URL.
 - ``GET /api/auth/entra/callback`` — receives the code + state, validates
   the ID token, JIT-provisions the User if needed, recomputes role from
-  Entra group membership, issues a local session, and redirects the SPA
-  to ``/auth/callback?token=…``.
+  Entra group membership, issues a local session, puts its token in a
+  short-lived HttpOnly cookie, and redirects the SPA to ``/auth/callback``.
+- ``POST /api/auth/entra/complete`` — hands that token to the SPA once and
+  clears the cookie.
+
+The token never appears in a URL, so it does not reach proxy logs or browser
+history, and a link cannot sign a victim in to another account: only the
+browser that started the sign-in holds the cookies.
 
 The local session token is the same shape as one minted by
 ``/api/auth/login`` — once issued, the bearer protocol is uniform.
@@ -41,6 +47,8 @@ from app.auth_entra import (
 from app.db import SessionDep
 from app.models.auth_session import AuthSession
 from app.models.user import User, UserRole
+from app.services.credentials import apply_access_change
+from app.services.entra_access import restore_entra_access
 from app.services.persons import ensure_person_for_user
 from app.time_utils import now_utc
 
@@ -50,6 +58,9 @@ _log = logging.getLogger("app.auth_entra")
 
 _OIDC_COOKIE_NAME = "nodus_oidc_state"
 _OIDC_COOKIE_TTL_SECONDS = 5 * 60
+_HANDOFF_COOKIE_NAME = "nodus_login_handoff"
+_HANDOFF_COOKIE_TTL_SECONDS = 60
+_ENTRA_COOKIE_PATH = "/api/auth/entra"
 _FRONTEND_CALLBACK_PATH = "/auth/callback"
 
 
@@ -146,7 +157,7 @@ def entra_start(response: Response) -> dict[str, str]:
         httponly=True,
         secure=True,
         samesite="lax",
-        path="/api/auth/entra",
+        path=_ENTRA_COOKIE_PATH,
     )
     return {"authorize_url": authorize_url}
 
@@ -233,6 +244,7 @@ def entra_callback(
         ) from exc
 
     user = _resolve_or_provision_user(session, claims)
+    restore_entra_access(session, user)
 
     token = generate_token()
     session.add(
@@ -244,13 +256,39 @@ def entra_callback(
     )
     session.commit()
 
-    target = (
-        f"{_frontend_origin_from_redirect(settings.redirect_uri)}"
-        f"{_FRONTEND_CALLBACK_PATH}?token={token}"
-    )
+    target = f"{_frontend_origin_from_redirect(settings.redirect_uri)}{_FRONTEND_CALLBACK_PATH}"
     redirect = RedirectResponse(url=target, status_code=status.HTTP_302_FOUND)
-    redirect.delete_cookie(_OIDC_COOKIE_NAME, path="/api/auth/entra")
+    redirect.delete_cookie(_OIDC_COOKIE_NAME, path=_ENTRA_COOKIE_PATH)
+    redirect.set_cookie(
+        key=_HANDOFF_COOKIE_NAME,
+        value=token,
+        max_age=_HANDOFF_COOKIE_TTL_SECONDS,
+        httponly=True,
+        secure=True,
+        samesite="strict",
+        path=_ENTRA_COOKIE_PATH,
+    )
     return redirect
+
+
+@router.post("/complete")
+def entra_complete(
+    response: Response,
+    handoff: Annotated[str | None, Cookie(alias=_HANDOFF_COOKIE_NAME)] = None,
+) -> dict[str, str]:
+    """Hand the session token of a finished Entra sign-in to the SPA, once.
+
+    The callback stored it in an HttpOnly cookie that only this path receives;
+    the cookie is cleared here, so a second call gets 401.
+    """
+    _entra_enabled_or_404()
+    response.delete_cookie(_HANDOFF_COOKIE_NAME, path=_ENTRA_COOKIE_PATH)
+    if not handoff:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="No Entra sign-in to complete",
+        )
+    return {"token": handoff}
 
 
 def _resolve_or_provision_user(
@@ -298,8 +336,10 @@ def _resolve_or_provision_user(
                 existing.role,
                 role.value,
             )
+            previous_role = existing.role
             existing.role = role.value
             session.add(existing)
+            apply_access_change(session, existing, existing.is_active, previous_role)
             session.commit()
             session.refresh(existing)
         if not existing.is_active:

@@ -9,7 +9,9 @@ import re
 import uuid
 from collections.abc import Callable
 
+import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import event
 from sqlmodel import Session, select
 
 from app.models.party import Party
@@ -288,3 +290,216 @@ class TestAuthorization:
     def test_anonymous_unauthorized(self, anon_client: TestClient) -> None:
         resp = anon_client.post(ENDPOINT, json=_payload(topics=[]))
         assert resp.status_code == 401
+
+
+def _topic_entry(name: str = "Smart Grid Control", **fields: object) -> dict:
+    entry: dict = {"canonical_name": name, "slug": _slug(name), "peer_title": name}
+    entry.update(fields)
+    return entry
+
+
+class TestPayloadLimits:
+    def test_too_many_topics_is_422(self, client: TestClient) -> None:
+        topics = [_topic_entry(f"t{i}") for i in range(5001)]
+        resp = client.post(ENDPOINT, json=_payload(topics=topics))
+        assert resp.status_code == 422
+
+    def test_too_many_urls_per_topic_is_422(self, client: TestClient) -> None:
+        urls = [{"url": f"https://acme.example/{i}"} for i in range(51)]
+        resp = client.post(ENDPOINT, json=_payload(topics=[_topic_entry(urls=urls)]))
+        assert resp.status_code == 422
+
+    @pytest.mark.parametrize(
+        "fields",
+        [
+            {"canonical_name": "x" * 201},
+            {"peer_title": "x" * 201},
+            {"peer_ring_label": "x" * 201},
+            {"summary": "x" * 5001},
+            {"urls": [{"url": "https://acme.example/" + "x" * 2000}]},
+            {"urls": [{"url": "https://acme.example/", "label": "x" * 201}]},
+        ],
+    )
+    def test_overlong_strings_are_422(self, client: TestClient, fields: dict) -> None:
+        resp = client.post(ENDPOINT, json=_payload(topics=[_topic_entry(**fields)]))
+        assert resp.status_code == 422
+
+    @pytest.mark.parametrize("url", ["javascript:alert(1)", "ftp://acme.example/", "//acme"])
+    def test_non_web_urls_are_422(self, client: TestClient, url: str) -> None:
+        resp = client.post(ENDPOINT, json=_payload(topics=[_topic_entry(urls=[{"url": url}])]))
+        assert resp.status_code == 422
+
+    def test_non_web_source_url_is_422(self, client: TestClient) -> None:
+        body = _payload(topics=[])
+        body["source"]["source_url"] = "javascript:alert(1)"
+        assert client.post(ENDPOINT, json=body).status_code == 422
+
+    def test_total_size_is_capped(self, client: TestClient) -> None:
+        summary = "x" * 5000
+        topics = [_topic_entry(f"t{i}", summary=summary) for i in range(1001)]
+        resp = client.post(ENDPOINT, json=_payload(topics=topics))
+        assert resp.status_code == 422
+        assert "in total" in resp.text
+
+    def test_limits_are_not_hit_by_a_normal_payload(
+        self, client: TestClient, session: Session
+    ) -> None:
+        topic = _seed_topic(session, "Normal Topic")
+        urls = [{"url": f"https://acme.example/{i}"} for i in range(50)]
+        entry = _topic_entry(topic.canonical_name, summary="s" * 5000, urls=urls)
+        resp = client.post(ENDPOINT, json=_payload(topics=[entry]))
+        assert resp.status_code == 200, resp.text
+        assert resp.json()["urls_added"] == 50
+
+
+class TestTopicLookup:
+    def test_unmatched_topics_do_not_each_scan_the_topic_table(
+        self, client: TestClient, session: Session
+    ) -> None:
+        _seed_topic(session, "Known Topic")
+        topics = [_topic_entry("Known Topic")] + [_topic_entry(f"Unknown {i}") for i in range(25)]
+        statements: list[str] = []
+
+        def record(conn, cursor, statement, parameters, context, executemany) -> None:  # noqa: ANN001
+            statements.append(statement)
+
+        engine = session.get_bind()
+        event.listen(engine, "before_cursor_execute", record)
+        try:
+            for suffix in ("?dry_run=true", ""):
+                statements.clear()
+                resp = client.post(f"{ENDPOINT}{suffix}", json=_payload(topics=topics))
+                assert resp.status_code == 200, resp.text
+                assert len(resp.json()["topics_unmatched"]) == 25
+                topic_selects = [s for s in statements if re.search(r"FROM topic\b", s)]
+                assert len(topic_selects) == 1
+        finally:
+            event.remove(engine, "before_cursor_execute", record)
+
+    def test_name_fallback_still_matches_case_insensitively(
+        self, client: TestClient, session: Session
+    ) -> None:
+        topic = _seed_topic(session, "Demand Response")
+        entry = _topic_entry("  demand RESPONSE ", slug="other-slug")
+        summary = client.post(ENDPOINT, json=_payload(topics=[entry])).json()
+        assert summary["topics_matched"] == 1
+        ref = session.exec(select(PeerReference).where(PeerReference.topic_id == topic.id)).first()
+        assert ref is not None
+
+
+def _existing_party_with_reference(
+    session: Session,
+    topic: Topic,
+    *,
+    name: str,
+    slug: str,
+    source_name: str = "other-radar",
+    source_url: str | None = "https://other.example/radar",
+) -> PeerReference:
+    party = Party(name=name, slug=slug)
+    session.add(party)
+    session.flush()
+    source = Source(party_id=party.id, source_name=source_name, source_url=source_url)
+    session.add(source)
+    session.flush()
+    ref = PeerReference(
+        topic_id=topic.id,
+        party_id=party.id,
+        peer_title="Original title",
+        peer_ring_label="Adopt",
+        source_id=source.id,
+    )
+    session.add(ref)
+    session.commit()
+    session.refresh(ref)
+    return ref
+
+
+class TestPartyOwnership:
+    @pytest.mark.parametrize(
+        ("existing_name", "existing_slug"),
+        [("Other Org", "acme-energy"), ("Acme Energy", "other-org")],
+    )
+    @pytest.mark.parametrize("suffix", ["?dry_run=true", ""])
+    def test_payload_cannot_take_over_a_party_with_another_source(
+        self,
+        client: TestClient,
+        session: Session,
+        existing_name: str,
+        existing_slug: str,
+        suffix: str,
+    ) -> None:
+        topic = _seed_topic(session, "Smart Grid Control")
+        ref = _existing_party_with_reference(session, topic, name=existing_name, slug=existing_slug)
+        body = _payload(topics=[_topic_entry(peer_title="Hijacked", peer_ring_label="Hold")])
+
+        resp = client.post(f"{ENDPOINT}{suffix}", json=body)
+
+        assert resp.status_code == 400
+        assert "already exists" in resp.json()["detail"]
+        session.refresh(ref)
+        assert ref.peer_title == "Original title"
+        assert ref.peer_ring_label == "Adopt"
+        assert len(session.exec(select(Party)).all()) == 1
+
+    def test_same_source_may_update_its_own_party(
+        self, client: TestClient, session: Session
+    ) -> None:
+        topic = _seed_topic(session, "Smart Grid Control")
+        ref = _existing_party_with_reference(
+            session,
+            topic,
+            name="Acme Energy",
+            slug="acme-energy",
+            source_name="acme-radar-2026",
+            source_url="https://acme.example/radar",
+        )
+        body = _payload(topics=[_topic_entry(peer_title="Updated")])
+
+        resp = client.post(ENDPOINT, json=body)
+
+        assert resp.status_code == 200, resp.text
+        assert resp.json()["party_created"] is False
+        session.refresh(ref)
+        assert ref.peer_title == "Updated"
+
+    def test_same_source_name_with_another_url_is_refused(
+        self, client: TestClient, session: Session
+    ) -> None:
+        topic = _seed_topic(session, "Smart Grid Control")
+        _existing_party_with_reference(
+            session,
+            topic,
+            name="Acme Energy",
+            slug="acme-energy",
+            source_name="acme-radar-2026",
+            source_url="https://elsewhere.example/radar",
+        )
+        resp = client.post(ENDPOINT, json=_payload(topics=[_topic_entry()]))
+        assert resp.status_code == 400
+
+    def test_party_without_peer_references_can_be_adopted(
+        self, client: TestClient, session: Session
+    ) -> None:
+        topic = _seed_topic(session, "Smart Grid Control")
+        session.add(Party(name="Acme Energy", slug="acme-energy"))
+        session.commit()
+
+        resp = client.post(ENDPOINT, json=_payload(topics=[_topic_entry()]))
+
+        assert resp.status_code == 200, resp.text
+        assert resp.json()["party_created"] is False
+        ref = session.exec(select(PeerReference).where(PeerReference.topic_id == topic.id)).first()
+        assert ref is not None
+
+    def test_preview_reports_the_resolved_party_name(
+        self, client: TestClient, session: Session
+    ) -> None:
+        _seed_topic(session, "Smart Grid Control")
+        session.add(Party(name="Acme Energy B.V.", slug="acme-energy"))
+        session.commit()
+
+        preview = client.post(f"{ENDPOINT}?dry_run=true", json=_payload(topics=[])).json()
+
+        assert preview["party_resolved"] == "Acme Energy B.V."
+        assert preview["party_created"] is False

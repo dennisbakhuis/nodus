@@ -210,7 +210,7 @@ def checkpoint_readiness(
     values = loads(project.field_values)
     progress = loads(project.progress)
     fields = {f.key: f for f in definition.fields}
-    bound = {}
+    bound: dict[str, str] = {}
     for step in steps:
         for key in step.fields:
             bound.setdefault(key, step.key)

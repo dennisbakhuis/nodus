@@ -10,7 +10,8 @@ Usage
     NODUS_API_KEY=ntr_... uv run scripts/import-method.py \\
         --url https://nodus.example.org --file my-method.nodus-method.json [--publish]
 
-The API key belongs to an admin account and is sent as a bearer token. The
+The API key belongs to an admin account, has level ``admin``, and is sent as a
+bearer token. The
 method is stored as a draft of its method (created when its key is new);
 ``--publish`` publishes it at once, which the server refuses when the file has
 errors. The exit code is 0 on success and 1 on any failure.

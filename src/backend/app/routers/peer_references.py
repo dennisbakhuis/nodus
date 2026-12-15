@@ -25,6 +25,7 @@ from app.services.peer_references import (
 from app.services.peer_references import (
     upsert_by_topic_party as upsert_peer_reference,
 )
+from app.services.visibility import field_visible, load_visibility_config
 from app.time_utils import now_utc
 
 router = APIRouter(prefix="/manage/topics", tags=["management-peer-references"])
@@ -68,16 +69,23 @@ def list_peer_references(
     Returns
     -------
     list[PeerReferenceRead]
-        All peer references with their URLs.
+        All peer references with their URLs. Empty when the caller's role may
+        not see ``peer_references``. Public-only callers get the public summary
+        fields: no notes, source or URLs.
     """
     topic = session.get(Topic, topic_id)
     if topic is None:
         raise HTTPException(status_code=404, detail="Topic not found")
     if topic.not_for_external_publication and is_public_only(user):
         raise HTTPException(status_code=404, detail="Topic not found")
+    if not field_visible(user, "peer_references", load_visibility_config(session)):
+        return []
 
     refs = session.exec(select(PeerReference).where(PeerReference.topic_id == topic_id)).all()
-    return [_pr_to_read(pr, session) for pr in refs]
+    reads = [_pr_to_read(pr, session) for pr in refs]
+    if is_public_only(user):
+        return [r.model_copy(update={"notes": None, "source_id": None, "urls": []}) for r in reads]
+    return reads
 
 
 @router.post(

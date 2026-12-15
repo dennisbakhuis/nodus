@@ -447,3 +447,32 @@ def test_a_paired_proposal_stays_until_both_projects_are_deleted(pw: PW, session
     )
     assert second.json()["proposals_removed"] == 1
     assert pw.call("reader", "GET", f"/{proposal['id']}").status_code == 404
+
+
+def test_accept_refuses_a_proposer_named_as_deciding_business_owner(
+    pw: PW, session: Session
+) -> None:
+    pw.person.user_id = pw.users["reader"].id
+    session.add(pw.person)
+    session.commit()
+    proposal = _submitted(
+        pw, intake_answers={"new": True, "tech": True}, business_owner_person_id=str(pw.person.id)
+    )
+    accepted = pw.call("writer", "POST", f"/{proposal['id']}/accept")
+    assert accepted.status_code == 403, accepted.text
+
+
+def test_accept_refuses_a_proposal_changed_since_it_was_opened(pw: PW) -> None:
+    proposal = _submitted(pw, intake_answers={"new": True, "tech": True})
+    seen = proposal["updated_at"]
+    edited = pw.call("reader", "PATCH", f"/{proposal['id']}", {"summary": "Changed after review"})
+    assert edited.status_code == 200, edited.text
+    stale = pw.call("writer", "POST", f"/{proposal['id']}/accept", {"seen_updated_at": seen})
+    assert stale.status_code == 409
+    fresh = pw.call(
+        "writer",
+        "POST",
+        f"/{proposal['id']}/accept",
+        {"seen_updated_at": edited.json()["updated_at"]},
+    )
+    assert fresh.status_code == 200, fresh.text

@@ -5,6 +5,7 @@ Same access gate as :mod:`app.routers.funnel`. Proposals someone may not see
 """
 
 import uuid
+from datetime import datetime
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Query, status
@@ -88,6 +89,7 @@ class AcceptBody(BaseModel):
     track_key: str | None = Field(default=None, max_length=64)
     tracks: list[str] | None = Field(default=None, max_length=2)
     override_reason: str | None = Field(default=None, max_length=2000)
+    seen_updated_at: datetime | None = None
 
 
 class DeclineBody(BaseModel):
@@ -253,6 +255,7 @@ def accept_proposal(
                 track_key=body.track_key if "track_key" in body.model_fields_set else UNSET,
                 tracks=body.tracks,
                 override_reason=body.override_reason,
+                seen_updated_at=body.seen_updated_at,
             ),
         )
     return svc.proposal_dict(session, row, user)

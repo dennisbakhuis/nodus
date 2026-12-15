@@ -8,8 +8,9 @@ Usage
         --first-name Bob --last-name Lee --role writer --force
 
 The script prompts for the password (no echo) and refuses to overwrite an
-existing username unless `--force` is passed. Run this against the live SQLite
-database file the API uses (default: `./radar.db`).
+existing username unless `--force` is passed. `--force` is a recovery step: it
+also turns MFA off, ends the account's sessions and revokes its API keys. Run
+this against the live SQLite database file the API uses (default: `./radar.db`).
 """
 
 import argparse
@@ -24,6 +25,7 @@ from sqlmodel import Session, create_engine, select
 import app.models  # noqa: F401 — register all SQLModel tables
 from app.auth import hash_password
 from app.models.user import User, UserRole
+from app.services.credentials import end_sessions, revoke_api_keys
 
 logger = logging.getLogger(__name__)
 
@@ -64,8 +66,12 @@ def create_or_update_user(
             existing.role = role.value
             existing.password_hash = hash_password(password)
             existing.is_active = True
+            existing.mfa_enabled = False
+            existing.totp_secret = None
             existing.updated_at = now
             session.add(existing)
+            end_sessions(session, existing.id)
+            revoke_api_keys(session, existing.id)
             user = existing
         else:
             user = User(

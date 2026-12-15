@@ -14,6 +14,7 @@ from datetime import date
 
 import pytest
 from fastapi.testclient import TestClient
+from httpx import Response
 from PIL import Image
 from sqlmodel import Session, select
 
@@ -31,6 +32,7 @@ from app.models.technology import RegistryStatus, Technology
 from app.models.topic import Topic
 from app.models.topic_person_link import TopicPersonLink
 from app.models.user import User, UserRole
+from app.schemas import technology_share as share_schema
 from app.services import technology_share
 from app.services.media import upload_media_asset
 from app.services.normalize import normalize_alias
@@ -839,6 +841,70 @@ class TestImportHostileInput:
         _, token = make_user(role=UserRole.Writer)
         resp = anon_client.post(IMPORT, json={"share": _share([])}, headers=auth_header(token))
         assert resp.status_code == 403
+
+
+class TestImportEnvelopeLimits:
+    def _post(self, client: TestClient, share: dict) -> Response:
+        return client.post(IMPORT, json={"share": share, "options": {}})
+
+    def _with_image(self, index: int) -> dict:
+        image = {"content_type": "image/png", "data_base64": _png_base64()}
+        return _shared(f"Tech {index}", f"tech-{index}", hero_image=image)
+
+    def test_too_many_images_is_422(
+        self, client: TestClient, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(share_schema, "MAX_IMAGES", 2)
+        resp = self._post(client, _share([self._with_image(i) for i in range(3)]))
+        assert resp.status_code == 422
+        assert "3 images" in resp.text
+
+    def test_total_image_bytes_is_capped(
+        self, client: TestClient, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        one_image = len(_png_bytes())
+        monkeypatch.setattr(share_schema, "MAX_TOTAL_IMAGE_BYTES", one_image * 2 - 8)
+        resp = self._post(client, _share([self._with_image(i) for i in range(2)]))
+        assert resp.status_code == 422
+        assert "images total" in resp.text
+
+    def test_images_within_the_limits_are_accepted(
+        self, client: TestClient, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(share_schema, "MAX_IMAGES", 2)
+        monkeypatch.setattr(share_schema, "MAX_TOTAL_IMAGE_BYTES", len(_png_bytes()) * 2 + 8)
+        resp = self._post(client, _share([self._with_image(i) for i in range(2)]))
+        assert resp.status_code == 200, resp.text
+        assert resp.json()["created"] == 2
+
+    def test_too_many_technologies_is_422(self, client: TestClient) -> None:
+        technologies = [{"canonical_name": f"T{i}", "slug": f"t{i}"} for i in range(2001)]
+        resp = self._post(client, _share(technologies))
+        assert resp.status_code == 422
+
+    def test_image_limits_are_set_for_the_default_envelope(self) -> None:
+        assert share_schema.MAX_IMAGES == 500
+        assert share_schema.MAX_TOTAL_IMAGE_BYTES == 100 * 1024 * 1024
+
+    def test_disguised_image_format_is_reported_unreadable(self, client: TestClient) -> None:
+        buffer = io.BytesIO()
+        Image.new("RGB", (8, 8)).save(buffer, format="TIFF")
+        tiff = {
+            "content_type": "image/png",
+            "data_base64": base64.b64encode(buffer.getvalue()).decode(),
+        }
+        report = _import(client, _share([_shared("Tiff", "tiff", hero_image=tiff)]), dry_run=True)
+        assert report["rows"][0]["image"] == "unreadable"
+
+    def test_export_refuses_a_selection_over_the_image_limit(
+        self, client: TestClient, session: Session, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(share_schema, "MAX_IMAGES", 1)
+        for i in range(2):
+            _seed_technology(session, f"Graph {i}", f"graph-{i}", with_image=True)
+        resp = client.post(EXPORT, json={"include": ["images"]})
+        assert resp.status_code == 422
+        assert "Select fewer" in resp.json()["detail"]
 
 
 class TestRoundTrip:
