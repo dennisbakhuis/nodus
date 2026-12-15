@@ -74,3 +74,22 @@ def test_whitespace_username_is_ignored(session: Session, monkeypatch: pytest.Mo
     monkeypatch.setenv(BOOTSTRAP_ADMIN_PASSWORD_VAR, "s3cret!")
     seed_bootstrap_admin(session)
     assert session.exec(select(User)).all() == []
+
+
+def test_not_recreated_after_rename_while_another_admin_exists(
+    session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Deleting or renaming the bootstrap admin does not bring it back on restart."""
+    monkeypatch.setenv(BOOTSTRAP_ADMIN_USERNAME_VAR, "bootstrap")
+    monkeypatch.setenv(BOOTSTRAP_ADMIN_PASSWORD_VAR, "s3cret-pw")
+    seed_bootstrap_admin(session)
+    created = session.exec(select(User).where(User.username == "bootstrap")).one()
+    created.username = "renamed"
+    session.add(created)
+    session.commit()
+
+    seed_bootstrap_admin(session)
+
+    assert session.exec(select(User).where(User.username == "bootstrap")).first() is None
+    admins = session.exec(select(User).where(User.role == UserRole.Admin.value)).all()
+    assert len(admins) == 1

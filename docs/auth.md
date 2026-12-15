@@ -242,7 +242,13 @@ admin always wins.
 
 - Demo users (`demo_public`, `demo_reader`, `demo_writer`, `demo_admin`,
   password `demo`) only get seeded when `NODUS_ENV ∈ {dev, test}`. Production
-  containers should leave `NODUS_ENV` unset.
+  containers should leave `NODUS_ENV` unset. When a container starts outside
+  dev and test, any demo account that still has the password `demo` is
+  deactivated, so switching `NODUS_ENV` back after a debugging session closes
+  those accounts again.
+- `NODUS_BOOTSTRAP_ADMIN_USERNAME` and `NODUS_BOOTSTRAP_ADMIN_PASSWORD` only
+  create the first admin: once any admin account exists the step is skipped,
+  and the variables can be removed.
 - Server-side session tokens have a 14-day sliding TTL (`SESSION_TTL` in
   `auth.py`). Logout invalidates the row immediately.
 - `NODUS_DOCS_DISABLED=1` (or `NODUS_DOCS_PASSWORD=...`) protects the

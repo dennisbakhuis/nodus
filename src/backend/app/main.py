@@ -17,13 +17,13 @@ from fastapi.openapi.utils import get_openapi
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from fastapi.staticfiles import StaticFiles
-from sqlmodel import Session, select
+from sqlmodel import Session, col, select
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.responses import Response
 from starlette.types import Scope
 
 from app import config
-from app.auth import current_user_optional, hash_password
+from app.auth import current_user_optional, hash_password, verify_password
 from app.db import create_db_and_tables, engine
 from app.models import Setting
 from app.models.user import User, UserRole
@@ -60,6 +60,7 @@ from app.routers.help_pages import router as help_pages_router
 from app.routers.methods import router as methods_router
 from app.routers.teams import router as teams_router
 from app.schemas import HealthResponse
+from app.services.credentials import apply_access_change
 from app.services.methods import seed_bundled_method
 from app.services.persons import ensure_person_for_user
 
@@ -157,13 +158,48 @@ DEMO_USERS = [
 DEMO_PASSWORD = "demo"
 
 
+def deactivate_demo_users(session: Session) -> list[str]:
+    """Deactivate the demo accounts that still accept the public demo password.
+
+    A container that once ran with ``NODUS_ENV=dev`` keeps those accounts after
+    the variable is reset; outside dev and test they must not work. An account
+    whose password was changed is left alone. Deactivation also ends its
+    sessions and suspends its API keys.
+
+    Returns
+    -------
+    list[str]
+        Usernames that were deactivated.
+    """
+    names = [spec["username"] for spec in DEMO_USERS]
+    deactivated: list[str] = []
+    for user in session.exec(select(User).where(col(User.username).in_(names))).all():
+        if not user.is_active or not verify_password(DEMO_PASSWORD, user.password_hash):
+            continue
+        user.is_active = False
+        session.add(user)
+        apply_access_change(session, user, was_active=True, previous_role=user.role)
+        deactivated.append(user.username)
+    if deactivated:
+        session.commit()
+        _log.warning(
+            "Deactivated demo accounts that still use the demo password, because %s=%r "
+            "is not 'dev' or 'test': %s",
+            config.ENV_VAR,
+            config.env_label(),
+            ", ".join(deactivated),
+        )
+    return deactivated
+
+
 def seed_demo_users(session: Session) -> None:
     """Insert one demo account per role with password "demo" if missing.
 
     Refuses to run unless `NODUS_ENV` is `dev` or `test`. Demo accounts
     use a well-known password (`DEMO_PASSWORD`) and must not be created
-    in production. Logs a one-line INFO when skipped so operators can
-    see the gate firing.
+    in production. Outside dev and test it deactivates any demo account
+    left over from an earlier dev run (:func:`deactivate_demo_users`), and
+    logs a one-line INFO so operators can see the gate firing.
     """
     if not _env_allows_demo_seeding():
         _log.info(
@@ -171,6 +207,7 @@ def seed_demo_users(session: Session) -> None:
             config.ENV_VAR,
             config.env_label(),
         )
+        deactivate_demo_users(session)
         return
     for spec in DEMO_USERS:
         existing = session.exec(select(User).where(User.username == spec["username"])).first()
@@ -195,19 +232,24 @@ def seed_bootstrap_admin(session: Session) -> None:
     """Create a local admin from env vars on startup, if missing.
 
     Reads ``NODUS_BOOTSTRAP_ADMIN_USERNAME`` and
-    ``NODUS_BOOTSTRAP_ADMIN_PASSWORD``. No-op if either is unset/empty or
-    if a user with the given username already exists. Idempotent — safe
-    to run on every startup. Intended for environments where the
-    interactive ``python -m app.cli create-admin`` bootstrap is not
-    reachable (e.g. Azure Container Apps without local exec access).
+    ``NODUS_BOOTSTRAP_ADMIN_PASSWORD``. No-op if either is unset/empty, or
+    once any admin account exists: the bootstrap only creates the first
+    admin, so deleting or renaming that account later does not bring it back
+    on the next restart. Intended for environments where the interactive
+    ``python -m app.cli create-admin`` bootstrap is not reachable (e.g. Azure
+    Container Apps without local exec access).
     """
     username = os.environ.get(BOOTSTRAP_ADMIN_USERNAME_VAR, "").strip()
     password = os.environ.get(BOOTSTRAP_ADMIN_PASSWORD_VAR, "")
     if not username or not password:
         return
-    existing = session.exec(select(User).where(User.username == username)).first()
-    if existing is not None:
-        _log.info("Bootstrap admin %r already exists; skipping.", username)
+    any_admin = session.exec(select(User).where(User.role == UserRole.Admin.value)).first()
+    if any_admin is not None:
+        _log.info(
+            "An admin account exists; skipping the bootstrap admin. %s and %s can be removed.",
+            BOOTSTRAP_ADMIN_USERNAME_VAR,
+            BOOTSTRAP_ADMIN_PASSWORD_VAR,
+        )
         return
     admin = User(
         username=username,
