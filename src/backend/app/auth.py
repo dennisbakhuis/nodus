@@ -156,7 +156,7 @@ def totp_qr_data_url(provisioning_uri: str) -> str:
     return f"data:image/png;base64,{encoded}"
 
 
-def _extract_bearer(authorization: str | None) -> str | None:
+def extract_bearer(authorization: str | None) -> str | None:
     """Return the token from a `Bearer <token>` header value, or None."""
     if not authorization:
         return None
@@ -281,7 +281,7 @@ class ApiKeyProvider:
     name = "api-key"
 
     def resolve(self, session: Session, authorization: str | None) -> User | None:
-        token = _extract_bearer(authorization)
+        token = extract_bearer(authorization)
         if token is None or not token.startswith(API_KEY_TOKEN_PREFIX):
             return None
         return _resolve_api_key(session, token)
@@ -293,7 +293,7 @@ class LocalSessionProvider:
     name = "local-session"
 
     def resolve(self, session: Session, authorization: str | None) -> User | None:
-        token = _extract_bearer(authorization)
+        token = extract_bearer(authorization)
         if token is None:
             return None
         # API-key tokens are handled by ApiKeyProvider; skip them here so the
@@ -412,7 +412,7 @@ def require_reader(
 
 def is_api_key_request(authorization: str | None) -> bool:
     """Whether the request authenticates with an API key rather than a login session."""
-    token = _extract_bearer(authorization)
+    token = extract_bearer(authorization)
     return token is not None and token.startswith(API_KEY_TOKEN_PREFIX)
 
 

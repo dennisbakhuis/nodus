@@ -13,6 +13,7 @@ from app.auth import (
     OptionalUserDep,
     SessionUserDep,
     auth_disabled,
+    extract_bearer,
     generate_token,
     generate_totp_secret,
     hash_password,
@@ -38,6 +39,7 @@ from app.schemas.auth import (
 )
 from app.schemas.person import PersonReadManagement
 from app.schemas.user import SelfProfileLink, SelfProfileUpdate, UserMe
+from app.services.credentials import end_sessions
 from app.services.persons import (
     count_topic_links_for_person,
     ensure_person_for_user,
@@ -86,6 +88,12 @@ def auth_config() -> dict[str, object]:
         "providers": providers,
         "public_reader_disabled": config.public_reader_disabled(),
     }
+
+
+def _current_token_hash(authorization: str | None) -> str | None:
+    """Hash of the bearer token of this request, so a change can keep the caller signed in."""
+    token = extract_bearer(authorization)
+    return hash_token(token) if token else None
 
 
 def _issue_session(session: SessionDep, user: User) -> str:
@@ -387,9 +395,12 @@ def mfa_enable(payload: MfaCodeRequest, user: SessionUserDep, session: SessionDe
 
 @router.post("/change-password", response_model=UserMe)
 def change_password(
-    payload: ChangePasswordRequest, user: SessionUserDep, session: SessionDep
+    payload: ChangePasswordRequest,
+    user: SessionUserDep,
+    session: SessionDep,
+    authorization: Annotated[str | None, Header()] = None,
 ) -> UserMe:
-    """Self-service password change. Clears must_change_password on success."""
+    """Self-service password change. Clears must_change_password and ends other sessions."""
     if user is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Not authenticated")
     if not verify_password(payload.current_password, user.password_hash):
@@ -405,14 +416,20 @@ def change_password(
     user.must_change_password = False
     user.updated_at = now_utc()
     session.add(user)
+    end_sessions(session, user.id, keep_token_hash=_current_token_hash(authorization))
     session.commit()
     session.refresh(user)
     return _user_me(session, user)
 
 
 @router.post("/mfa/disable", response_model=UserMe)
-def mfa_disable(payload: MfaDisableRequest, user: SessionUserDep, session: SessionDep) -> UserMe:
-    """Disable MFA after the user re-enters their password."""
+def mfa_disable(
+    payload: MfaDisableRequest,
+    user: SessionUserDep,
+    session: SessionDep,
+    authorization: Annotated[str | None, Header()] = None,
+) -> UserMe:
+    """Disable MFA after the user re-enters their password, and end the other sessions."""
     if user is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Not authenticated")
     if not verify_password(payload.password, user.password_hash):
@@ -422,6 +439,7 @@ def mfa_disable(payload: MfaDisableRequest, user: SessionUserDep, session: Sessi
     user.totp_secret = None
     user.updated_at = now_utc()
     session.add(user)
+    end_sessions(session, user.id, keep_token_hash=_current_token_hash(authorization))
     session.commit()
     session.refresh(user)
     return _user_me(session, user)

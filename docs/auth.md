@@ -103,6 +103,19 @@ a level above the creator's or the owner's role. Every key expires, at most
 managed through a login session only: a key cannot mint or revoke keys, or
 change its owner's password, MFA or profile.
 
+Credentials follow the account:
+
+- Changing your own password or turning MFA off ends your other sessions.
+- An admin password reset ends every session of the account and revokes its
+  API keys (send `revoke_api_keys: false` to keep them).
+- Deactivating an account ends its sessions and suspends its API keys and the
+  keys it minted for others; reactivating it restores those keys, but not the
+  sessions. A revoked key stays revoked.
+- An admin who loses the admin role has the keys they minted for other accounts
+  suspended until they regain it.
+- `python -m app.cli create-admin --force` is a recovery: it also turns MFA
+  off, ends the sessions and revokes the API keys of that account.
+
 ### Teams
 
 A team is a named set of user accounts (table `team`, members in

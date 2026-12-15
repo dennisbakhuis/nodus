@@ -422,10 +422,10 @@ export function ApiPage() {
           Pass an API key as a bearer token. Keys begin with{" "}
           <code className={styles.mono}>ntr_</code> and are tied to a specific
           user. A key acts with its level (reader, writer or admin), and never
-          with more than that user's current role. Tokens are
-          shown <em>once</em> at creation and never displayed again; if you lose
-          one, revoke it and mint a new key. MFA does not apply to API keys.
-          Anchor below:{" "}
+          with more than that user's current role. Tokens are shown{" "}
+          <em>once</em> at creation and never displayed again; if you lose one,
+          revoke it and mint a new key. MFA does not apply to API keys. Anchor
+          below:{" "}
           <a className={styles.link} href="#api-keys">
             Manage keys
           </a>

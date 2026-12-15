@@ -1,11 +1,12 @@
 """Admin user management — list, create, update profile/role/active, reset password, delete."""
 
 import uuid
+from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Header, HTTPException, status
 from sqlmodel import select
 
-from app.auth import AdminDep, hash_password
+from app.auth import AdminDep, extract_bearer, hash_password, hash_token, is_api_key_request
 from app.db import SessionDep
 from app.models.api_key import ApiKey
 from app.models.auth_session import AuthSession
@@ -25,6 +26,7 @@ from app.schemas.user import (
     UserPasswordReset,
     UserTeamRef,
 )
+from app.services.credentials import apply_access_change, end_sessions, revoke_api_keys
 from app.services.persons import (
     count_topic_links_for_person,
     ensure_person_for_user,
@@ -191,10 +193,17 @@ def update_user(
     session: SessionDep,
     admin: AdminDep,
 ) -> UserAdminRead:
-    """Update mutable fields. Refuses to demote the last active admin or self-deactivate."""
+    """Update mutable fields. Refuses to demote the last active admin or self-deactivate.
+
+    Deactivation ends the account's sessions and suspends its API keys and the keys
+    it minted for others; reactivation restores those keys. See
+    :func:`app.services.credentials.apply_access_change`.
+    """
     user = session.get(User, user_id)
     if user is None:
         raise HTTPException(status_code=404, detail="User not found")
+    was_active = user.is_active
+    previous_role = user.role
 
     edits_profile = (
         payload.username is not None
@@ -257,6 +266,7 @@ def update_user(
 
     user.updated_at = now_utc()
     session.add(user)
+    apply_access_change(session, user, was_active, previous_role)
     session.commit()
     session.refresh(user)
     return _read_one(session, user)
@@ -269,7 +279,11 @@ def reset_password(
     session: SessionDep,
     _admin: AdminDep,
 ) -> UserAdminRead:
-    """Replace a user's password and (by default) require them to change it on next login."""
+    """Replace a user's password and (by default) require them to change it on next login.
+
+    A reset is a recovery step, so it ends every session of the account and, unless
+    ``revoke_api_keys`` is false, revokes the keys that act as it or that it minted.
+    """
     user = session.get(User, user_id)
     if user is None:
         raise HTTPException(status_code=404, detail="User not found")
@@ -279,6 +293,9 @@ def reset_password(
     user.must_change_password = payload.must_change_password
     user.updated_at = now_utc()
     session.add(user)
+    end_sessions(session, user.id)
+    if payload.revoke_api_keys:
+        revoke_api_keys(session, user.id)
     session.commit()
     session.refresh(user)
     return _read_one(session, user)
@@ -377,18 +394,27 @@ def change_own_password(
     payload: UserPasswordReset,
     session: SessionDep,
     admin: AdminDep,
+    authorization: Annotated[str | None, Header()] = None,
 ) -> UserAdminRead:
     """Self-service password change for any authenticated admin. Clears must_change_password.
 
     The endpoint is gated on AdminDep purely for symmetry with the rest of this
-    router; the auth router exposes the user-facing equivalent.
+    router; the auth router exposes the user-facing equivalent. It needs a login
+    session and ends the admin's other sessions.
     """
+    if is_api_key_request(authorization):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="This action needs a login session, not an API key",
+        )
     if len(payload.new_password) < 4:
         raise HTTPException(status_code=400, detail="New password must be at least 4 characters")
     admin.password_hash = hash_password(payload.new_password)
     admin.must_change_password = False
     admin.updated_at = now_utc()
     session.add(admin)
+    current = extract_bearer(authorization)
+    end_sessions(session, admin.id, keep_token_hash=hash_token(current) if current else None)
     session.commit()
     session.refresh(admin)
     return _read_one(session, admin)
