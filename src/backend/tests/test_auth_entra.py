@@ -90,12 +90,13 @@ def _mint_id_token(
     given_name: str = "Eve",
     family_name: str = "Engineer",
     preferred_username: str = "eve@example.com",
+    exp: int | None = 9999999999,
 ) -> str:
     """Sign a realistic ID token with the test RSA key."""
     payload: dict[str, Any] = {
         "iss": issuer,
         "aud": audience,
-        "exp": 9999999999,
+        "exp": exp,
         "iat": 1000000000,
         "nbf": 1000000000,
         "oid": oid,
@@ -112,6 +113,8 @@ def _mint_id_token(
         payload["groups"] = groups
     if roles is not None:
         payload["roles"] = roles
+    if exp is None:
+        del payload["exp"]
     return jwt.encode({"alg": "RS256", "kid": rsa_key.kid}, payload, rsa_key)
 
 
@@ -473,8 +476,10 @@ def test_entra_callback_jit_provisions_writer_from_group(
         )
 
     assert response.status_code == 302, response.text
-    location = response.headers["location"]
-    assert location.startswith("https://radar.example.com/auth/callback?token=")
+    assert response.headers["location"] == "https://radar.example.com/auth/callback"
+    set_cookie = response.headers.get("set-cookie", "")
+    assert "nodus_login_handoff=" in set_cookie
+    assert "HttpOnly" in set_cookie
 
     created = session.exec(select(User).where(User.entra_oid == "oid-eve")).one()
     assert created.role == UserRole.Writer.value
@@ -784,3 +789,50 @@ def test_entra_callback_without_role_succeeds_when_public_reader_disabled(
     assert response.status_code == 302, response.text
     created = session.exec(select(User).where(User.entra_oid == "oid-eve")).one()
     assert created.role == UserRole.Reader.value
+
+
+def test_entra_complete_hands_over_the_token_once(
+    anon_client: TestClient,
+    entra_env: None,
+    rsa_key: RSAKey,
+    entra_settings: EntraSettings,
+) -> None:
+    """The SPA collects the session token with a POST; the URL never carries it."""
+    response = _run_callback(anon_client, rsa_key, entra_settings, oid="oid-eve", groups=[])
+    assert response.status_code == 302
+    assert "token" not in response.headers["location"]
+    handoff = response.cookies.get("nodus_login_handoff")
+    assert handoff
+
+    anon_client.cookies.set("nodus_login_handoff", handoff)
+    completed = anon_client.post("/api/auth/entra/complete")
+    assert completed.status_code == 200
+    token = completed.json()["token"]
+    me = anon_client.get("/api/auth/me", headers={"Authorization": f"Bearer {token}"})
+    assert me.status_code == 200
+
+    anon_client.cookies.clear()
+    assert anon_client.post("/api/auth/entra/complete").status_code == 401
+
+
+def test_entra_complete_without_handoff_is_refused(
+    anon_client: TestClient, entra_env: None
+) -> None:
+    assert anon_client.post("/api/auth/entra/complete").status_code == 401
+
+
+@pytest.mark.parametrize("exp", [1000000500, None])
+def test_validate_id_token_rejects_expired_or_missing_exp(
+    rsa_key: RSAKey, entra_settings: EntraSettings, exp: int | None
+) -> None:
+    token = _mint_id_token(
+        rsa_key,
+        issuer=entra_settings.issuer,
+        audience=entra_settings.client_id,
+        nonce="N",
+        exp=exp,
+    )
+    with pytest.raises(EntraValidationError):
+        validate_id_token(
+            token, jwks=_public_keyset(rsa_key), settings=entra_settings, expected_nonce="N"
+        )

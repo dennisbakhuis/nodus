@@ -426,7 +426,9 @@ Quick smoke checks (browser):
 2. The "Sign in" popover now shows a "Sign in with Microsoft" button above
    the local username/password form.
 3. Clicking that button redirects to `login.microsoftonline.com`, you
-   consent, and land back on `/auth/callback?token=…`.
+   consent, and land back on `/auth/callback`. That page collects the session
+   token with `POST /api/auth/entra/complete` from a short-lived HttpOnly
+   cookie, so the token never appears in a URL or a proxy log.
 4. Within a beat, the radar reloads and the account avatar in the header
    shows your role badge derived from your group membership.
 

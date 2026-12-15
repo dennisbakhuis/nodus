@@ -1,40 +1,50 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { useAuth } from "./AuthContext";
 
 /**
  * Landing page for the Entra OIDC redirect.
  *
- * The backend ``/api/auth/entra/callback`` validates the ID token,
- * issues a local session, and 302s the browser to
- * ``/auth/callback?token=<bearer>``. This component reads the token from
- * the URL, hands it to AuthContext, scrubs it from history, and navigates
- * back to the radar.
+ * The backend ``/api/auth/entra/callback`` validates the ID token, issues a
+ * local session, keeps its token in a short-lived HttpOnly cookie, and 302s
+ * the browser here. This component collects the token once with
+ * ``POST /api/auth/entra/complete``, hands it to AuthContext, and navigates
+ * back to the radar. The token is never read from the URL, so a link cannot
+ * sign the browser in to someone else's account.
  */
 export function AuthCallbackPage() {
   const navigate = useNavigate();
-  const [params] = useSearchParams();
   const { adoptToken } = useAuth();
   const [status, setStatus] = useState<"working" | "error">("working");
 
   useEffect(() => {
-    const token = params.get("token");
-    if (!token) {
-      setStatus("error");
-      return;
-    }
     let cancelled = false;
     (async () => {
+      let token: string | null = null;
+      try {
+        const res = await fetch("/api/auth/entra/complete", {
+          method: "POST",
+          credentials: "same-origin",
+        });
+        if (res.ok) {
+          token = ((await res.json()) as { token?: string }).token ?? null;
+        }
+      } catch {
+        token = null;
+      }
+      if (cancelled) return;
+      if (!token) {
+        setStatus("error");
+        return;
+      }
       await adoptToken(token);
       if (cancelled) return;
-      // Replace history so the bearer never lives in the back button.
-      window.history.replaceState({}, "", "/radar");
       navigate("/radar", { replace: true });
     })();
     return () => {
       cancelled = true;
     };
-  }, [params, adoptToken, navigate]);
+  }, [adoptToken, navigate]);
 
   return (
     <div

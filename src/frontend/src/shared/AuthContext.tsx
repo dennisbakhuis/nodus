@@ -242,9 +242,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const adoptToken = useCallback(async (token: string) => {
-    // Used by the Entra OIDC callback page after the backend redirects to
-    // /auth/callback?token=… — the bearer protocol downstream is identical
-    // to a local-login session token.
+    // Used by the Entra OIDC callback page with the token it collected from
+    // POST /api/auth/entra/complete; the bearer protocol downstream is
+    // identical to a local-login session token.
     if (!token) return;
     writeToken(token);
     const profile = await fetchMe(token).catch(() => null);
