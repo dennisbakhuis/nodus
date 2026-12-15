@@ -205,9 +205,12 @@ def update_person_endpoint(
 def delete_person_endpoint(
     person_id: uuid.UUID,
     session: SessionDep,
-    _user: WriterDep,
+    user: WriterDep,
 ) -> None:
     """Delete a Person. Blocked when any TopicPersonLink still references them.
+
+    A person named in a project role or as business owner is deleted by an admin
+    only: deleting them clears those assignments.
 
     Parameters
     ----------
@@ -222,10 +225,16 @@ def delete_person_endpoint(
         404 when no such person.
         409 when the person is still linked to one or more topics; returns the
         count so the UI can prompt the user to unlink first.
+        403 when a non-admin deletes a person who holds a project role.
     """
     person = session.get(Person, person_id)
     if person is None:
         raise HTTPException(status_code=404, detail="Person not found")
+    if user.role != UserRole.Admin.value and person_holds_project_role(session, person_id):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only an admin can delete a person who holds a project role",
+        )
     link_count = len(
         list(
             session.exec(
@@ -265,11 +274,13 @@ def merge_person_endpoint(
     if target is None:
         raise HTTPException(status_code=404, detail="Target person not found")
     moves_account = source.user_id is not None and target.user_id is None
-    if (
-        moves_account
-        and user.role != UserRole.Admin.value
-        and person_holds_project_role(session, target.id)
-    ):
+    is_admin = user.role == UserRole.Admin.value
+    if not is_admin and person_holds_project_role(session, source.id):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only an admin can merge away a person who holds a project role",
+        )
+    if moves_account and not is_admin and person_holds_project_role(session, target.id):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Only an admin can merge an account into a person who holds a project role",

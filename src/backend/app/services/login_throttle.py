@@ -38,6 +38,7 @@ MAX_DELAY_SECONDS = 5 * 60
 FORGET_AFTER_SECONDS = 60 * 60
 MFA_ATTEMPTS_PER_CHALLENGE = 5
 DEVICES_PER_ACCOUNT = 20
+MAX_TRACKED_KEYS = 10_000
 DEVICE_COOKIE_NAME = "nodus_device"
 DEVICE_COOKIE_MAX_AGE_SECONDS = 180 * 24 * 60 * 60
 
@@ -66,9 +67,29 @@ class LoginThrottle:
     def _counter(self, key: str, now: float) -> _Counter:
         counter = self._counters.get(key)
         if counter is None or now - counter.last_failure > FORGET_AFTER_SECONDS:
+            if counter is None and len(self._counters) >= MAX_TRACKED_KEYS:
+                self._make_room(now)
             counter = _Counter()
             self._counters[key] = counter
         return counter
+
+    def _make_room(self, now: float) -> None:
+        """Drop expired counters, then the oldest ones, so the table stays bounded."""
+        for key in [
+            k
+            for k, c in self._counters.items()
+            if now - c.last_failure > FORGET_AFTER_SECONDS and c.next_allowed <= now
+        ]:
+            del self._counters[key]
+        if len(self._counters) >= MAX_TRACKED_KEYS:
+            oldest = sorted(self._counters, key=lambda k: self._counters[k].last_failure)
+            for key in oldest[: len(self._counters) - MAX_TRACKED_KEYS + 1]:
+                del self._counters[key]
+
+    def tracked(self) -> int:
+        """Number of keys with a counter."""
+        with self._lock:
+            return len(self._counters)
 
     def admit(self, key: str, free_attempts: int) -> int:
         """Admit one attempt for ``key`` and count it, or return the seconds to wait.

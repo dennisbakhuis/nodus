@@ -1,12 +1,15 @@
 """Share the radar's technologies with another Nodus instance, without internal data."""
 
 import logging
+from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi.encoders import jsonable_encoder
 from pydantic import ValidationError
 
 from app.auth import AdminDep, WriterDep, is_synthetic_admin
 from app.db import SessionDep
+from app.models.user import User
 from app.schemas.technology_share import (
     ShareExportPreview,
     ShareExportRequest,
@@ -90,11 +93,35 @@ def export_technologies(
     return envelope
 
 
-@router.post("/import/technologies", response_model=TechnologyImportReport)
+async def _share_after_admin(request: Request, user: AdminDep) -> tuple[ShareImportRequest, User]:
+    """Read and validate the share body only once the caller is known to be an admin.
+
+    A body parameter would be read before the admin check, so an anonymous
+    caller could make the server take in a body up to the large limit.
+    """
+    try:
+        return ShareImportRequest.model_validate_json(await request.body()), user
+    except ValidationError as exc:
+        raise HTTPException(
+            status_code=422, detail=jsonable_encoder(exc.errors(include_url=False))
+        ) from exc
+
+
+@router.post(
+    "/import/technologies",
+    response_model=TechnologyImportReport,
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "content": {
+                "application/json": {"schema": {"$ref": "#/components/schemas/ShareImportRequest"}}
+            },
+        }
+    },
+)
 def import_technologies(
-    payload: ShareImportRequest,
+    admitted: Annotated[tuple[ShareImportRequest, User], Depends(_share_after_admin)],
     session: SessionDep,
-    user: AdminDep,
     dry_run: bool = Query(default=False),
 ) -> TechnologyImportReport:
     """Import (or preview) technologies shared by another Nodus instance.
@@ -106,9 +133,10 @@ def import_technologies(
 
     Parameters
     ----------
-    payload : ShareImportRequest
-        The share and the import options: which technologies and content
-        groups to take, the placement mode, and a choice per file segment.
+    admitted : tuple[ShareImportRequest, User]
+        The share and the import options (which technologies and content
+        groups to take, the placement mode, and a choice per file segment),
+        read after the admin check, and the admin.
     dry_run : bool
         When true, report what would happen without writing.
 
@@ -117,6 +145,7 @@ def import_technologies(
     TechnologyImportReport
         One row per technology and per file segment, totals and warnings.
     """
+    payload, user = admitted
     try:
         if dry_run:
             return plan_import(session, payload.share, payload.options)[0]

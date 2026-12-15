@@ -35,7 +35,17 @@ const SUSPENSION_LABELS: Record<string, string> = {
   owner_inactive: "the account is deactivated",
   creator_lost_admin: "the admin who created it lost the admin role",
   entra_access_lost: "the owner no longer has access in Entra",
+  creator_entra_access_lost:
+    "the account that created it no longer has access in Entra",
 };
+
+function suspensionText(reasons: string | null): string {
+  const labels = (reasons ?? "")
+    .split(",")
+    .filter(Boolean)
+    .map((r) => SUSPENSION_LABELS[r] ?? "access was removed");
+  return labels.length ? labels.join(", and ") : "access was removed";
+}
 
 function formatTs(value: string | null): string {
   if (!value) return "";
@@ -544,10 +554,7 @@ resp.raise_for_status()`}
                     <span
                       className="nd-status"
                       data-tone="warning"
-                      title={`Suspended because ${
-                        SUSPENSION_LABELS[k.suspended_reason ?? ""] ??
-                        "access was removed"
-                      }`}
+                      title={`Suspended because ${suspensionText(k.suspended_reason)}`}
                     >
                       Suspended
                     </span>

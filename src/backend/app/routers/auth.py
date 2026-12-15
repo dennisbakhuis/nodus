@@ -333,12 +333,13 @@ def get_my_profile(user: SessionUserDep, session: SessionDep) -> PersonReadManag
 
 @router.get("/me/profile/candidates", response_model=list[PersonReadManagement])
 def get_my_profile_candidates(
-    user: OptionalUserDep, session: SessionDep
+    user: SessionUserDep, session: SessionDep
 ) -> list[PersonReadManagement]:
-    """Account-less People matching the caller's name, so they can claim the right one."""
-    if user is None:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Not authenticated")
-    if auth_disabled():
+    """Account-less People matching the caller's name, so they can claim the right one.
+
+    Only for internal accounts with a login session, the callers that may claim one.
+    """
+    if auth_disabled() or not is_internal_user(user):
         return []
     full_name = f"{user.first_name} {user.last_name}".strip()
     return [

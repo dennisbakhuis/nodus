@@ -20,6 +20,7 @@ class ApiKeySuspension(enum.StrEnum):
     OwnerInactive = "owner_inactive"
     CreatorLostAdmin = "creator_lost_admin"
     EntraAccessLost = "entra_access_lost"
+    CreatorEntraAccessLost = "creator_entra_access_lost"
 
 
 class ApiKey(SQLModel, table=True):
@@ -31,8 +32,8 @@ class ApiKey(SQLModel, table=True):
     is persisted alongside so the admin UI can identify keys without revealing
     the secret. Each key acts as the user identified by `user_id` with the
     lower of `level` and that user's role at request time. `revoked_at` is a
-    soft-delete marker; `suspended_at` blocks the key until the reason in
-    `suspended_reason` is lifted.
+    soft-delete marker; `suspended_at` blocks the key until every reason in
+    `suspended_reason` (comma-separated) is lifted.
     """
 
     __tablename__: ClassVar[str] = "api_key"

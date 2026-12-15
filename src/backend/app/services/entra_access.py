@@ -24,8 +24,12 @@ from sqlmodel import Session, col, select
 from app import auth_entra, config
 from app.models.api_key import ApiKey, ApiKeySuspension
 from app.models.user import User
-from app.services.credentials import end_sessions, lift_suspension, suspend_owned_keys
-from app.time_utils import now_utc
+from app.services.credentials import (
+    end_sessions,
+    lift_suspension,
+    suspend_keys_created_for_others,
+    suspend_owned_keys,
+)
 
 _log = logging.getLogger("app.entra_access")
 
@@ -104,36 +108,31 @@ def check_account(
 
 
 def _has_suspension(session: Session, user_id: object) -> bool:
-    return (
-        session.exec(
-            select(ApiKey)
-            .where(ApiKey.user_id == user_id)
-            .where(ApiKey.suspended_reason == ApiKeySuspension.EntraAccessLost.value)
-        ).first()
-        is not None
+    owned = select(ApiKey.id).where(
+        ApiKey.user_id == user_id,
+        col(ApiKey.suspended_reason).contains(ApiKeySuspension.EntraAccessLost.value),
     )
+    minted = select(ApiKey.id).where(
+        ApiKey.created_by_user_id == user_id,
+        col(ApiKey.suspended_reason).contains(ApiKeySuspension.CreatorEntraAccessLost.value),
+    )
+    return session.exec(owned).first() is not None or session.exec(minted).first() is not None
 
 
 def _suspend(session: Session, user: User) -> None:
     end_sessions(session, user.id)
     suspend_owned_keys(session, user.id, ApiKeySuspension.EntraAccessLost)
-    now = now_utc()
-    for key in session.exec(
-        select(ApiKey)
-        .where(ApiKey.created_by_user_id == user.id)
-        .where(ApiKey.user_id != user.id)
-        .where(col(ApiKey.revoked_at).is_(None))
-        .where(col(ApiKey.suspended_at).is_(None))
-    ).all():
-        key.suspended_at = now
-        key.suspended_reason = ApiKeySuspension.EntraAccessLost.value
-        session.add(key)
+    suspend_keys_created_for_others(session, user.id, ApiKeySuspension.CreatorEntraAccessLost)
 
 
 def restore_entra_access(session: Session, user: User) -> None:
-    """Lift the Entra suspensions of ``user``'s keys and of the keys they minted."""
+    """Lift the Entra reasons of ``user``'s keys and of the keys they minted.
+
+    The owner's and the creator's loss of access are separate reasons, so a key
+    stays suspended while its owner, or its creator, still lacks access.
+    """
     lift_suspension(session, ApiKeySuspension.EntraAccessLost, user_id=user.id)
-    lift_suspension(session, ApiKeySuspension.EntraAccessLost, creator_id=user.id)
+    lift_suspension(session, ApiKeySuspension.CreatorEntraAccessLost, creator_id=user.id)
 
 
 def sync_entra_access(session: Session, client: httpx.Client | None = None) -> SyncResult:
